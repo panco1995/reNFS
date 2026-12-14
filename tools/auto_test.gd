@@ -1,0 +1,233 @@
+extends SceneTree
+## End-to-end smoke test: boots the real main scene, clicks through the menu,
+## drives with simulated input, checks reset / pause / exit flow and saves screenshots.
+## Usage: godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/auto_test.gd
+
+const SHOT_DIR := "res://tools/shots/"
+
+var main: Node
+var failed := false
+
+func _initialize() -> void:
+	_run()
+
+func _shot(name: String) -> void:
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var img := get_root().get_texture().get_image()
+	var path := ProjectSettings.globalize_path(SHOT_DIR + name)
+	img.save_png(path)
+	print("[TEST] shot ", name)
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+func _log(msg: String) -> void:
+	print("[TEST] ", msg)
+
+func _check(cond: bool, msg: String) -> void:
+	if not cond:
+		failed = true
+		_log("FAIL: " + msg)
+	else:
+		_log("ok: " + msg)
+
+func _card_button(chip: Control) -> Button:
+	var p: Node = chip
+	while p != null and not (p is Button):
+		p = p.get_parent()
+	return p as Button
+
+func _click_at(global_pos: Vector2) -> void:
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = global_pos
+	press.global_position = global_pos
+	get_root().push_input(press)
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.pressed = false
+	release.position = global_pos
+	release.global_position = global_pos
+	get_root().push_input(release)
+
+func _tap_key(code: int) -> void:
+	var ev := InputEventKey.new()
+	ev.physical_keycode = code
+	ev.keycode = code
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await process_frame
+	var up := InputEventKey.new()
+	up.physical_keycode = code
+	up.keycode = code
+	up.pressed = false
+	Input.parse_input_event(up)
+	await process_frame
+
+func _wait_driving(max_frames: int = 1500) -> bool:
+	var waited := 0
+	while waited < max_frames:
+		if main.state == 2 and main.session != null and main.session.is_active:
+			return true
+		await process_frame
+		waited += 1
+	return false
+
+func _run() -> void:
+	await process_frame
+	_log("engine=" + str(Engine.get_version_info().string))
+	var scene: PackedScene = load("res://scenes/main.tscn")
+	if scene == null:
+		_log("FAIL: cannot load main scene")
+		quit(1)
+		return
+	main = scene.instantiate()
+	get_root().add_child(main)
+	await _frames(40)
+	_check(main.state == 0, "boots into menu state")
+	await _shot("test_menu.png")
+
+	# ---------- session 1: autobahn + gt1 (default selection)
+	main._on_start_requested("autobahn", "gt1")
+	var ok := await _wait_driving()
+	_check(ok, "autobahn/gt1 session loaded")
+	if not ok:
+		quit(1)
+		return
+	var s = main.session
+	var v: Vehicle = s.vehicle
+	await _frames(150)  # let suspension settle (2.5s)
+	_log("settle: pos=%s speed=%.2f contact=%d gear=%d" % [str(v.global_position), v.speed, v.get_wheel_contact_count(), v.current_gear])
+	_check(v.get_wheel_contact_count() >= 3, "all wheels rest on the road (contacts=%d)" % v.get_wheel_contact_count())
+	_check(v.global_position.distance_to(s.spawn_point) < 3.0, "car stays near spawn while idle (dist=%.2f)" % v.global_position.distance_to(s.spawn_point))
+	await _shot("test_auto_idle.png")
+
+	Input.action_press("throttle")
+	for i in 6:
+		await _frames(60)
+		_log("t+%ds speed=%.1f km/h gear=%d rpm=%.0f pos=%s" % [i + 1, v.speed * 3.6, v.current_gear, v.motor_rpm, str(v.global_position.snapped(Vector3(0.1, 0.1, 0.1)))])
+		if i == 3:
+			await _shot("test_auto_drive.png")
+	_check(v.speed * 3.6 > 80.0, "car accelerates under throttle (%.1f km/h)" % (v.speed * 3.6))
+
+	# steer test (short input while moving fast)
+	var yaw_before: float = v.global_transform.basis.get_euler().y
+	Input.action_press("steer_left")
+	await _frames(22)
+	Input.action_release("steer_left")
+	await _frames(10)
+	var yaw_after: float = v.global_transform.basis.get_euler().y
+	_log("steer: yaw %.3f -> %.3f speed=%.1f" % [yaw_before, yaw_after, v.speed * 3.6])
+	_check(absf(angle_difference(yaw_before, yaw_after)) > 0.02, "steering changes heading")
+	Input.action_press("steer_right")
+	await _frames(20)
+	Input.action_release("steer_right")
+	await _shot("test_auto_turn.png")
+
+	# brake to stop: release as soon as the car is nearly stopped, since GEVP's
+	# automatic gearbox engages reverse if the brake pedal stays held at a standstill.
+	Input.action_release("throttle")
+	Input.action_press("brake")
+	var brake_speed := 999.0
+	for i in 45:
+		await _frames(6)
+		brake_speed = v.speed * 3.6
+		if brake_speed < 4.0 and i > 4:
+			break
+	Input.action_release("brake")
+	await _frames(20)
+	_log("after brake: speed=%.1f km/h at release=%.1f gear=%d pos=%s" % [v.speed * 3.6, brake_speed, v.current_gear, str(v.global_position.snapped(Vector3(0.1, 0.1, 0.1)))])
+	_check(brake_speed < 12.0, "brakes slow the car (%.1f km/h)" % brake_speed)
+	var moved_dist: float = v.global_position.distance_to(s.spawn_point)
+	_check(moved_dist > 30.0, "car travelled away from spawn before reset tests (%.1f m)" % moved_dist)
+
+	# pause via real Esc key, then reset through the pause menu button
+	await _tap_key(KEY_ESCAPE)
+	await _frames(8)
+	_check(main.state == 3 and paused, "Esc key pauses the game")
+	await _shot("test_auto_pause.png")
+	_click_at(main.pause_ui._btn_reset.get_global_rect().get_center())
+	await _frames(40)
+	_log("after pause-menu reset: state=%d paused=%s pos=%s dist=%.2f" % [main.state, str(paused), str(v.global_position), v.global_position.distance_to(s.spawn_point)])
+	_check(main.state == 2 and not paused, "pause menu reset resumes the drive")
+	_check(v.global_position.distance_to(s.spawn_point) < 3.0, "pause menu reset returns the car to spawn")
+
+	# drive a bit, then press the physical R key to reset
+	Input.action_press("throttle")
+	await _frames(150)
+	Input.action_release("throttle")
+	var before_r: float = v.global_position.distance_to(s.spawn_point)
+	_check(before_r > 8.0, "car moved before R-key reset (%.1f m)" % before_r)
+	await _tap_key(KEY_R)
+	await _frames(40)
+	_log("after R key: pos=%s dist=%.2f" % [str(v.global_position), v.global_position.distance_to(s.spawn_point)])
+	_check(v.global_position.distance_to(s.spawn_point) < 3.0, "R key resets the car to spawn")
+	await _shot("test_auto_reset.png")
+
+	# reverse test from a standstill
+	Input.action_press("brake")
+	await _frames(330)
+	_log("reverse: speed=%.1f km/h gear=%d" % [v.speed * 3.6, v.current_gear])
+	await _shot("test_auto_reverse.png")
+	Input.action_release("brake")
+	_check(v.current_gear == -1, "holding brake at a stop engages reverse (gear=%d)" % v.current_gear)
+	# throttle while reversing brakes first, then selects a forward gear
+	Input.action_press("throttle")
+	await _frames(320)
+	Input.action_release("throttle")
+	await _frames(30)
+	_log("after forward again: gear=%d speed=%.1f" % [v.current_gear, v.speed * 3.6])
+	_check(v.current_gear >= 1, "throttle from reverse selects a forward gear (gear=%d)" % v.current_gear)
+
+	# Esc toggles pause on/off
+	await _tap_key(KEY_ESCAPE)
+	await _frames(6)
+	_check(main.state == 3 and paused, "Esc pauses again")
+	await _tap_key(KEY_ESCAPE)
+	await _frames(6)
+	_check(main.state == 2 and not paused, "Esc resumes the drive")
+
+	# exit to menu via pause menu button
+	await _tap_key(KEY_ESCAPE)
+	await _frames(6)
+	_click_at(main.pause_ui._btn_exit.get_global_rect().get_center())
+	await _frames(30)
+	_check(main.state == 0 and main.session == null, "pause menu exit returns to menu and frees session")
+
+	# ---------- real mouse clicks on menu cards + start button
+	var alps_btn := _card_button(main.menu._track_chips["alps"])
+	_click_at(alps_btn.get_global_rect().get_center())
+	await _frames(4)
+	_check(main.menu.selected_track == "alps", "clicking the ALPS card selects it (selected=%s)" % main.menu.selected_track)
+	_check(alps_btn.button_pressed, "ALPS card shows the selected state")
+	var c356_btn := _card_button(main.menu._car_chips["356_1"])
+	_click_at(c356_btn.get_global_rect().get_center())
+	await _frames(4)
+	_check(main.menu.selected_car == "356_1", "clicking the 356 card selects it (selected=%s)" % main.menu.selected_car)
+	await _shot("test_menu_alps_356.png")
+	_click_at(main.menu._start_btn.get_global_rect().get_center())
+
+	ok = await _wait_driving()
+	_check(ok, "clicking start loads the clicked selection")
+	if ok:
+		s = main.session
+		v = s.vehicle
+		_check(s.map_id == "alps" and s.car_id == "356_1", "session uses ALPS + 356 1.5 (%s/%s)" % [s.map_id, s.car_id])
+		await _frames(150)
+		_log("alps settle: pos=%s contact=%d spawn=%s" % [str(v.global_position), v.get_wheel_contact_count(), str(s.spawn_point)])
+		_check(v.get_wheel_contact_count() >= 3, "alps: wheels rest on the ground (contacts=%d)" % v.get_wheel_contact_count())
+		await _shot("test_alps_idle.png")
+		Input.action_press("throttle")
+		for i in 4:
+			await _frames(60)
+			_log("alps t+%ds speed=%.1f km/h gear=%d rpm=%.0f pos=%s" % [i + 1, v.speed * 3.6, v.current_gear, v.motor_rpm, str(v.global_position.snapped(Vector3(0.1, 0.1, 0.1)))])
+			if i == 2:
+				await _shot("test_alps_drive.png")
+		Input.action_release("throttle")
+		_check(v.speed * 3.6 > 20.0, "alps: car accelerates under throttle (%.1f km/h)" % (v.speed * 3.6))
+
+	_log("RESULT: " + ("FAILED" if failed else "ALL PASSED"))
+	quit(1 if failed else 0)

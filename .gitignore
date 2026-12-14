@@ -1,0 +1,26 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# Godot export presets & build output (local paths / regenerated artifacts)
+export_presets.cfg
+export.cfg
+/build/
+/export/
+
+# Test screenshots and scratch logs; keep the folder's .gdignore so the
+# output directory exists for tools/auto_test.gd on a fresh clone
+/tools/shots/*
+!/tools/shots/.gdignore
+
+# Editor / OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.tmp
+*.log
+
+# Note: generated/ and docs/screenshots/ are deliverable pipeline outputs and
+# stay tracked; assets/NFS5_export/ is read-only source material.

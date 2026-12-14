@@ -1,0 +1,423 @@
+// Build compact runtime assets for reNFS from the exported NFS5 OBJ packages.
+// Usage: node tools/build_assets.mjs
+//
+// Output: generated/*.bin  (fast-loading indexed meshes + ready-to-use UVs/normals)
+// Format: magic "RENFSBIN", u32 header length, u32 payload offset, JSON header, payload.
+// Every surface stores separate position / normal / uv / index blocks so Godot can
+// load them with PackedByteArray.to_vector3_array() etc. without per-vertex GDScript loops.
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+const OUT = path.join(ROOT, 'generated');
+fs.mkdirSync(OUT, { recursive: true });
+
+const DEG = Math.PI / 180;
+
+function parseMtl(mtlPath) {
+  const out = {};
+  if (!fs.existsSync(mtlPath)) return out;
+  let cur = null;
+  for (const raw of fs.readFileSync(mtlPath, 'utf8').split(/\r?\n/)) {
+    const l = raw.trim();
+    if (l.startsWith('newmtl ')) {
+      cur = { name: l.slice(7).trim(), alpha: 'opaque', texture: null };
+      out[cur.name] = cur;
+    } else if (!cur) continue;
+    else if (l.startsWith('map_Kd ')) cur.texture = l.slice(7).trim();
+    else if (l.startsWith('alpha_mode ')) cur.alpha = l.slice(11).trim();
+  }
+  return out;
+}
+
+// Coordinate transforms (both are proper rotations, winding is preserved).
+// Map OBJ: Z up, Y along the course. -> Godot: Y up.
+const mapPoint = (v) => [v[0], v[2], -v[1]];
+// Car OBJ: Z up, -Y is the nose, X across. -> Godot: Y up, -Z is the nose.
+const carPoint = (v) => [-v[0], v[2], v[1]];
+
+function parseObj(objPath, pointFn) {
+  const text = fs.readFileSync(objPath, 'utf8');
+  const verts = [];
+  const uvs = [];
+  const objs = [];
+  let cur = null;
+  let mat = '';
+  let lineNo = 0;
+  for (const raw of text.split(/\r?\n/)) {
+    lineNo++;
+    if (raw.charCodeAt(0) === 118) { // 'v'
+      if (raw.startsWith('v ')) {
+        const p = raw.split(/\s+/);
+        verts.push(pointFn([+p[1], +p[2], +p[3]]));
+      } else if (raw.startsWith('vt ')) {
+        const p = raw.split(/\s+/);
+        uvs.push([+p[1], 1.0 - +p[2]]);
+      }
+    } else if (raw.charCodeAt(0) === 111) { // 'o'
+      if (raw.startsWith('o ')) {
+        cur = { name: raw.slice(2).trim(), faces: [] };
+        objs.push(cur);
+      }
+    } else if (raw.charCodeAt(0) === 117) { // 'u'
+      if (raw.startsWith('usemtl ')) mat = raw.slice(7).trim();
+    } else if (raw.charCodeAt(0) === 102) { // 'f'
+      if (raw.startsWith('f ') && cur) {
+        const toks = raw.split(/\s+/).slice(1);
+        const ids = toks.map((t) => {
+          const s = t.split('/');
+          return [parseInt(s[0], 10) - 1, s[1] ? parseInt(s[1], 10) - 1 : -1];
+        });
+        // fan triangulation (handles triangles and quads)
+        for (let i = 1; i + 1 < ids.length; i++) {
+          cur.faces.push({ a: ids[0][0], b: ids[i][0], c: ids[i + 1][0], ta: ids[0][1], tb: ids[i][1], tc: ids[i + 1][1], mat });
+        }
+      }
+    }
+  }
+  return { verts, uvs, objs };
+}
+
+function faceNormal(A, B, C) {
+  const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2];
+  const vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2];
+  return [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+}
+
+// Builds indexed-with-split-corners triangle data grouped per material.
+// Returns { surfaces: Map<mat, {pos:[], nrm:[], uv:[], idx:[]}>, stats }
+function buildSurfaces(verts, uvs, faces, creaseDeg, opts = {}) {
+  const nFace = faces.length;
+  const fn = new Array(nFace);
+  const flipped = new Uint8Array(nFace);
+  const adj = new Map(); // vertex index -> array of [faceIdx]
+  for (let i = 0; i < nFace; i++) {
+    const f = faces[i];
+    // Godot's front faces use clockwise winding: our OBJ triangles are CCW, so
+    // reverse them (A, C, B) and derive normals from the reversed order.
+    let n = faceNormal(verts[f.a], verts[f.c], verts[f.b]);
+    // The NFS5 map export has its ground/terrain sheets wound upside-down.
+    // Orient near-horizontal faces upward so sunlight and normals are correct.
+    if (opts.orientUp) {
+      const l = Math.hypot(n[0], n[1], n[2]);
+      if (l > 1e-12 && n[1] < -0.35 * l) {
+        n = [-n[0], -n[1], -n[2]];
+        flipped[i] = 1;
+      }
+    }
+    fn[i] = n;
+    for (const v of [f.a, f.b, f.c]) {
+      let arr = adj.get(v);
+      if (!arr) { arr = []; adj.set(v, arr); }
+      arr.push(i);
+    }
+  }
+  const cosLimit = Math.cos(creaseDeg * DEG);
+  const surfaces = new Map();
+  const cornerKey = new Map();
+  const getSurf = (mat) => {
+    let s = surfaces.get(mat);
+    if (!s) { s = { pos: [], nrm: [], uv: [], idx: [], vcount: 0, icount: 0 }; surfaces.set(mat, s); }
+    return s;
+  };
+  const pushCorner = (s, vIdx, tIdx, nx, ny, nz, cacheKey) => {
+    let id = cornerKey.get(cacheKey);
+    if (id !== undefined) return id;
+    const v = verts[vIdx];
+    const uv = tIdx >= 0 && tIdx < uvs.length ? uvs[tIdx] : [0, 0];
+    s.pos.push(v[0], v[1], v[2]);
+    s.nrm.push(nx, ny, nz);
+    s.uv.push(uv[0], uv[1]);
+    id = s.vcount++;
+    cornerKey.set(cacheKey, id);
+    return id;
+  };
+  for (let i = 0; i < nFace; i++) {
+    const f = faces[i];
+    const s = getSurf(f.mat);
+    const n = fn[i];
+    const len = Math.hypot(n[0], n[1], n[2]);
+    if (len < 1e-12) continue;
+    const fnx = n[0] / len, fny = n[1] / len, fnz = n[2] / len;
+    const corners = [[f.a, f.ta], [f.b, f.tb], [f.c, f.tc]];
+    const ids = [];
+    for (const [vIdx, tIdx] of corners) {
+      let ax = 0, ay = 0, az = 0;
+      for (const fi of adj.get(vIdx)) {
+        const m = fn[fi];
+        const ml = Math.hypot(m[0], m[1], m[2]);
+        if (ml < 1e-12) continue;
+        if ((m[0] * fnx + m[1] * fny + m[2] * fnz) / ml >= cosLimit) {
+          ax += m[0]; ay += m[1]; az += m[2];
+        }
+      }
+      const al = Math.hypot(ax, ay, az);
+      if (al < 1e-12) { ax = fnx; ay = fny; az = fnz; }
+      else { ax /= al; ay /= al; az /= al; }
+      // Quantise normal in cache key so identical smooth normals share vertices.
+      const nxq = Math.round(ax * 2000), nyq = Math.round(ay * 2000), nzq = Math.round(az * 2000);
+      ids.push(pushCorner(s, vIdx, tIdx, ax, ay, az, `${f.mat}|${vIdx}|${tIdx}|${nxq}|${nyq}|${nzq}`));
+    }
+    if (flipped[i]) s.idx.push(ids[0], ids[2], ids[1]);
+    else s.idx.push(ids[0], ids[1], ids[2]);
+    s.icount += 3;
+  }
+  for (const s of surfaces.values()) if (s.icount === 0) surfaces.delete(s);
+  return surfaces;
+}
+
+class Writer {
+  constructor() { this.chunks = []; this.size = 0; }
+  add(buf, align = 16) {
+    const pad = (align - (this.size % align)) % align;
+    if (pad) { this.chunks.push(Buffer.alloc(pad)); this.size += pad; }
+    const off = this.size;
+    this.chunks.push(buf); this.size += buf.length;
+    return off;
+  }
+  concat() { return Buffer.concat(this.chunks, this.size); }
+}
+
+function surfaceToBlocks(s) {
+  const pos = Buffer.from(new Float32Array(s.pos).buffer);
+  const nrm = Buffer.from(new Float32Array(s.nrm).buffer);
+  const uv = Buffer.from(new Float32Array(s.uv).buffer);
+  const idx = Buffer.from(new Uint32Array(s.idx).buffer);
+  return { pos, nrm, uv, idx };
+}
+
+function writeBin(kind, id, surfaces, extra = {}) {
+  const w = new Writer();
+  const header = { format: 1, kind, id, surfaces: [], ...extra };
+  const sortedMats = [...surfaces.keys()].sort();
+  // optional callback to annotate surface headers
+  for (const mat of sortedMats) {
+    const s = surfaces.get(mat);
+    if (!s.icount) continue;
+    const b = surfaceToBlocks(s);
+    const rec = {
+      name: mat, vcount: s.vcount, icount: s.icount,
+      pos: w.add(b.pos), nrm: w.add(b.nrm), uv: w.add(b.uv), idx: w.add(b.idx),
+    };
+    header.surfaces.push(rec);
+  }
+  if (extra.collisionBlock) {
+    // extra.collisionBlock is handled by caller via closures; placeholder
+  }
+  const payload = w.concat();
+  return { header, payload };
+}
+
+// ---------------------------------------------------------------- maps
+const MAP_DEFS = [
+  { id: 'autobahn', dir: 'assets/NFS5_export/maps/autobahn', display: 'AUTOBAHN', subtitle: '德国高速公路' },
+  { id: 'alps', dir: 'assets/NFS5_export/maps/alps', display: 'ALPS', subtitle: '阿尔卑斯山道' },
+];
+
+function buildMap(def) {
+  const objPath = path.join(ROOT, def.dir, 'geometry.obj');
+  const mtl = parseMtl(path.join(ROOT, def.dir, 'material.mtl'));
+  const { verts, uvs, objs } = parseObj(objPath, mapPoint);
+  const allFaces = [];
+  for (const o of objs) for (const f of o.faces) allFaces.push(f);
+  const surfaces = buildSurfaces(verts, uvs, allFaces, 58, { orientUp: true });
+  const w = new Writer();
+  const header = { format: 1, kind: 'map', id: def.id, display: def.display, surfaces: [] };
+  for (const mat of [...surfaces.keys()].sort()) {
+    const s = surfaces.get(mat);
+    if (!s.icount) continue;
+    const b = surfaceToBlocks(s);
+    const m = mtl[mat] || {};
+    let texRel = m.texture || `textures/${mat}.png`;
+    const texAbs = path.join(ROOT, def.dir, texRel);
+    const exists = fs.existsSync(texAbs);
+    if (!exists) console.warn(`  [warn] missing texture for ${def.id}/${mat}: ${texRel}`);
+    header.surfaces.push({
+      name: mat, texture: 'res://' + path.posix.join(def.dir, texRel).replace(/\\/g, '/'),
+      alpha: m.alpha || 'opaque', vcount: s.vcount, icount: s.icount,
+      pos: w.add(b.pos), nrm: w.add(b.nrm), uv: w.add(b.uv), idx: w.add(b.idx), missing: !exists,
+    });
+  }
+  // Collision: expanded triangle list (3 positions per triangle) for direct to_vector3_array().
+  const col = [];
+  let triCount = 0;
+  for (const [mat, s] of surfaces) {
+    const m = mtl[mat] || {};
+    // Skip alpha-blended decorative sheets which should not block the car.
+    if ((m.alpha || 'opaque') === 'blend') continue;
+    for (let i = 0; i < s.idx.length; i++) {
+      const k = s.idx[i] * 3;
+      col.push(s.pos[k], s.pos[k + 1], s.pos[k + 2]);
+    }
+    triCount += s.icount / 3;
+  }
+  const colBuf = Buffer.from(new Float32Array(col).buffer);
+  header.collision = { offset: w.add(colBuf), length: colBuf.length, triangles: triCount };
+  // Road-only bounds (useful for map thumbnails / spawn overview).
+  {
+    const rmin = [1e9, 1e9, 1e9], rmax = [-1e9, -1e9, -1e9];
+    for (const [mat, s] of surfaces) {
+      if (!/^rd/.test(mat)) continue;
+      for (let i = 0; i < s.pos.length; i += 3) {
+        for (let k = 0; k < 3; k++) {
+          rmin[k] = Math.min(rmin[k], s.pos[i + k]);
+          rmax[k] = Math.max(rmax[k], s.pos[i + k]);
+        }
+      }
+    }
+    header.road_bounds = { min: rmin.map((v) => +v.toFixed(1)), max: rmax.map((v) => +v.toFixed(1)) };
+  }
+  const payload = w.concat();
+  writeFile(def.id + '.map.bin', header, payload);
+  let min = [1e9, 1e9, 1e9], max = [-1e9, -1e9, -1e9];
+  for (const v of verts) for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], v[k]); max[k] = Math.max(max[k], v[k]); }
+  console.log(`map ${def.id}: objs=${objs.length} tris=${allFaces.length} surfaces=${header.surfaces.length} collisionTris=${triCount} bounds=${JSON.stringify(min.map(v => +v.toFixed(1)))}..${JSON.stringify(max.map(v => +v.toFixed(1)))}`);
+  return { min, max };
+}
+
+function writeFile(name, header, payload) {
+  const headerJson = Buffer.from(JSON.stringify(header), 'utf8');
+  // Layout: 8-byte magic, u32 header length, u32 payload offset, JSON header, padding, payload.
+  const head = Buffer.alloc(16);
+  head.write('RENFSBIN', 0, 'ascii');
+  head.writeUInt32LE(headerJson.length, 8);
+  const padTo = (16 - ((16 + headerJson.length) % 16)) % 16;
+  const pad = Buffer.alloc(padTo);
+  const payloadOffset = 16 + headerJson.length + padTo;
+  head.writeUInt32LE(payloadOffset, 12);
+  const file = Buffer.concat([head, headerJson, pad, payload]);
+  fs.writeFileSync(path.join(OUT, name), file);
+  console.log(`  -> generated/${name} (${(file.length / 1024 / 1024).toFixed(2)} MB)`);
+}
+
+// ---------------------------------------------------------------- cars
+const CAR_DEFS = [
+  {
+    id: 'gt1', dir: 'assets/NFS5_export/cars/gt1', display: '911 GT1', subtitle: '1997 · 勒芒 GT1 街道版',
+    allow: ['Body', 'WheelWell', 'Bottom', 'DoorOut', 'DoorWindow', 'GtMirror', 'SideMirrorLeft', 'SideMirrorRight', 'Spoiler',
+      'Light1', 'Light2', 'Light3', 'Light4', 'Light5', 'Light6', 'Decal', 'DecalR', 'Handle', 'Exhaust', 'License',
+      'InteriorGlass', 'InteriorDoorGlass', 'Wiper1a', 'Wiper1b', 'Ant', 'WheelFront', 'WheelRear'],
+    wheels: { front: ['WheelFront'], rear: ['WheelRear'] },
+    crease: 46,
+  },
+  {
+    id: '356_1', dir: 'assets/NFS5_export/cars/356_1', display: '356 1.5', subtitle: '1950s · 轻量化经典跑车',
+    allow: ['Body', 'Roof', 'WheelWell', 'Bottom', 'HoodOut', 'HoodIn', 'TrunkOut', 'TrunkIn', 'DoorOut', 'DoorWindow',
+      'Light1', 'Light2', 'Light3', 'Decal', 'DecalHoodR', 'DecalDoorL', 'DecalDoorR', 'DecalTrunk', 'Handle', 'Exhaust',
+      'License', 'Wiper1a', 'InteriorGlass', 'InteriorRoofGlass', 'InteriorDoorGlass', 'Ant', 'WheelFront', 'WheelRear'],
+    wheels: { front: ['WheelFront'], rear: ['WheelRear'] },
+    crease: 46,
+  },
+];
+
+function buildCar(def) {
+  const objPath = path.join(ROOT, def.dir, 'geometry.obj');
+  const meta = JSON.parse(fs.readFileSync(path.join(ROOT, def.dir, 'geometry_extra.json'), 'utf8'));
+  const mtl = parseMtl(path.join(ROOT, def.dir, 'material.mtl'));
+  const { verts, uvs, objs } = parseObj(objPath, carPoint);
+  const artByIdx = new Map(meta.nfs5Car.articles.map((a) => [a.index, a]));
+  const targetLod = (idx) => {
+    const a = artByIdx.get(idx);
+    const lods = a && a.lods && a.lods.length ? a.lods : [1];
+    return lods.includes(1) ? 1 : Math.min(...lods);
+  };
+  const bodyFaces = [];
+  const wheelGroups = new Map(); // object name -> faces
+  const seen = new Set();
+  let skippedNoArticle = 0;
+  for (const o of objs) {
+    const m = o.name.match(/^(.*)_a(\d+)_LOD(\d+)_ai(\d+)_([A-Za-z0-9_]+)$/);
+    if (!m) { skippedNoArticle++; continue; }
+    const [, base, idxS, lodS, , mat] = m;
+    const idx = +idxS;
+    if (!def.allow.includes(base)) continue;
+    if (mat.endsWith('_damaged')) continue;
+    if (+lodS !== targetLod(idx)) continue;
+    const key = o.name;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (def.wheels.front.includes(base) || def.wheels.rear.includes(base)) {
+      const g = wheelGroups.get(o.name) || { name: o.name, base, idx, mat, faces: [] };
+      for (const f of o.faces) g.faces.push({ ...f, objName: o.name });
+      wheelGroups.set(o.name, g);
+    } else {
+      for (const f of o.faces) bodyFaces.push({ ...f, objName: o.name });
+    }
+  }
+  const bodySurf = buildSurfaces(verts, uvs, bodyFaces, def.crease);
+  console.log(`car ${def.id}: body objs=${seen.size - wheelGroups.size} bodyTris=${bodyFaces.length} surfaces=${bodySurf.size} wheelGroups=${wheelGroups.size} skippedObjName=${skippedNoArticle}`);
+
+  const w = new Writer();
+  const header = {
+    format: 1, kind: 'car', id: def.id, display: def.display, surfaces: [], wheels: [], wheelsMeta: {},
+  };
+  const addSurfaces = (surfs) => {
+    const ids = [];
+    for (const mat of [...surfs.keys()].sort()) {
+      const s = surfs.get(mat);
+      if (!s.icount) continue;
+      const b = surfaceToBlocks(s);
+      const m = mtl[mat] || {};
+      const texRel = m.texture || `assets/${mat}.png`;
+      const rec = {
+        name: mat, texture: 'res://' + path.posix.join(def.dir, texRel).replace(/\\/g, '/'),
+        alpha: m.alpha || 'opaque', vcount: s.vcount, icount: s.icount,
+        pos: w.add(b.pos), nrm: w.add(b.nrm), uv: w.add(b.uv), idx: w.add(b.idx),
+      };
+      ids.push(header.surfaces.length);
+      header.surfaces.push(rec);
+    }
+    return ids;
+  };
+  header.body = { surfaces: addSurfaces(bodySurf) };
+
+  // wheel groups -> separate meshes centered at the wheel's own bounding box center
+  const wheelInfo = [];
+  for (const g of wheelGroups.values()) {
+    let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+    for (const f of g.faces) for (const vi of [f.a, f.b, f.c]) {
+      const v = verts[vi];
+      for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], v[k]); mx[k] = Math.max(mx[k], v[k]); }
+    }
+    const center = [(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2];
+    // Temporarily shift the source vertices to wheel-local coordinates.
+    const saved = new Map();
+    for (const f of g.faces) for (const vi of [f.a, f.b, f.c]) {
+      if (!saved.has(vi)) {
+        saved.set(vi, verts[vi]);
+        verts[vi] = [verts[vi][0] - center[0], verts[vi][1] - center[1], verts[vi][2] - center[2]];
+      }
+    }
+    const ws = buildSurfaces(verts, uvs, g.faces, def.crease);
+    for (const [vi, v] of saved) verts[vi] = v;
+    const surfIds = addSurfaces(ws);
+    const isFront = center[2] < 0;
+    const side = center[0] < 0 ? 'L' : 'R';
+    const radius = Math.max(mx[1] - mn[1], mx[2] - mn[2]) / 2;
+    const width = mx[0] - mn[0];
+    const info = {
+      name: (isFront ? 'F' : 'R') + side, meshIndex: header.wheels.length, axle: isFront ? 'front' : 'rear',
+      center: center.map((v) => +v.toFixed(4)), radius: +radius.toFixed(4), width: +width.toFixed(4),
+      bounds: { min: mn.map((v) => +v.toFixed(3)), max: mx.map((v) => +v.toFixed(3)) }, source: g.name, surfaces: surfIds,
+    };
+    header.wheels.push(info);
+    wheelInfo.push(info);
+  }
+  // Wheel visual nodes need their own mesh -> store surface ranges in wheel records.
+  // header.surfaces ids: wheel's surface indices are recorded above.
+  // Body bounds from included body faces (not wheel-local shifted values; body faces weren't shifted).
+  let bmn = [1e9, 1e9, 1e9], bmx = [-1e9, -1e9, -1e9];
+  for (const f of bodyFaces) for (const vi of [f.a, f.b, f.c]) {
+    const v = verts[vi]; // restored above
+    for (let k = 0; k < 3; k++) { bmn[k] = Math.min(bmn[k], v[k]); bmx[k] = Math.max(bmx[k], v[k]); }
+  }
+  header.bounds = { min: bmn.map((v) => +v.toFixed(4)), max: bmx.map((v) => +v.toFixed(4)) };
+  console.log(`  bounds=${JSON.stringify(header.bounds)}`);
+  for (const wi of header.wheels) console.log(`  wheel ${wi.name} center=${wi.center} radius=${wi.radius} width=${wi.width} (${wi.source})`);
+  const payload = w.concat();
+  writeFile(def.id + '.car.bin', header, payload);
+}
+
+for (const def of MAP_DEFS) buildMap(def);
+for (const def of CAR_DEFS) buildCar(def);
+console.log('done.');
