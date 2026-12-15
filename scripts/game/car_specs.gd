@@ -5,6 +5,22 @@ extends RefCounted
 ## Spawn points come from the original NFS5 route data (see
 ## tools/extract_routes.mjs): the scenario files ship the exact start and
 ## finish lines of every track, and the heading is read off the road itself.
+##
+## 悬挂参数（front_spring / rear_spring / front_rest / rear_rest）：
+## GEVP 的轮子没有实体碰撞体，视觉轮子的位置由射线长度决定
+## （addons/gevp/scripts/wheel.gd：wheel_node.position.y = min(0, -spring_current_length)），
+## 所以悬挂一压缩，轮胎就相对车身上抬「上抬量 = 行程 × (1 - rest)」，抬过头就
+## 插进翼子板（NFS5 车模的轮拱余量差别很大，gt1 前轮只剩 7.5 mm）。
+## 这里的取法：
+##   1. **保持 行程 × rest（静态压缩量）不变** —— 弹簧刚度与阻尼因此完全不变
+##      （GEVP 的 calculate_spring_rate 用的是 行程 × rest），操控响应不受影响；
+##   2. **行程 × (1 - rest) 必须小于该轴的轮拱余量** —— 余量由
+##      tools/measure_arch_gaps.mjs 实测（生成 generated/arch_gaps.json），
+##      门禁 tools/test_suspension.gd 会在落地/急刹时核对实测上抬量；
+##   3. 余量富余的轴保持 30 mm 左右的压缩行程；余量紧的轴（gt1 前、356_1 后）
+##      只能把行程压到几毫米 —— 代价是过坎时更容易离地。
+## 余量（单位 m）：gt1 0.0075/0.0575、356_1 0.135/0.01、914 0.065/0.156、
+## 996 0.0725/0.045、m5 0.0575/0.035。
 
 const TRACKS := {
 	"autobahn": {
@@ -392,12 +408,12 @@ const CARS := {
 		"steer_decay": 0.14,
 		"countersteer_assist": 0.75,
 		"steer_exponent": 1.4,
-		"front_spring": 0.14,
-		"rear_spring": 0.18,
+		"front_spring": 0.075,
+		"rear_spring": 0.12,
 		"front_damping": 0.62,
 		"rear_damping": 0.62,
-		"front_rest": 0.5,
-		"rear_rest": 0.5,
+		"front_rest": 0.933,
+		"rear_rest": 0.75,
 		"front_arb": 0.3,
 		"rear_arb": 0.35,
 		"contact_patch": 0.22,
@@ -445,12 +461,12 @@ const CARS := {
 		"steer_decay": 0.18,
 		"countersteer_assist": 0.85,
 		"steer_exponent": 1.5,
-		"front_spring": 0.17,
-		"rear_spring": 0.2,
+		"front_spring": 0.115,
+		"rear_spring": 0.105,
 		"front_damping": 0.5,
 		"rear_damping": 0.5,
-		"front_rest": 0.5,
-		"rear_rest": 0.5,
+		"front_rest": 0.74,
+		"rear_rest": 0.95,
 		"front_arb": 0.25,
 		"rear_arb": 0.25,
 		"contact_patch": 0.2,
@@ -498,12 +514,12 @@ const CARS := {
 		"steer_decay": 0.17,
 		"countersteer_assist": 0.82,
 		"steer_exponent": 1.45,
-		"front_spring": 0.16,
-		"rear_spring": 0.19,
+		"front_spring": 0.11,
+		"rear_spring": 0.125,
 		"front_damping": 0.55,
 		"rear_damping": 0.55,
-		"front_rest": 0.5,
-		"rear_rest": 0.5,
+		"front_rest": 0.73,
+		"rear_rest": 0.76,
 		"front_arb": 0.26,
 		"rear_arb": 0.26,
 		"contact_patch": 0.21,
@@ -551,12 +567,12 @@ const CARS := {
 		"steer_decay": 0.15,
 		"countersteer_assist": 0.78,
 		"steer_exponent": 1.4,
-		"front_spring": 0.15,
-		"rear_spring": 0.17,
+		"front_spring": 0.1,
+		"rear_spring": 0.115,
 		"front_damping": 0.6,
 		"rear_damping": 0.6,
-		"front_rest": 0.5,
-		"rear_rest": 0.5,
+		"front_rest": 0.75,
+		"rear_rest": 0.74,
 		"front_arb": 0.3,
 		"rear_arb": 0.3,
 		"contact_patch": 0.22,
@@ -605,12 +621,12 @@ const CARS := {
 		"steer_decay": 0.15,
 		"countersteer_assist": 0.78,
 		"steer_exponent": 1.4,
-		"front_spring": 0.15,
-		"rear_spring": 0.17,
+		"front_spring": 0.1,
+		"rear_spring": 0.115,
 		"front_damping": 0.58,
 		"rear_damping": 0.58,
-		"front_rest": 0.5,
-		"rear_rest": 0.5,
+		"front_rest": 0.75,
+		"rear_rest": 0.74,
 		"front_arb": 0.28,
 		"rear_arb": 0.3,
 		"contact_patch": 0.22,

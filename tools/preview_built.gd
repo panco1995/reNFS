@@ -1,6 +1,9 @@
 extends SceneTree
 # Preview built binary meshes (maps and cars).
-# Usage: godot --path . --script res://tools/preview_built.gd -- <map|car> <id> <out.png> [view]
+# Usage: godot --path . --script res://tools/preview_built.gd -- <map|car> <id> <out.png> [view] [rise_mm]
+#
+# rise_mm：只有车模用得到 —— 把四个车轮整体抬高这么多毫米，用来模拟悬挂压到底
+# 时的姿态，检查轮胎会不会顶进翼子板。
 
 func _initialize() -> void:
 	_run()
@@ -14,6 +17,7 @@ func _run() -> void:
 	var view := "top" if args.size() < 4 else args[3]
 	if view.begins_with("v:"):
 		view = view.substr(2)
+	var rise := 0.0 if args.size() < 5 else float(args[4]) / 1000.0
 
 	var world := Node3D.new()
 	get_root().add_child(world)
@@ -98,7 +102,7 @@ func _run() -> void:
 		for w in built.wheels:
 			var wn := MeshInstance3D.new()
 			wn.mesh = w.mesh
-			wn.position = w.center
+			wn.position = w.center + Vector3(0.0, rise, 0.0)
 			car.add_child(wn)
 		# ground
 		var ground := MeshInstance3D.new()

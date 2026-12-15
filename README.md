@@ -84,6 +84,8 @@ re-nfs/
 │  ├─ road_frame.mjs / find_spawn.mjs / probe_surface.mjs / preview_built.gd  排查辅助
 │  ├─ auto_test.gd          端到端自动化测试（真实主场景 + 真实键鼠事件 + 截图）
 │  ├─ test_camera.gd        相机门禁（视角表 / 两种鼠标行为 / FOV / 车身显隐 / 机位距离）
+│  ├─ test_suspension.gd    悬挂门禁（落地 / 急刹时轮胎上抬量 vs 轮拱余量）
+│  ├─ measure_arch_gaps.mjs 实测各车轮拱余量 → generated/arch_gaps.json
 │  ├─ verify_tracks.gd      逐赛道批量验证（落车 / 起步 / 截图）
 │  ├─ smoke_realtime.gd     真实时间（非固定帧率）冒烟测试
 │  └─ shots/                测试截图输出目录（已加 .gdignore，不参与导入）
@@ -224,6 +226,20 @@ M5 的 `geometry.obj` 共 38 个对象（32 个 `hp_` + 5 个 `lp_` + 1 个 `mp_
 3. **重置瞬移走物理服务器**（`scripts/game/session.gd` 的 `reset_car()`）：在输入处理阶段直接给 `RigidBody3D.global_transform` 赋值，会被刚体旧的物理服务器状态在下一物理帧拉回，造成「重置后被弹飞」。现在用 `PhysicsServer3D.body_set_state()` 同步写入 `TRANSFORM / LINEAR_VELOCITY / ANGULAR_VELOCITY`。
 4. **起步离合渐进接合**（`addons/gevp/scripts/vehicle.gd` 的 `process_throttle()` / `process_transmission()`）：上游在起步时把离合完全分离，要等发动机空转到 `clutch_out_rpm` 才接合（空挡还要超过该转速才挂 1 挡），低扭矩的 914（峰值 107 N·m）停车后再给油要空等 1.2 s 以上车才动，倒车同理。现在踩下油门时离合器从怠速开始随转速线性滑磨接合，到 `clutch_out_rpm` 完全锁止；空挡状态下踩油门立即挂 1 挡。挂挡过程中仍完全分离离合，手刹（`clutch_input`）仍能断开离合。
 
+### 悬挂行程与轮胎穿模
+
+GEVP 的轮子只是射线，没有实体碰撞体，视觉轮子的位置由射线长度决定（`addons/gevp/scripts/wheel.gd`：`wheel_node.position.y = min(0, -spring_current_length)`）。悬挂一压缩，轮胎就相对车身上抬：
+
+```
+上抬量 = 行程 × (1 − rest) − 当前弹簧长度        # 静态压缩量 = 行程 × rest
+```
+
+胎顶一旦高过翼子板就会「插进车身」。NFS5 车模的轮拱余量差别极大（GT1 前轮只剩 7.5 mm，356 1.5 后轮 10 mm，而 914 后轮有 156 mm），因此各车的行程不是统一调法：
+
+- `tools/measure_arch_gaps.mjs` 用**轮胎圆柱**（不是球）与车身三角形做实体求交，逐轮量出「胎顶还能抬多高才顶到外覆车身」，结果写进 `generated/arch_gaps.json`。轮拱内衬（WheelWell / Bottom / BRAKE_*）与被 alpha 裁剪掉的覆盖件不计入。
+- `scripts/game/car_specs.gd` 的取法：**保持 行程 × rest（静态压缩量）不变**，弹簧刚度与阻尼因此完全不变（GEVP 的 `calculate_spring_rate` 用的就是这个乘积）；只把行程收小、rest 调大，使 行程 × (1 − rest) 始终小于该轴的轮拱余量。余量富余的轴保留约 30 mm 的压缩行程；余量紧的轴（GT1 前轮、356 1.5 后轮）只能留几毫米 —— 代价是过坎时更容易离地。
+- `tools/test_suspension.gd` 在真实场景里跑落地（2.5 m 落差）与急刹，量实测上抬量，核对有没有超过轮拱余量。
+
 ## 测试与验证
 
 ```powershell
@@ -239,6 +255,11 @@ godot --path . --resolution 1280x720 --script res://tools/smoke_realtime.gd
 
 # 4) 相机门禁（视角表自洽 / 两种鼠标行为 / FOV 恒定 / 车身显隐 / 机位距离恒定）
 godot --headless --fixed-fps 60 --path . -s res://tools/test_camera.gd
+
+# 5) 悬挂门禁（落地 + 急刹时轮胎上抬量不得超过轮拱余量）
+#    轮拱余量来自 generated/arch_gaps.json，重新构建车资产后需先跑：
+#    node tools/measure_arch_gaps.mjs
+godot --headless --fixed-fps 60 --path . -s res://tools/test_suspension.gd
 ```
 
 > ⚠️ `auto_test.gd` 必须**开窗口**跑（就是上面第 1 条命令，别加 `--headless`）：
@@ -251,6 +272,7 @@ godot --headless --fixed-fps 60 --path . -s res://tools/test_camera.gd
 - `auto_test.gd`：**ALL PASSED**。覆盖：进入菜单 → 加载 AUTOBAHN/GT1 → 四轮着地、怠速稳定在出生点 → 全油门约 6 秒到 126 km/h（autobahn 有起伏，峰值随路段变化）→ 转向改变航向 → 刹车到停、行驶 215 m → `Esc` 暂停 → 暂停菜单按钮重置（40 帧后距出生点 0.01 m）→ 再行驶 25 m 后物理 `R` 键重置（距出生点 0.00 m）→ 停住后按刹车自动倒挡（56.7 km/h，gear=-1）→ 倒挡中油门前溜/制动并回到 1 挡 → `Esc` 暂停/恢复 → 暂停菜单返回主菜单释放会话 → 真实鼠标点选 ALPS 与 356 卡片并点击开始 → 加载 ALPS/356 1.5 → 四轮着地、加速到 55 km/h → **逐车体检**：五辆车依次在 SKIDPAD 加载 → 四轮着地（contacts=4）→ 怠速停在出生点（漂移 0.00 m）→ 踩下油门后起步时间（GT1 0.12 / 356 1.5 0.13 / 914 0.20 / 996 0.12 / M5 0.12 s，门槛 0.7 s）→ 全油门 3 秒后的速度（GT1 82.2 / 356 1.5 51.4 / 914 17.2 / 996 42.3 / M5 58.1 km/h）→ 逐辆退回主菜单。
 - `test_camera.gd`：**ALL PASSED**（12 项）。视角表自洽（3 个视角参数齐全、鼠标模式标对）→ 鼠标面：车外横移 100 px 机位绕车身转 12.00°（标准档 0.12 度/像素）、绕车过程中距离恒定 4.60 m、顶在 180° 上限、纵向位移完全无效；引擎盖的鼠标位移机位与朝向一动不动；切视角后偏转清零 → 视角面：`V` 键轮完 3 个视角、每个视角的 FOV 等于视角表写死的值、第一人称藏车身其余露车身 → 距离面：车速最高 37.5 m/s 时机位距离仍是 4.60 m / 7.20 m（自测偏差 0.000 m）。
 - `verify_tracks.gd`：**ALL PASSED**（15/15 赛道）。逐张图验证：地图加载成功 → 四轮着地（contacts=4）→ 怠速停在出生点（漂移 0.00~3.47 m）→ 全油门 2 秒后 46~68 km/h 并驶离出生点；每张图都留了 `tools/shots/verify_<trackId>.png` 与 `verify_<trackId>_drive.png` 实机截图。
+- `test_suspension.gd`：**ALL PASSED**（五辆车 × 落地 + 急刹）。GEVP 的轮子没有实体碰撞体，悬挂一压缩轮胎就相对车身上抬，上抬量 = 行程 × (1 − rest) − 当前弹簧长度；门禁在真实场景里把车从 2.5 m 高处落下、再全油门后急刹，量实测上抬量并与实测轮拱余量对比。实测余量（`tools/measure_arch_gaps.mjs` 产出）：GT1 前 7.5 / 后 57.5 mm，356 1.5 前 135 / 后 10 mm，914 前 65 / 后 156 mm，996 前 72.5 / 后 45 mm，M5 前 57.5 / 后 35 mm；当前设定的上抬量分别是 5.0/30.0、29.9/5.3、29.7/30.0、25.0/29.9、25.0/29.9 mm，全部落在余量内。
 - `smoke_realtime.gd`：**OK**。RTX 4060 Laptop @ 1280×720 D3D12 Forward+：加载 220 ms，6 秒驾驶平均 **99.6 FPS**，最差帧 27 ms，0→85 km/h。
 - 所有 GDScript 脚本通过 `--headless --check-only`；`--headless --import` 无报错、无警告。
 
@@ -261,6 +283,7 @@ godot --headless --fixed-fps 60 --path . -s res://tools/test_camera.gd
 - 未接入音效（`addons/gevp/sounds` 随库附带但未使用）。
 - 地图碰撞只覆盖 `rd*` 路面表面，护栏/建筑/树木等装饰不参与碰撞；冲出路面可能掉出世界，由自动复位兜底。
 - 车辆参数里的质量、齿比、终传、倒挡比、峰值扭矩、最高转速：NFS5 四辆车取自原版 `.sim` 数据，M5 按实车资料填写（见「车辆数据来源」）；悬挂、轮胎、转向、碰撞盒等仍是按车型特征估算的，`CARS` 中的参数可直接调整。
+- 悬挂行程受车模轮拱余量限制：GT1 前轮与 356 1.5 后轮的余量只有 7.5 / 10 mm，为了不让轮胎插进翼子板，这两个轴的压缩行程只剩几毫米，过坎时更容易离地。要换回更软的悬挂，只能先把车身网格整体抬高（抬车身＝加大轮拱余量），目前没有做。
 - 键盘操作（InputMap 在 `main.gd` 运行时注册，改键改 `KEY_BINDINGS` 即可）+ 鼠标视角（横向移动转视角，灵敏度与回中在暂停菜单里调，存在 `user://settings.cfg`）。
 
 ## 许可与致谢
