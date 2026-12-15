@@ -360,6 +360,9 @@ const TRACK_ORDER := [
 	"forest", "industrial", "monaco1", "monaco2", "monaco3", "monaco4", "monaco5", "skidpad",
 ]
 
+## clutch_out_rpm 是离合器从滑磨过渡到完全锁止的发动机转速：GEVP 起步时离合
+## 从怠速开始渐进接合，到这个转速完全锁止。低扭矩老车用较低值，起步响应更快；
+## 扭矩大的车保持较高值，避免低转直接锁止把发动机拖低。
 const CARS := {
 	"gt1": {
 		"id": "gt1",
@@ -495,7 +498,7 @@ const CARS := {
 		"max_torque": 107.0,
 		"max_rpm": 7500.0,
 		"idle_rpm": 1000.0,
-		"clutch_out_rpm": 2600.0,
+		"clutch_out_rpm": 1600.0,
 		"gears": [3.091, 1.888, 1.318, 1.0, 0.758],
 		"final_drive": 4.2,
 		"reverse_ratio": 2.8,
@@ -553,7 +556,7 @@ const CARS := {
 		"max_torque": 107.0,
 		"max_rpm": 5800.0,
 		"idle_rpm": 1000.0,
-		"clutch_out_rpm": 2600.0,
+		"clutch_out_rpm": 1500.0,
 		"gears": [3.091, 1.888, 1.318, 1.0, 0.758],
 		"final_drive": 4.429,
 		"reverse_ratio": 2.8,
@@ -611,7 +614,7 @@ const CARS := {
 		"max_torque": 258.0,
 		"max_rpm": 7300.0,
 		"idle_rpm": 1000.0,
-		"clutch_out_rpm": 3200.0,
+		"clutch_out_rpm": 1800.0,
 		"gears": [3.82, 2.2, 1.52, 1.22, 1.02, 0.84],
 		"final_drive": 3.44,
 		"reverse_ratio": 3.55,
