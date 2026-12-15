@@ -113,10 +113,10 @@ generated/
 ├─ industrial.map.bin  INDUSTRIAL 地图（241 surfaces，92,489 三角面，83,356 碰撞三角）
 ├─ monaco1..5.map.bin  MONACO I-V 地图（234~279 surfaces，3.1~4.5 MB）
 ├─ skidpad.map.bin     SKIDPAD 地图（97 surfaces，10,889 三角面，10,455 碰撞三角）
-├─ gt1.car.bin         911 GT1 车身（6 surfaces）+ 4 个轮子
-├─ 356_1.car.bin       356 1.5 车身（5 surfaces）+ 4 个轮子
-├─ 914.car.bin         914/4 车身（4 surfaces）+ 4 个轮子
-├─ 996.car.bin         911 Carrera 车身（6 surfaces）+ 4 个轮子
+├─ gt1.car.bin         911 GT1 车身（8 surfaces）+ 4 个轮子
+├─ 356_1.car.bin       356 1.5 车身（7 surfaces）+ 4 个轮子
+├─ 914.car.bin         914/4 车身（6 surfaces）+ 4 个轮子
+├─ 996.car.bin         911 Carrera 车身（8 surfaces）+ 4 个轮子
 ├─ m5.car.bin          M5 车身（4 surfaces）+ 4 个轮子（NFS6 导出）
 ├─ routes.json         extract_routes.mjs 产出的起终点与方向数据
 └─ ui/                 菜单缩略图（由 tools/render_art.gd 生成）
@@ -131,7 +131,11 @@ generated/
 - 地图 header 额外记录 `road_bounds`（所有路面的包围盒），供缩略图取景与出生点探测使用。
 - **单个网格最多 256 个 surface**（Godot 限制），而一张赛道有上百个材质面；`RenfsMesh.build_map()` 会把 surface 拆成多个 `ArrayMesh`，`session.gd` 为每个网格建一个 `MeshInstance3D`。否则 castle / monaco1 / monaco2 / monaco4 会丢面并刷 `MAX_MESH_SURFACES` 报错。
 - 菜单缩略图：`godot --path . --script res://tools/render_art.gd` 生成 `generated/ui/car_gt1.png`、`car_356_1.png`、`car_914.png`、`car_996.png`、`car_m5.png`（900×520 透明底 3/4 视角）和全部 15 张 `map_<trackId>.png`（720×480 透明底俯视图）；加参数 `-- cars` 可只重渲车辆图。
-- NFS6 的 `trans` / `add` 混合表面在 header 里带 `blend` 与 `blend_alpha` 字段，`RenfsMesh.make_car_material()` 据此设 `TRANSPARENCY_ALPHA`（玻璃 0.6）/ `BLEND_MODE_ADD`（灯罩 0.7）；NFS5 车辆表面没有该字段，仍按不透明渲染。
+- NFS6 的 `trans` / `add` 混合表面在 header 里带 `blend` 与 `blend_alpha` 字段，`RenfsMesh.make_car_material()` 据此设 `TRANSPARENCY_ALPHA`（玻璃 0.6）/ `BLEND_MODE_ADD`（灯罩 0.7）。
+- **NFS5 车贴图一张图集同时干两件事**：`alpha=0` 的区域是「本该透明」的覆盖件（大灯、门把手、贴花 —— 它们在 NFS5 里是独立的平板零件，悬在车皮外一两厘米），`alpha>=77` 的区域是车漆的烘焙 AO。所以构建按面采样贴图 alpha，把采样到全透明（alpha<16）的面拆成独立的 `cutout` surface（header 里记 `alpha: "cutout"`），运行时用 `TRANSPARENCY_ALPHA_SCISSOR`（阈值 0.25，卡在全透明的 0 与最暗的 AO 77/255≈0.30 之间）裁掉，阴影也按 alpha 抠（`alpha_scissor_shadow`）。
+  - 不做这一步的话，这些平板零件会整块按不透明渲染 —— 透明区域的 RGB 兜底色（黑或白）直接变成一块块浮在车身上的方板：gt1 侧裙上浮一块白板、机盖上一块黑楔子、车门上一个黑方块。
+  - 玻璃类零件（`InteriorGlass` / `DoorWindow` 等）不参与裁剪：NFS5 原版的玻璃确实是透明的，但 reNFS 没有内饰模型，抠掉玻璃只会让人看进车壳内侧。
+  - `WheelWell`（轮拱内衬）不取：它是整条贴着车侧的纯黑平板（贴图整块 rgb 0,0,0，不是 alpha=0，裁剪救不了），弧面翼子板挡不住它，只会露出一块黑板。
 
 ## 赛道起终点数据
 
@@ -200,7 +204,7 @@ node tools/extract_routes.mjs --json
 | LOD 组织 | 同一零件的不同 LOD 各有对象，`articles.lods` 列出可用档位，构建取 LOD1 | 高 / 中 / 低模是**整车三套**：`hp_` 高模零件、`mp_26` 中模整壳、`lp_` 低模（`lp_20` 低模整壳 + 4 个低模轮子）；构建只取 `hp_`，否则与整壳重叠闪烁 |
 | 多帧零件 / 附加件 | 用 `aiN` 后缀区分动画帧（如 `Ant` 2 帧、`Wiper1a` 6 帧），全部取会叠出多根天线 / 扇形雨刮，构建只取 `ai0` | 没有 `aiN` 帧；有可选附加件 `ADDON_1/2/3`，M5 的 `ADDON_2/3` 是悬在车顶上方的附加架，构建用 `exclude` 排除 |
 | 材质 / 贴图 | 每零件一套材质页 `page_x.png`（部分带 `_alpha`），`material.mtl` 有多个 `newmtl`，`alpha_mode` 写在 mtl | 全车只有 3 个材质：`skin`（全车共用一张 512×512 `textures/skin.png` 图集）、`wl00`（高模轮毂 / 刹车）、`wlod`（低模轮子）；`material.mtl` 只有 3 条 |
-| 混合模式 | 由材质页 / 贴图 alpha 决定，一个材质页对应一个 surface | 写在 `geometry_extra.objects` 的 `eaglBlend`：`opaque` / `trans`（风挡、车窗，`eaglVertexAlpha=0.6`）/ `add`（灯罩，0.698）；构建按对象拆成 `skin` / `skin_trans` / `skin_add` 表面，header 记 `blend` 与 `blend_alpha` |
+| 混合模式 | 由材质页 / 贴图 alpha 决定；同一材质页按 alpha 拆成「不透明」与「cutout」两个 surface（见上文） | 写在 `geometry_extra.objects` 的 `eaglBlend`：`opaque` / `trans`（风挡、车窗，`eaglVertexAlpha=0.6`）/ `add`（灯罩，0.698）；构建按对象拆成 `skin` / `skin_trans` / `skin_add` 表面，header 记 `blend` 与 `blend_alpha` |
 | 坐标与原点 | Z 向上、-Y 为车头；车体已摆在落地位置（轮胎底部约在 y=0） | Z 向上、+Y 为车头（左 = -X）；整车悬在原点下方，轮胎接地最低点在 z=-0.70；构建用 `(x, z, -y)` 旋转并整体抬高 0.697 m |
 | 轮子 | `WheelFront` / `WheelRear` 零件对象（左右轮是同一零件的不同零件号，例如 `WheelFront_a26` 与 `WheelFront_a132`），按包围盒中心自动分 FL/FR/RL/RR | 每个轮子单独对象：高模 `hp_*_WFL/WFR/WRL/WRR`（575 三角/轮，材质 `wl00`），低模 `lp_*_LOD_W*`（138 三角，材质 `wlod`）；构建只取高模，按 `W**` 后缀分四角；刹车盘 `BRAKE_LF/LR/RR/RF` 也是独立对象（不随轮转），留在车身里 |
 | 其他文件 | `body.blend` + 导出附带的贴图页 | 额外有 `skins.json`（10 种车漆，带 specular 参数）、`lighting.json`（6 个环境的光照 / 反射贴图配置）、`textures/skins/*`、`textures/glows/*`、`textures/environment/*`；当前游戏只用默认 `textures/skin.png`（白色车漆） |

@@ -7,6 +7,7 @@
 // load them with PackedByteArray.to_vector3_array() etc. without per-vertex GDScript loops.
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const OUT = path.join(ROOT, 'generated');
@@ -119,9 +120,9 @@ function buildSurfaces(verts, uvs, faces, creaseDeg, opts = {}) {
   const cosLimit = Math.cos(creaseDeg * DEG);
   const surfaces = new Map();
   const cornerKey = new Map();
-  const getSurf = (mat) => {
-    let s = surfaces.get(mat);
-    if (!s) { s = { pos: [], nrm: [], uv: [], idx: [], vcount: 0, icount: 0 }; surfaces.set(mat, s); }
+  const getSurf = (key) => {
+    let s = surfaces.get(key);
+    if (!s) { s = { pos: [], nrm: [], uv: [], idx: [], vcount: 0, icount: 0 }; surfaces.set(key, s); }
     return s;
   };
   const pushCorner = (s, vIdx, tIdx, nx, ny, nz, cacheKey) => {
@@ -138,7 +139,10 @@ function buildSurfaces(verts, uvs, faces, creaseDeg, opts = {}) {
   };
   for (let i = 0; i < nFace; i++) {
     const f = faces[i];
-    const s = getSurf(f.mat);
+    // 覆盖件（大灯 / 门把手 / 贴花）是独立的平板零件，靠贴图 alpha=0 抠掉空白；
+    // 车漆面用同一张图集但 alpha 是烘焙 AO，必须保持不透明。两者拆成不同 surface。
+    const surfKey = f.cutout ? `${f.mat}|cutout` : f.mat;
+    const s = getSurf(surfKey);
     const n = fn[i];
     const len = Math.hypot(n[0], n[1], n[2]);
     if (len < 1e-12) continue;
@@ -160,7 +164,7 @@ function buildSurfaces(verts, uvs, faces, creaseDeg, opts = {}) {
       else { ax /= al; ay /= al; az /= al; }
       // Quantise normal in cache key so identical smooth normals share vertices.
       const nxq = Math.round(ax * 2000), nyq = Math.round(ay * 2000), nzq = Math.round(az * 2000);
-      ids.push(pushCorner(s, vIdx, tIdx, ax, ay, az, `${f.mat}|${vIdx}|${tIdx}|${nxq}|${nyq}|${nzq}`));
+      ids.push(pushCorner(s, vIdx, tIdx, ax, ay, az, `${surfKey}|${vIdx}|${tIdx}|${nxq}|${nyq}|${nzq}`));
     }
     if (flipped[i]) s.idx.push(ids[0], ids[2], ids[1]);
     else s.idx.push(ids[0], ids[1], ids[2]);
@@ -307,15 +311,92 @@ function writeFile(name, header, payload) {
   console.log(`  -> generated/${name} (${(file.length / 1024 / 1024).toFixed(2)} MB)`);
 }
 
+// ---------------------------------------------------------------- PNG alpha
+// NFS5 车贴图一张图集同时干两件事：alpha=0 的区域是「本该透明」的覆盖件
+// （大灯、门把手、贴花这些单独的平板零件），alpha>=77 的区域是车身漆面的
+// 烘焙 AO。所以只要按 alpha 裁剪，车身的暗部不会破，而那些平板零件会只剩
+// 贴图里真正画了内容的部分。
+// 只取 alpha 通道，所以自己解 PNG（无第三方依赖）：8bit，色彩类型 0/2/3/4/6。
+function decodePngAlpha(pngPath) {
+  if (!fs.existsSync(pngPath)) return null;
+  const buf = fs.readFileSync(pngPath);
+  if (buf.length < 8 || buf.readUInt32BE(0) !== 0x89504e47) return null;
+  let off = 8;
+  let width = 0, height = 0, bitDepth = 8, colorType = 6, interlace = 0;
+  const idat = [];
+  let trns = null;
+  while (off + 8 <= buf.length) {
+    const len = buf.readUInt32BE(off);
+    const type = buf.toString('ascii', off + 4, off + 8);
+    const data = buf.subarray(off + 8, off + 8 + len);
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      bitDepth = data[8];
+      colorType = data[9];
+      interlace = data[12];
+    } else if (type === 'IDAT') idat.push(data);
+    else if (type === 'tRNS') trns = data;
+    else if (type === 'IEND') break;
+    off += 12 + len;
+  }
+  if (!width || !height || interlace !== 0 || bitDepth !== 8) return null;
+  const channels = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[colorType];
+  if (!channels) return null;
+  const bpp = channels; // 8 bit per channel
+  const stride = channels * width;
+  const raw = zlib.inflateSync(Buffer.concat(idat));
+  const out = Buffer.alloc(height * stride);
+  let prev = Buffer.alloc(stride);
+  let pos = 0;
+  for (let y = 0; y < height; y++) {
+    const filter = raw[pos++];
+    const line = Buffer.from(raw.subarray(pos, pos + stride));
+    pos += stride;
+    for (let i = 0; i < stride; i++) {
+      const a = i >= bpp ? line[i - bpp] : 0;
+      const b = prev[i];
+      const c = i >= bpp ? prev[i - bpp] : 0;
+      let v = line[i];
+      if (filter === 1) v = (v + a) & 0xff;
+      else if (filter === 2) v = (v + b) & 0xff;
+      else if (filter === 3) v = (v + ((a + b) >> 1)) & 0xff;
+      else if (filter === 4) {
+        const p = a + b - c;
+        const pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+        v = (v + ((pa <= pb && pa <= pc) ? a : (pb <= pc ? b : c))) & 0xff;
+      }
+      line[i] = v;
+    }
+    line.copy(out, y * stride);
+    prev = line;
+  }
+  const alpha = new Uint8Array(width * height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const base = y * stride + x * channels;
+      let a = 255;
+      if (colorType === 6) a = out[base + 3];
+      else if (colorType === 4) a = out[base + 1];
+      else if (colorType === 3) a = (trns && out[base] < trns.length) ? trns[out[base]] : 255;
+      else if (colorType === 2 && trns) {
+        a = (trns[0] === out[base] && trns[1] === out[base + 1] && trns[2] === out[base + 2]) ? trns[3] : 255;
+      }
+      alpha[y * width + x] = a;
+    }
+  }
+  return { width, height, alpha };
+}
+
 // ---------------------------------------------------------------- cars
 // 注意：原版的 Ant（可伸缩天线）不在任何车的 allow 里——它带 2 帧动画
 // （竖直 / 后倾），静态展示时要么叠成两根、要么剩一根竖杆，干脆不取。
 //
 // WheelWell（轮拱内衬）也不取：NFS5 把它导成**一整条沿车身侧面延伸的平板**
 // （gt1 长 3.60 m、宽 2.04 m），外缘几乎与车皮齐平（gt1：-1.019 vs 车身半宽
-// 1.030，356：-0.827 vs 0.856），而翼子板是弧面的 —— 平板就从弧面上穿出来，
-// 看着像轮胎处贴了块方板，还会在车身侧面留下一道直边。
-// 轮拱内衬本来就是被翼子板挡住的内饰件，不取不影响外观。
+// 1.030，356：-0.827 vs 0.856），而翼子板是弧面的 —— 平板就从弧面上穿出来。
+// 它的贴图整块都是纯黑（rgb 0,0,0），不是「本该透明」的那种 alpha=0，
+// 所以按 alpha 裁剪救不了，只能不取。轮拱内衬本来就是被翼子板挡住的内饰件。
 const CAR_DEFS = [
   {
     id: 'gt1', dir: 'assets/NFS5_export/cars/gt1', display: '911 GT1', subtitle: '1997 · 勒芒 GT1 街道版',
@@ -383,6 +464,46 @@ function buildCar(def) {
   const wheelGroups = new Map(); // object name -> faces
   const seen = new Set();
   let skippedNoArticle = 0;
+  // NFS5：贴图 alpha=0 的区域是「本该透明」的覆盖件（大灯 / 门把手 / 贴花这些
+  // 单独的平板零件，悬在车皮外一两厘米）；alpha>=77 的区域是车漆烘焙 AO。
+  // 按面采样 alpha，透明的面单独拆到 cutout surface，运行时按 alpha 裁剪 ——
+  // 否则这些平板零件会变成一块块浮在车身上的实心方板。
+  const alphaCache = new Map();
+  const alphaFor = (mat) => {
+    if (alphaCache.has(mat)) return alphaCache.get(mat);
+    const m = mtl[mat] || {};
+    const texRel = m.texture || `assets/${mat}.png`;
+    const map = decodePngAlpha(path.join(ROOT, def.dir, texRel));
+    alphaCache.set(mat, map);
+    return map;
+  };
+  const BARY = [
+    [1, 0, 0], [0, 1, 0], [0, 0, 1],
+    [0.5, 0.5, 0], [0.5, 0, 0.5], [0, 0.5, 0.5],
+    [1 / 3, 1 / 3, 1 / 3],
+    [0.6, 0.2, 0.2], [0.2, 0.6, 0.2], [0.2, 0.2, 0.6],
+    [0.4, 0.4, 0.2], [0.4, 0.2, 0.4], [0.2, 0.4, 0.4],
+  ];
+  const CUTOUT_ALPHA = 16; // alpha 序列是 0 / 77 / 128 / ... / 255，阈值卡在 0 与 AO 之间
+  // 玻璃不参与裁剪：NFS5 原版的玻璃确实是透明的，但 reNFS 没有内饰模型，
+  // 抠掉玻璃只会让人看进车壳内侧（挡风玻璃变成一片灰）。保持原来的黑玻璃。
+  const GLASS_PARTS = new Set(['InteriorGlass', 'InteriorDoorGlass', 'InteriorRoofGlass', 'BackWindow', 'DoorWindow', 'Windshield']);
+  const faceIsCutout = (f, part) => {
+    if (def.nfs6) return false;
+    if (GLASS_PARTS.has(part)) return false;
+    const map = alphaFor(f.mat);
+    if (!map) return false;
+    const A = uvs[f.ta], B = uvs[f.tb], C = uvs[f.tc];
+    if (!A || !B || !C) return false;
+    for (const [a, b, c] of BARY) {
+      const u = A[0] * a + B[0] * b + C[0] * c;
+      const v = A[1] * a + B[1] * b + C[1] * c;
+      const x = Math.min(map.width - 1, Math.max(0, Math.round(u * map.width)));
+      const y = Math.min(map.height - 1, Math.max(0, Math.round(v * map.height)));
+      if (map.alpha[y * map.width + x] < CUTOUT_ALPHA) return true;
+    }
+    return false;
+  };
   if (def.nfs6) {
     // NFS6：hp_ 高模 / mp_ 中模 / lp_ 低模，对象名里没有 NFS5 的 aN_LODN_aiN 字段。
     const objInfo = meta.objects || {};
@@ -436,10 +557,10 @@ function buildCar(def) {
       seen.add(key);
       if (def.wheels.front.includes(base) || def.wheels.rear.includes(base)) {
         const g = wheelGroups.get(o.name) || { name: o.name, base, idx, mat, faces: [] };
-        for (const f of o.faces) g.faces.push({ ...f, objName: o.name });
+        for (const f of o.faces) g.faces.push({ ...f, objName: o.name, part: base, cutout: faceIsCutout(f, base) });
         wheelGroups.set(o.name, g);
       } else {
-        for (const f of o.faces) bodyFaces.push({ ...f, objName: o.name });
+        for (const f of o.faces) bodyFaces.push({ ...f, objName: o.name, part: base, cutout: faceIsCutout(f, base) });
       }
     }
   }
@@ -467,14 +588,18 @@ function buildCar(def) {
       const s = surfs.get(matKey);
       if (!s.icount) continue;
       const b = surfaceToBlocks(s);
-      // NFS6 的伪材质名是 "base|trans|0.6"（同一张贴图按对象的混合模式分开）。
-      const [mat, blend, blendAlphaS] = matKey.split('|');
+      // NFS6 的伪材质名是 "base|trans|0.6"（同一张贴图按对象的混合模式分开）；
+      // NFS5 多一个 "mat|cutout"（同一张贴图里，按 alpha 拆成不透明与需裁切两份）。
+      const parts = matKey.split('|');
+      const cutout = parts.includes('cutout');
+      const [mat, blend, blendAlphaS] = parts.filter((p) => p !== 'cutout');
       const m = mtl[mat] || {};
       const texRel = m.texture || `assets/${mat}.png`;
       const rec = {
-        name: blend ? `${mat}_${blend}` : mat,
+        name: blend ? `${mat}_${blend}` : (cutout ? `${mat}_cutout` : mat),
         texture: 'res://' + path.posix.join(def.dir, texRel).replace(/\\/g, '/'),
-        alpha: m.alpha || 'opaque', vcount: s.vcount, icount: s.icount,
+        alpha: cutout ? 'cutout' : (def.nfs6 ? (m.alpha || 'opaque') : 'opaque'),
+        vcount: s.vcount, icount: s.icount,
         pos: w.add(b.pos), nrm: w.add(b.nrm), uv: w.add(b.uv), idx: w.add(b.idx),
       };
       if (blend) {

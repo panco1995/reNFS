@@ -114,7 +114,13 @@ func _run() -> void:
 		cam.fov = 32.0
 		cam.near = 0.05
 		cam.far = 100.0
-		if view == "side":
+		if view.contains(","):
+			# 自定义机位：x,y,z,tx,ty,tz（与地图分支同格式）
+			var p := view.split(",")
+			var pos := Vector3(float(p[0]), float(p[1]), float(p[2]))
+			var target := Vector3(float(p[3]), float(p[4]), float(p[5]))
+			cam.look_at_from_position(pos, target, Vector3.UP)
+		elif view == "side":
 			cam.look_at_from_position(Vector3(5.5, 1.4, 0.0), Vector3(0, 0.55, 0), Vector3.UP)
 		elif view == "rear":
 			cam.look_at_from_position(Vector3(3.8, 2.0, 5.2), Vector3(0, 0.55, 0), Vector3.UP)

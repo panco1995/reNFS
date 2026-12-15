@@ -78,7 +78,12 @@ static func make_car_material(rec: Dictionary, cache: Dictionary) -> Material:
 	# NFS5 车的面全是不透明；NFS6 的玻璃/灯罩带 trans/add 混合，同一张贴图要分成多个材质。
 	var blend: String = str(rec.get("blend", "opaque"))
 	var blend_alpha: float = float(rec.get("blend_alpha", 1.0))
-	var key := "%s|%s|%.2f" % [tex_key, blend, blend_alpha]
+	# NFS5 车贴图一张图集干两件事：alpha=0 的区域是「本该透明」的覆盖件（大灯、
+	# 门把手、贴花 —— 它们都是独立的平板零件，悬在车皮外一两厘米），alpha>=77
+	# 的区域是车漆的烘焙 AO。所以按 alpha 裁剪：全透明的抠掉，AO 暗部照常显示。
+	# 阈值 0.25 卡在 0 与最暗的 AO(77/255≈0.30) 之间。
+	var alpha_mode: String = str(rec.get("alpha", "opaque"))
+	var key := "%s|%s|%.2f|%s" % [tex_key, blend, blend_alpha, alpha_mode]
 	if cache.has(key):
 		return cache[key]
 	var mat := StandardMaterial3D.new()
@@ -88,6 +93,11 @@ static func make_car_material(rec: Dictionary, cache: Dictionary) -> Material:
 	mat.roughness = 0.46
 	mat.metallic = 0.12
 	mat.metallic_specular = 0.5
+	if alpha_mode == "cutout":
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		mat.alpha_scissor_threshold = 0.25
+		# 阴影也按 alpha 抠，否则平板零件会在车皮上投出一块方形的影子。
+		mat.alpha_scissor_shadow = true
 	if blend == "trans" or blend == "add":
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
