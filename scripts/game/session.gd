@@ -16,7 +16,6 @@ var spec: Dictionary = {}
 
 var vehicle: Vehicle
 var camera: Camera3D
-var map_mesh: MeshInstance3D
 var map_body: StaticBody3D
 var spawn_point := Vector3.ZERO
 var spawn_normal := Vector3.UP
@@ -125,11 +124,15 @@ func _build_environment() -> void:
 # ---------------------------------------------------------------- map
 
 func _build_map(built: Dictionary) -> void:
-	map_mesh = MeshInstance3D.new()
-	map_mesh.name = "MapMesh"
-	map_mesh.mesh = built.mesh
-	map_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	add_child(map_mesh)
+	# A level has one surface per material and Godot allows 256 surfaces per
+	# mesh, so big tracks are split over several mesh instances.
+	var meshes: Array = built.meshes
+	for i in meshes.size():
+		var mi := MeshInstance3D.new()
+		mi.name = "MapMesh%d" % i
+		mi.mesh = meshes[i]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		add_child(mi)
 
 	var shape := ConcavePolygonShape3D.new()
 	shape.backface_collision = true

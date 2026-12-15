@@ -92,13 +92,22 @@ static func make_car_material(rec: Dictionary, cache: Dictionary) -> Material:
 	cache[key] = mat
 	return mat
 
-## Builds one ArrayMesh from selected surface indices. Materials are created once per texture.
-static func _build_mesh(data: Dictionary, surface_ids: Array, kind: String, cache: Dictionary) -> ArrayMesh:
+## Godot caps a single mesh at 256 surfaces; a level has one surface per
+## material, so the big tracks have to be split over several meshes.
+const MAX_SURFACES_PER_MESH := 256
+
+## Builds ArrayMeshes from selected surface indices. Materials are created once per texture.
+## Returns an array of meshes, each with at most MAX_SURFACES_PER_MESH surfaces.
+static func _build_meshes(data: Dictionary, surface_ids: Array, kind: String, cache: Dictionary) -> Array:
 	var header: Dictionary = data.header
 	var payload: PackedByteArray = data.payload
+	var meshes: Array = []
 	var mesh := ArrayMesh.new()
 	var all_surfaces: Array = header.surfaces
 	for sid in surface_ids:
+		if mesh.get_surface_count() >= MAX_SURFACES_PER_MESH:
+			meshes.append(mesh)
+			mesh = ArrayMesh.new()
 		var rec: Dictionary = all_surfaces[int(sid)]
 		var arrays := _surface_arrays(payload, rec)
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -108,10 +117,19 @@ static func _build_mesh(data: Dictionary, surface_ids: Array, kind: String, cach
 		else:
 			mat = make_car_material(rec, cache)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
-	return mesh
+	if mesh.get_surface_count() > 0:
+		meshes.append(mesh)
+	return meshes
 
-## Returns { mesh, collision_faces, header, materials }.
+## Builds one ArrayMesh from selected surface indices. Materials are created once per texture.
+static func _build_mesh(data: Dictionary, surface_ids: Array, kind: String, cache: Dictionary) -> ArrayMesh:
+	var meshes := _build_meshes(data, surface_ids, kind, cache)
+	return meshes[0] if meshes.size() > 0 else ArrayMesh.new()
+
+## Returns { meshes, collision_faces, header, materials }.
 ## collision_faces is a PackedVector3Array with 3 points per triangle.
+## meshes is a list of ArrayMesh: a level has one surface per material and
+## Godot only allows 256 surfaces per mesh.
 static func build_map(path: String) -> Dictionary:
 	var data: Dictionary = load_binary(path)
 	if data.is_empty():
@@ -120,10 +138,10 @@ static func build_map(path: String) -> Dictionary:
 	var payload: PackedByteArray = data.payload
 	var cache := {}
 	var ids: Array = range(header.surfaces.size())
-	var mesh := _build_mesh(data, ids, "map", cache)
+	var meshes := _build_meshes(data, ids, "map", cache)
 	var col: Dictionary = header.collision
 	var faces: PackedVector3Array = payload.slice(int(col.offset), int(col.offset) + int(col.length)).to_vector3_array()
-	return {"mesh": mesh, "collision_faces": faces, "header": header, "materials": cache}
+	return {"meshes": meshes, "collision_faces": faces, "header": header, "materials": cache}
 
 ## Returns { body_mesh, wheels: Array[{ name, axle, center, radius, width, mesh }], bounds, header }.
 static func build_car(path: String) -> Dictionary:
