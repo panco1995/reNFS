@@ -304,12 +304,14 @@ function writeFile(name, header, payload) {
 }
 
 // ---------------------------------------------------------------- cars
+// 注意：原版的 Ant（可伸缩天线）不在任何车的 allow 里——它带 2 帧动画
+// （竖直 / 后倾），静态展示时要么叠成两根、要么剩一根竖杆，干脆不取。
 const CAR_DEFS = [
   {
     id: 'gt1', dir: 'assets/NFS5_export/cars/gt1', display: '911 GT1', subtitle: '1997 · 勒芒 GT1 街道版',
     allow: ['Body', 'WheelWell', 'Bottom', 'DoorOut', 'DoorWindow', 'GtMirror', 'SideMirrorLeft', 'SideMirrorRight', 'Spoiler',
       'Light1', 'Light2', 'Light3', 'Light4', 'Light5', 'Light6', 'Decal', 'DecalR', 'Handle', 'Exhaust', 'License',
-      'InteriorGlass', 'InteriorDoorGlass', 'Wiper1a', 'Wiper1b', 'Ant', 'WheelFront', 'WheelRear'],
+      'InteriorGlass', 'InteriorDoorGlass', 'Wiper1a', 'Wiper1b', 'WheelFront', 'WheelRear'],
     wheels: { front: ['WheelFront'], rear: ['WheelRear'] },
     crease: 46,
   },
@@ -317,7 +319,7 @@ const CAR_DEFS = [
     id: '356_1', dir: 'assets/NFS5_export/cars/356_1', display: '356 1.5', subtitle: '1950s · 轻量化经典跑车',
     allow: ['Body', 'Roof', 'WheelWell', 'Bottom', 'HoodOut', 'HoodIn', 'TrunkOut', 'TrunkIn', 'DoorOut', 'DoorWindow',
       'Light1', 'Light2', 'Light3', 'Decal', 'DecalHoodR', 'DecalDoorL', 'DecalDoorR', 'DecalTrunk', 'Handle', 'Exhaust',
-      'License', 'Wiper1a', 'InteriorGlass', 'InteriorRoofGlass', 'InteriorDoorGlass', 'Ant', 'WheelFront', 'WheelRear'],
+      'License', 'Wiper1a', 'InteriorGlass', 'InteriorRoofGlass', 'InteriorDoorGlass', 'WheelFront', 'WheelRear'],
     wheels: { front: ['WheelFront'], rear: ['WheelRear'] },
     crease: 46,
   },
@@ -327,7 +329,7 @@ const CAR_DEFS = [
     id: '550', dir: 'assets/NFS5_export/cars/550', display: '550 A Spyder', subtitle: '1956 · 1.5 L 风冷水平对置四缸',
     allow: ['Body', 'WheelWell', 'Bottom', 'DoorOut', 'DoorWindow', 'HoodOut', 'InteriorGlass',
       'Light1', 'Light2', 'Light3', 'Decal', 'DecalR', 'DecalDoorL', 'DecalDoorR', 'DecalHood', 'DecalHoodR',
-      'Exhaust', 'License', 'Ant', 'WheelFront', 'WheelRear'],
+      'Exhaust', 'License', 'WheelFront', 'WheelRear'],
     wheels: { front: ['WheelFront'], rear: ['WheelRear'] },
     crease: 46,
   },
@@ -337,7 +339,7 @@ const CAR_DEFS = [
     id: '914', dir: 'assets/NFS5_export/cars/914', display: '914/4', subtitle: '1974 · 1.8 L 风冷水平对置四缸',
     allow: ['Body', 'WheelWell', 'Bottom', 'DoorOut', 'DoorWindow', 'HoodIn', 'TrunkIn', 'Handle', 'HeadLight',
       'Decal', 'DecalDoorL', 'DecalDoorR', 'DecalHoodR', 'SideMirrorLeft', 'SkirtF1',
-      'Wiper1a', 'Wiper1b', 'Wiper2a', 'Wiper2b', 'License', 'Exhaust', 'Ant', 'WheelFront', 'WheelRear'],
+      'Wiper1a', 'Wiper1b', 'Wiper2a', 'Wiper2b', 'License', 'Exhaust', 'WheelFront', 'WheelRear'],
     wheels: { front: ['WheelFront'], rear: ['WheelRear'] },
     crease: 46,
   },
@@ -350,7 +352,7 @@ const CAR_DEFS = [
       'Light1', 'Light2', 'Light3', 'SkirtF', 'SkirtR', 'SkirtS', 'SideMirror',
       'Wiper1a', 'Wiper1b', 'Wiper2a', 'Wiper2b', 'License', 'Exhaust',
       'InteriorGlass', 'InteriorDoorGlass', 'InteriorRoofGlass', 'BackWindow',
-      'MoveSpoiler', 'SpoilerUp', 'Ant', 'WheelFront', 'WheelRear'],
+      'MoveSpoiler', 'SpoilerUp', 'WheelFront', 'WheelRear'],
     wheels: { front: ['WheelFront'], rear: ['WheelRear'] },
     crease: 46,
   },
@@ -374,11 +376,14 @@ function buildCar(def) {
   for (const o of objs) {
     const m = o.name.match(/^(.*)_a(\d+)_LOD(\d+)_ai(\d+)_([A-Za-z0-9_]+)$/);
     if (!m) { skippedNoArticle++; continue; }
-    const [, base, idxS, lodS, , mat] = m;
+    const [, base, idxS, lodS, aiS, mat] = m;
     const idx = +idxS;
     if (!def.allow.includes(base)) continue;
     if (mat.endsWith('_damaged')) continue;
     if (+lodS !== targetLod(idx)) continue;
+    // 多帧零件（如 Ant 2 帧、Wiper 6 帧）的文件名后缀 aiN 是动画帧号，
+    // 全部取会叠成多份几何（两根天线、扇形雨刮）；只取第 0 帧（静止/初始姿态）。
+    if (+aiS !== 0) continue;
     const key = o.name;
     if (seen.has(key)) continue;
     seen.add(key);
