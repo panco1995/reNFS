@@ -310,10 +310,16 @@ function writeFile(name, header, payload) {
 // ---------------------------------------------------------------- cars
 // 注意：原版的 Ant（可伸缩天线）不在任何车的 allow 里——它带 2 帧动画
 // （竖直 / 后倾），静态展示时要么叠成两根、要么剩一根竖杆，干脆不取。
+//
+// WheelWell（轮拱内衬）也不取：NFS5 把它导成**一整条沿车身侧面延伸的平板**
+// （gt1 长 3.60 m、宽 2.04 m），外缘几乎与车皮齐平（gt1：-1.019 vs 车身半宽
+// 1.030，356：-0.827 vs 0.856），而翼子板是弧面的 —— 平板就从弧面上穿出来，
+// 看着像轮胎处贴了块方板，还会在车身侧面留下一道直边。
+// 轮拱内衬本来就是被翼子板挡住的内饰件，不取不影响外观。
 const CAR_DEFS = [
   {
     id: 'gt1', dir: 'assets/NFS5_export/cars/gt1', display: '911 GT1', subtitle: '1997 · 勒芒 GT1 街道版',
-    allow: ['Body', 'WheelWell', 'Bottom', 'DoorOut', 'DoorWindow', 'GtMirror', 'SideMirrorLeft', 'SideMirrorRight', 'Spoiler',
+    allow: ['Body', 'Bottom', 'DoorOut', 'DoorWindow', 'GtMirror', 'SideMirrorLeft', 'SideMirrorRight', 'Spoiler',
       'Light1', 'Light2', 'Light3', 'Light4', 'Light5', 'Light6', 'Decal', 'DecalR', 'Handle', 'Exhaust', 'License',
       'InteriorGlass', 'InteriorDoorGlass', 'Wiper1a', 'Wiper1b', 'WheelFront', 'WheelRear'],
     wheels: { front: ['WheelFront'], rear: ['WheelRear'] },
@@ -321,7 +327,7 @@ const CAR_DEFS = [
   },
   {
     id: '356_1', dir: 'assets/NFS5_export/cars/356_1', display: '356 1.5', subtitle: '1950s · 轻量化经典跑车',
-    allow: ['Body', 'Roof', 'WheelWell', 'Bottom', 'HoodOut', 'HoodIn', 'TrunkOut', 'TrunkIn', 'DoorOut', 'DoorWindow',
+    allow: ['Body', 'Roof', 'Bottom', 'HoodOut', 'HoodIn', 'TrunkOut', 'TrunkIn', 'DoorOut', 'DoorWindow',
       'Light1', 'Light2', 'Light3', 'Decal', 'DecalHoodR', 'DecalDoorL', 'DecalDoorR', 'DecalTrunk', 'Handle', 'Exhaust',
       'License', 'Wiper1a', 'InteriorGlass', 'InteriorRoofGlass', 'InteriorDoorGlass', 'WheelFront', 'WheelRear'],
     wheels: { front: ['WheelFront'], rear: ['WheelRear'] },
@@ -331,7 +337,7 @@ const CAR_DEFS = [
     // 914/4（原版 NFS5 CarModel/914.crp，1.7/1.8/2.0 共用同一模型）
     // Body 里已包含 Light2/3/4 与风挡几何，故不再单独取这些零件。
     id: '914', dir: 'assets/NFS5_export/cars/914', display: '914/4', subtitle: '1974 · 1.8 L 风冷水平对置四缸',
-    allow: ['Body', 'WheelWell', 'Bottom', 'DoorOut', 'DoorWindow', 'HoodIn', 'TrunkIn', 'Handle', 'HeadLight',
+    allow: ['Body', 'Bottom', 'DoorOut', 'DoorWindow', 'HoodIn', 'TrunkIn', 'Handle', 'HeadLight',
       'Decal', 'DecalDoorL', 'DecalDoorR', 'DecalHoodR', 'SideMirrorLeft', 'SkirtF1',
       'Wiper1a', 'Wiper1b', 'Wiper2a', 'Wiper2b', 'License', 'Exhaust', 'WheelFront', 'WheelRear'],
     wheels: { front: ['WheelFront'], rear: ['WheelRear'] },
@@ -342,7 +348,7 @@ const CAR_DEFS = [
     // Body/Body1/Body2 是同一车身的三个变体；Cabrio/CabrioUp/CabrioDown 是敞篷顶的三态，
     // 硬顶形态已含在 Body 里，再叠一层会悬在车顶上方，所以只取 Body。
     id: '996', dir: 'assets/NFS5_export/cars/996', display: '911 Carrera', subtitle: '1998 · 3.4 L 风冷水平对置六缸',
-    allow: ['Body', 'WheelWell', 'Bottom', 'DoorOut', 'DoorWindow', 'HoodOut', 'TrunkOut', 'Handle',
+    allow: ['Body', 'Bottom', 'DoorOut', 'DoorWindow', 'HoodOut', 'TrunkOut', 'Handle',
       'Light1', 'Light2', 'Light3', 'SkirtF', 'SkirtR', 'SkirtS', 'SideMirror',
       'Wiper1a', 'Wiper1b', 'Wiper2a', 'Wiper2b', 'License', 'Exhaust',
       'InteriorGlass', 'InteriorDoorGlass', 'InteriorRoofGlass', 'BackWindow',
