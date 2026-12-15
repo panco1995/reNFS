@@ -187,17 +187,19 @@ node tools/extract_routes.mjs --json
 - 接入方式：`scripts/game/session.gd` 在运行时组装 GEVP `Vehicle`（`RigidBody3D`）与 4 个 `Wheel`（`RayCast3D`，直接子节点，各带 `wheel_node` 显示网格）；全部调校参数在 `scripts/game/car_specs.gd` 中按车配置（质量、前后配重、重心偏移、扭矩曲线、6/5 挡齿比、倒挡比、悬挂行程/阻尼/防倾杆、轮胎宽度与刚度、碰撞盒、相机参数）。车身与轮子几何来自 `generated/*.car.bin`。
 - 输入层没有使用 GEVP 自带的 `VehicleController` 与 `camera.gd`，而是由 `session.gd` 自行读取 InputMap 并写入 `throttle_input / brake_input / steering_input / handbrake_input / clutch_input`，以便处理倒挡油门刹车对调、手刹联动离合、中文提示和暂停状态控制。
 
-相对上游的必要修正共 3 处（均带注释说明）：
+相对上游的必要修正共 4 处（均带注释说明）：
 
 1. **轮子历史播种**（`scripts/game/session.gd`）：GEVP 的 `Wheel.previous_global_position` 初值为 `(0,0,0)`，首帧会算出极大的轮速并由轮胎模型把车弹飞。现在在车辆加入场景后以及每次重置时，为 `Vehicle` 与每个 `Wheel` 重新播种 `previous_global_position`、清零 `local_velocity / previous_velocity / spin / force_vector / slip_vector / previous_compression`，并把传动系（档位、转速、油门/刹车/离合量、换挡标志）一并复位（否则倒挡高转速下重置会自行倒车）。
 2. **弹簧限位量纲修正**（`addons/gevp/scripts/wheel.gd` 第 252 行附近，`# reNFS patch`）：原式把 `spring_force / wheel_mass`（m/s²）与 `spring_speed_mm_per_seconds`（mm/s）相减，快速压缩时把 `max_spring_length` 压到 0，弹簧力清零导致车身沉入地面。改为 `max_spring_length = spring_length`。
 3. **重置瞬移走物理服务器**（`scripts/game/session.gd` 的 `reset_car()`）：在输入处理阶段直接给 `RigidBody3D.global_transform` 赋值，会被刚体旧的物理服务器状态在下一物理帧拉回，造成「重置后被弹飞」。现在用 `PhysicsServer3D.body_set_state()` 同步写入 `TRANSFORM / LINEAR_VELOCITY / ANGULAR_VELOCITY`。
+4. **起步离合渐进接合**（`addons/gevp/scripts/vehicle.gd` 的 `process_throttle()` / `process_transmission()`）：上游在起步时把离合完全分离，要等发动机空转到 `clutch_out_rpm` 才接合（空挡还要超过该转速才挂 1 挡），低扭矩的 550/914（峰值 107 N·m）停车后再给油要空等 1.2~1.3 s 车才动，倒车同理。现在踩下油门时离合器从怠速开始随转速线性滑磨接合，到 `clutch_out_rpm` 完全锁止；空挡状态下踩油门立即挂 1 挡。挂挡过程中仍完全分离离合，手刹（`clutch_input`）仍能断开离合。
 
 ## 测试与验证
 
 ```powershell
 # 1) 端到端测试（真实主场景，真实鼠标/键盘事件，双地图双车 + 逐车体检，输出截图到 tools/shots/）
 godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/auto_test.gd
+#    加环境变量 RENFS_TEST_NO_SHOTS=1 可跳过截图；无头（--headless）下也会自动跳过截图（逻辑照常验证）
 
 # 2) 全赛道批量验证（15 张图逐张加载、落车、起步，输出截图到 tools/shots/）
 godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/verify_tracks.gd
@@ -208,8 +210,8 @@ godot --path . --resolution 1280x720 --script res://tools/smoke_realtime.gd
 
 最近一次运行结果：
 
-- `auto_test.gd`：**ALL PASSED**。覆盖：进入菜单 → 加载 AUTOBAHN/GT1 → 四轮着地、怠速稳定在出生点 → 全油门约 6 秒到 126 km/h（autobahn 有起伏，峰值随路段变化）→ 转向改变航向 → 刹车到停、行驶 148 m → `Esc` 暂停 → 暂停菜单按钮重置（40 帧后距出生点 0.01 m）→ 再行驶 25 m 后物理 `R` 键重置（距出生点 0.00 m）→ 停住后按刹车自动倒挡（56.7 km/h，gear=-1）→ 倒挡中油门前溜/制动并回到 1 挡 → `Esc` 暂停/恢复 → 暂停菜单返回主菜单释放会话 → 真实鼠标点选 ALPS 与 356 卡片并点击开始 → 加载 ALPS/356 1.5 → 四轮着地、加速到 55 km/h → **逐车体检**：五辆车依次在 SKIDPAD 加载 → 四轮着地（contacts=4）→ 怠速停在出生点（漂移 0.00 m）→ 全油门 3 秒后的速度（GT1 82.8 / 356 1.5 51.8 / 550 18.0 / 914 17.9 / 996 43.7 km/h）→ 逐辆退回主菜单。
-- `verify_tracks.gd`：**ALL PASSED**（15/15 赛道）。逐张图验证：地图加载成功 → 四轮着地（contacts=4）→ 怠速停在出生点（漂移 0.00~3.47 m）→ 全油门 2 秒后 46~69 km/h 并驶离出生点；每张图都留了 `tools/shots/verify_<trackId>.png` 与 `verify_<trackId>_drive.png` 实机截图。
+- `auto_test.gd`：**ALL PASSED**。覆盖：进入菜单 → 加载 AUTOBAHN/GT1 → 四轮着地、怠速稳定在出生点 → 全油门约 6 秒到 126 km/h（autobahn 有起伏，峰值随路段变化）→ 转向改变航向 → 刹车到停、行驶 215 m → `Esc` 暂停 → 暂停菜单按钮重置（40 帧后距出生点 0.01 m）→ 再行驶 25 m 后物理 `R` 键重置（距出生点 0.00 m）→ 停住后按刹车自动倒挡（56.7 km/h，gear=-1）→ 倒挡中油门前溜/制动并回到 1 挡 → `Esc` 暂停/恢复 → 暂停菜单返回主菜单释放会话 → 真实鼠标点选 ALPS 与 356 卡片并点击开始 → 加载 ALPS/356 1.5 → 四轮着地、加速到 55 km/h → **逐车体检**：五辆车依次在 SKIDPAD 加载 → 四轮着地（contacts=4）→ 怠速停在出生点（漂移 0.00 m）→ 踩下油门后起步时间（GT1 0.12 / 356 1.5 0.13 / 550 0.22 / 914 0.20 / 996 0.12 s，门槛 0.7 s）→ 全油门 3 秒后的速度（GT1 82.2 / 356 1.5 51.4 / 550 17.1 / 914 17.2 / 996 42.3 km/h）→ 逐辆退回主菜单。
+- `verify_tracks.gd`：**ALL PASSED**（15/15 赛道）。逐张图验证：地图加载成功 → 四轮着地（contacts=4）→ 怠速停在出生点（漂移 0.00~3.47 m）→ 全油门 2 秒后 46~68 km/h 并驶离出生点；每张图都留了 `tools/shots/verify_<trackId>.png` 与 `verify_<trackId>_drive.png` 实机截图。
 - `smoke_realtime.gd`：**OK**。RTX 4060 Laptop @ 1280×720 D3D12 Forward+：加载 220 ms，6 秒驾驶平均 **99.6 FPS**，最差帧 27 ms，0→85 km/h。
 - 所有 GDScript 脚本通过 `--headless --check-only`；`--headless --import` 无报错、无警告。
 
