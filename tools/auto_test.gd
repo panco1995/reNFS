@@ -240,8 +240,8 @@ func _run() -> void:
 		_check(alps_travelled > 15.0, "alps: car drives away from spawn under throttle (%.1f m, %.1f km/h)" % [alps_travelled, v.speed * 3.6])
 
 	# ---------- per-car sweep: every car loads, rests on its wheels and drives
-	# 3 s 全油门后的最低速度门槛（km/h）：按各车原版动力水平给，1950s 的两台老车最慢。
-	const MIN_SPEED := {"gt1": 45.0, "356_1": 28.0, "550": 10.0, "914": 10.0, "996": 15.0}
+	# 3 s 全油门后的最低速度门槛（km/h）：按各车原版动力水平给，356_1 / 914 最慢。
+	const MIN_SPEED := {"gt1": 45.0, "356_1": 28.0, "914": 10.0, "996": 15.0}
 	await _tap_key(KEY_ESCAPE)
 	await _frames(8)
 	_click_at(main.pause_ui._btn_exit.get_global_rect().get_center())
@@ -274,7 +274,7 @@ func _run() -> void:
 		var travelled: float = vc.global_position.distance_to(sc.spawn_point)
 		_log("%s: launch %.2fs, after 3s throttle speed=%.1f km/h gear=%d rpm=%.0f travelled=%.1f m" % [cid, launch_frames / 60.0, vc.speed * 3.6, vc.current_gear, vc.motor_rpm, travelled])
 		# 起步响应：离合器从怠速渐进接合，踩下油门后 0.7s 内车必须已经动起来
-		# （旧逻辑要等发动机空转到 clutch_out_rpm 才接合，550/914 要等 1.2s 以上）。
+		# （旧逻辑要等发动机空转到 clutch_out_rpm 才接合，914 要等 1.2s 以上）。
 		_check(launch_frames > 0 and launch_frames <= 42, "%s: starts moving within 0.7s of throttle (%.2fs)" % [cid, launch_frames / 60.0])
 		# 1950s 的两台老车 3 秒只跑 7 m 左右，所以门槛定 5 m
 		_check(travelled > 5.0, "%s: drives away from spawn under throttle (%.1f m)" % [cid, travelled])
