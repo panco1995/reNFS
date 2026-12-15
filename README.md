@@ -8,7 +8,7 @@
 
 ![游戏内画面：MONACO I · 911 GT1](docs/screenshots/gameplay.png)
 
-截图位于 `docs/screenshots/`（主菜单与一张游戏内画面，均为实机截取）。
+截图位于 `docs/screenshots/`（主菜单与一张游戏内画面，均为实机截取），由 `tools/capture_docs.gd` 重新生成（`make screenshots`，需开窗口）：改完 UI 或车模后跑一次，README 里的图就跟上了。
 
 ---
 
@@ -27,6 +27,27 @@ godot --headless --path . --import
 ```
 
 本机 Godot 路径为 `D:\Steam\steamapps\common\Godot Engine\godot.windows.opt.tools.64.exe`，把上面命令里的 `godot` 换成它即可。
+
+也可以用仓库根目录的 `Makefile` 统一入口（需要 `make`，Windows 上用 Git Bash 或 winget 的 make）：
+
+```powershell
+make help            # 看所有目标
+make run             # 启动游戏
+make test            # 跑全部门禁（相机 / 悬挂 / 赛道 / 端到端）
+make assets          # 由 OBJ 重新生成 generated/*.bin
+make gaps            # 重新实测各车轮拱余量
+make screenshots     # 重新生成 README 的交付截图（docs/screenshots/）
+make export          # 导出 Windows 版到 build/（需本机装好导出模板）
+```
+
+Godot 不在 PATH 时用 `make GODOT="D:/path/to/godot.exe" <目标>`。
+
+## 下载与发版
+
+- 在 GitHub 上新建一个 Release 并发布后，`.github/workflows/release.yml` 会在 `windows-latest` 上自动：下载 Godot 4.8 与官方导出模板 → 导入资源 → 按 `export_presets.cfg` 导出 Windows 版 → 打成 `reNFS-windows-<tag>.zip` → 挂到该 Release 的附件里（`contents: write` 权限 + `GITHUB_TOKEN` 即可，不需要额外密钥）。
+- 也可以在 Actions 里手动触发该工作流（`workflow_dispatch`，tag 留空则用当前分支名）。
+- 本地出包：`make export`，产物在 `build/`（`reNFS.exe` + `reNFS.pck`）。导出预设 `export_presets.cfg` 已入库，CI 与本地用的是同一份。
+- 导出的包含全部原始美术资源（`assets/NFS5_export` / `assets/NFS6_export`，约 340 MB），所以 zip 体积在百 MB 量级。
 
 ## 操作
 
@@ -59,6 +80,9 @@ godot --headless --path . --import
 ```
 re-nfs/
 ├─ project.godot            工程配置（1280×720、Jolt、120Hz 物理、D3D12、MSAA 2x）
+├─ export_presets.cfg       Windows 导出预设（入库，CI 与本地共用）
+├─ Makefile                 开发命令快捷入口（make help）
+├─ .github/workflows/       release.yml：发版时在 CI 上导出 Windows 包
 ├─ scenes/main.tscn         唯一主场景：根 Node + scripts/main.gd
 ├─ scripts/
 │  ├─ main.gd               状态机 MENU → LOADING → DRIVING ⇄ PAUSED，运行时注册 InputMap
@@ -87,6 +111,7 @@ re-nfs/
 │  ├─ test_suspension.gd    悬挂门禁（落地 / 急刹时轮胎上抬量 vs 轮拱余量）
 │  ├─ measure_arch_gaps.mjs 实测各车轮拱余量 → generated/arch_gaps.json
 │  ├─ verify_tracks.gd      逐赛道批量验证（落车 / 起步 / 截图）
+│  ├─ capture_docs.gd       重新生成 README 的交付截图 → docs/screenshots/
 │  ├─ smoke_realtime.gd     真实时间（非固定帧率）冒烟测试
 │  └─ shots/                测试截图输出目录（已加 .gdignore，不参与导入）
 └─ docs/screenshots/        交付截图（主菜单 + 一张游戏内画面）
@@ -260,6 +285,9 @@ godot --headless --fixed-fps 60 --path . -s res://tools/test_camera.gd
 #    轮拱余量来自 generated/arch_gaps.json，重新构建车资产后需先跑：
 #    node tools/measure_arch_gaps.mjs
 godot --headless --fixed-fps 60 --path . -s res://tools/test_suspension.gd
+
+# 6) 重新生成 README 的交付截图（docs/screenshots/，需开窗口）
+godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_docs.gd
 ```
 
 > ⚠️ `auto_test.gd` 必须**开窗口**跑（就是上面第 1 条命令，别加 `--headless`）：

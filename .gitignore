@@ -2,8 +2,9 @@
 .godot/
 /android/
 
-# Godot export presets & build output (local paths / regenerated artifacts)
-export_presets.cfg
+# Godot export presets & build output.
+# export_presets.cfg 是入库文件：CI 的 release 打包要用它导出 Windows 版，
+# 里面只有导出设置（无本机路径、无密钥）。
 export.cfg
 /build/
 /export/

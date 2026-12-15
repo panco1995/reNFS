@@ -1,0 +1,77 @@
+# reNFS —— 开发常用命令的快捷入口
+#
+#   make help          看这份帮助
+#   make assets        由 OBJ 重新生成 generated/*.bin（车 + 地图）
+#   make test          跑全部门禁
+#   make screenshots   重新生成 README 的交付截图
+#   make export        导出 Windows 版到 build/
+#
+# 依赖：Godot 4.8（用 GODOT=/path/to/godot 指定）、Node.js 18+
+# 说明：Makefile 面向 POSIX shell（Linux / macOS / Windows 上的 Git Bash）。
+#       Windows 原生 PowerShell 用户直接照 README「测试与验证」里的命令跑即可。
+#
+# 注意：recipe 里不要出现 ASCII 的 ">" —— make 会把它当成输出重定向，
+#       从而把后面的文件名当成本步的输出文件覆盖掉（这里统一用 "→"）。
+
+GODOT ?= godot
+NODE  ?= node
+BUILD_DIR ?= build
+GODOT_VERSION ?= 4.8.0
+
+.DEFAULT_GOAL := help
+.PHONY: help assets art gaps import run test test-camera test-suspension test-tracks test-auto screenshots export clean
+
+help: ## 显示这份帮助
+	@echo reNFS 常用命令：
+	@echo   make assets          由 OBJ 重新生成 generated/*.bin（车 + 地图）
+	@echo   make art             重新渲染菜单缩略图与赛道缩略图
+	@echo   make gaps            重新实测各车轮拱余量（写回 generated/arch_gaps.json）
+	@echo   make import          导入资源（首次拉仓库后跑一次）
+	@echo   make run             启动游戏
+	@echo   make test            跑全部门禁（相机 / 悬挂 / 赛道 / 端到端）
+	@echo   make test-camera     只跑相机门禁
+	@echo   make test-suspension 只跑悬挂门禁
+	@echo   make test-tracks     只跑全赛道批量验证
+	@echo   make test-auto       只跑端到端测试
+	@echo   make screenshots     重新生成 README 的交付截图
+	@echo   make export          导出 Windows 版到 build/
+	@echo   make clean           删掉构建产物
+
+assets: ## 由 OBJ 重新生成 generated/*.bin（车 + 地图）
+	$(NODE) tools/build_assets.mjs
+
+art: ## 重新渲染菜单缩略图与赛道缩略图
+	$(GODOT) --path . --script res://tools/render_art.gd
+
+gaps: ## 重新实测各车轮拱余量 → generated/arch_gaps.json
+	$(NODE) tools/measure_arch_gaps.mjs
+
+import: ## 导入资源（首次拉仓库后跑一次）
+	$(GODOT) --headless --path . --import
+
+run: ## 启动游戏
+	$(GODOT) --path .
+
+test-camera: ## 相机门禁（无头可跑）
+	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/test_camera.gd
+
+test-suspension: ## 悬挂门禁（无头可跑）
+	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/test_suspension.gd
+
+test-tracks: ## 全赛道批量验证
+	$(GODOT) --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/verify_tracks.gd
+
+test-auto: ## 端到端测试（必须开窗口）
+	$(GODOT) --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/auto_test.gd
+
+test: test-camera test-suspension test-tracks test-auto ## 跑全部门禁
+
+screenshots: ## 重新生成 README 的交付截图（docs/screenshots/，需开窗口）
+	$(GODOT) --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_docs.gd
+
+export: ## 导出 Windows 版到 build/（需要本机装好导出模板）
+	$(NODE) -e "require('fs').mkdirSync('$(BUILD_DIR)',{recursive:true})"
+	$(GODOT) --headless --path . --export-release "Windows Desktop" $(BUILD_DIR)/reNFS.exe
+
+clean: ## 删掉构建产物（不动 generated/ 与 assets/）
+	$(NODE) -e "require('fs').rmSync('$(BUILD_DIR)',{recursive:true,force:true})"

@@ -1,0 +1,78 @@
+name: Release Windows
+
+# 发版时在 CI 上导出 Windows 版并挂到 Release 上。
+# 手动触发：Actions → Release Windows → Run workflow（tag 留空则用当前分支名）
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 要打包的 tag（留空则用当前 ref）
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: 4.8.0
+  BUILD_DIR: build
+
+jobs:
+  export-windows:
+    name: 导出 Windows 版并上传到 Release
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: 拉代码
+        uses: actions/checkout@v4
+
+      - name: 下载 Godot ${{ env.GODOT_VERSION }}
+        shell: pwsh
+        run: |
+          $url = "https://github.com/godotengine/godot/releases/download/${{ env.GODOT_VERSION }}-stable/Godot_v${{ env.GODOT_VERSION }}-stable_win64.exe.zip"
+          Invoke-WebRequest -Uri $url -OutFile godot.zip
+          Expand-Archive -Path godot.zip -DestinationPath godot_bin
+          $godot = (Get-ChildItem godot_bin -Filter "*.exe" | Select-Object -First 1).FullName
+          "GODOT=$godot" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: 下载并安装导出模板
+        shell: pwsh
+        run: |
+          $url = "https://github.com/godotengine/godot/releases/download/${{ env.GODOT_VERSION }}-stable/Godot_v${{ env.GODOT_VERSION }}-stable_export_templates.tpz"
+          Invoke-WebRequest -Uri $url -OutFile templates.zip
+          Expand-Archive -Path templates.zip -DestinationPath templates_pkg
+          # Godot 按「主.次.修订.stable」的目录名找模板，version.txt 必须与目录名一致
+          $dest = "$env:APPDATA\Godot\export_templates\${{ env.GODOT_VERSION }}-stable"
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          Copy-Item -Path "templates_pkg\templates\*" -Destination $dest -Recurse -Force
+          "${{ env.GODOT_VERSION }}-stable" | Out-File -FilePath "$dest\version.txt" -Encoding utf8 -NoNewline
+
+      - name: 导入资源
+        run: $env:GODOT --headless --path . --import
+
+      - name: 导出 Windows 版
+        run: $env:GODOT --headless --path . --export-release "Windows Desktop" "$env:BUILD_DIR\reNFS.exe"
+
+      - name: 打包 zip
+        shell: pwsh
+        run: |
+          $tag = "${{ github.event.inputs.tag || github.ref_name }}"
+          $exe = "$env:BUILD_DIR\reNFS.exe"
+          if (-not (Test-Path $exe)) { throw "导出没有产出 $exe（导出预设或导出模板有问题）" }
+          Compress-Archive -Path "$env:BUILD_DIR\*" -DestinationPath "reNFS-windows-$tag.zip"
+          "ZIP=reNFS-windows-$tag.zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "包大小：{0:N1} MB" -f ((Get-Item "reNFS-windows-$tag.zip").Length / 1MB)
+
+      - name: 上传到 Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.event.inputs.tag || github.ref_name }}"
+          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --repo $env:GITHUB_REPOSITORY --title $tag --generate-notes
+          }
+          gh release upload $tag $env:ZIP --clobber --repo $env:GITHUB_REPOSITORY
