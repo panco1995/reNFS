@@ -12,8 +12,8 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
 	await _render_car("gt1", Vector2i(900, 520), Vector3(4.6, 1.75, -5.5), Vector3(0.0, 0.52, 0.0), 25.0)
 	await _render_car("356_1", Vector2i(900, 520), Vector3(4.0, 1.55, -4.9), Vector3(0.0, 0.55, 0.0), 25.0)
-	await _render_map("autobahn", Vector2i(720, 480))
-	await _render_map("alps", Vector2i(720, 480))
+	for tid in CarSpecs.TRACK_ORDER:
+		await _render_map(tid, Vector2i(720, 480))
 	quit()
 
 func _render_car(id: String, size_px: Vector2i, cam_pos: Vector3, cam_target: Vector3, fov: float) -> void:
@@ -104,11 +104,11 @@ func _render_map(id: String, size_px: Vector2i) -> void:
 		if mat is StandardMaterial3D:
 			var sm := mat as StandardMaterial3D
 			sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mi_fix(built.mesh)
-
-	var mi := MeshInstance3D.new()
-	mi.mesh = built.mesh
-	world.add_child(mi)
+	var meshes: Array = built.meshes
+	for i in meshes.size():
+		var mi := MeshInstance3D.new()
+		mi.mesh = meshes[i]
+		world.add_child(mi)
 
 	var header: Dictionary = built.header
 	var mn = header.road_bounds.min

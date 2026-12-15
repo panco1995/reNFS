@@ -49,12 +49,22 @@ func _run() -> void:
 
 	if mode == "map":
 		var built := RenfsMesh.build_map("res://generated/%s.map.bin" % id)
-		var mi := MeshInstance3D.new()
-		mi.mesh = built.mesh
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		world.add_child(mi)
-		var bb: AABB = built.mesh.get_aabb()
-		print("map %s bb=%s surfaces=%d collision_pts=%d" % [id, str(bb), built.mesh.get_surface_count(), built.collision_faces.size()])
+		var meshes: Array = built.meshes
+		var surface_total := 0
+		var bb := AABB()
+		var first := true
+		for m in meshes:
+			var mi := MeshInstance3D.new()
+			mi.mesh = m
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			world.add_child(mi)
+			surface_total += m.get_surface_count()
+			if first:
+				bb = m.get_aabb()
+				first = false
+			else:
+				bb = bb.merge(m.get_aabb())
+		print("map %s bb=%s surfaces=%d meshes=%d collision_pts=%d" % [id, str(bb), surface_total, meshes.size(), built.collision_faces.size()])
 		if view == "top":
 			var c := bb.get_center()
 			var spanx: float = bb.size.x

@@ -95,7 +95,7 @@ func _build() -> void:
 	var head_right := RenfsUI.vbox(2)
 	head_right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(head_right)
-	var hr1 := RenfsUI.make_label("2 张地图 · 2 辆车 · 真实车辆物理", 13, RenfsUI.C_MUTED, 500)
+	var hr1 := RenfsUI.make_label("%d 张地图 · %d 辆车 · 真实车辆物理" % [CarSpecs.TRACK_ORDER.size(), CarSpecs.CAR_ORDER.size()], 13, RenfsUI.C_MUTED, 500)
 	hr1.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	head_right.add_child(hr1)
 	var hr2 := RenfsUI.make_label("PROTOTYPE v0.1", 12, RenfsUI.C_DIM, 700)
@@ -107,10 +107,25 @@ func _build() -> void:
 	# ----- section 01 : track
 	col.add_child(_section_header("01", "选择赛道"))
 	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 8)))
-	var track_row := RenfsUI.hbox(18)
-	col.add_child(track_row)
+	# 15 tracks do not fit on one screen, so the cards live in a scrollable grid.
+	var track_scroll := ScrollContainer.new()
+	track_scroll.name = "TrackScroll"
+	track_scroll.custom_minimum_size = Vector2(0, 252)
+	track_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	track_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	track_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(track_scroll)
+	var track_grid := GridContainer.new()
+	track_grid.columns = 4
+	track_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	track_grid.add_theme_constant_override("h_separation", 12)
+	track_grid.add_theme_constant_override("v_separation", 10)
+	track_scroll.add_child(track_grid)
 	for tid in CarSpecs.TRACK_ORDER:
-		track_row.add_child(_make_track_card(tid))
+		track_grid.add_child(_make_track_card(tid))
+	var track_hint := RenfsUI.make_label("滚轮上下滚动查看全部 %d 条赛道" % CarSpecs.TRACK_ORDER.size(), 11, RenfsUI.C_DIM, 500)
+	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 4)))
+	col.add_child(track_hint)
 
 	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 14)))
 
@@ -215,44 +230,49 @@ func _make_track_card(id: String) -> Button:
 	b.button_group = _track_group
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.custom_minimum_size = Vector2(0, 166)
+	b.custom_minimum_size = Vector2(0, 104)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.clip_contents = true
+	b.tooltip_text = "%s · %s\n%s" % [t.display, t.cn, t.tagline]
 	_style_card(b)
 	b.toggled.connect(func(on: bool):
 		if on:
 			_select_track(id)
 	)
 
-	var content := RenfsUI.hbox(18)
+	var content := RenfsUI.hbox(12)
 	b.add_child(content)
 	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	content.offset_left = 14
-	content.offset_top = 13
-	content.offset_right = -16
-	content.offset_bottom = -13
+	content.offset_left = 10
+	content.offset_top = 11
+	content.offset_right = -12
+	content.offset_bottom = -11
 
-	content.add_child(_make_thumb(str(t.thumb), Vector2(228, 138), TextureRect.STRETCH_KEEP_ASPECT_COVERED, str(t.display)))
+	content.add_child(_make_thumb(str(t.thumb), Vector2(124, 78), TextureRect.STRETCH_KEEP_ASPECT_COVERED, str(t.display)))
 
-	var text_col := RenfsUI.vbox(2)
+	var text_col := RenfsUI.vbox(1)
 	text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	text_col.custom_minimum_size = Vector2(120, 0)
 	content.add_child(text_col)
 
-	var name_row := RenfsUI.hbox(10)
+	var name_row := RenfsUI.hbox(6)
 	text_col.add_child(name_row)
-	name_row.add_child(RenfsUI.make_label(str(t.display), 34, RenfsUI.C_TEXT, 900, true))
+	name_row.add_child(RenfsUI.make_label(str(t.display), 21, RenfsUI.C_TEXT, 900, true))
 	name_row.add_child(RenfsUI.spacer(true, false))
 	var chip := _selection_chip()
 	name_row.add_child(chip)
 	_track_chips[id] = chip
 
-	text_col.add_child(RenfsUI.make_label(str(t.cn), 18, RenfsUI.C_TEXT, 700))
-	text_col.add_child(RenfsUI.make_label(str(t.tagline), 13, RenfsUI.C_MUTED, 500))
-	var meta := RenfsUI.hbox(8)
-	text_col.add_child(RenfsUI.spacer(false, false, Vector2(0, 4)))
-	meta.add_child(RenfsUI.make_label("路面", 12, RenfsUI.C_DIM, 500))
-	meta.add_child(RenfsUI.make_label(str(t.surface), 12, RenfsUI.C_ACCENT, 700))
+	text_col.add_child(RenfsUI.make_label(str(t.cn), 13, RenfsUI.C_TEXT, 700))
+	var tag := RenfsUI.make_label(str(t.tagline), 11, RenfsUI.C_MUTED, 500)
+	tag.clip_text = true
+	tag.custom_minimum_size = Vector2(118, 0)
+	text_col.add_child(tag)
+	var meta := RenfsUI.hbox(6)
+	text_col.add_child(RenfsUI.spacer(false, false, Vector2(0, 2)))
+	meta.add_child(RenfsUI.make_label("路面", 11, RenfsUI.C_DIM, 500))
+	meta.add_child(RenfsUI.make_label(str(t.surface), 11, RenfsUI.C_ACCENT, 700))
 	text_col.add_child(meta)
 
 	return b
