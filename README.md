@@ -1,6 +1,6 @@
 # reNFS — 开源经典竞速 Demo（原型 v0.1）
 
-在 **Godot 4.8** 中，用 `assets/NFS5_export` 导出的 **15 张赛道**（AUTOBAHN / ALPS / CANYON / CASTLE / COASTAL / FARMLAND / FOOTHILLS / FOREST / INDUSTRIAL / MONACO I-V / SKIDPAD）和两辆车（**911 GT1** / **356 1.5**）搭出的可运行驾驶 demo。
+在 **Godot 4.8** 中，用 `assets/NFS5_export` 导出的 **15 张赛道**（AUTOBAHN / ALPS / CANYON / CASTLE / COASTAL / FARMLAND / FOOTHILLS / FOREST / INDUSTRIAL / MONACO I-V / SKIDPAD）和五辆车（**911 GT1** / **356 1.5** / **550 A Spyder** / **914/4** / **911 Carrera**）搭出的可运行驾驶 demo。
 首版目标很明确：**能选图选车、能把车开起来**——车辆物理真正接入开源库 **Godot Easy Vehicle Physics（GEVP，MIT）**，不是自写的简化运动学。
 每张赛道的**起跑线位置与行车方向都来自原版 NFS5 关卡数据**（不是靠眼睛猜的），详见「赛道起终点数据」一节。
 
@@ -30,21 +30,21 @@ godot --headless --path . --import
 
 ## 操作
 
-| 按键 | 作用 |
-| --- | --- |
-| `W` / `↑` | 油门（倒挡时为刹车） |
-| `S` / `↓` | 刹车；停稳后继续按住自动挂倒挡并倒车（倒挡时为油门） |
-| `A` / `←`、`D` / `→` | 左转 / 右转 |
-| `空格` | 手刹（同时分离离合） |
-| `V` | 切换视角：近车尾 / 稍远车尾 / 第一人称（固定机位） |
-| `R` | 重置回出发点（行驶中、暂停时都可用） |
-| `Esc` | 暂停 / 继续 |
+| 按键                           | 作用                                                 |
+| ------------------------------ | ---------------------------------------------------- |
+| `W` / `↑`                 | 油门（倒挡时为刹车）                                 |
+| `S` / `↓`                 | 刹车；停稳后继续按住自动挂倒挡并倒车（倒挡时为油门） |
+| `A` / `←`、`D` / `→` | 左转 / 右转                                          |
+| `空格`                       | 手刹（同时分离离合）                                 |
+| `V`                          | 切换视角：近车尾 / 稍远车尾 / 第一人称（固定机位）   |
+| `R`                          | 重置回出发点（行驶中、暂停时都可用）                 |
+| `Esc`                        | 暂停 / 继续                                          |
 
 菜单：鼠标点击卡片选择赛道与车辆，`Enter` 或点击右下角「开始驾驶 →」开始。暂停菜单：继续驾驶 / 重置车辆 / 返回主菜单。
 
 ## 首版已实现
 
-- **主菜单**：15 张赛道卡片（四列可滚动网格，缩略图取自赛道俯视图 + 中文简介 + 路面类型 + 已选状态）+ 两张车辆卡片（参数条、已选状态），斜体大标题与荧光黄绿强调色。
+- **主菜单**：15 张赛道卡片（四列可滚动网格，缩略图取自赛道俯视图 + 中文简介 + 路面类型 + 已选状态）+ 五张车辆卡片（参数条、已选状态），斜体大标题与荧光黄绿强调色。
 - **加载画面**：切换赛道/车辆时的不透明加载层与进度条。
 - **自由驾驶**：
   - 4 个 GEVP `Wheel` 射线悬挂 + 刷子轮胎模型 + 自动变速箱（含自动倒挡）+ 手刹，车身碰撞盒 + 地图三角网碰撞。
@@ -62,7 +62,7 @@ re-nfs/
 ├─ scripts/
 │  ├─ main.gd               状态机 MENU → LOADING → DRIVING ⇄ PAUSED，运行时注册 InputMap
 │  ├─ game/
-│  │  ├─ car_specs.gd       15 张赛道与两辆车的全部静态参数（出生点、环境、GEVP 参数、相机）
+│  │  ├─ car_specs.gd       15 张赛道与五辆车的全部静态参数（出生点、环境、GEVP 参数、相机）
 │  │  └─ session.gd         单局：环境/地图碰撞/车辆构建/输入/追尾相机/重置
 │  ├─ core/
 │  │  ├─ renfs_mesh.gd      读取 generated/*.bin → ArrayMesh + 碰撞三角（RenfsMesh）
@@ -109,9 +109,12 @@ generated/
 ├─ skidpad.map.bin     SKIDPAD 地图（97 surfaces，10,889 三角面，10,455 碰撞三角）
 ├─ gt1.car.bin         911 GT1 车身（6 surfaces）+ 4 个轮子
 ├─ 356_1.car.bin       356 1.5 车身（5 surfaces）+ 4 个轮子
+├─ 550.car.bin         550 A Spyder 车身（5 surfaces）+ 4 个轮子
+├─ 914.car.bin         914/4 车身（4 surfaces）+ 4 个轮子
+├─ 996.car.bin         911 Carrera 车身（6 surfaces）+ 4 个轮子
 ├─ routes.json         extract_routes.mjs 产出的起终点与方向数据
 └─ ui/                 菜单缩略图（由 tools/render_art.gd 生成）
-   ├─ car_gt1.png / car_356_1.png
+   ├─ car_gt1.png / car_356_1.png / car_550.png / car_914.png / car_996.png
    └─ map_<trackId>.png × 15
 ```
 
@@ -121,7 +124,7 @@ generated/
 - 地图碰撞：只取 `rd*` 路面表面生成单个 `ConcavePolygonShape3D`（`backface_collision = true`），静态体加入组 `"Road"`（GEVP 轮胎按节点第一个 group 查表面参数字典）。`alps/untextured` 缺失贴图的表面用灰色材质兜底。
 - 地图 header 额外记录 `road_bounds`（所有路面的包围盒），供缩略图取景与出生点探测使用。
 - **单个网格最多 256 个 surface**（Godot 限制），而一张赛道有上百个材质面；`RenfsMesh.build_map()` 会把 surface 拆成多个 `ArrayMesh`，`session.gd` 为每个网格建一个 `MeshInstance3D`。否则 castle / monaco1 / monaco2 / monaco4 会丢面并刷 `MAX_MESH_SURFACES` 报错。
-- 菜单缩略图：`godot --path . --script res://tools/render_art.gd` 生成 `generated/ui/car_gt1.png`、`car_356_1.png`（900×520 透明底 3/4 视角）和全部 15 张 `map_<trackId>.png`（720×480 透明底俯视图）。
+- 菜单缩略图：`godot --path . --script res://tools/render_art.gd` 生成 `generated/ui/car_gt1.png`、`car_356_1.png`、`car_550.png`、`car_914.png`、`car_996.png`（900×520 透明底 3/4 视角）和全部 15 张 `map_<trackId>.png`（720×480 透明底俯视图）。
 
 ## 赛道起终点数据
 
@@ -146,17 +149,37 @@ TRIGGER_ELEMENT 5
 
 数据来源情况：
 
-| 赛道 | 起终点数据 |
-| --- | --- |
-| alps / autobahn / canyon / castle / coastal / farmland / foothills / forest / industrial | **精确**：`_fstart.scn` 里起点线 + 终点线 |
-| skidpad | **精确**：`_st1.scn` 里带 `Start` / `End` 标注的触发器 + 路标序列 |
-| monaco1 ~ monaco5 | **推断**：NFS5 没给这 5 张图发场景文件，用官方相机路径（`_cameras.scn`，沿着赛道走）落在路面上的第一个机位作为起点，方向取该处的路面切线 |
+| 赛道                                                                                     | 起终点数据                                                                                                                                       |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| alps / autobahn / canyon / castle / coastal / farmland / foothills / forest / industrial | **精确**：`_fstart.scn` 里起点线 + 终点线                                                                                                |
+| skidpad                                                                                  | **精确**：`_st1.scn` 里带 `Start` / `End` 标注的触发器 + 路标序列                                                                    |
+| monaco1 ~ monaco5                                                                        | **推断**：NFS5 没给这 5 张图发场景文件，用官方相机路径（`_cameras.scn`，沿着赛道走）落在路面上的第一个机位作为起点，方向取该处的路面切线 |
 
 脚本还会输出 `generated/routes.json`（起点、终点、方向、数据来源、路面距离），便于核对：
 
 ```
 node tools/extract_routes.mjs --json
 ```
+
+## 车辆数据来源
+
+五辆车的**车型与性能参数同样来自原版 NFS5 数据**，不是凭空编的：
+
+- **车名 / 车型**：`FEData/Data/nfs5.car`（纯文本车辆表），例如 550 对应 `'56 550 A Spyder`、914 对应 `'74 914/4 1.8`、996 对应 `'98 911 Carrera 3.4L`。
+- **物理参数**：`GameData/Simulation/CarData/*.sim`，每个文件 328 字节，头部是车型名，后面是浮点结构：质量（磅）、前进挡数、倒挡比、各挡齿比、终传、峰值扭矩曲线（16 点）、最高转速等。`car_specs.gd` 里的 `mass` / `gears` / `final_drive` / `reverse_ratio` / `max_torque` / `max_rpm` 就直接取自这里（质量按 1 lb = 0.45359 kg 换算）。
+- 一个 `.crp` 会被多个车型变体共用（914/4 有 1.7 / 1.8 / 2.0 三档，996 有 3.4 / 4 的硬顶与敞篷四档），共用同一套底盘数据，所以按变体取对应的 `.sim` 即可。
+
+| 车辆         | 原版车型                 | 质量              | 前进挡齿比                              | 终传 / 倒挡 | 峰值扭矩 | 最高转速 | 数据文件           |
+| ------------ | ------------------------ | ----------------- | --------------------------------------- | ----------- | -------- | -------- | ------------------ |
+| 911 GT1      | 1998 Porsche GT1 3.6     | 2400 lb / 1089 kg | 2.60 / 1.75 / 1.35 / 1.10 / 0.90 / 0.70 | 3.44 / 3.55 | 527 N·m | 7500     | `GT1race.sim`    |
+| 356 1.5      | 1952 356 coupe 1.5L      | 2100 lb / 953 kg  | 3.09 / 1.77 / 1.13 / 0.85               | 4.43 / 3.60 | 75 N·m  | 6000     | `356coupe15.sim` |
+| 550 A Spyder | 1956 550 A Spyder RS 1.5 | 2100 lb / 953 kg  | 3.09 / 1.89 / 1.32 / 1.00 / 0.76        | 4.20 / 2.80 | 107 N·m | 7500     | `550Arace.sim`   |
+| 914/4        | 1974 914/4 coupe 1.8L    | 2450 lb / 1111 kg | 3.09 / 1.89 / 1.32 / 1.00 / 0.76        | 4.43 / 2.80 | 107 N·m | 5800     | `914coupe18.sim` |
+| 911 Carrera  | 1998 996 Carrera 3.4L    | 2350 lb / 1066 kg | 3.82 / 2.20 / 1.52 / 1.22 / 1.02 / 0.84 | 3.44 / 3.55 | 258 N·m | 7300     | `996coupe34.sim` |
+
+仍然是我们自己估算的部分：**悬挂行程 / 阻尼 / 防倾杆 / 前后配重 / 重心高度 / 轮胎宽度与刚度 / 碰撞盒 / 相机机位**——原版 `.sim` 里对应的是另一套模型（角度、扭矩曲线采样），不能直接搬过来，按车型特征换算；碰撞盒尺寸由导出模型的包围盒反推（车身宽约 ×0.92、长约 ×0.93，盒底离地约 0.2 m）。
+
+另外，NFS5 的车辆模型里同一块几何常常被写进多个零件（`Body` 里已含车灯与风挡三角、`HoodIn` 与 `HoodOut` 完全重合），构建时按 `allow` 白名单只取其中一份，避免 z-fighting；996 的三个车身变体（`Body` / `Body1` / `Body2`）与敞篷顶（`Cabrio` 系列）同理，只保留硬顶形态。
 
 ## 车辆物理：GEVP 接入说明
 
@@ -173,7 +196,7 @@ node tools/extract_routes.mjs --json
 ## 测试与验证
 
 ```powershell
-# 1) 端到端测试（真实主场景，真实鼠标/键盘事件，双地图双车，输出截图到 tools/shots/）
+# 1) 端到端测试（真实主场景，真实鼠标/键盘事件，双地图双车 + 逐车体检，输出截图到 tools/shots/）
 godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/auto_test.gd
 
 # 2) 全赛道批量验证（15 张图逐张加载、落车、起步，输出截图到 tools/shots/）
@@ -185,7 +208,7 @@ godot --path . --resolution 1280x720 --script res://tools/smoke_realtime.gd
 
 最近一次运行结果：
 
-- `auto_test.gd`：**ALL PASSED**。覆盖：进入菜单 → 加载 AUTOBAHN/GT1 → 四轮着地、怠速稳定在出生点 → 全油门约 6 秒到 126 km/h → 转向改变航向 → 刹车到停、行驶 216 m → `Esc` 暂停 → 暂停菜单按钮重置（40 帧后距出生点 0.01 m）→ 再行驶 25 m 后物理 `R` 键重置（距出生点 0.00 m）→ 停住后按刹车自动倒挡（56.7 km/h，gear=-1）→ 倒挡中油门前溜/制动并回到 1 挡 → `Esc` 暂停/恢复 → 暂停菜单返回主菜单释放会话 → 真实鼠标点选 ALPS 与 356 卡片并点击开始 → 加载 ALPS/356 1.5 → 四轮着地、加速到 55 km/h。
+- `auto_test.gd`：**ALL PASSED**。覆盖：进入菜单 → 加载 AUTOBAHN/GT1 → 四轮着地、怠速稳定在出生点 → 全油门约 6 秒到 126 km/h（autobahn 有起伏，峰值随路段变化）→ 转向改变航向 → 刹车到停、行驶 148 m → `Esc` 暂停 → 暂停菜单按钮重置（40 帧后距出生点 0.01 m）→ 再行驶 25 m 后物理 `R` 键重置（距出生点 0.00 m）→ 停住后按刹车自动倒挡（56.7 km/h，gear=-1）→ 倒挡中油门前溜/制动并回到 1 挡 → `Esc` 暂停/恢复 → 暂停菜单返回主菜单释放会话 → 真实鼠标点选 ALPS 与 356 卡片并点击开始 → 加载 ALPS/356 1.5 → 四轮着地、加速到 55 km/h → **逐车体检**：五辆车依次在 SKIDPAD 加载 → 四轮着地（contacts=4）→ 怠速停在出生点（漂移 0.00 m）→ 全油门 3 秒后的速度（GT1 82.8 / 356 1.5 51.8 / 550 18.0 / 914 17.9 / 996 43.7 km/h）→ 逐辆退回主菜单。
 - `verify_tracks.gd`：**ALL PASSED**（15/15 赛道）。逐张图验证：地图加载成功 → 四轮着地（contacts=4）→ 怠速停在出生点（漂移 0.00~3.47 m）→ 全油门 2 秒后 46~69 km/h 并驶离出生点；每张图都留了 `tools/shots/verify_<trackId>.png` 与 `verify_<trackId>_drive.png` 实机截图。
 - `smoke_realtime.gd`：**OK**。RTX 4060 Laptop @ 1280×720 D3D12 Forward+：加载 220 ms，6 秒驾驶平均 **99.6 FPS**，最差帧 27 ms，0→85 km/h。
 - 所有 GDScript 脚本通过 `--headless --check-only`；`--headless --import` 无报错、无警告。
@@ -196,9 +219,8 @@ godot --path . --resolution 1280x720 --script res://tools/smoke_realtime.gd
 - monaco1~5 没有原版路线文件，起点是用官方相机路径 + 路面几何推断的，不是原版起跑线。
 - 未接入音效（`addons/gevp/sounds` 随库附带但未使用）。
 - 地图碰撞只覆盖 `rd*` 路面表面，护栏/建筑/树木等装饰不参与碰撞；冲出路面可能掉出世界，由自动复位兜底。
-- 车辆参数（质量、扭矩、悬挂、转向等）是基于车型特征的估算调校，并非原游戏数据；`CARS` 中的参数可直接调整。
+- 车辆参数里的质量、齿比、终传、倒挡比、峰值扭矩、最高转速取自原版 NFS5 `.sim` 数据（见「车辆数据来源」）；悬挂、轮胎、转向、碰撞盒等仍是按车型特征估算的，`CARS` 中的参数可直接调整。
 - 仅键盘操作（InputMap 在 `main.gd` 运行时注册，改键改 `KEY_BINDINGS` 即可）。
-- 仅在 Windows 10 + Godot 4.8 + D3D12 + Jolt Physics 下验证，未测试 macOS/Linux 或其它渲染后端。
 
 ## 许可与致谢
 
