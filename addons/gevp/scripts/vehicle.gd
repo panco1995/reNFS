@@ -733,7 +733,17 @@ func process_throttle(delta : float) -> void:
 		throttle_amount = 0.0
 	
 	## Disengage clutch when shifting or below motor idle
-	if need_clutch or is_shifting:
+	if is_shifting:
+		clutch_amount = 1.0
+	elif need_clutch and current_gear != 0 and throttle_amount > 0.02:
+		# Launching from a stop: slip the clutch in progressively as the engine
+		# revs instead of holding it fully disengaged until clutch_out_rpm.
+		# The clutch transmits torque from the first throttle input and is fully
+		# engaged by the time the engine reaches clutch_out_rpm.
+		var launch_span := maxf(clutch_out_rpm, idle_rpm) - idle_rpm + 1.0
+		var engagement := clampf((motor_rpm - idle_rpm) / launch_span, 0.0, 1.0)
+		clutch_amount = clampf(1.0 - engagement, clutch_input, 1.0)
+	elif need_clutch:
 		clutch_amount = 1.0
 	else:
 		clutch_amount = clutch_input
@@ -843,7 +853,9 @@ func process_transmission() -> void:
 					if current_ideal_gear_rpm > max_rpm * 0.8 and current_real_gear_rpm > max_rpm:
 						if delta_time - last_shift_delta_time > shift_time:
 							shift(1)
-				elif current_gear == 0 and motor_rpm > maxf(clutch_out_rpm, idle_rpm):
+				elif current_gear == 0 and (throttle_input > 0.05 or motor_rpm > maxf(clutch_out_rpm, idle_rpm)):
+					# Engage first gear as soon as the throttle is pressed from a
+					# standstill; the slipping clutch handles the launch.
 					shift(1)
 			if current_gear - 1 > 0:
 				if current_gear > 1 and previous_gear_rpm < 0.75 * max_rpm:
