@@ -16,6 +16,10 @@ func _frames(n: int) -> void:
 		await process_frame
 
 func _shot(name: String) -> void:
+	# 无头模式没有渲染帧，frame_post_draw 永远不会触发；窗口被遮挡时也可能等不到。
+	# 跳过截图便于快速跑逻辑回归（RENFS_TEST_NO_SHOTS=1 同理）。
+	if DisplayServer.get_name() == "headless" or OS.has_environment("RENFS_TEST_NO_SHOTS"):
+		return
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var img := get_root().get_texture().get_image()

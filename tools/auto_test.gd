@@ -12,6 +12,10 @@ func _initialize() -> void:
 	_run()
 
 func _shot(name: String) -> void:
+	# 无头模式没有渲染帧，frame_post_draw 永远不会触发；窗口被遮挡时也可能等不到。
+	# 跳过截图便于快速跑逻辑回归（RENFS_TEST_NO_SHOTS=1 同理）。
+	if DisplayServer.get_name() == "headless" or OS.has_environment("RENFS_TEST_NO_SHOTS"):
+		return
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var img := get_root().get_texture().get_image()
@@ -259,12 +263,19 @@ func _run() -> void:
 		_check(contacts >= 3, "%s: wheels rest on the road (contacts=%d)" % [cid, contacts])
 		_check(idle_dist < 3.0, "%s: car stays near spawn while idle (dist=%.2f)" % [cid, idle_dist])
 		Input.action_press("throttle")
-		await _frames(180)
+		var launch_frames := -1
+		for i in 180:
+			await process_frame
+			if launch_frames < 0 and vc.speed * 3.6 > 0.5:
+				launch_frames = i + 1
 		Input.action_release("throttle")
 		await _frames(10)
 		var floor_speed: float = MIN_SPEED.get(cid, 20.0)
 		var travelled: float = vc.global_position.distance_to(sc.spawn_point)
-		_log("%s: after 3s throttle speed=%.1f km/h gear=%d rpm=%.0f travelled=%.1f m" % [cid, vc.speed * 3.6, vc.current_gear, vc.motor_rpm, travelled])
+		_log("%s: launch %.2fs, after 3s throttle speed=%.1f km/h gear=%d rpm=%.0f travelled=%.1f m" % [cid, launch_frames / 60.0, vc.speed * 3.6, vc.current_gear, vc.motor_rpm, travelled])
+		# 起步响应：离合器从怠速渐进接合，踩下油门后 0.7s 内车必须已经动起来
+		# （旧逻辑要等发动机空转到 clutch_out_rpm 才接合，550/914 要等 1.2s 以上）。
+		_check(launch_frames > 0 and launch_frames <= 42, "%s: starts moving within 0.7s of throttle (%.2fs)" % [cid, launch_frames / 60.0])
 		# 1950s 的两台老车 3 秒只跑 7 m 左右，所以门槛定 5 m
 		_check(travelled > 5.0, "%s: drives away from spawn under throttle (%.1f m)" % [cid, travelled])
 		_check(vc.speed * 3.6 > floor_speed, "%s: accelerates under throttle (%.1f km/h, floor %.0f)" % [cid, vc.speed * 3.6, floor_speed])
