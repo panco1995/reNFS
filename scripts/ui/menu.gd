@@ -47,6 +47,9 @@ class StatBar extends Control:
 		draw_rect(Rect2(0, 0, size.x, size.y), Color(0.15, 0.19, 0.23, 1.0))
 		draw_rect(Rect2(0, 0, size.x * clampf(value, 0.0, 1.0), size.y), RenfsUI.C_ACCENT)
 
+## 车辆卡片的固定宽度：5 张并排刚好占满 1280 宽的菜单内容区。
+const CAR_CARD_W := 224
+
 var selected_track := "autobahn"
 var selected_car := "gt1"
 
@@ -110,7 +113,7 @@ func _build() -> void:
 	# 15 tracks do not fit on one screen, so the cards live in a scrollable grid.
 	var track_scroll := ScrollContainer.new()
 	track_scroll.name = "TrackScroll"
-	track_scroll.custom_minimum_size = Vector2(0, 252)
+	track_scroll.custom_minimum_size = Vector2(0, 218)
 	track_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	track_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	track_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -132,7 +135,7 @@ func _build() -> void:
 	# ----- section 02 : car
 	col.add_child(_section_header("02", "选择车辆"))
 	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 8)))
-	var car_row := RenfsUI.hbox(18)
+	var car_row := RenfsUI.hbox(12)
 	col.add_child(car_row)
 	for cid in CarSpecs.CAR_ORDER:
 		car_row.add_child(_make_car_card(cid))
@@ -284,53 +287,50 @@ func _make_car_card(id: String) -> Button:
 	b.button_group = _car_group
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.custom_minimum_size = Vector2(0, 178)
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.custom_minimum_size = Vector2(CAR_CARD_W, 206)
+	b.size_flags_horizontal = Control.SIZE_FILL
 	b.clip_contents = true
+	b.tooltip_text = "%s · %s\n%s" % [c.display, c.cn, c.tagline]
 	_style_card(b)
 	b.toggled.connect(func(on: bool):
 		if on:
 			_select_car(id)
 	)
 
-	var content := RenfsUI.hbox(18)
+	# 竖版卡片：缩略图在上、文字在下，五辆车一屏放得下。
+	var content := RenfsUI.vbox(2)
 	b.add_child(content)
 	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	content.offset_left = 14
-	content.offset_top = 12
-	content.offset_right = -16
-	content.offset_bottom = -12
+	content.offset_left = 9
+	content.offset_top = 6
+	content.offset_right = -9
+	content.offset_bottom = -6
 
-	content.add_child(_make_thumb(str(c.thumb), Vector2(236, 150), TextureRect.STRETCH_KEEP_ASPECT_CENTERED, str(c.display)))
+	content.add_child(_make_thumb(str(c.thumb), Vector2(CAR_CARD_W - 20, 78), TextureRect.STRETCH_KEEP_ASPECT_CENTERED, str(c.display)))
 
-	var text_col := RenfsUI.vbox(2)
-	text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	content.add_child(text_col)
-
-	var name_row := RenfsUI.hbox(10)
-	text_col.add_child(name_row)
-	name_row.add_child(RenfsUI.make_label(str(c.display), 32, RenfsUI.C_TEXT, 900, true))
+	var name_row := RenfsUI.hbox(6)
+	content.add_child(name_row)
+	name_row.add_child(RenfsUI.make_label(str(c.display), 18, RenfsUI.C_TEXT, 900, true))
 	name_row.add_child(RenfsUI.spacer(true, false))
 	var chip := _selection_chip()
 	name_row.add_child(chip)
 	_car_chips[id] = chip
 
-	text_col.add_child(RenfsUI.make_label(str(c.cn), 16, RenfsUI.C_TEXT, 700))
-	var tag := RenfsUI.make_label(str(c.tagline), 12, RenfsUI.C_MUTED, 500)
-	tag.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text_col.add_child(tag)
-	text_col.add_child(RenfsUI.spacer(false, false, Vector2(0, 4)))
+	content.add_child(RenfsUI.make_label(str(c.cn), 12, RenfsUI.C_TEXT, 700))
+	var tag := RenfsUI.make_label(str(c.tagline), 10, RenfsUI.C_MUTED, 500)
+	tag.clip_text = true
+	content.add_child(tag)
 
 	var stats: Array = c.stats
 	for i in CarSpecs.STAT_NAMES.size():
 		var row := RenfsUI.hbox(8)
-		text_col.add_child(row)
-		var stat_name := RenfsUI.make_label(str(CarSpecs.STAT_NAMES[i]), 12, RenfsUI.C_DIM, 500)
-		stat_name.custom_minimum_size = Vector2(34, 0)
+		content.add_child(row)
+		var stat_name := RenfsUI.make_label(str(CarSpecs.STAT_NAMES[i]), 10, RenfsUI.C_DIM, 500)
+		stat_name.custom_minimum_size = Vector2(28, 0)
 		row.add_child(stat_name)
 		var bar := StatBar.new()
 		bar.value = float(stats[i])
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(bar)
 
