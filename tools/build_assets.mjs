@@ -35,6 +35,10 @@ function parseMtl(mtlPath) {
 const mapPoint = (v) => [v[0], v[2], -v[1]];
 // Car OBJ: Z up, -Y is the nose, X across. -> Godot: Y up, -Z is the nose.
 const carPoint = (v) => [-v[0], v[2], v[1]];
+// NFS6 car OBJ: Z up, +Y is the nose, X across (left = -X).
+// Rotate -90° about X so +Y becomes -Z and Z becomes +Y; same handedness,
+// so triangle winding is preserved.
+const carPointNfs6 = (v) => [v[0], v[2], -v[1]];
 
 function parseObj(objPath, pointFn) {
   const text = fs.readFileSync(objPath, 'utf8');
@@ -346,43 +350,102 @@ const CAR_DEFS = [
     wheels: { front: ['WheelFront'], rear: ['WheelRear'] },
     crease: 46,
   },
+  {
+    // NFS6（Hot Pursuit 2）导出的宝马 M5 (E39)。
+    // 与 NFS5 的结构差异：对象名形如 hp_0_ALPHA_OPAQUE_RUBBER_WRLShape，
+    // hp_ / mp_ / lp_ 是同车的三档 LOD（高 / 中 / 低），不是零件动画；
+    // 车身所有零件共用 skin 一张图集，轮子用 wl00（高模）/ wlod（低模）；
+    // 混合模式写在 geometry_extra.json 的 objects 里而不是 material.mtl。
+    // 这里只取 hp_ 高模（4 个轮子单独成组，刹车片留在车身），
+    // mp_26_MIDLOD_BODY 和 lp_20_LOD 是与 hp 零件重叠的整壳替身，不能一起画。
+    id: 'm5', dir: 'assets/NFS6_export/cars/m5', display: 'M5', subtitle: '2000 · 4.9 L V8 高性能四门轿车',
+    nfs6: true,
+    tiers: ['hp'],
+    // ADDON_2 / ADDON_3 是车顶上的附加架（位置在车顶上方 0.15 m），不属于原车。
+    exclude: ['ADDON_2', 'ADDON_3'],
+    wheels: { front: ['WFL', 'WFR'], rear: ['WRL', 'WRR'] },
+    crease: 46,
+  },
 ];
 
 function buildCar(def) {
   const objPath = path.join(ROOT, def.dir, 'geometry.obj');
   const meta = JSON.parse(fs.readFileSync(path.join(ROOT, def.dir, 'geometry_extra.json'), 'utf8'));
   const mtl = parseMtl(path.join(ROOT, def.dir, 'material.mtl'));
-  const { verts, uvs, objs } = parseObj(objPath, carPoint);
-  const artByIdx = new Map(meta.nfs5Car.articles.map((a) => [a.index, a]));
-  const targetLod = (idx) => {
-    const a = artByIdx.get(idx);
-    const lods = a && a.lods && a.lods.length ? a.lods : [1];
-    return lods.includes(1) ? 1 : Math.min(...lods);
-  };
+  const { verts, uvs, objs } = parseObj(objPath, def.nfs6 ? carPointNfs6 : carPoint);
   const bodyFaces = [];
   const wheelGroups = new Map(); // object name -> faces
   const seen = new Set();
   let skippedNoArticle = 0;
-  for (const o of objs) {
-    const m = o.name.match(/^(.*)_a(\d+)_LOD(\d+)_ai(\d+)_([A-Za-z0-9_]+)$/);
-    if (!m) { skippedNoArticle++; continue; }
-    const [, base, idxS, lodS, aiS, mat] = m;
-    const idx = +idxS;
-    if (!def.allow.includes(base)) continue;
-    if (mat.endsWith('_damaged')) continue;
-    if (+lodS !== targetLod(idx)) continue;
-    // 多帧零件（如 Ant 2 帧、Wiper 6 帧）的文件名后缀 aiN 是动画帧号，
-    // 全部取会叠成多份几何（两根天线、扇形雨刮）；只取第 0 帧（静止/初始姿态）。
-    if (+aiS !== 0) continue;
-    const key = o.name;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    if (def.wheels.front.includes(base) || def.wheels.rear.includes(base)) {
-      const g = wheelGroups.get(o.name) || { name: o.name, base, idx, mat, faces: [] };
-      for (const f of o.faces) g.faces.push({ ...f, objName: o.name });
-      wheelGroups.set(o.name, g);
-    } else {
-      for (const f of o.faces) bodyFaces.push({ ...f, objName: o.name });
+  if (def.nfs6) {
+    // NFS6：hp_ 高模 / mp_ 中模 / lp_ 低模，对象名里没有 NFS5 的 aN_LODN_aiN 字段。
+    const objInfo = meta.objects || {};
+    for (const o of objs) {
+      const m = o.name.match(/^(hp|mp|lp)_(\d+)_(?:GEOM_)?(?:ALPHA_(?:OPAQUE|TRANS|ADD)_)?(.+)Shape$/);
+      if (!m) { skippedNoArticle++; continue; }
+      const [, tier, , rest] = m;
+      if (!def.tiers.includes(tier)) continue;
+      if (def.exclude && def.exclude.includes(rest)) continue;
+      const key = o.name;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      // 材质只有 skin / wl00 / wlod 三个，混合模式来自 geometry_extra.objects。
+      const info = objInfo[o.name] || {};
+      const blend = info.eaglBlend || 'opaque';
+      const baseMat = o.faces.length ? o.faces[0].mat : 'skin';
+      let surfMat = baseMat;
+      if (blend === 'trans' || blend === 'add') {
+        const va = info.eaglVertexAlpha != null ? info.eaglVertexAlpha : (blend === 'add' ? 0.7 : 0.6);
+        surfMat = `${baseMat}|${blend}|${va}`;
+      }
+      const isWheel = /_(WFL|WFR|WRL|WRR)$/.test(rest);
+      if (isWheel) {
+        const g = wheelGroups.get(o.name) || { name: o.name, base: rest, idx: +m[2], mat: surfMat, faces: [] };
+        for (const f of o.faces) g.faces.push({ ...f, mat: surfMat, objName: o.name });
+        wheelGroups.set(o.name, g);
+      } else {
+        for (const f of o.faces) bodyFaces.push({ ...f, mat: surfMat, objName: o.name });
+      }
+    }
+  } else {
+    const artByIdx = new Map(meta.nfs5Car.articles.map((a) => [a.index, a]));
+    const targetLod = (idx) => {
+      const a = artByIdx.get(idx);
+      const lods = a && a.lods && a.lods.length ? a.lods : [1];
+      return lods.includes(1) ? 1 : Math.min(...lods);
+    };
+    for (const o of objs) {
+      const m = o.name.match(/^(.*)_a(\d+)_LOD(\d+)_ai(\d+)_([A-Za-z0-9_]+)$/);
+      if (!m) { skippedNoArticle++; continue; }
+      const [, base, idxS, lodS, aiS, mat] = m;
+      const idx = +idxS;
+      if (!def.allow.includes(base)) continue;
+      if (mat.endsWith('_damaged')) continue;
+      if (+lodS !== targetLod(idx)) continue;
+      // 多帧零件（如 Ant 2 帧、Wiper 6 帧）的文件名后缀 aiN 是动画帧号，
+      // 全部取会叠成多份几何（两根天线、扇形雨刮）；只取第 0 帧（静止/初始姿态）。
+      if (+aiS !== 0) continue;
+      const key = o.name;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (def.wheels.front.includes(base) || def.wheels.rear.includes(base)) {
+        const g = wheelGroups.get(o.name) || { name: o.name, base, idx, mat, faces: [] };
+        for (const f of o.faces) g.faces.push({ ...f, objName: o.name });
+        wheelGroups.set(o.name, g);
+      } else {
+        for (const f of o.faces) bodyFaces.push({ ...f, objName: o.name });
+      }
+    }
+  }
+  // NFS6 导出以地面 z=-0.70 为原点，车体整体悬在原点下方；按最低点（轮胎接地面）
+  // 平移到 y=0，与其他车「地面即原点」的约定一致（session 直接用轮心装车）。
+  if (def.nfs6) {
+    let minY = Infinity;
+    for (const f of bodyFaces) for (const vi of [f.a, f.b, f.c]) minY = Math.min(minY, verts[vi][1]);
+    for (const g of wheelGroups.values()) for (const f of g.faces) for (const vi of [f.a, f.b, f.c]) minY = Math.min(minY, verts[vi][1]);
+    if (Number.isFinite(minY) && Math.abs(minY) > 1e-6) {
+      for (const v of verts) v[1] -= minY;
+      console.log(`  nfs6 ground lift ${(-minY).toFixed(3)}`);
     }
   }
   const bodySurf = buildSurfaces(verts, uvs, bodyFaces, def.crease);
@@ -394,17 +457,24 @@ function buildCar(def) {
   };
   const addSurfaces = (surfs) => {
     const ids = [];
-    for (const mat of [...surfs.keys()].sort()) {
-      const s = surfs.get(mat);
+    for (const matKey of [...surfs.keys()].sort()) {
+      const s = surfs.get(matKey);
       if (!s.icount) continue;
       const b = surfaceToBlocks(s);
+      // NFS6 的伪材质名是 "base|trans|0.6"（同一张贴图按对象的混合模式分开）。
+      const [mat, blend, blendAlphaS] = matKey.split('|');
       const m = mtl[mat] || {};
       const texRel = m.texture || `assets/${mat}.png`;
       const rec = {
-        name: mat, texture: 'res://' + path.posix.join(def.dir, texRel).replace(/\\/g, '/'),
+        name: blend ? `${mat}_${blend}` : mat,
+        texture: 'res://' + path.posix.join(def.dir, texRel).replace(/\\/g, '/'),
         alpha: m.alpha || 'opaque', vcount: s.vcount, icount: s.icount,
         pos: w.add(b.pos), nrm: w.add(b.nrm), uv: w.add(b.uv), idx: w.add(b.idx),
       };
+      if (blend) {
+        rec.blend = blend;
+        rec.blend_alpha = +blendAlphaS;
+      }
       ids.push(header.surfaces.length);
       header.surfaces.push(rec);
     }

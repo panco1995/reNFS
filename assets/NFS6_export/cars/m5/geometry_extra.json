@@ -1,0 +1,422 @@
+{
+    "curves": [],
+    "dummies": [
+        {
+            "name": "WHEEL_FRONT_LEFT",
+            "position": [
+                -0.8617640137672424,
+                1.5160499811172485,
+                -0.3710800111293793
+            ]
+        },
+        {
+            "name": "WHEEL_FRONT_RIGHT",
+            "position": [
+                0.8617640137672424,
+                1.5160499811172485,
+                -0.3710800111293793
+            ]
+        },
+        {
+            "name": "WHEEL_REAR_RIGHT",
+            "position": [
+                0.8617640137672424,
+                -1.2915600538253784,
+                -0.3708820044994354
+            ]
+        },
+        {
+            "name": "WHEEL_REAR_LEFT",
+            "position": [
+                -0.8617640137672424,
+                -1.2915600538253784,
+                -0.3708820044994354
+            ]
+        },
+        {
+            "name": "PLAYER",
+            "position": [
+                -0.41405799984931946,
+                0.09074860066175461,
+                -0.14739099144935608
+            ]
+        },
+        {
+            "name": "door_left",
+            "position": [
+                -1.0481230020523071,
+                -0.03232569992542267,
+                -2.420289940480144e-18
+            ]
+        },
+        {
+            "name": "front_quarter_left",
+            "position": [
+                -0.9388329982757568,
+                1.9473750591278076,
+                -0.2276342809200287
+            ]
+        },
+        {
+            "name": "front",
+            "position": [
+                2.2067209171083846e-12,
+                2.2380097962611956,
+                -0.23107104432355047
+            ]
+        },
+        {
+            "name": "front_quarter_right",
+            "position": [
+                0.9196009635925293,
+                1.9473750591278076,
+                -0.22792908549308777
+            ]
+        },
+        {
+            "name": "door_right",
+            "position": [
+                1.0036660432815552,
+                -0.004185529891401529,
+                0.00022242699924390763
+            ]
+        },
+        {
+            "name": "hood",
+            "position": [
+                2.197221494030723e-12,
+                1.5539127288037178,
+                0.2735939474957622
+            ]
+        },
+        {
+            "name": "hood_front",
+            "position": [
+                -4.670251900488354e-05,
+                2.157437772545495,
+                0.10421734066391092
+            ]
+        },
+        {
+            "name": "rear_quarter_left",
+            "position": [
+                -0.7931840419769287,
+                -2.073812961578369,
+                -0.09610478579998016
+            ]
+        },
+        {
+            "name": "rear",
+            "position": [
+                -8.148453266298983e-12,
+                -2.221750259399414,
+                -0.09672741485054531
+            ]
+        },
+        {
+            "name": "trunk",
+            "position": [
+                -5.14183875357461e-17,
+                -2.012217418301524,
+                0.46578490783960935
+            ]
+        },
+        {
+            "name": "trunk_rear",
+            "position": [
+                -8.865083112041816e-10,
+                -2.2088181132703637,
+                0.3038472218811229
+            ]
+        },
+        {
+            "name": "rear_quarter_right",
+            "position": [
+                0.8224210143089294,
+                -2.06635539692809,
+                -0.09632423289530802
+            ]
+        },
+        {
+            "name": "BRAKE_FRONT_LEFT",
+            "position": [
+                -0.8617640137672424,
+                1.5160499811172485,
+                -0.3710800111293793
+            ]
+        },
+        {
+            "name": "BRAKE_FRONT_RIGHT",
+            "position": [
+                0.8617640137672424,
+                1.5160499811172485,
+                -0.3710800111293793
+            ]
+        },
+        {
+            "name": "BRAKE_REAR_RIGHT",
+            "position": [
+                0.8617640137672424,
+                -1.2915600538253784,
+                -0.3708820044994354
+            ]
+        },
+        {
+            "name": "BRAKE_REAR_LEFT",
+            "position": [
+                -0.8617640137672424,
+                -1.2915600538253784,
+                -0.3708820044994354
+            ]
+        },
+        {
+            "name": "LIGHT_COP_B",
+            "position": [
+                -0.31831100583076477,
+                -0.2563939094543457,
+                0.7843735814094543
+            ]
+        },
+        {
+            "name": "LIGHT_COP_W",
+            "position": [
+                -0.0038839399348944426,
+                -0.2563939094543457,
+                0.7843735814094543
+            ]
+        },
+        {
+            "name": "LIGHT_COP_R",
+            "position": [
+                0.31828001141548157,
+                -0.2563939094543457,
+                0.7843735814094543
+            ]
+        },
+        {
+            "name": "LIGHT_TAIL_LEFT1",
+            "position": [
+                -0.5918700098991394,
+                -2.2039949893951416,
+                0.061219990253448486
+            ]
+        },
+        {
+            "name": "LIGHT_TAIL_RIGHT1",
+            "position": [
+                0.591841995716095,
+                -2.204005002975464,
+                0.061219990253448486
+            ]
+        },
+        {
+            "name": "EXHAUST_1",
+            "position": [
+                -0.40866100788116455,
+                -2.205655097961426,
+                -0.387533962726593
+            ]
+        },
+        {
+            "name": "EXHAUST_2",
+            "position": [
+                0.4087499976158142,
+                -2.205655097961426,
+                -0.387533962726593
+            ]
+        },
+        {
+            "name": "ENGINE",
+            "position": [
+                1.1953598612532379e-17,
+                1.5215750932693481,
+                0.018364012241363525
+            ]
+        },
+        {
+            "name": "LIGHT_TAIL",
+            "position": [
+                -0.0,
+                -1.7082349061965942,
+                0.3789359927177429
+            ]
+        },
+        {
+            "name": "LIGHT_TAIL_LEFT2",
+            "position": [
+                -0.6263779997825623,
+                -2.212135076522827,
+                0.14101898670196533
+            ]
+        },
+        {
+            "name": "LIGHT_TAIL_RIGHT2",
+            "position": [
+                0.6267499923706055,
+                -2.2121450901031494,
+                0.14101797342300415
+            ]
+        }
+    ],
+    "objects": {
+        "hp_0_ALPHA_OPAQUE_RUBBER_WRLShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "rubber"
+        },
+        "hp_10_ALPHA_OPAQUE_DFQPShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "paint"
+        },
+        "hp_12_ALPHA_OPAQUE_TOPShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "paint"
+        },
+        "hp_14_ALPHA_TRANS_WINShape": {
+            "eaglBlend": "trans",
+            "eaglShader": "glass",
+            "eaglVertexAlpha": 0.6
+        },
+        "hp_15_ALPHA_TRANS_BWShape": {
+            "eaglBlend": "trans",
+            "eaglShader": "glass",
+            "eaglVertexAlpha": 0.6
+        },
+        "hp_16_ALPHA_OPAQUE_RUBBER_WFRShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "rubber"
+        },
+        "hp_17_ALPHA_OPAQUE_RUBBER_WRRShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "rubber"
+        },
+        "hp_1_ALPHA_OPAQUE_RUBBER_WFLShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "rubber"
+        },
+        "hp_21_ALPHA_OPAQUE_PRDShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "paint"
+        },
+        "hp_22_GEOM_STEERINGWHEELShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "paint"
+        },
+        "hp_23_ALPHA_TRANS_ADDON_2Shape": {
+            "eaglBlend": "trans",
+            "eaglShader": "glass",
+            "eaglVertexAlpha": 0.6588235294117647
+        },
+        "hp_24_ALPHA_OPAQUE_ADDON_1Shape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "paint"
+        },
+        "hp_25_ALPHA_OPAQUE_BRAKE_LFShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "paint"
+        },
+        "hp_27_ALPHA_OPAQUE_BRAKE_LRShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "paint"
+        },
+        "hp_28_ALPHA_OPAQUE_PFQPShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "paint"
+        },
+        "hp_29_ALPHA_OPAQUE_BRAKE_RRShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "paint"
+        },
+        "hp_2_ALPHA_OPAQUE_RBShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "paint"
+        },
+        "hp_30_ALPHA_ADD_DLGShape": {
+            "eaglBlend": "add",
+            "eaglShader": "glass",
+            "eaglVertexAlpha": 0.6980392156862745
+        },
+        "hp_31_ALPHA_ADD_PLGShape": {
+            "eaglBlend": "add",
+            "eaglShader": "glass",
+            "eaglVertexAlpha": 0.6980392156862745
+        },
+        "hp_32_ALPHA_OPAQUE_BRAKE_RFShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "paint"
+        },
+        "hp_33_ALPHA_OPAQUE_DRDShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "paint"
+        },
+        "hp_34_ALPHA_OPAQUE_ADDON_3Shape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "paint"
+        },
+        "hp_35_ALPHA_TRANS_DWShape": {
+            "eaglBlend": "trans",
+            "eaglShader": "glass",
+            "eaglVertexAlpha": 0.6
+        },
+        "hp_36_ALPHA_OPAQUE_MISCShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "paint"
+        },
+        "hp_37_ALPHA_TRANS_PWShape": {
+            "eaglBlend": "trans",
+            "eaglShader": "glass",
+            "eaglVertexAlpha": 0.6
+        },
+        "hp_3_ALPHA_OPAQUE_HOODShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "paint"
+        },
+        "hp_4_ALPHA_OPAQUE_INT_BTMShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "generic"
+        },
+        "hp_5_ALPHA_OPAQUE_INTShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "generic"
+        },
+        "hp_6_ALPHA_OPAQUE_FBShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "paint"
+        },
+        "hp_7_ALPHA_OPAQUE_TRNShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "paint"
+        },
+        "hp_8_ALPHA_OPAQUE_DFDShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "paint"
+        },
+        "hp_9_ALPHA_OPAQUE_PFDShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "paint"
+        },
+        "lp_11_ALPHA_OPAQUE_RUBBER_LOD_WFLShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "rubber"
+        },
+        "lp_13_ALPHA_OPAQUE_RUBBER_LOD_WRLShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "rubber"
+        },
+        "lp_18_ALPHA_OPAQUE_RUBBER_LOD_WRRShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "rubber"
+        },
+        "lp_19_ALPHA_OPAQUE_RUBBER_LOD_WFRShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "rubber"
+        },
+        "lp_20_ALPHA_OPAQUE_LODShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "paint"
+        },
+        "mp_26_MIDLOD_BODYShape": {
+            "eaglBlend": "opaque",
+            "eaglShader": "paint"
+        }
+    }
+}

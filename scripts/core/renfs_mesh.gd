@@ -74,7 +74,11 @@ static func make_map_material(rec: Dictionary, cache: Dictionary) -> Material:
 	return mat
 
 static func make_car_material(rec: Dictionary, cache: Dictionary) -> Material:
-	var key: String = str(rec.get("texture", "untextured"))
+	var tex_key: String = str(rec.get("texture", "untextured"))
+	# NFS5 车的面全是不透明；NFS6 的玻璃/灯罩带 trans/add 混合，同一张贴图要分成多个材质。
+	var blend: String = str(rec.get("blend", "opaque"))
+	var blend_alpha: float = float(rec.get("blend_alpha", 1.0))
+	var key := "%s|%s|%.2f" % [tex_key, blend, blend_alpha]
 	if cache.has(key):
 		return cache[key]
 	var mat := StandardMaterial3D.new()
@@ -84,11 +88,21 @@ static func make_car_material(rec: Dictionary, cache: Dictionary) -> Material:
 	mat.roughness = 0.46
 	mat.metallic = 0.12
 	mat.metallic_specular = 0.5
-	var tex := load(key) as Texture2D
+	if blend == "trans" or blend == "add":
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
+		mat.albedo_color = Color(1.0, 1.0, 1.0, blend_alpha)
+		if blend == "add":
+			mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		if blend == "trans":
+			mat.roughness = 0.18
+	var tex := load(tex_key) as Texture2D
 	if tex != null:
 		mat.albedo_texture = tex
-	else:
+	elif blend == "opaque":
 		mat.albedo_color = Color(0.3, 0.3, 0.32)
+	else:
+		mat.albedo_texture = null
 	cache[key] = mat
 	return mat
 
