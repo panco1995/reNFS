@@ -30,10 +30,10 @@ var top_speed_kmh := 0.0
 var started := false
 
 # camera state
-var cam_yaw := 0.0
-var cam_y := 0.0
-var cam_vel := Vector3.ZERO
-var cam_fov := 64.0
+var cam_views: Array = []
+var cam_index := 0
+var body_mi: MeshInstance3D
+var wheel_meshes: Array[MeshInstance3D] = []
 
 func build(p_track_id: String, p_car_id: String) -> bool:
 	map_id = p_track_id
@@ -233,7 +233,7 @@ func _build_vehicle() -> bool:
 	vehicle.torque_curve = curve
 
 	# --- Body visuals & collision
-	var body_mi := MeshInstance3D.new()
+	body_mi = MeshInstance3D.new()
 	body_mi.name = "BodyMesh"
 	body_mi.mesh = car.body_mesh
 	vehicle.add_child(body_mi)
@@ -281,6 +281,7 @@ func _build_vehicle() -> bool:
 		wm.name = "WheelMesh"
 		wm.mesh = wd.mesh
 		wn.add_child(wm)
+		wheel_meshes.append(wm)
 		wheel.wheel_node = wn
 
 		vehicle.add_child(wheel)
@@ -320,65 +321,47 @@ func _build_vehicle() -> bool:
 # ---------------------------------------------------------------- camera
 
 func _build_camera() -> void:
+	cam_views = spec.cams
+	cam_index = 0
 	camera = Camera3D.new()
 	camera.name = "ChaseCamera"
-	camera.fov = float(spec.cam_fov)
-	cam_fov = camera.fov
 	camera.near = 0.12
 	camera.far = 9000.0
 	camera.current = true
-	add_child(camera)
+	# 相机直接挂在车上：车怎么动它怎么动，机位与距离完全固定
+	vehicle.add_child(camera)
+	apply_camera_view()
 
-	cam_yaw = spawn_yaw
-	cam_y = spawn_point.y + 1.0
-	snap_camera()
-
-func snap_camera() -> void:
-	if camera == null or vehicle == null:
+func apply_camera_view() -> void:
+	if camera == null or cam_views.is_empty():
 		return
-	cam_yaw = vehicle.global_transform.basis.get_euler().y
-	cam_y = vehicle.global_position.y
-	var basis := Basis(Vector3.UP, cam_yaw)
-	var dist := float(spec.cam_dist)
-	var height := float(spec.cam_height)
-	var base := Vector3(vehicle.global_position.x, cam_y, vehicle.global_position.z)
-	camera.global_position = base + basis * Vector3(0.0, height, dist)
-	var target := base + basis * Vector3(0.0, float(spec.cam_look_height), -2.5)
-	camera.look_at(target, Vector3.UP)
-	camera.fov = float(spec.cam_fov)
-	cam_fov = camera.fov
+	var v: Dictionary = cam_views[cam_index]
+	var pos: Vector3 = v.pos
+	camera.position = pos
+	camera.basis = Basis.looking_at((v.look as Vector3) - pos, Vector3.UP)
+	camera.fov = float(v.fov)
+	# 第一人称会看到自己车壳的内侧和轮子，隐藏整车网格
+	var hide_car := bool(v.get("hide_body", false))
+	if body_mi != null:
+		body_mi.visible = not hide_car
+	for wm in wheel_meshes:
+		wm.visible = not hide_car
 
-func _update_camera(delta: float) -> void:
-	if camera == null or vehicle == null:
+func cycle_camera() -> void:
+	if cam_views.is_empty():
 		return
-	var fwd := -vehicle.global_transform.basis.z
-	var flat := Vector3(fwd.x, 0.0, fwd.z)
-	if flat.length() > 0.12:
-		var target_yaw := atan2(-flat.x, -flat.z)
-		var follow_rate := 3.6 + clampf(vehicle.speed * 0.12, 0.0, 2.6)
-		cam_yaw = lerp_angle(cam_yaw, target_yaw, 1.0 - exp(-follow_rate * delta))
-
-	cam_y = lerpf(cam_y, vehicle.global_position.y, 1.0 - exp(-7.0 * delta))
-	var speed_k := clampf(vehicle.speed / 60.0, 0.0, 1.0)
-	var basis := Basis(Vector3.UP, cam_yaw)
-	var dist := float(spec.cam_dist) + speed_k * 1.5
-	var height := float(spec.cam_height) + speed_k * 0.3
-	var base := Vector3(vehicle.global_position.x, cam_y, vehicle.global_position.z)
-	var desired := base + basis * Vector3(0.0, height, dist)
-	camera.global_position = camera.global_position.lerp(desired, 1.0 - exp(-10.0 * delta))
-
-	var target := base + basis * Vector3(0.0, float(spec.cam_look_height), -3.0)
-	camera.look_at(target, Vector3.UP)
-
-	var target_fov := float(spec.cam_fov) + speed_k * 12.0
-	cam_fov = lerpf(cam_fov, target_fov, 1.0 - exp(-3.5 * delta))
-	camera.fov = cam_fov
+	cam_index = (cam_index + 1) % cam_views.size()
+	apply_camera_view()
+	toast.emit("视角：" + str(cam_views[cam_index].name))
 
 # ---------------------------------------------------------------- runtime
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("reset") and is_active:
 		reset_car()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("camera_cycle") and is_active:
+		cycle_camera()
 		get_viewport().set_input_as_handled()
 
 func _physics_process(_delta: float) -> void:
@@ -410,7 +393,6 @@ func _physics_process(_delta: float) -> void:
 func _process(delta: float) -> void:
 	if not is_active or vehicle == null:
 		return
-	_update_camera(delta)
 	elapsed += delta
 	var kmh := vehicle.speed * 3.6
 	if kmh > top_speed_kmh:
@@ -464,7 +446,6 @@ func reset_car() -> void:
 			w.force_vector = Vector2.ZERO
 			w.slip_vector = Vector2.ZERO
 	vehicle.reset_physics_interpolation()
-	snap_camera()
 	toast.emit("已重置到出发点")
 
 func gear_text() -> String:

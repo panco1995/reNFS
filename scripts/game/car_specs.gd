@@ -104,10 +104,12 @@ const CARS := {
 		"long_ratio": {"Road": 0.5, "Dirt": 0.5, "Grass": 0.5},
 		"collision_size": Vector3(1.7, 0.6, 4.25),
 		"collision_pos": Vector3(0.0, 0.58, 0.03),
-		"cam_dist": 6.9,
-		"cam_height": 2.35,
-		"cam_look_height": 0.95,
-		"cam_fov": 64.0,
+		"cams": [
+			# 局部坐标：x 右 / y 上 / -z 车头方向；固定机位，V 键循环切换
+			{"name": "近车尾", "pos": Vector3(0.0, 1.30, 4.55), "look": Vector3(0.0, 0.85, -6.0), "fov": 62.0},
+			{"name": "稍远车尾", "pos": Vector3(0.0, 1.78, 6.00), "look": Vector3(0.0, 0.70, -8.0), "fov": 58.0},
+			{"name": "第一人称", "pos": Vector3(-0.36, 0.98, -0.05), "look": Vector3(-0.36, 0.98, -10.0), "fov": 72.0, "hide_body": true},
+		],
 		"stats": [0.92, 0.8, 0.9],
 	},
 	"356_1": {
@@ -161,10 +163,11 @@ const CARS := {
 		"long_ratio": {"Road": 0.5, "Dirt": 0.5, "Grass": 0.5},
 		"collision_size": Vector3(1.5, 0.56, 3.3),
 		"collision_pos": Vector3(0.0, 0.62, 0.03),
-		"cam_dist": 6.1,
-		"cam_height": 2.1,
-		"cam_look_height": 0.85,
-		"cam_fov": 64.0,
+		"cams": [
+			{"name": "近车尾", "pos": Vector3(0.0, 1.25, 3.65), "look": Vector3(0.0, 0.85, -6.0), "fov": 62.0},
+			{"name": "稍远车尾", "pos": Vector3(0.0, 1.75, 5.00), "look": Vector3(0.0, 0.70, -8.0), "fov": 58.0},
+			{"name": "第一人称", "pos": Vector3(-0.33, 1.12, -0.08), "look": Vector3(-0.33, 1.12, -10.0), "fov": 72.0, "hide_body": true},
+		],
 		"stats": [0.55, 0.72, 0.5],
 	},
 }

@@ -165,7 +165,7 @@ func _build() -> void:
 	bl.add_child(bl_panel)
 	var bl_box := RenfsUI.vbox(4)
 	bl_panel.add_child(bl_box)
-	bl_box.add_child(RenfsUI.make_label("W / S  油门 · 刹车/倒车     A / D  转向     空格  手刹     R  重置     Esc  暂停", 13, Color(0.93, 0.95, 0.96, 0.96), 600))
+	bl_box.add_child(RenfsUI.make_label("W / S  油门 · 刹车/倒车     A / D  转向     空格  手刹     V  切换视角     R  重置     Esc  暂停", 13, Color(0.93, 0.95, 0.96, 0.96), 600))
 	bl_box.add_child(RenfsUI.make_label("车辆物理：Godot Easy Vehicle Physics（MIT）", 11, Color(0.7, 0.78, 0.82, 0.9), 500))
 
 	# --- start hint (center bottom)

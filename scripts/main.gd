@@ -16,6 +16,7 @@ const KEY_BINDINGS := {
 	"steer_right": [KEY_D, KEY_RIGHT],
 	"handbrake": [KEY_SPACE],
 	"reset": [KEY_R],
+	"camera_cycle": [KEY_V],
 	"pause": [KEY_ESCAPE],
 }
 
