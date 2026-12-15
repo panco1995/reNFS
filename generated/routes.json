@@ -1,0 +1,357 @@
+{
+  "autobahn": {
+    "track": "autobahn",
+    "source": "autobahn_fstart.scn",
+    "spawn": [
+      -598.07,
+      0,
+      -320
+    ],
+    "start": [
+      -598.07,
+      0,
+      -320
+    ],
+    "finish": [
+      3265.39,
+      -37.28,
+      -4085.93
+    ],
+    "yaw": -0.7982,
+    "roadDist": 0,
+    "headingBasis": "chord",
+    "routeDot": 1,
+    "lineLength": 3,
+    "routeLen": 5395.2,
+    "alignDeg": 88.6
+  },
+  "alps": {
+    "track": "alps",
+    "source": "alps_fstart.scn",
+    "spawn": [
+      -143.12,
+      0.34,
+      -235.74
+    ],
+    "start": [
+      -143.12,
+      0.34,
+      -235.74
+    ],
+    "finish": [
+      163.2,
+      12.73,
+      5305.45
+    ],
+    "yaw": 3.118,
+    "roadDist": 0,
+    "headingBasis": "route-walk",
+    "routeDot": 0.997,
+    "lineLength": 19.03,
+    "routeLen": 5549.6,
+    "alignDeg": 1.1
+  },
+  "canyon": {
+    "track": "canyon",
+    "source": "canyon_fstart.scn",
+    "spawn": [
+      -147.23,
+      165.11,
+      248.14
+    ],
+    "start": [
+      -147.23,
+      165.12,
+      248.14
+    ],
+    "finish": [
+      -4681.69,
+      45.32,
+      1284.96
+    ],
+    "yaw": 1.9585,
+    "roadDist": 0,
+    "headingBasis": "route-walk",
+    "routeDot": 0.987,
+    "lineLength": 30.87,
+    "routeLen": 4651.5,
+    "alignDeg": 57.2
+  },
+  "castle": {
+    "track": "castle",
+    "source": "castle_fstart.scn",
+    "spawn": [
+      -138.11,
+      -15.58,
+      -651.42
+    ],
+    "start": [
+      -138.11,
+      -15.25,
+      -651.42
+    ],
+    "finish": [
+      -125.05,
+      17.03,
+      6775.7
+    ],
+    "yaw": 3.0611,
+    "roadDist": 0,
+    "headingBasis": "route-walk",
+    "routeDot": 0.997,
+    "lineLength": 3,
+    "routeLen": 7427.1,
+    "alignDeg": 73.4
+  },
+  "coastal": {
+    "track": "coastal",
+    "source": "coastal_fstart.scn",
+    "spawn": [
+      -73.08,
+      158.64,
+      372.1
+    ],
+    "start": [
+      -73.08,
+      158.43,
+      372.1
+    ],
+    "finish": [
+      2325.13,
+      61.12,
+      -1783.27
+    ],
+    "yaw": -1.5659,
+    "roadDist": 0,
+    "headingBasis": "route-walk",
+    "routeDot": 0.747,
+    "lineLength": 3,
+    "routeLen": 3224.4,
+    "alignDeg": 16.6
+  },
+  "farmland": {
+    "track": "farmland",
+    "source": "farmland_fstart.scn",
+    "spawn": [
+      -328.78,
+      81.99,
+      -155.62
+    ],
+    "start": [
+      -328.78,
+      82,
+      -155.62
+    ],
+    "finish": [
+      -3524.97,
+      109.17,
+      3373.52
+    ],
+    "yaw": 0.1939,
+    "roadDist": 0,
+    "headingBasis": "route-walk",
+    "routeDot": -0.598,
+    "lineLength": 19.19,
+    "routeLen": 4761.4,
+    "alignDeg": 6
+  },
+  "foothills": {
+    "track": "foothills",
+    "source": "foothills_fstart.scn",
+    "spawn": [
+      -431.23,
+      65.08,
+      -335.48
+    ],
+    "start": [
+      -431.23,
+      65.1,
+      -335.48
+    ],
+    "finish": [
+      1026.05,
+      230.29,
+      2465.45
+    ],
+    "yaw": -1.4666,
+    "roadDist": 0,
+    "headingBasis": "route-walk",
+    "routeDot": 0.367,
+    "lineLength": 25,
+    "routeLen": 3157.3,
+    "alignDeg": 89.2
+  },
+  "forest": {
+    "track": "forest",
+    "source": "forest_fstart.scn",
+    "spawn": [
+      -330.47,
+      55.88,
+      -302.01
+    ],
+    "start": [
+      -330.47,
+      56.04,
+      -302.01
+    ],
+    "finish": [
+      889.21,
+      100.03,
+      2254.72
+    ],
+    "yaw": -1.6601,
+    "roadDist": 0,
+    "headingBasis": "route-walk",
+    "routeDot": 0.509,
+    "lineLength": 29.7,
+    "routeLen": 2832.8,
+    "alignDeg": 15.9
+  },
+  "industrial": {
+    "track": "industrial",
+    "source": "industrial_fstart.scn",
+    "spawn": [
+      -6470.89,
+      2.45,
+      3647.3
+    ],
+    "start": [
+      -6470.89,
+      2.44,
+      3647.3
+    ],
+    "finish": [
+      -132.21,
+      0.26,
+      220.98
+    ],
+    "yaw": -1.3998,
+    "roadDist": 0,
+    "headingBasis": "route-walk",
+    "routeDot": 0.948,
+    "lineLength": 21.2,
+    "routeLen": 7205.5,
+    "alignDeg": 68.8
+  },
+  "monaco1": {
+    "track": "monaco1",
+    "source": "camera_path",
+    "spawn": [
+      -183.95,
+      32.51,
+      -325.16
+    ],
+    "start": [
+      -183.95,
+      36.52,
+      -325.16
+    ],
+    "finish": null,
+    "yaw": -1.8775,
+    "roadDist": 0,
+    "headingBasis": "road+camera",
+    "cameraIndex": 0
+  },
+  "monaco2": {
+    "track": "monaco2",
+    "source": "camera_path",
+    "spawn": [
+      -259.61,
+      32.68,
+      -302.03
+    ],
+    "start": [
+      -259.61,
+      39.03,
+      -302.03
+    ],
+    "finish": null,
+    "yaw": 1.2198,
+    "roadDist": 0,
+    "headingBasis": "road+camera",
+    "cameraIndex": 0
+  },
+  "monaco3": {
+    "track": "monaco3",
+    "source": "camera_path",
+    "spawn": [
+      -182.74,
+      32.51,
+      -324.95
+    ],
+    "start": [
+      -182.74,
+      43.36,
+      -324.95
+    ],
+    "finish": null,
+    "yaw": -0.862,
+    "roadDist": 0,
+    "headingBasis": "road+camera",
+    "cameraIndex": 0
+  },
+  "monaco4": {
+    "track": "monaco4",
+    "source": "camera_path",
+    "spawn": [
+      -185.3,
+      32.61,
+      -332.59
+    ],
+    "start": [
+      -185.3,
+      38.84,
+      -332.59
+    ],
+    "finish": null,
+    "yaw": -3.0778,
+    "roadDist": 0,
+    "headingBasis": "road+camera",
+    "cameraIndex": 0
+  },
+  "monaco5": {
+    "track": "monaco5",
+    "source": "camera_path",
+    "spawn": [
+      -212.49,
+      -9.04,
+      103.57
+    ],
+    "start": [
+      -212.49,
+      -7.43,
+      103.57
+    ],
+    "finish": null,
+    "yaw": 1.2135,
+    "roadDist": 0,
+    "headingBasis": "road+camera",
+    "cameraIndex": 0
+  },
+  "skidpad": {
+    "track": "skidpad",
+    "source": "skidpad_st1.scn",
+    "spawn": [
+      -6.84,
+      0,
+      -147.24
+    ],
+    "start": [
+      -6.84,
+      0,
+      -147.24
+    ],
+    "finish": [
+      -6.81,
+      0,
+      -144.49
+    ],
+    "yaw": -2.7028,
+    "roadDist": 0,
+    "headingBasis": "waypoint",
+    "routeDot": 0.911,
+    "lineLength": 3,
+    "routeLen": 2.7,
+    "alignDeg": 180
+  }
+}
