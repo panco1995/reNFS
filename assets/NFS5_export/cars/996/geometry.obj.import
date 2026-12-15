@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://by3d4gyhks8n4"
+path="res://.godot/imported/geometry.obj-0047c0445ca980ca3abb160480fd2d6d.mesh"
+
+[deps]
+
+files=["res://.godot/imported/geometry.obj-0047c0445ca980ca3abb160480fd2d6d.mesh"]
+
+source_file="res://assets/NFS5_export/cars/996/geometry.obj"
+dest_files=["res://.godot/imported/geometry.obj-0047c0445ca980ca3abb160480fd2d6d.mesh", "res://.godot/imported/geometry.obj-0047c0445ca980ca3abb160480fd2d6d.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false
