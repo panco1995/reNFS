@@ -1,0 +1,368 @@
+extends SceneTree
+## 相机门禁：视角表自洽 / 鼠标行为 / 视角切换 / FOV 恒定 / 车身显隐 / 机位距离恒定。
+##
+## 移植自 dirt-rally 的 tools/test_camera.gd，按 reNFS 的结构改写：
+##   鼠标面用一台静止的假车（纯 Node3D）单独测 —— 车一动不动，
+##   镜头夹角的变化就只可能来自鼠标，测得准。
+##   视角面与距离面用真实主场景（真车 + 真赛道）测。
+##
+## 为什么要有这个门禁：
+##   视角表里写死的那些值（FOV / 距离 / 鼠标模式）一旦被「顺手改一下」，
+##   游戏里只表现为「手感不对」，不会报错，很容易被当成手感慢慢改回去。
+##   所以在这里钉死。
+##
+## 跑法:
+##   godot --headless --fixed-fps 60 --path . -s res://tools/test_camera.gd
+
+# --- 鼠标面 ---
+const L_SETTLE := 26         ## 切视角后等过渡结束（0.32 s ≈ 20 帧，留余量）
+const L_MEASURE := 4          ## 喂完鼠标后等几帧再量（相机的 _process 要跑过一帧）
+const L_TOL := 1.5            ## 角度容差（度）
+const L_PIXELS := 100.0       ## 喂给鼠标的横向位移（像素）
+const L_EXPECT_DEG := 12.0    ## 100 px × 标准档 0.12 度/像素 = 12 度
+
+# --- 视角面 ---
+const V_CYCLE_FRAMES := 24    ## 每个视角停留的帧数
+const V_SETTLE := 26         ## 切视角后等过渡结束
+
+# --- 距离面 ---
+const D_DRIVE_FRAMES := 600   ## 全油门 10 s
+const D_SAMPLE_EVERY := 15
+const D_TOL := 0.15           ## 距离容差（米）
+
+var _bad := 0
+var _failures: Array = []
+
+## 玩家自己的设置：门禁里会改视角与灵敏度，跑完原样写回去。
+var _saved_view := 0
+var _saved_enabled := 0
+var _saved_sens := 0
+var _saved_recenter := 0
+
+
+func _initialize() -> void:
+	print("=== 相机门禁 ===")
+	print("  视角表: 每项参数齐全   鼠标模式标对了")
+	print("  鼠标面: 车外绕车身转   引擎盖钉死   纵向位移无效   切视角偏转清零")
+	print("  视角面: V 键轮得完   FOV 与速度无关   车身显隐跟得上")
+	print("  距离面: 任何车速下 镜头离车的距离都等于视角表写死的值")
+	await _run()
+
+
+func _fail(msg: String) -> void:
+	_bad += 1
+	_failures.append(msg)
+	print("✗ %s" % msg)
+
+
+func _ok(msg: String) -> void:
+	print("✓ %s" % msg)
+
+
+func _run() -> void:
+	_saved_view = LookSettings.value_of(LookSettings.Opt.VIEW)
+	_saved_enabled = LookSettings.value_of(LookSettings.Opt.ENABLED)
+	_saved_sens = LookSettings.value_of(LookSettings.Opt.SENSITIVITY)
+	_saved_recenter = LookSettings.value_of(LookSettings.Opt.RECENTER)
+
+	_check_view_table()
+	await _run_mouse()
+	await _run_scene()
+
+	# 门禁不能改人家改好的设置：原样写回去。
+	LookSettings.set_value(LookSettings.Opt.VIEW, _saved_view)
+	LookSettings.set_value(LookSettings.Opt.ENABLED, _saved_enabled)
+	LookSettings.set_value(LookSettings.Opt.SENSITIVITY, _saved_sens)
+	LookSettings.set_value(LookSettings.Opt.RECENTER, _saved_recenter)
+	LookSettings.refresh()
+
+	print("")
+	print("RESULT: " + ("FAILED (%d)" % _bad if _bad > 0 else "ALL PASSED"))
+	quit(1 if _bad > 0 else 0)
+
+
+# ======================================================================
+# 视角表自洽
+# ======================================================================
+
+## 视角表标错了不会报错 —— 只是引擎盖视角也会跟着鼠标乱晃，
+## 玩家一眼就能看出来的 bug，钉死。
+func _check_view_table() -> void:
+	var bad := ""
+	for spec: Dictionary in CameraRig.VIEWS:
+		var id := str(spec.get("id", ""))
+		var kind := str(spec.get("kind", ""))
+		var look := str(spec.get("look", ""))
+		if id == "" or str(spec.get("name", "")) == "":
+			bad += "有视角缺 id 或 name；"
+			continue
+		if not spec.has("fov"):
+			bad += "视角 %s 缺 fov；" % id
+		if look not in ["orbit", "fixed"]:
+			bad += "视角 %s 的 look 模式 %s 不是已知模式；" % [id, look]
+			continue
+		if kind == "attached" and look == "orbit":
+			bad += "视角 %s（%s）是第一人称，不能用 orbit；" % [id, kind]
+		if kind == "follow":
+			for key in ["distance", "height", "look_ahead"]:
+				if not spec.has(key):
+					bad += "视角 %s 缺 %s；" % [id, key]
+	var hood := ""
+	for i in CameraRig.VIEWS.size():
+		if str(CameraRig.VIEWS[i]["id"]) == "hood":
+			hood = str(CameraRig.VIEWS[i].get("look", ""))
+	if hood != "fixed":
+		bad += "引擎盖的 look 模式是 %s，应为 fixed（视角钉死不动）；" % hood
+	if bad != "":
+		_fail("[视角表] " + bad)
+	else:
+		_ok("[视角表] %d 个视角参数齐全、鼠标模式标对了" % CameraRig.VIEWS.size())
+
+
+func _index_of(view_id: String) -> int:
+	for i in CameraRig.VIEWS.size():
+		if str(CameraRig.VIEWS[i]["id"]) == view_id:
+			return i
+	return 0
+
+
+# ======================================================================
+# 鼠标面：一台不会动的假车
+# ======================================================================
+
+## 喂一个合成的鼠标位移。
+func _feed_mouse(rig: CameraRig, rel: Vector2) -> void:
+	var ev := InputEventMouseMotion.new()
+	ev.relative = rel
+	rig._unhandled_input(ev)
+
+
+## 相机相对车的水平偏移（XZ 平面），以及它的方位角（度）。
+##
+## 方位角用 atan2(x, z)：机位在车正后方时是 0，
+## 鼠标往右移（_look_yaw 变负）时方位角也跟着变负 —— 一一对应。
+func _offset_angle(rig: CameraRig, car: Node3D) -> float:
+	var off := rig.global_position - car.global_position
+	return rad_to_deg(atan2(off.x, off.z))
+
+
+func _offset_len(rig: CameraRig, car: Node3D) -> float:
+	var off := rig.global_position - car.global_position
+	return Vector2(off.x, off.z).length()
+
+
+func _run_mouse() -> void:
+	# 测量期间把「停手回中」关掉：回中会在停手 0.45 s 之后把偏转慢慢拉回 0，
+	# 测出来的角度会偏小，偏小多少还取决于测量落在哪一帧 —— 断言就钉不死了。
+	LookSettings.set_value(LookSettings.Opt.ENABLED, 0)   # 0 = 开
+	LookSettings.set_value(LookSettings.Opt.SENSITIVITY, 2)  # 标准档 0.12 度/像素
+	LookSettings.set_value(LookSettings.Opt.RECENTER, 1)  # 1 = 关（回中）
+	LookSettings.refresh()
+
+	var car := Node3D.new()
+	car.name = "FakeCar"
+	root.add_child(car)
+	var rig := CameraRig.new()
+	rig.name = "TestRig"
+	root.add_child(rig)
+	rig.setup(car, _index_of("close"))
+
+	await _frames(L_SETTLE)
+	rig.set_view(_index_of("close"))
+	await _frames(L_SETTLE)
+
+	# --- 车外：横向 = 绕着车身转 ---
+	var a0 := _offset_angle(rig, car)
+	var d0 := _offset_len(rig, car)
+	_feed_mouse(rig, Vector2(0, 200))  # 纵向位移
+	await _frames(L_MEASURE)
+	var a_vp := _offset_angle(rig, car)
+	if absf(a_vp - a0) > 0.01:
+		_fail("[鼠标] 车外视角的纵向位移不该转镜头（方位角 %.2f° → %.2f°）" % [a0, a_vp])
+	else:
+		_ok("[鼠标] 车外视角的纵向位移完全无效（不能上下转）")
+
+	_feed_mouse(rig, Vector2(L_PIXELS, 0))
+	await _frames(L_MEASURE)
+	var a1 := _offset_angle(rig, car)
+	var d1 := _offset_len(rig, car)
+	if absf(absf(a1 - a0) - L_EXPECT_DEG) > L_TOL:
+		_fail("[鼠标] 车外横移 %.0f px，机位只转了 %.2f°，应为 %.0f°（绕车身转，不是原地扭头）" % [
+			L_PIXELS, absf(a1 - a0), L_EXPECT_DEG])
+	else:
+		_ok("[鼠标] 车外横移 %.0f px，机位绕车身转了 %.2f°（期望 %.0f°）" % [
+			L_PIXELS, absf(a1 - a0), L_EXPECT_DEG])
+	if absf(d1 - d0) > 0.05:
+		_fail("[鼠标] 绕车身转的时候距离变了（%.2f m → %.2f m）" % [d0, d1])
+	else:
+		_ok("[鼠标] 绕车身转的过程中距离恒定（%.2f m）" % d1)
+
+	# --- 车外：限幅 180° ---
+	_feed_mouse(rig, Vector2(5000, 0))
+	await _frames(L_MEASURE)
+	var a2 := _offset_angle(rig, car)
+	if absf(absf(a2 - a0) - 180.0) > L_TOL:
+		_fail("[鼠标] 车外视角没顶到 180° 上限（转了 %.2f°）" % absf(a2 - a0))
+	else:
+		_ok("[鼠标] 车外视角顶在 180°（绕到车头正前方）")
+
+	# --- 切到引擎盖：鼠标完全不管用 ---
+	rig.set_view(_index_of("hood"))
+	await _frames(L_SETTLE)
+	var p0 := rig.global_position
+	var b0 := rig.global_transform.basis
+	_feed_mouse(rig, Vector2(400, 0))
+	await _frames(L_MEASURE)
+	var p1 := rig.global_position
+	var b1 := rig.global_transform.basis
+	if p0.distance_to(p1) > 0.001 or b0.get_rotation_quaternion().angle_to(b1.get_rotation_quaternion()) > 0.001:
+		_fail("[鼠标] 引擎盖视角的鼠标位移不该动镜头（机位动了 %.4f m）" % p0.distance_to(p1))
+	else:
+		_ok("[鼠标] 引擎盖视角鼠标完全不管用（机位与朝向一动不动）")
+
+	# --- 切回车外：偏转清零 ---
+	# 切视角前机位被鼠标转到了 180°（绕到车头正前方），带着走的话
+	# 切回来镜头会歪在一边，看着像 bug。
+	rig.set_view(_index_of("close"))
+	await _frames(L_SETTLE)
+	var a3 := _offset_angle(rig, car)
+	if absf(a3) > L_TOL:
+		_fail("[鼠标] 切回车外后偏转没清零（机位方位角 %.2f°，应为 0°）" % a3)
+	else:
+		_ok("[鼠标] 切视角后偏转清零（机位回到车后正方向）")
+
+	rig.queue_free()
+	car.queue_free()
+	await _frames(2)
+
+
+# ======================================================================
+# 视角面 + 距离面：真实主场景
+# ======================================================================
+
+func _tap_key(code: int) -> void:
+	var down := InputEventKey.new()
+	down.physical_keycode = code
+	down.keycode = code
+	down.pressed = true
+	Input.parse_input_event(down)
+	await process_frame
+	var up := InputEventKey.new()
+	up.physical_keycode = code
+	up.keycode = code
+	up.pressed = false
+	Input.parse_input_event(up)
+	await process_frame
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _run_scene() -> void:
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await _frames(20)
+
+	main._on_start_requested("autobahn", "gt1")
+	var waited := 0
+	while waited < 1500:
+		if main.state == 2 and main.session != null and main.session.is_active:
+			break
+		await process_frame
+		waited += 1
+	if main.state != 2 or main.session == null or not main.session.is_active:
+		_fail("[场景] 会话没能启动，视角面与距离面跳过")
+		return
+
+	var session = main.session
+	var cam: CameraRig = session.camera
+	var car: Vehicle = session.vehicle
+	await _frames(60)  # 让悬挂稳定
+
+	# --- 视角面：V 键轮得完 ---
+	var seen := {}
+	for i in CameraRig.VIEWS.size():
+		await _tap_key(KEY_V)
+		await _frames(4)
+		seen[str(CameraRig.VIEWS[cam.view]["id"])] = true
+	var missing := ""
+	for spec: Dictionary in CameraRig.VIEWS:
+		if not seen.has(str(spec["id"])):
+			missing += "%s " % str(spec["id"])
+	if missing != "":
+		_fail("[视角] V 键没轮到这些视角：%s" % missing)
+	else:
+		_ok("[视角] V 键能轮完 %d 个视角" % CameraRig.VIEWS.size())
+
+	# --- 视角面：FOV 与车身显隐 ---
+	var fov_bad := ""
+	var body_bad := ""
+	for i in CameraRig.VIEWS.size():
+		cam.set_view(i)
+		await _frames(4)
+		var spec: Dictionary = CameraRig.VIEWS[cam.view]
+		var want_fov := float(spec["fov"])
+		if absf(cam.fov - want_fov) > 0.01:
+			fov_bad += "%s 的 FOV 是 %.1f，应为 %.1f；" % [str(spec["id"]), cam.fov, want_fov]
+		var want_hidden := bool(spec.get("hide_body", false))
+		var hidden: bool = session.body_mi == null or not session.body_mi.visible
+		if hidden != want_hidden:
+			body_bad += "%s 的车身%s，应为%s；" % [str(spec["id"]),
+				"被藏起来了" if hidden else "还露着",
+				"藏起来" if want_hidden else "露着"]
+	if fov_bad != "":
+		_fail("[视角] " + fov_bad)
+	else:
+		_ok("[视角] 每个视角的 FOV 都等于视角表写死的值")
+	if body_bad != "":
+		_fail("[视角] " + body_bad)
+	else:
+		_ok("[视角] 第一人称视角藏车身、其它视角露车身")
+
+	# --- 距离面：提速过程中距离恒定 ---
+	#
+	# 两个口径：
+	#   1) 相机自测的机位距离（focus_distance_h）—— 跟机位用的是同一个车位置，
+	#      所以它就是画面里的真实距离，必须严格等于视角表的值。
+	#   2) 外部测量（机位 vs 车身变换）—— Godot 的 process_frame 在节点 _process
+	#      **之前**发，此刻读到的机位是上一帧摆的，车身变换却已经是这一帧的，
+	#      两者相减会凭空多出一帧的车速路程。所以外部口径允许「一帧的路程」，
+	#      超出这个量就说明机位真的在随速度往后跑。
+	var dist_bad := ""
+	for view_id in ["close", "far"]:
+		cam.set_view(_index_of(view_id))
+		await _frames(V_SETTLE)
+		var want := float(CameraRig.VIEWS[cam.view]["distance"])
+		Input.action_press("throttle")
+		var worst := 0.0
+		var worst_ext := 0.0
+		var top_speed := 0.0
+		for f in D_DRIVE_FRAMES:
+			await process_frame
+			if f % D_SAMPLE_EVERY == 0:
+				worst = maxf(worst, absf(cam.focus_distance_h() - want))
+				var off := cam.global_position - car.global_position
+				var dh := Vector2(off.x, off.z).length()
+				worst_ext = maxf(worst_ext, dh - want)
+				top_speed = maxf(top_speed, car.speed)
+		Input.action_release("throttle")
+		# 外部口径允许的额外量：一帧（1/60 s）的车速路程
+		var slack := top_speed / 60.0 + D_TOL
+		if top_speed < 8.0:
+			dist_bad += "%s 视角下车速没拉起来（%.1f m/s），判据空转；" % [view_id, top_speed]
+		elif worst > D_TOL:
+			dist_bad += "%s 视角的机位距离偏差 %.3f m（期望 %.2f m）；" % [view_id, worst, want]
+		elif worst_ext > slack:
+			dist_bad += "%s 视角的外部机位距离超出 %.2f m（实际 %.2f m，车速 %.1f m/s 时一帧路程 %.2f m）；" % [
+				view_id, slack, want + worst_ext, top_speed, top_speed / 60.0]
+		else:
+			_ok("[距离] %s 视角：车速最高 %.1f m/s，机位距离一直是 %.2f m（自测偏差 %.3f m，外部偏差 %.3f m）" % [
+				view_id, top_speed, want, worst, worst_ext])
+	if dist_bad != "":
+		_fail("[距离] " + dist_bad)
+
+	main.session.queue_free()
+	main.session = null
+	await _frames(2)

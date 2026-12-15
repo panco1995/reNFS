@@ -4,6 +4,8 @@ extends CanvasLayer
 signal resume_requested
 signal reset_requested
 signal exit_requested
+## 视角设置改了（开关 / 灵敏度 / 回中 / 镜头视角）。
+signal look_changed
 
 var _dim: ColorRect
 var _panel: PanelContainer
@@ -11,6 +13,7 @@ var _sub: Label
 var _btn_resume: Button
 var _btn_reset: Button
 var _btn_exit: Button
+var _look_value_labels: Dictionary = {}
 
 func _ready() -> void:
 	layer = 20
@@ -67,6 +70,22 @@ func _build() -> void:
 	col.add_child(_btn_exit)
 
 	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 4)))
+	col.add_child(RenfsUI.thick_line(Color(1, 1, 1, 0.07), 1))
+	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 2)))
+	col.add_child(RenfsUI.make_label("视角设置", 13, RenfsUI.C_ACCENT, 800))
+	# 两列排布：竖排四行会把面板撑到 719 px 高，1280×720 下顶满屏幕、
+	# 按钮全挤在屏幕边上。两列各两行，面板回到 720 px 以内。
+	var look_grid := GridContainer.new()
+	look_grid.columns = 2
+	look_grid.add_theme_constant_override("h_separation", 8)
+	look_grid.add_theme_constant_override("v_separation", 6)
+	look_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(look_grid)
+	for opt in [LookSettings.Opt.ENABLED, LookSettings.Opt.RECENTER,
+			LookSettings.Opt.SENSITIVITY, LookSettings.Opt.VIEW]:
+		look_grid.add_child(_make_look_row(int(opt)))
+
+	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 4)))
 	var credit := RenfsUI.make_label("车辆物理 · Godot Easy Vehicle Physics（MIT）", 11, RenfsUI.C_DIM, 500)
 	credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(credit)
@@ -99,9 +118,55 @@ func _make_button(text: String, key_hint: String, primary: bool) -> Button:
 		)
 	return b
 
+## 视角设置的一行：左边是名字，右边是当前值，点一下切到下一个值。
+##
+## 数值只有一格一格循环（开/关、很慢…很快），所以做成按钮而不是下拉框 ——
+## 暂停时鼠标是放开的，点一下就切，不用在列表里挑。
+##
+## ⚠️ 最小宽度必须写死：按钮的文字不是它的 text（内容是自己塞进去的 HBox），
+## 所以按钮的最小宽度就是 0 —— 放进两列网格里列宽会被压成 0，文字直接叠在一起。
+## 186 是「名字 + 值 + 内边距」刚好放得下的宽度（面板内宽 388 = 186×2 + 8）。
+func _make_look_row(opt: int) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(186, 38)
+	b.focus_mode = Control.FOCUS_ALL
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	RenfsUI.apply_button_style(
+		b,
+		RenfsUI.flat_box(RenfsUI.C_PANEL, RenfsUI.C_LINE, 1, 8),
+		RenfsUI.flat_box(RenfsUI.C_PANEL_HI, RenfsUI.C_LINE_HI, 1, 8),
+		RenfsUI.flat_box(RenfsUI.C_PANEL, RenfsUI.C_ACCENT, 1, 8),
+		RenfsUI.flat_box(Color(0, 0, 0, 0), RenfsUI.C_ACCENT, 1, 8)
+	)
+	var content := RenfsUI.hbox(10)
+	b.add_child(content)
+	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	content.offset_left = 10
+	content.offset_right = -10
+	content.add_child(RenfsUI.make_label(LookSettings.label(opt), 14, RenfsUI.C_MUTED, 600))
+	content.add_child(RenfsUI.spacer(true, false))
+	var value := RenfsUI.make_label("", 14, RenfsUI.C_ACCENT, 700)
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	content.add_child(value)
+	_look_value_labels[opt] = value
+	b.pressed.connect(func(): _cycle_look(opt))
+	return b
+
+func _cycle_look(opt: int) -> void:
+	LookSettings.cycle(opt)
+	_refresh_look_rows()
+	look_changed.emit()
+
+## 刷新每一行右边显示的值（菜单打开时读一次盘，之后跟着设置走）。
+func _refresh_look_rows() -> void:
+	for opt in _look_value_labels:
+		var l: Label = _look_value_labels[opt]
+		l.text = LookSettings.value_label(int(opt))
+
 func show_for(session) -> void:
 	if session != null:
 		_sub.text = "%s · %s" % [str(session.track.display), str(session.spec.display)]
+	_refresh_look_rows()
 	visible = true
 	if _btn_resume != null:
 		_btn_resume.grab_focus.call_deferred()

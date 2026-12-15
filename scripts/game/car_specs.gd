@@ -415,15 +415,6 @@ const CARS := {
 		"long_ratio": {"Road": 0.5, "Dirt": 0.5, "Grass": 0.5},
 		"collision_size": Vector3(1.7, 0.6, 4.25),
 		"collision_pos": Vector3(0.0, 0.58, 0.03),
-		"cams": [
-			# 追尾机位：pos = 机位相对车身原点的局部偏移（x 右 / y 上 / -z 车头方向），
-			# dist = 机位离车尾的固定距离，height = 机位离地高度，fov = 视场角。
-			# yaw_rate = 偏航跟随速度（越小越飘，越大越硬），look_ahead = 视线前瞻距离。
-			{"name": "近车尾", "dist": 4.55, "height": 1.25, "fov": 62.0, "yaw_rate": 5.5, "look_ahead": 16.0, "look_height": 0.60},
-			{"name": "稍远车尾", "dist": 6.80, "height": 1.80, "fov": 58.0, "yaw_rate": 4.5, "look_ahead": 20.0, "look_height": 0.80},
-			# 第一人称：eye = 驾驶员眼位（车体局部坐标），steer_gain = 看向弯内的幅度
-			{"name": "第一人称", "eye": Vector3(-0.36, 1.00, -0.15), "fov": 72.0, "steer_gain": 0.15},
-		],
 		"stats": [0.92, 0.8, 0.9],
 	},
 	"356_1": {
@@ -477,11 +468,6 @@ const CARS := {
 		"long_ratio": {"Road": 0.5, "Dirt": 0.5, "Grass": 0.5},
 		"collision_size": Vector3(1.5, 0.56, 3.3),
 		"collision_pos": Vector3(0.0, 0.62, 0.03),
-		"cams": [
-			{"name": "近车尾", "dist": 3.65, "height": 1.20, "fov": 62.0, "yaw_rate": 5.5, "look_ahead": 16.0, "look_height": 0.55},
-			{"name": "稍远车尾", "dist": 5.40, "height": 1.70, "fov": 58.0, "yaw_rate": 4.5, "look_ahead": 20.0, "look_height": 0.75},
-			{"name": "第一人称", "eye": Vector3(-0.33, 1.15, -0.10), "fov": 72.0, "steer_gain": 0.15},
-		],
 		"stats": [0.55, 0.72, 0.5],
 	},
 	"914": {
@@ -535,11 +521,6 @@ const CARS := {
 		"long_ratio": {"Road": 0.5, "Dirt": 0.5, "Grass": 0.5},
 		"collision_size": Vector3(1.60, 0.56, 3.60),
 		"collision_pos": Vector3(0.0, 0.52, 0.05),
-		"cams": [
-			{"name": "近车尾", "dist": 4.05, "height": 1.20, "fov": 62.0, "yaw_rate": 5.5, "look_ahead": 16.0, "look_height": 0.55},
-			{"name": "稍远车尾", "dist": 6.00, "height": 1.70, "fov": 58.0, "yaw_rate": 4.5, "look_ahead": 20.0, "look_height": 0.75},
-			{"name": "第一人称", "eye": Vector3(-0.34, 1.05, -0.12), "fov": 72.0, "steer_gain": 0.15},
-		],
 		"stats": [0.58, 0.76, 0.56],
 	},
 	"996": {
@@ -593,11 +574,6 @@ const CARS := {
 		"long_ratio": {"Road": 0.5, "Dirt": 0.5, "Grass": 0.5},
 		"collision_size": Vector3(1.66, 0.60, 3.95),
 		"collision_pos": Vector3(0.0, 0.48, 0.03),
-		"cams": [
-			{"name": "近车尾", "dist": 4.45, "height": 1.25, "fov": 62.0, "yaw_rate": 5.5, "look_ahead": 16.0, "look_height": 0.60},
-			{"name": "稍远车尾", "dist": 6.60, "height": 1.80, "fov": 58.0, "yaw_rate": 4.5, "look_ahead": 20.0, "look_height": 0.80},
-			{"name": "第一人称", "eye": Vector3(-0.35, 1.05, -0.15), "fov": 72.0, "steer_gain": 0.15},
-		],
 		"stats": [0.82, 0.84, 0.8],
 	},
 	"m5": {
@@ -652,11 +628,6 @@ const CARS := {
 		"long_ratio": {"Road": 0.5, "Dirt": 0.5, "Grass": 0.5},
 		"collision_size": Vector3(1.78, 0.64, 4.25),
 		"collision_pos": Vector3(0.0, 0.50, 0.03),
-		"cams": [
-			{"name": "近车尾", "dist": 4.70, "height": 1.30, "fov": 62.0, "yaw_rate": 5.5, "look_ahead": 16.0, "look_height": 0.62},
-			{"name": "稍远车尾", "dist": 7.00, "height": 1.85, "fov": 58.0, "yaw_rate": 4.5, "look_ahead": 20.0, "look_height": 0.82},
-			{"name": "第一人称", "eye": Vector3(-0.36, 1.02, -0.12), "fov": 72.0, "steer_gain": 0.15},
-		],
 		"stats": [0.85, 0.74, 0.74],
 	},
 }

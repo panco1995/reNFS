@@ -15,7 +15,7 @@ var track: Dictionary = {}
 var spec: Dictionary = {}
 
 var vehicle: Vehicle
-var camera: Camera3D
+var camera: CameraRig
 var map_body: StaticBody3D
 var spawn_point := Vector3.ZERO
 var spawn_normal := Vector3.UP
@@ -29,13 +29,9 @@ var top_speed_kmh := 0.0
 var started := false
 
 # camera state
-var cam_views: Array = []
-var cam_index := 0
-var cam_yaw := 0.0
-var cam_y := 0.0
-var cam_fov := 62.0
 var body_mi: MeshInstance3D
 var wheel_meshes: Array[MeshInstance3D] = []
+var _shake_cd := 0.0
 
 func build(p_track_id: String, p_car_id: String) -> bool:
 	map_id = p_track_id
@@ -307,6 +303,11 @@ func _build_vehicle() -> bool:
 	vehicle.collision_layer = 2
 	vehicle.collision_mask = 1
 	vehicle.axis_lock_angular_x = false
+	# 接触监测：撞到东西时按冲量抖镜头（见 _on_body_entered）。
+	# max_contacts_reported 必须 > 0 才会记录接触点与冲量。
+	vehicle.contact_monitor = true
+	vehicle.max_contacts_reported = 4
+	vehicle.body_entered.connect(_on_body_entered)
 
 	spawn_transform = Transform3D(Basis(Vector3.UP, spawn_yaw), spawn_point + Vector3(0.0, 0.25, 0.0))
 	vehicle.transform = spawn_transform
@@ -326,167 +327,78 @@ func _build_vehicle() -> bool:
 
 # ---------------------------------------------------------------- camera
 
+## 相机：移植自 dirt-rally 的 CameraRig（四视角 + 鼠标视角 + 切视角过渡）。
+##
+## 相机挂在场景上而不是车身上：车身侧倾/俯仰/悬挂抖动不会 1:1 传给镜头，
+## 也不会跟着车身一起滚转导致画面歪掉。
 func _build_camera() -> void:
-	cam_views = spec.cams
-	cam_index = 0
-	camera = Camera3D.new()
+	camera = CameraRig.new()
 	camera.name = "ChaseCamera"
-	camera.near = 0.12
-	camera.far = 9000.0
-	camera.current = true
-	# 相机挂在场景上而不是车身上：车身侧倾/俯仰/悬挂抖动不会 1:1 传给镜头，
-	# 也不会跟着车身一起滚转导致画面歪掉。
 	add_child(camera)
-	apply_camera_view()
-	snap_camera()
+	camera.current = true
+	camera.view_changed.connect(_on_camera_view_changed)
+	# 开赛用上次用的视角（存在设置里）。
+	camera.setup(vehicle, LookSettings.view_index())
+	_apply_body_visibility()
+	camera.snap()
 
-func apply_camera_view() -> void:
-	if camera == null or cam_views.is_empty():
-		return
-	var v: Dictionary = cam_views[cam_index]
-	camera.fov = float(v.fov)
-	cam_fov = camera.fov
-	# 第一人称会看到自己车壳的内侧，隐藏整车网格
-	var hide_car := v.has("eye")
+## 视角切换：车身显隐 + 提示。
+##
+## 显隐放在这里做，是因为车身网格是 session 拼出来的（GEVP 车辆是运行时组装的），
+## CameraRig 拿不到这些 MeshInstance3D。
+func _on_camera_view_changed(index: int) -> void:
+	_apply_body_visibility()
+	if camera != null:
+		toast.emit("视角：" + camera.view_name())
+
+## 第一人称（引擎盖）要藏掉自己的车身和轮子，
+## 否则会看到车壳内侧 —— NFS5 车身材质是双面渲染（见 renfs_mesh.make_car_material）。
+func _apply_body_visibility() -> void:
+	var hide := camera != null and camera.hides_body()
 	if body_mi != null:
-		body_mi.visible = not hide_car
+		body_mi.visible = not hide
 	for wm in wheel_meshes:
-		wm.visible = not hide_car
+		wm.visible = not hide
 
+## V 键：切到下一个视角（循环）。
+##
+## 切完写回设置：下次开赛还是这个视角。
 func cycle_camera() -> void:
-	if cam_views.is_empty():
+	if camera == null:
 		return
-	cam_index = (cam_index + 1) % cam_views.size()
-	apply_camera_view()
-	snap_camera()
-	toast.emit("视角：" + str(cam_views[cam_index].name))
+	camera.cycle_view()
+	LookSettings.set_value(LookSettings.Opt.VIEW, camera.view)
 
-## Instantly place the camera at its target pose (used on spawn / reset / view switch).
+## 立即把机位摆到目标位姿（出生 / 重置后用）。
 func snap_camera() -> void:
+	if camera != null:
+		camera.snap()
+
+## ------------------------------------------------------------------ 撞击
+#
+# 撞击时抖一下镜头（CameraRig.shake）。强度按接触冲量算：
+# 冲量 = 质量 × 速度变化，所以同样「蹭一下」，重车抖得更狠。
+#
+# 只有冲量够大才抖：车身碰撞盒贴着地面蹭过去也会触发接触，
+# 每次都抖的话画面会一直在晃。
+const SHAKE_IMPULSE_SCALE := 14000.0
+const SHAKE_MIN_STRENGTH := 0.12
+const SHAKE_COOLDOWN := 0.25
+
+## 撞到东西：抖镜头。
+func _on_body_entered(_body: Node) -> void:
 	if camera == null or vehicle == null:
 		return
-	if cam_views.is_empty():
+	if _shake_cd > 0.0:
 		return
-	var v: Dictionary = cam_views[cam_index]
-	if v.has("eye"):
-		# 第一人称：刚性贴在驾驶员眼位
-		camera.global_position = vehicle.global_transform * (v.eye as Vector3)
-		camera.global_basis = vehicle.global_transform.basis
+	var impulse := 0.0
+	if vehicle.has_method("get_contact_impulse"):
+		impulse = float(vehicle.get_contact_impulse())
+	var strength := clampf(impulse / SHAKE_IMPULSE_SCALE, 0.0, 1.0)
+	if strength < SHAKE_MIN_STRENGTH:
 		return
-	cam_yaw = _target_yaw()
-	cam_y = vehicle.global_position.y
-	_update_camera(0.0)
-
-## The car's own heading yaw. This is what the camera would follow if the car
-## drove exactly where it points; _drift_yaw blends it with the travel heading.
-func _target_yaw() -> float:
-	var fwd := -vehicle.global_transform.basis.z
-	var flat := Vector3(fwd.x, 0.0, fwd.z)
-	if flat.length() > 0.12:
-		return atan2(-flat.x, -flat.z)
-	return cam_yaw
-
-## Yaw the camera follows while driving: blended between travel direction and
-## heading so a sideways slide is visible without the camera spinning wildly.
-func _drift_yaw() -> float:
-	var heading := _target_yaw()
-	var vel := vehicle.linear_velocity
-	var flat_v := Vector3(vel.x, 0.0, vel.z)
-	if flat_v.length() < 2.0:
-		return heading
-	var travel := atan2(-flat_v.x, -flat_v.z)
-	var fwd := -vehicle.global_transform.basis.z
-	# align == 1 means the car travels where it points (no slide); smaller
-	# values mean the rear is out and the car is sliding sideways.
-	var align := Vector3(fwd.x, 0.0, fwd.z).normalized().dot(flat_v.normalized())
-	if align < 0.0:
-		# Reversing or spinning on the spot: the travel heading is meaningless.
-		return heading
-	# The more the car slides, the more the camera should follow where it is
-	# actually going - that is what exposes the slip angle to the player.
-	var slip := 1.0 - clampf(align, 0.0, 1.0)
-	return lerp_angle(heading, travel, lerpf(0.30, 0.85, slip))
-
-func _update_camera(delta: float) -> void:
-	if camera == null or vehicle == null or cam_views.is_empty():
-		return
-	var v: Dictionary = cam_views[cam_index]
-
-	if v.has("eye"):
-		_update_first_person(v, delta)
-		return
-
-	# --- Chase cams: damped yaw + fixed distance, decoupled from body roll/pitch.
-	var yaw_rate := float(v.get("yaw_rate", 5.0))
-	if delta > 0.0:
-		cam_yaw = lerp_angle(cam_yaw, _drift_yaw(), 1.0 - exp(-yaw_rate * delta))
-	else:
-		cam_yaw = _drift_yaw()
-
-	var car_pos := vehicle.global_position
-	var basis := Basis(Vector3.UP, cam_yaw)
-	# Fixed distance behind the car. The position is derived straight from the
-	# car's position instead of being lerped toward it: smoothing the world
-	# position would trail by (speed / rate) metres, so the perceived distance
-	# would grow with speed. Damping the *yaw* instead makes the camera swing
-	# around the car during a drift, which is the effect we actually want.
-	var dist := float(v.dist)
-	var height := float(v.height)
-	var desired := Vector3(car_pos.x, car_pos.y + height, car_pos.z) + basis * Vector3(0.0, 0.0, dist)
-
-	# Hold a constant height above the road rather than above the car: the body
-	# pitches and rolls on its suspension, and the lens should not inherit that.
-	var ground := _ground_height(desired)
-	if ground > -9000.0:
-		cam_y = ground + height
-		desired.y = cam_y
-	camera.global_position = desired
-
-	# Look ahead down the road: the target sits further ahead the faster we go,
-	# so corners open up before the car reaches them. The target is placed on
-	# the road plane ahead of the car, so the camera pitches with the terrain.
-	var speed := vehicle.speed
-	var look_ahead := float(v.get("look_ahead", 14.0)) + speed * 0.35
-	var look_height := float(v.get("look_height", 0.6))
-	var aim_point := Vector3(car_pos.x, 0.0, car_pos.z) + basis * Vector3(0.0, 0.0, -look_ahead)
-	var aim_ground := _ground_height(aim_point)
-	var aim_y := car_pos.y + look_height
-	if aim_ground > -9000.0:
-		aim_y = aim_ground + look_height
-	var target := Vector3(aim_point.x, aim_y, aim_point.z)
-	camera.look_at(target, Vector3.UP)
-
-## Height of the road surface below a point, or -9999 when there is no ground.
-func _ground_height(at: Vector3) -> float:
-	var space := get_world_3d().direct_space_state
-	if space == null:
-		return -9999.0
-	var from := at + Vector3.UP * 3.0
-	var to := at - Vector3.UP * 60.0
-	var q := PhysicsRayQueryParameters3D.create(from, to)
-	q.collision_mask = 1
-	var hit := space.intersect_ray(q)
-	if hit.is_empty():
-		return -9999.0
-	return (hit.position as Vector3).y
-
-## First person: rigidly bolted to the driver's eye, but the view yaws into the
-## corner the way a driver turns their head.
-func _update_first_person(v: Dictionary, delta: float) -> void:
-	var eye: Vector3 = v.eye
-	var basis := vehicle.global_transform.basis
-	# Turn the view toward the inside of the corner. Steering input is positive
-	# to the left, so the head yaw is negated to look left when steering left.
-	var steer := vehicle.steering_input
-	var head_yaw := -steer * float(v.get("steer_gain", 0.15))
-	camera.global_position = vehicle.global_transform * eye
-	var look_basis := Basis(Vector3.UP, head_yaw) * basis
-	camera.global_basis = look_basis
-	if delta > 0.0:
-		cam_fov = lerpf(cam_fov, float(v.fov), 1.0 - exp(-8.0 * delta))
-	else:
-		cam_fov = float(v.fov)
-	camera.fov = cam_fov
+	_shake_cd = SHAKE_COOLDOWN
+	camera.shake(strength)
 
 # ---------------------------------------------------------------- runtime
 
@@ -527,7 +439,9 @@ func _physics_process(_delta: float) -> void:
 func _process(delta: float) -> void:
 	if not is_active or vehicle == null:
 		return
-	_update_camera(delta)
+	# 相机自己每帧算机位（CameraRig._process），这里只管统计数据。
+	if _shake_cd > 0.0:
+		_shake_cd = maxf(0.0, _shake_cd - delta)
 	elapsed += delta
 	var kmh := vehicle.speed * 3.6
 	if kmh > top_speed_kmh:

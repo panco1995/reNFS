@@ -36,11 +36,12 @@ godot --headless --path . --import
 | `S` / `↓`                 | 刹车；停稳后继续按住自动挂倒挡并倒车（倒挡时为油门） |
 | `A` / `←`、`D` / `→` | 左转 / 右转                                          |
 | `空格`                       | 手刹（同时分离离合）                                 |
-| `V`                          | 切换视角：近车尾 / 稍远车尾 / 第一人称（固定机位）   |
+| `V`                          | 切换视角：近身追尾 / 远景追尾 / 引擎盖               |
+| 鼠标左右移动                  | 转视角（驾驶时鼠标锁定在屏幕中心）                   |
 | `R`                          | 重置回出发点（行驶中、暂停时都可用）                 |
 | `Esc`                        | 暂停 / 继续                                          |
 
-菜单：鼠标点击卡片选择赛道与车辆，`Enter` 或点击右下角「开始驾驶 →」开始。暂停菜单：继续驾驶 / 重置车辆 / 返回主菜单。
+菜单：鼠标点击卡片选择赛道与车辆，`Enter` 或点击右下角「开始驾驶 →」开始。暂停菜单：继续驾驶 / 重置车辆 / 返回主菜单，外加「视角设置」（鼠标视角开关 / 灵敏度 / 停手回中 / 镜头视角），改动即时生效并写入 `user://settings.cfg`。
 
 ## 首版已实现
 
@@ -48,10 +49,10 @@ godot --headless --path . --import
 - **加载画面**：切换赛道/车辆时的不透明加载层与进度条。
 - **自由驾驶**：
   - 4 个 GEVP `Wheel` 射线悬挂 + 刷子轮胎模型 + 自动变速箱（含自动倒挡）+ 手刹，车身碰撞盒 + 地图三角网碰撞。
-  - 固定距离追尾相机 + 第一人称：`V` 键循环切换「近车尾 / 稍远车尾 / 第一人称」。相机**独立于车身**，不继承车身的侧倾/俯仰/悬挂抖动；偏航按**行进方向**（而非车头朝向）阻尼跟随，漂移时能看到车侧滑角；视线随速度前瞻，弯道提前展开；机位高度相对路面恒定。三组机位的距离不随速度变化（实测 74→96 km/h 提速过程中距离变化 < 0.1 m）。第一人称刚性贴在驾驶员眼位，并随转向看向弯内。参数在 `car_specs.gd` 的 `cams`。
+  - 三组机位的跟随相机（移植自 dirt-rally 的 `CameraRig`，见 `scripts/game/camera_rig.gd`）：`V` 键循环切换「近身追尾 / 远景追尾 / 引擎盖」。相机**独立于车身**，追尾机位不继承车身的侧倾/俯仰/悬挂抖动；机位到车的距离**恒定**（平滑方向、用车当前的位置重建机位，所以提速时镜头不会越跑越远）。鼠标左右移动可以转视角，两种行为按视角分：车外是**绕着车身转**（轨道式，能看到车身侧面），引擎盖**钉死不动**；纵向位移一律丢弃（所有视角都不能上下转），停手 0.45 s 后按设置自动回中。切换视角有 0.32 s 的滑动过渡，撞击时按接触冲量抖镜头。机位参数全部在 `camera_rig.gd` 的 `VIEWS` 一张表里，逐车不再单独调。
   - 掉出世界（低于出生点 45 m）自动复位。
 - **HUD**：左上赛道/车辆，右上用时/最高速，右下档位角标 + 速度 + 分段 RPM 条 + 转速，左下按键提示，顶部 toast（如「已重置到出发点」）。
-- **暂停/重置**：`Esc` 暂停，暂停菜单可继续、重置或返回主菜单并释放当前会话；`R` 与暂停菜单重置在行驶中复位后车辆稳定静止，不再弹飞。
+- **暂停/重置**：`Esc` 暂停，暂停菜单可继续、重置或返回主菜单并释放当前会话；`R` 与暂停菜单重置在行驶中复位后车辆稳定静止，不再弹飞。暂停时鼠标释放（菜单按钮要点），收起菜单重新锁回屏幕中心。
 
 ## 工程结构
 
@@ -62,10 +63,13 @@ re-nfs/
 ├─ scripts/
 │  ├─ main.gd               状态机 MENU → LOADING → DRIVING ⇄ PAUSED，运行时注册 InputMap
 │  ├─ game/
-│  │  ├─ car_specs.gd       15 张赛道与五辆车的全部静态参数（出生点、环境、GEVP 参数、相机）
-│  │  └─ session.gd         单局：环境/地图碰撞/车辆构建/输入/追尾相机/重置
+│  │  ├─ car_specs.gd       15 张赛道与五辆车的全部静态参数（出生点、环境、GEVP 参数）
+│  │  ├─ camera_rig.gd      三组机位的跟随相机 + 鼠标视角（CameraRig，移植自 dirt-rally）
+│  │  └─ session.gd         单局：环境/地图碰撞/车辆构建/输入/相机接线/重置
 │  ├─ core/
 │  │  ├─ renfs_mesh.gd      读取 generated/*.bin → ArrayMesh + 碰撞三角（RenfsMesh）
+│  │  ├─ game_settings.gd   user://settings.cfg 读写（GameSettings）
+│  │  ├─ look_settings.gd   视角设置：开关/灵敏度/回中/当前视角（LookSettings）
 │  │  └─ ui_theme.gd        配色、字体、面板与按钮样式（RenfsUI）
 │  └─ ui/                   menu.gd / hud.gd / rpm_bar.gd / pause_menu.gd / loading.gd
 ├─ addons/gevp/             Godot Easy Vehicle Physics（MIT，含 1 处 reNFS 补丁）
@@ -79,6 +83,7 @@ re-nfs/
 │  ├─ extract_routes.mjs    原版关卡数据 → 各赛道起点 / 终点 / 行车方向
 │  ├─ road_frame.mjs / find_spawn.mjs / probe_surface.mjs / preview_built.gd  排查辅助
 │  ├─ auto_test.gd          端到端自动化测试（真实主场景 + 真实键鼠事件 + 截图）
+│  ├─ test_camera.gd        相机门禁（视角表 / 两种鼠标行为 / FOV / 车身显隐 / 机位距离）
 │  ├─ verify_tracks.gd      逐赛道批量验证（落车 / 起步 / 截图）
 │  ├─ smoke_realtime.gd     真实时间（非固定帧率）冒烟测试
 │  └─ shots/                测试截图输出目录（已加 .gdignore，不参与导入）
@@ -180,7 +185,7 @@ node tools/extract_routes.mjs --json
 | 911 Carrera  | 1998 996 Carrera 3.4L    | 2350 lb / 1066 kg | 3.82 / 2.20 / 1.52 / 1.22 / 1.02 / 0.84 | 3.44 / 3.55 | 258 N·m | 7300     | `996coupe34.sim` |
 | M5           | 2000 BMW M5 (E39)        | 1795 kg（实车）   | 4.23 / 2.52 / 1.66 / 1.22 / 1.00 / 0.83 | 3.62 / 3.75 | 500 N·m | 6600     | 实车参数（NFS6 模型） |
 
-仍然是我们自己估算的部分：**悬挂行程 / 阻尼 / 防倾杆 / 前后配重 / 重心高度 / 轮胎宽度与刚度 / 碰撞盒 / 相机机位**——原版 `.sim` 里对应的是另一套模型（角度、扭矩曲线采样），不能直接搬过来，按车型特征换算；碰撞盒尺寸由导出模型的包围盒反推（车身宽约 ×0.92、长约 ×0.93，盒底离地约 0.2 m）。
+仍然是我们自己估算的部分：**悬挂行程 / 阻尼 / 防倾杆 / 前后配重 / 重心高度 / 轮胎宽度与刚度 / 碰撞盒**——原版 `.sim` 里对应的是另一套模型（角度、扭矩曲线采样），不能直接搬过来，按车型特征换算；碰撞盒尺寸由导出模型的包围盒反推（车身宽约 ×0.92、长约 ×0.93，盒底离地约 0.2 m）。相机机位是全局的（`camera_rig.gd` 的 `VIEWS`），逐车不再单独调。
 
 另外，NFS5 的车辆模型里同一块几何常常被写进多个零件（`Body` 里已含车灯与风挡三角、`HoodIn` 与 `HoodOut` 完全重合），构建时按 `allow` 白名单只取其中一份，避免 z-fighting；996 的三个车身变体（`Body` / `Body1` / `Body2`）与敞篷顶（`Cabrio` 系列）同理，只保留硬顶形态。
 
@@ -205,7 +210,7 @@ M5 的 `geometry.obj` 共 38 个对象（32 个 `hp_` + 5 个 `lp_` + 1 个 `mp_
 ## 车辆物理：GEVP 接入说明
 
 - 来源：[DAShoe1/Godot-Easy-Vehicle-Physics](https://github.com/DAShoe1/Godot-Easy-Vehicle-Physics)（MIT，含 Dechode/Godot-Advanced-Vehicle 部分），插件代码位于 `addons/gevp/`（随附 LICENSE 与上游 README）。
-- 接入方式：`scripts/game/session.gd` 在运行时组装 GEVP `Vehicle`（`RigidBody3D`）与 4 个 `Wheel`（`RayCast3D`，直接子节点，各带 `wheel_node` 显示网格）；全部调校参数在 `scripts/game/car_specs.gd` 中按车配置（质量、前后配重、重心偏移、扭矩曲线、6/5 挡齿比、倒挡比、悬挂行程/阻尼/防倾杆、轮胎宽度与刚度、碰撞盒、相机参数）。车身与轮子几何来自 `generated/*.car.bin`。
+- 接入方式：`scripts/game/session.gd` 在运行时组装 GEVP `Vehicle`（`RigidBody3D`）与 4 个 `Wheel`（`RayCast3D`，直接子节点，各带 `wheel_node` 显示网格）；全部调校参数在 `scripts/game/car_specs.gd` 中按车配置（质量、前后配重、重心偏移、扭矩曲线、6/5 挡齿比、倒挡比、悬挂行程/阻尼/防倾杆、轮胎宽度与刚度、碰撞盒）。车身与轮子几何来自 `generated/*.car.bin`。相机不用 GEVP 自带的 `camera.gd`，改用移植自 dirt-rally 的 `scripts/game/camera_rig.gd`（三组机位 + 鼠标视角）。
 - 输入层没有使用 GEVP 自带的 `VehicleController` 与 `camera.gd`，而是由 `session.gd` 自行读取 InputMap 并写入 `throttle_input / brake_input / steering_input / handbrake_input / clutch_input`，以便处理倒挡油门刹车对调、手刹联动离合、中文提示和暂停状态控制。
 
 相对上游的必要修正共 4 处（均带注释说明）：
@@ -227,11 +232,20 @@ godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/verify_
 
 # 3) 真实时间冒烟测试（不锁帧率，统计实际 FPS 并截图）
 godot --path . --resolution 1280x720 --script res://tools/smoke_realtime.gd
+
+# 4) 相机门禁（视角表自洽 / 两种鼠标行为 / FOV 恒定 / 车身显隐 / 机位距离恒定）
+godot --headless --fixed-fps 60 --path . -s res://tools/test_camera.gd
 ```
+
+> ⚠️ `auto_test.gd` 必须**开窗口**跑（就是上面第 1 条命令，别加 `--headless`）：
+> 合成鼠标事件要经过窗口的 GUI 命中测试，无头模式下按不到任何控件 ——
+> 主菜单卡片和暂停菜单按钮都不响应，门禁会从「暂停菜单点重置」那一步整片变红，
+> 后面十几条都是连锁反应。`test_camera.gd` 不点鼠标，无头跑即可。
 
 最近一次运行结果：
 
 - `auto_test.gd`：**ALL PASSED**。覆盖：进入菜单 → 加载 AUTOBAHN/GT1 → 四轮着地、怠速稳定在出生点 → 全油门约 6 秒到 126 km/h（autobahn 有起伏，峰值随路段变化）→ 转向改变航向 → 刹车到停、行驶 215 m → `Esc` 暂停 → 暂停菜单按钮重置（40 帧后距出生点 0.01 m）→ 再行驶 25 m 后物理 `R` 键重置（距出生点 0.00 m）→ 停住后按刹车自动倒挡（56.7 km/h，gear=-1）→ 倒挡中油门前溜/制动并回到 1 挡 → `Esc` 暂停/恢复 → 暂停菜单返回主菜单释放会话 → 真实鼠标点选 ALPS 与 356 卡片并点击开始 → 加载 ALPS/356 1.5 → 四轮着地、加速到 55 km/h → **逐车体检**：五辆车依次在 SKIDPAD 加载 → 四轮着地（contacts=4）→ 怠速停在出生点（漂移 0.00 m）→ 踩下油门后起步时间（GT1 0.12 / 356 1.5 0.13 / 914 0.20 / 996 0.12 / M5 0.12 s，门槛 0.7 s）→ 全油门 3 秒后的速度（GT1 82.2 / 356 1.5 51.4 / 914 17.2 / 996 42.3 / M5 58.1 km/h）→ 逐辆退回主菜单。
+- `test_camera.gd`：**ALL PASSED**（12 项）。视角表自洽（3 个视角参数齐全、鼠标模式标对）→ 鼠标面：车外横移 100 px 机位绕车身转 12.00°（标准档 0.12 度/像素）、绕车过程中距离恒定 4.60 m、顶在 180° 上限、纵向位移完全无效；引擎盖的鼠标位移机位与朝向一动不动；切视角后偏转清零 → 视角面：`V` 键轮完 3 个视角、每个视角的 FOV 等于视角表写死的值、第一人称藏车身其余露车身 → 距离面：车速最高 37.5 m/s 时机位距离仍是 4.60 m / 7.20 m（自测偏差 0.000 m）。
 - `verify_tracks.gd`：**ALL PASSED**（15/15 赛道）。逐张图验证：地图加载成功 → 四轮着地（contacts=4）→ 怠速停在出生点（漂移 0.00~3.47 m）→ 全油门 2 秒后 46~68 km/h 并驶离出生点；每张图都留了 `tools/shots/verify_<trackId>.png` 与 `verify_<trackId>_drive.png` 实机截图。
 - `smoke_realtime.gd`：**OK**。RTX 4060 Laptop @ 1280×720 D3D12 Forward+：加载 220 ms，6 秒驾驶平均 **99.6 FPS**，最差帧 27 ms，0→85 km/h。
 - 所有 GDScript 脚本通过 `--headless --check-only`；`--headless --import` 无报错、无警告。
@@ -243,7 +257,7 @@ godot --path . --resolution 1280x720 --script res://tools/smoke_realtime.gd
 - 未接入音效（`addons/gevp/sounds` 随库附带但未使用）。
 - 地图碰撞只覆盖 `rd*` 路面表面，护栏/建筑/树木等装饰不参与碰撞；冲出路面可能掉出世界，由自动复位兜底。
 - 车辆参数里的质量、齿比、终传、倒挡比、峰值扭矩、最高转速：NFS5 四辆车取自原版 `.sim` 数据，M5 按实车资料填写（见「车辆数据来源」）；悬挂、轮胎、转向、碰撞盒等仍是按车型特征估算的，`CARS` 中的参数可直接调整。
-- 仅键盘操作（InputMap 在 `main.gd` 运行时注册，改键改 `KEY_BINDINGS` 即可）。
+- 键盘操作（InputMap 在 `main.gd` 运行时注册，改键改 `KEY_BINDINGS` 即可）+ 鼠标视角（横向移动转视角，灵敏度与回中在暂停菜单里调，存在 `user://settings.cfg`）。
 
 ## 许可与致谢
 

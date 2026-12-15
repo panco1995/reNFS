@@ -58,6 +58,7 @@ func _build_ui() -> void:
 	pause_ui.resume_requested.connect(_resume)
 	pause_ui.reset_requested.connect(_reset_from_pause)
 	pause_ui.exit_requested.connect(_exit_to_menu)
+	pause_ui.look_changed.connect(_on_look_changed)
 
 	loading = LoadingScript.new()
 	loading.name = "Loading"
@@ -78,6 +79,8 @@ func _start_session(map_id: String, car_id: String) -> void:
 	hud.visible = false
 	pause_ui.visible = false
 	loading.show_for(map_id, car_id)
+	# 加载期间鼠标要能看见（加载层上的提示可能要读）。
+	_release_mouse()
 
 	# Give the loading screen a couple of frames to appear before the blocking load.
 	await get_tree().process_frame
@@ -110,6 +113,8 @@ func _start_session(map_id: String, car_id: String) -> void:
 	loading.hide_loading()
 	hud.visible = true
 	state = State.DRIVING
+	# 开赛了：锁住鼠标，鼠标左右移动就能转视角。
+	_capture_mouse()
 
 func _process(_delta: float) -> void:
 	if session != null and (state == State.DRIVING or state == State.PAUSED):
@@ -135,6 +140,8 @@ func _pause() -> void:
 	state = State.PAUSED
 	get_tree().paused = true
 	pause_ui.show_for(session)
+	# 菜单里的按钮要用鼠标点，鼠标得放出来。
+	_release_mouse()
 
 func _resume() -> void:
 	if state != State.PAUSED:
@@ -143,6 +150,7 @@ func _resume() -> void:
 	pause_ui.hide_menu()
 	hud.visible = true
 	state = State.DRIVING
+	_capture_mouse()
 
 func _reset_from_pause() -> void:
 	if session != null:
@@ -152,6 +160,8 @@ func _reset_from_pause() -> void:
 func _exit_to_menu() -> void:
 	get_tree().paused = false
 	pause_ui.hide_menu()
+	# 回主菜单了：鼠标还给玩家（主菜单里有按钮要点）。
+	_release_mouse()
 	if session != null:
 		session.queue_free()
 		session = null
@@ -161,3 +171,31 @@ func _exit_to_menu() -> void:
 	menu.visible = true
 	state = State.MENU
 	menu.focus_start()
+
+# ---------------------------------------------------------------- 视角设置
+
+## 暂停菜单里改了视角设置：刷新缓存，并把改动立刻用上。
+##
+## 菜单开着的时候鼠标必须是可见的（菜单按钮要点），
+## 所以这里**不**改鼠标捕获状态 —— 等菜单收起时 _capture_mouse() 会按新状态决定锁不锁。
+func _on_look_changed() -> void:
+	LookSettings.refresh()
+	# 设置里换了「镜头视角」：游戏里的镜头立刻跟上，
+	# 不然要退出菜单才看得出变化。
+	if session != null and session.camera != null:
+		session.camera.set_view(LookSettings.view_index())
+
+## 捕获鼠标：鼠标视角要用相对位移，鼠标得锁在屏幕中心。
+##
+## 关掉鼠标视角的时候不捕获 —— 那样鼠标还能在窗口里正常用。
+func _capture_mouse() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	Input.mouse_mode = (Input.MOUSE_MODE_CAPTURED if LookSettings.enabled()
+		else Input.MOUSE_MODE_VISIBLE)
+
+## 放开鼠标（暂停菜单 / 加载 / 回主菜单）
+func _release_mouse() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

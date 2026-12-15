@@ -152,7 +152,7 @@ func _build() -> void:
 	foot_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	footer.add_child(foot_text)
 	foot_text.add_child(RenfsUI.make_label("W / S  油门 · 刹车/倒车     A / D  转向     空格  手刹     R  重置     Esc  暂停", 13, Color(0.8, 0.86, 0.88, 0.92), 500))
-	foot_text.add_child(RenfsUI.make_label("点击卡片切换赛道与车辆 · 按 Enter 或点击右侧按钮开始", 12, RenfsUI.C_DIM, 500))
+	foot_text.add_child(RenfsUI.make_label("点击卡片切换赛道与车辆 · 按 Enter 或点击右侧按钮开始 · 驾驶中鼠标左右可转动镜头", 12, RenfsUI.C_DIM, 500))
 	footer.add_child(RenfsUI.spacer(true, false))
 
 	_start_btn = Button.new()
