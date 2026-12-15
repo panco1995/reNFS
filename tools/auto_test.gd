@@ -241,7 +241,7 @@ func _run() -> void:
 
 	# ---------- per-car sweep: every car loads, rests on its wheels and drives
 	# 3 s 全油门后的最低速度门槛（km/h）：按各车原版动力水平给，356_1 / 914 最慢。
-	const MIN_SPEED := {"gt1": 45.0, "356_1": 28.0, "914": 10.0, "996": 15.0}
+	const MIN_SPEED := {"gt1": 45.0, "356_1": 28.0, "914": 10.0, "996": 15.0, "m5": 30.0}
 	await _tap_key(KEY_ESCAPE)
 	await _frames(8)
 	_click_at(main.pause_ui._btn_exit.get_global_rect().get_center())

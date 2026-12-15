@@ -297,7 +297,7 @@ func _make_car_card(id: String) -> Button:
 			_select_car(id)
 	)
 
-	# 竖版卡片：缩略图在上、文字在下，四辆车一屏放得下。
+	# 竖版卡片：缩略图在上、文字在下，五辆车一屏放得下。
 	var content := RenfsUI.vbox(2)
 	b.add_child(content)
 	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

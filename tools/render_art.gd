@@ -15,6 +15,7 @@ func _run() -> void:
 	await _render_car("356_1", Vector2i(900, 520), Vector3(4.0, 1.55, -4.9), Vector3(0.0, 0.55, 0.0), 25.0)
 	await _render_car("914", Vector2i(900, 520), Vector3(4.1, 1.60, -5.0), Vector3(0.0, 0.52, 0.0), 25.0)
 	await _render_car("996", Vector2i(900, 520), Vector3(4.7, 1.80, -5.6), Vector3(0.0, 0.55, 0.0), 25.0)
+	await _render_car("m5", Vector2i(900, 520), Vector3(5.1, 1.95, -6.1), Vector3(0.0, 0.68, 0.0), 25.0)
 	if OS.get_cmdline_user_args().has("cars"):
 		quit()
 		return
