@@ -105,10 +105,13 @@ const CARS := {
 		"collision_size": Vector3(1.7, 0.6, 4.25),
 		"collision_pos": Vector3(0.0, 0.58, 0.03),
 		"cams": [
-			# 局部坐标：x 右 / y 上 / -z 车头方向；固定机位，V 键循环切换
-			{"name": "近车尾", "pos": Vector3(0.0, 1.30, 4.55), "look": Vector3(0.0, 0.85, -6.0), "fov": 62.0},
-			{"name": "稍远车尾", "pos": Vector3(0.0, 1.78, 6.00), "look": Vector3(0.0, 0.70, -8.0), "fov": 58.0},
-			{"name": "第一人称", "pos": Vector3(-0.36, 0.98, -0.05), "look": Vector3(-0.36, 0.98, -10.0), "fov": 72.0, "hide_body": true},
+			# 追尾机位：pos = 机位相对车身原点的局部偏移（x 右 / y 上 / -z 车头方向），
+			# dist = 机位离车尾的固定距离，height = 机位离地高度，fov = 视场角。
+			# yaw_rate = 偏航跟随速度（越小越飘，越大越硬），look_ahead = 视线前瞻距离。
+			{"name": "近车尾", "dist": 4.55, "height": 1.25, "fov": 62.0, "yaw_rate": 5.5, "look_ahead": 16.0, "look_height": 0.60},
+			{"name": "稍远车尾", "dist": 6.80, "height": 1.80, "fov": 58.0, "yaw_rate": 4.5, "look_ahead": 20.0, "look_height": 0.80},
+			# 第一人称：eye = 驾驶员眼位（车体局部坐标），steer_gain = 看向弯内的幅度
+			{"name": "第一人称", "eye": Vector3(-0.36, 1.00, -0.15), "fov": 72.0, "steer_gain": 0.15},
 		],
 		"stats": [0.92, 0.8, 0.9],
 	},
@@ -164,9 +167,9 @@ const CARS := {
 		"collision_size": Vector3(1.5, 0.56, 3.3),
 		"collision_pos": Vector3(0.0, 0.62, 0.03),
 		"cams": [
-			{"name": "近车尾", "pos": Vector3(0.0, 1.25, 3.65), "look": Vector3(0.0, 0.85, -6.0), "fov": 62.0},
-			{"name": "稍远车尾", "pos": Vector3(0.0, 1.75, 5.00), "look": Vector3(0.0, 0.70, -8.0), "fov": 58.0},
-			{"name": "第一人称", "pos": Vector3(-0.33, 1.12, -0.08), "look": Vector3(-0.33, 1.12, -10.0), "fov": 72.0, "hide_body": true},
+			{"name": "近车尾", "dist": 3.65, "height": 1.20, "fov": 62.0, "yaw_rate": 5.5, "look_ahead": 16.0, "look_height": 0.55},
+			{"name": "稍远车尾", "dist": 5.40, "height": 1.70, "fov": 58.0, "yaw_rate": 4.5, "look_ahead": 20.0, "look_height": 0.75},
+			{"name": "第一人称", "eye": Vector3(-0.33, 1.15, -0.10), "fov": 72.0, "steer_gain": 0.15},
 		],
 		"stats": [0.55, 0.72, 0.5],
 	},

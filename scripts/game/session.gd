@@ -32,6 +32,9 @@ var started := false
 # camera state
 var cam_views: Array = []
 var cam_index := 0
+var cam_yaw := 0.0
+var cam_y := 0.0
+var cam_fov := 62.0
 var body_mi: MeshInstance3D
 var wheel_meshes: Array[MeshInstance3D] = []
 
@@ -328,20 +331,20 @@ func _build_camera() -> void:
 	camera.near = 0.12
 	camera.far = 9000.0
 	camera.current = true
-	# 相机直接挂在车上：车怎么动它怎么动，机位与距离完全固定
-	vehicle.add_child(camera)
+	# 相机挂在场景上而不是车身上：车身侧倾/俯仰/悬挂抖动不会 1:1 传给镜头，
+	# 也不会跟着车身一起滚转导致画面歪掉。
+	add_child(camera)
 	apply_camera_view()
+	snap_camera()
 
 func apply_camera_view() -> void:
 	if camera == null or cam_views.is_empty():
 		return
 	var v: Dictionary = cam_views[cam_index]
-	var pos: Vector3 = v.pos
-	camera.position = pos
-	camera.basis = Basis.looking_at((v.look as Vector3) - pos, Vector3.UP)
 	camera.fov = float(v.fov)
-	# 第一人称会看到自己车壳的内侧和轮子，隐藏整车网格
-	var hide_car := bool(v.get("hide_body", false))
+	cam_fov = camera.fov
+	# 第一人称会看到自己车壳的内侧，隐藏整车网格
+	var hide_car := v.has("eye")
 	if body_mi != null:
 		body_mi.visible = not hide_car
 	for wm in wheel_meshes:
@@ -352,7 +355,135 @@ func cycle_camera() -> void:
 		return
 	cam_index = (cam_index + 1) % cam_views.size()
 	apply_camera_view()
+	snap_camera()
 	toast.emit("视角：" + str(cam_views[cam_index].name))
+
+## Instantly place the camera at its target pose (used on spawn / reset / view switch).
+func snap_camera() -> void:
+	if camera == null or vehicle == null:
+		return
+	if cam_views.is_empty():
+		return
+	var v: Dictionary = cam_views[cam_index]
+	if v.has("eye"):
+		# 第一人称：刚性贴在驾驶员眼位
+		camera.global_position = vehicle.global_transform * (v.eye as Vector3)
+		camera.global_basis = vehicle.global_transform.basis
+		return
+	cam_yaw = _target_yaw()
+	cam_y = vehicle.global_position.y
+	_update_camera(0.0)
+
+## The car's own heading yaw. This is what the camera would follow if the car
+## drove exactly where it points; _drift_yaw blends it with the travel heading.
+func _target_yaw() -> float:
+	var fwd := -vehicle.global_transform.basis.z
+	var flat := Vector3(fwd.x, 0.0, fwd.z)
+	if flat.length() > 0.12:
+		return atan2(-flat.x, -flat.z)
+	return cam_yaw
+
+## Yaw the camera follows while driving: blended between travel direction and
+## heading so a sideways slide is visible without the camera spinning wildly.
+func _drift_yaw() -> float:
+	var heading := _target_yaw()
+	var vel := vehicle.linear_velocity
+	var flat_v := Vector3(vel.x, 0.0, vel.z)
+	if flat_v.length() < 2.0:
+		return heading
+	var travel := atan2(-flat_v.x, -flat_v.z)
+	var fwd := -vehicle.global_transform.basis.z
+	# align == 1 means the car travels where it points (no slide); smaller
+	# values mean the rear is out and the car is sliding sideways.
+	var align := Vector3(fwd.x, 0.0, fwd.z).normalized().dot(flat_v.normalized())
+	if align < 0.0:
+		# Reversing or spinning on the spot: the travel heading is meaningless.
+		return heading
+	# The more the car slides, the more the camera should follow where it is
+	# actually going - that is what exposes the slip angle to the player.
+	var slip := 1.0 - clampf(align, 0.0, 1.0)
+	return lerp_angle(heading, travel, lerpf(0.30, 0.85, slip))
+
+func _update_camera(delta: float) -> void:
+	if camera == null or vehicle == null or cam_views.is_empty():
+		return
+	var v: Dictionary = cam_views[cam_index]
+
+	if v.has("eye"):
+		_update_first_person(v, delta)
+		return
+
+	# --- Chase cams: damped yaw + fixed distance, decoupled from body roll/pitch.
+	var yaw_rate := float(v.get("yaw_rate", 5.0))
+	if delta > 0.0:
+		cam_yaw = lerp_angle(cam_yaw, _drift_yaw(), 1.0 - exp(-yaw_rate * delta))
+	else:
+		cam_yaw = _drift_yaw()
+
+	var car_pos := vehicle.global_position
+	var basis := Basis(Vector3.UP, cam_yaw)
+	# Fixed distance behind the car. The position is derived straight from the
+	# car's position instead of being lerped toward it: smoothing the world
+	# position would trail by (speed / rate) metres, so the perceived distance
+	# would grow with speed. Damping the *yaw* instead makes the camera swing
+	# around the car during a drift, which is the effect we actually want.
+	var dist := float(v.dist)
+	var height := float(v.height)
+	var desired := Vector3(car_pos.x, car_pos.y + height, car_pos.z) + basis * Vector3(0.0, 0.0, dist)
+
+	# Hold a constant height above the road rather than above the car: the body
+	# pitches and rolls on its suspension, and the lens should not inherit that.
+	var ground := _ground_height(desired)
+	if ground > -9000.0:
+		cam_y = ground + height
+		desired.y = cam_y
+	camera.global_position = desired
+
+	# Look ahead down the road: the target sits further ahead the faster we go,
+	# so corners open up before the car reaches them. The target is placed on
+	# the road plane ahead of the car, so the camera pitches with the terrain.
+	var speed := vehicle.speed
+	var look_ahead := float(v.get("look_ahead", 14.0)) + speed * 0.35
+	var look_height := float(v.get("look_height", 0.6))
+	var aim_point := Vector3(car_pos.x, 0.0, car_pos.z) + basis * Vector3(0.0, 0.0, -look_ahead)
+	var aim_ground := _ground_height(aim_point)
+	var aim_y := car_pos.y + look_height
+	if aim_ground > -9000.0:
+		aim_y = aim_ground + look_height
+	var target := Vector3(aim_point.x, aim_y, aim_point.z)
+	camera.look_at(target, Vector3.UP)
+
+## Height of the road surface below a point, or -9999 when there is no ground.
+func _ground_height(at: Vector3) -> float:
+	var space := get_world_3d().direct_space_state
+	if space == null:
+		return -9999.0
+	var from := at + Vector3.UP * 3.0
+	var to := at - Vector3.UP * 60.0
+	var q := PhysicsRayQueryParameters3D.create(from, to)
+	q.collision_mask = 1
+	var hit := space.intersect_ray(q)
+	if hit.is_empty():
+		return -9999.0
+	return (hit.position as Vector3).y
+
+## First person: rigidly bolted to the driver's eye, but the view yaws into the
+## corner the way a driver turns their head.
+func _update_first_person(v: Dictionary, delta: float) -> void:
+	var eye: Vector3 = v.eye
+	var basis := vehicle.global_transform.basis
+	# Turn the view toward the inside of the corner. Steering input is positive
+	# to the left, so the head yaw is negated to look left when steering left.
+	var steer := vehicle.steering_input
+	var head_yaw := -steer * float(v.get("steer_gain", 0.15))
+	camera.global_position = vehicle.global_transform * eye
+	var look_basis := Basis(Vector3.UP, head_yaw) * basis
+	camera.global_basis = look_basis
+	if delta > 0.0:
+		cam_fov = lerpf(cam_fov, float(v.fov), 1.0 - exp(-8.0 * delta))
+	else:
+		cam_fov = float(v.fov)
+	camera.fov = cam_fov
 
 # ---------------------------------------------------------------- runtime
 
@@ -393,6 +524,7 @@ func _physics_process(_delta: float) -> void:
 func _process(delta: float) -> void:
 	if not is_active or vehicle == null:
 		return
+	_update_camera(delta)
 	elapsed += delta
 	var kmh := vehicle.speed * 3.6
 	if kmh > top_speed_kmh:
@@ -446,6 +578,7 @@ func reset_car() -> void:
 			w.force_vector = Vector2.ZERO
 			w.slip_vector = Vector2.ZERO
 	vehicle.reset_physics_interpolation()
+	snap_camera()
 	toast.emit("已重置到出发点")
 
 func gear_text() -> String:
