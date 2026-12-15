@@ -321,6 +321,39 @@ const CAR_DEFS = [
     wheels: { front: ['WheelFront'], rear: ['WheelRear'] },
     crease: 46,
   },
+  {
+    // 1956 550 A Spyder RS 1.5（原版 NFS5 CarModel/550.crp）
+    // HoodIn 与 HoodOut 完全重合、InteriorDoorGlass 与 DoorWindow 完全重合，只取其一避免 z-fighting。
+    id: '550', dir: 'assets/NFS5_export/cars/550', display: '550 A Spyder', subtitle: '1956 · 1.5 L 风冷水平对置四缸',
+    allow: ['Body', 'WheelWell', 'Bottom', 'DoorOut', 'DoorWindow', 'HoodOut', 'InteriorGlass',
+      'Light1', 'Light2', 'Light3', 'Decal', 'DecalR', 'DecalDoorL', 'DecalDoorR', 'DecalHood', 'DecalHoodR',
+      'Exhaust', 'License', 'Ant', 'WheelFront', 'WheelRear'],
+    wheels: { front: ['WheelFront'], rear: ['WheelRear'] },
+    crease: 46,
+  },
+  {
+    // 914/4（原版 NFS5 CarModel/914.crp，1.7/1.8/2.0 共用同一模型）
+    // Body 里已包含 Light2/3/4 与风挡几何，故不再单独取这些零件。
+    id: '914', dir: 'assets/NFS5_export/cars/914', display: '914/4', subtitle: '1974 · 1.8 L 风冷水平对置四缸',
+    allow: ['Body', 'WheelWell', 'Bottom', 'DoorOut', 'DoorWindow', 'HoodIn', 'TrunkIn', 'Handle', 'HeadLight',
+      'Decal', 'DecalDoorL', 'DecalDoorR', 'DecalHoodR', 'SideMirrorLeft', 'SkirtF1',
+      'Wiper1a', 'Wiper1b', 'Wiper2a', 'Wiper2b', 'License', 'Exhaust', 'Ant', 'WheelFront', 'WheelRear'],
+    wheels: { front: ['WheelFront'], rear: ['WheelRear'] },
+    crease: 46,
+  },
+  {
+    // 911 Carrera (996)（原版 NFS5 CarModel/996.crp，3.4 硬顶/敞篷共用同一模型）
+    // Body/Body1/Body2 是同一车身的三个变体；Cabrio/CabrioUp/CabrioDown 是敞篷顶的三态，
+    // 硬顶形态已含在 Body 里，再叠一层会悬在车顶上方，所以只取 Body。
+    id: '996', dir: 'assets/NFS5_export/cars/996', display: '911 Carrera', subtitle: '1998 · 3.4 L 风冷水平对置六缸',
+    allow: ['Body', 'WheelWell', 'Bottom', 'DoorOut', 'DoorWindow', 'HoodOut', 'TrunkOut', 'Handle',
+      'Light1', 'Light2', 'Light3', 'SkirtF', 'SkirtR', 'SkirtS', 'SideMirror',
+      'Wiper1a', 'Wiper1b', 'Wiper2a', 'Wiper2b', 'License', 'Exhaust',
+      'InteriorGlass', 'InteriorDoorGlass', 'InteriorRoofGlass', 'BackWindow',
+      'MoveSpoiler', 'SpoilerUp', 'Ant', 'WheelFront', 'WheelRear'],
+    wheels: { front: ['WheelFront'], rear: ['WheelRear'] },
+    crease: 46,
+  },
 ];
 
 function buildCar(def) {
