@@ -1,11 +1,12 @@
 # reNFS — 开源经典竞速 Demo（原型 v0.1）
 
-在 **Godot 4.8** 中，用 `assets/NFS5_export` 导出的两张地图（**AUTOBAHN** / **ALPS**）和两辆车（**911 GT1** / **356 1.5**）搭出的可运行驾驶 demo。
+在 **Godot 4.8** 中，用 `assets/NFS5_export` 导出的 **15 张赛道**（AUTOBAHN / ALPS / CANYON / CASTLE / COASTAL / FARMLAND / FOOTHILLS / FOREST / INDUSTRIAL / MONACO I-V / SKIDPAD）和两辆车（**911 GT1** / **356 1.5**）搭出的可运行驾驶 demo。
 首版目标很明确：**能选图选车、能把车开起来**——车辆物理真正接入开源库 **Godot Easy Vehicle Physics（GEVP，MIT）**，不是自写的简化运动学。
+每张赛道的**起跑线位置与行车方向都来自原版 NFS5 关卡数据**（不是靠眼睛猜的），详见「赛道起终点数据」一节。
 
 ![主菜单](docs/screenshots/menu.png)
 
-![游戏内画面：AUTOBAHN · 911 GT1](docs/screenshots/gameplay.png)
+![游戏内画面：MONACO I · 911 GT1](docs/screenshots/gameplay.png)
 
 截图位于 `docs/screenshots/`（主菜单与一张游戏内画面，均为实机截取）。
 
@@ -43,7 +44,7 @@ godot --headless --path . --import
 
 ## 首版已实现
 
-- **主菜单**：两张赛道卡片 + 两张车辆卡片（缩略图、中文简介、赛道/车辆参数条、已选状态），斜体大标题与荧光黄绿强调色。
+- **主菜单**：15 张赛道卡片（四列可滚动网格，缩略图取自赛道俯视图 + 中文简介 + 路面类型 + 已选状态）+ 两张车辆卡片（参数条、已选状态），斜体大标题与荧光黄绿强调色。
 - **加载画面**：切换赛道/车辆时的不透明加载层与进度条。
 - **自由驾驶**：
   - 4 个 GEVP `Wheel` 射线悬挂 + 刷子轮胎模型 + 自动变速箱（含自动倒挡）+ 手刹，车身碰撞盒 + 地图三角网碰撞。
@@ -61,7 +62,7 @@ re-nfs/
 ├─ scripts/
 │  ├─ main.gd               状态机 MENU → LOADING → DRIVING ⇄ PAUSED，运行时注册 InputMap
 │  ├─ game/
-│  │  ├─ car_specs.gd       两张赛道与两辆车的全部静态参数（出生点、环境、GEVP 参数、相机）
+│  │  ├─ car_specs.gd       15 张赛道与两辆车的全部静态参数（出生点、环境、GEVP 参数、相机）
 │  │  └─ session.gd         单局：环境/地图碰撞/车辆构建/输入/追尾相机/重置
 │  ├─ core/
 │  │  ├─ renfs_mesh.gd      读取 generated/*.bin → ArrayMesh + 碰撞三角（RenfsMesh）
@@ -73,8 +74,11 @@ re-nfs/
 ├─ tools/
 │  ├─ build_assets.mjs      OBJ 导出 → generated/*.bin
 │  ├─ render_art.gd         → generated/ui/*.png 菜单缩略图
+│  ├─ nfs5_scn.mjs          解析原版 NFS5 场景文件（起点线 / 终点线 / 路标）
+│  ├─ extract_routes.mjs    原版关卡数据 → 各赛道起点 / 终点 / 行车方向
 │  ├─ road_frame.mjs / find_spawn.mjs / probe_surface.mjs / preview_built.gd  排查辅助
 │  ├─ auto_test.gd          端到端自动化测试（真实主场景 + 真实键鼠事件 + 截图）
+│  ├─ verify_tracks.gd      逐赛道批量验证（落车 / 起步 / 截图）
 │  ├─ smoke_realtime.gd     真实时间（非固定帧率）冒烟测试
 │  └─ shots/                测试截图输出目录（已加 .gdignore，不参与导入）
 └─ docs/screenshots/        交付截图（主菜单 + 一张游戏内画面）
@@ -94,13 +98,21 @@ node tools/build_assets.mjs
 generated/
 ├─ autobahn.map.bin    AUTOBAHN 地图（170 surfaces，67,701 三角面，65,240 碰撞三角）
 ├─ alps.map.bin        ALPS 地图（169 surfaces，61,890 三角面，48,706 碰撞三角）
+├─ canyon.map.bin      CANYON 地图（137 surfaces，61,498 三角面，50,816 碰撞三角）
+├─ castle.map.bin      CASTLE 地图（269 surfaces，119,630 三角面，108,216 碰撞三角）
+├─ coastal.map.bin     COASTAL 地图（186 surfaces，49,161 三角面，43,209 碰撞三角）
+├─ farmland.map.bin    FARMLAND 地图（201 surfaces，66,607 三角面，58,397 碰撞三角）
+├─ foothills.map.bin   FOOTHILLS 地图（175 surfaces，62,003 三角面，53,376 碰撞三角）
+├─ forest.map.bin      FOREST 地图（168 surfaces，67,180 三角面，57,846 碰撞三角）
+├─ industrial.map.bin  INDUSTRIAL 地图（241 surfaces，92,489 三角面，83,356 碰撞三角）
+├─ monaco1..5.map.bin  MONACO I-V 地图（234~279 surfaces，3.1~4.5 MB）
+├─ skidpad.map.bin     SKIDPAD 地图（97 surfaces，10,889 三角面，10,455 碰撞三角）
 ├─ gt1.car.bin         911 GT1 车身（6 surfaces）+ 4 个轮子
 ├─ 356_1.car.bin       356 1.5 车身（5 surfaces）+ 4 个轮子
+├─ routes.json         extract_routes.mjs 产出的起终点与方向数据
 └─ ui/                 菜单缩略图（由 tools/render_art.gd 生成）
-   ├─ car_gt1.png
-   ├─ car_356_1.png
-   ├─ map_autobahn.png
-   └─ map_alps.png
+   ├─ car_gt1.png / car_356_1.png
+   └─ map_<trackId>.png × 15
 ```
 
 - 格式：magic `"RENFSBIN"` + u32 header 长度 + u32 payload 偏移 + JSON header + 对齐后的二进制块（位置/法线/UV/索引分块，运行时直接 `PackedByteArray.to_vector3_array()`，无需逐顶点 GDScript 循环）。
@@ -108,7 +120,43 @@ generated/
 - 法线/绕序：对朝下的路面三角翻转发线并交换发射顺序（`orientUp`），保证正面朝上、背面剔除正常。
 - 地图碰撞：只取 `rd*` 路面表面生成单个 `ConcavePolygonShape3D`（`backface_collision = true`），静态体加入组 `"Road"`（GEVP 轮胎按节点第一个 group 查表面参数字典）。`alps/untextured` 缺失贴图的表面用灰色材质兜底。
 - 地图 header 额外记录 `road_bounds`（所有路面的包围盒），供缩略图取景与出生点探测使用。
-- 菜单缩略图：`godot --path . --script res://tools/render_art.gd` 生成 `generated/ui/car_gt1.png`、`car_356_1.png`（900×520 透明底 3/4 视角）和 `map_autobahn.png`、`map_alps.png`（720×480 透明底俯视图）。
+- **单个网格最多 256 个 surface**（Godot 限制），而一张赛道有上百个材质面；`RenfsMesh.build_map()` 会把 surface 拆成多个 `ArrayMesh`，`session.gd` 为每个网格建一个 `MeshInstance3D`。否则 castle / monaco1 / monaco2 / monaco4 会丢面并刷 `MAX_MESH_SURFACES` 报错。
+- 菜单缩略图：`godot --path . --script res://tools/render_art.gd` 生成 `generated/ui/car_gt1.png`、`car_356_1.png`（900×520 透明底 3/4 视角）和全部 15 张 `map_<trackId>.png`（720×480 透明底俯视图）。
+
+## 赛道起终点数据
+
+导出包（`assets/NFS5_export/maps/<id>/`）里**没有**任何路线信息：`geometry_extra.json` 的 `curves` / `dummies` 都是空数组，OBJ 里的 `FinishLine` 对象是一个固定放在原点的 6×6 m 占位片（每张图都在 `(3, 0.4, -9)`），`.blend` 里它的变换也是单位矩阵。
+
+但**原版 NFS5 关卡数据里有精确的起终点线**，在 `~/race/assets/nfs/NFS5/GameData/Track/` 下，是纯文本的场景文件：
+
+```
+alps_fstart.scn
+TRIGGER_ELEMENT 5
+-143.124573 0.340156 235.736008                                  ← 起点线位置（Y-up）
+-0.403315 0.000924 -0.915061  0.000372 1.000000 0.000845  -0.902250 0.000000 0.431214   ← 朝向基向量
+2 1 1.000000 19.033834 0.250000 0.000000 200.000000 ...           ← flags：2 = 起点线，1 = 终点线
+-151.711212 0.340156 239.839828  -134.537933 0.340156 231.632187   ← 线的两个端点
+```
+
+`tools/extract_routes.mjs` 会解析这些文件并把结果转成游戏坐标：
+
+- **起点线位置**：直接取触发器位置，再吸附到最近的路面三角（实测误差 0.00 m，全部 15 张图都精确落在路面上）。
+- **行车方向**：触发器基向量只给出「线」的轴向，不带正负号——正赛起点和反赛起点用的是同一套矩阵，所以方向必须从**路线**推出来：脚本把路面离散成 8 m 网格，在网格上从起点 BFS 到终点，取第一步作为方向扇区，再沿路面步进精修成精确切线。
+- **终点线**：同文件里 `flags == 1` 的触发器，写在 `car_specs.gd` 的 `finish` 字段（当前玩法还没用上圈速，留着以后做检查点）。
+
+数据来源情况：
+
+| 赛道 | 起终点数据 |
+| --- | --- |
+| alps / autobahn / canyon / castle / coastal / farmland / foothills / forest / industrial | **精确**：`_fstart.scn` 里起点线 + 终点线 |
+| skidpad | **精确**：`_st1.scn` 里带 `Start` / `End` 标注的触发器 + 路标序列 |
+| monaco1 ~ monaco5 | **推断**：NFS5 没给这 5 张图发场景文件，用官方相机路径（`_cameras.scn`，沿着赛道走）落在路面上的第一个机位作为起点，方向取该处的路面切线 |
+
+脚本还会输出 `generated/routes.json`（起点、终点、方向、数据来源、路面距离），便于核对：
+
+```
+node tools/extract_routes.mjs --json
+```
 
 ## 车辆物理：GEVP 接入说明
 
@@ -128,19 +176,24 @@ generated/
 # 1) 端到端测试（真实主场景，真实鼠标/键盘事件，双地图双车，输出截图到 tools/shots/）
 godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/auto_test.gd
 
-# 2) 真实时间冒烟测试（不锁帧率，统计实际 FPS 并截图）
+# 2) 全赛道批量验证（15 张图逐张加载、落车、起步，输出截图到 tools/shots/）
+godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/verify_tracks.gd
+
+# 3) 真实时间冒烟测试（不锁帧率，统计实际 FPS 并截图）
 godot --path . --resolution 1280x720 --script res://tools/smoke_realtime.gd
 ```
 
 最近一次运行结果：
 
 - `auto_test.gd`：**ALL PASSED**。覆盖：进入菜单 → 加载 AUTOBAHN/GT1 → 四轮着地、怠速稳定在出生点 → 全油门约 6 秒到 126 km/h → 转向改变航向 → 刹车到停、行驶 216 m → `Esc` 暂停 → 暂停菜单按钮重置（40 帧后距出生点 0.01 m）→ 再行驶 25 m 后物理 `R` 键重置（距出生点 0.00 m）→ 停住后按刹车自动倒挡（56.7 km/h，gear=-1）→ 倒挡中油门前溜/制动并回到 1 挡 → `Esc` 暂停/恢复 → 暂停菜单返回主菜单释放会话 → 真实鼠标点选 ALPS 与 356 卡片并点击开始 → 加载 ALPS/356 1.5 → 四轮着地、加速到 55 km/h。
+- `verify_tracks.gd`：**ALL PASSED**（15/15 赛道）。逐张图验证：地图加载成功 → 四轮着地（contacts=4）→ 怠速停在出生点（漂移 0.00~3.47 m）→ 全油门 2 秒后 46~69 km/h 并驶离出生点；每张图都留了 `tools/shots/verify_<trackId>.png` 与 `verify_<trackId>_drive.png` 实机截图。
 - `smoke_realtime.gd`：**OK**。RTX 4060 Laptop @ 1280×720 D3D12 Forward+：加载 220 ms，6 秒驾驶平均 **99.6 FPS**，最差帧 27 ms，0→85 km/h。
 - 所有 GDScript 脚本通过 `--headless --check-only`；`--headless --import` 无报错、无警告。
 
 ## 已知限制（原型阶段）
 
-- 玩法目前只有自由驾驶 + 用时/最高速统计：**没有**圈数/检查点计时、对手车、排名或重开整局的规则。
+- 玩法目前只有自由驾驶 + 用时/最高速统计：**没有**圈数/检查点计时、对手车、排名或重开整局的规则。终点线坐标已经备好（`car_specs.gd` 的 `finish`），但还没有圈速判定。
+- monaco1~5 没有原版路线文件，起点是用官方相机路径 + 路面几何推断的，不是原版起跑线。
 - 未接入音效（`addons/gevp/sounds` 随库附带但未使用）。
 - 地图碰撞只覆盖 `rd*` 路面表面，护栏/建筑/树木等装饰不参与碰撞；冲出路面可能掉出世界，由自动复位兜底。
 - 车辆参数（质量、扭矩、悬挂、转向等）是基于车型特征的估算调校，并非原游戏数据；`CARS` 中的参数可直接调整。
