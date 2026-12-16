@@ -28,9 +28,6 @@ var spawn_transform := Transform3D.IDENTITY
 var is_active := false
 
 var max_steer_rad := 0.6
-var elapsed := 0.0
-var top_speed_kmh := 0.0
-var started := false
 
 # camera state
 var body_mi: MeshInstance3D
@@ -60,9 +57,6 @@ func build(p_track_id: String, p_car_id: String) -> bool:
 		return false
 
 	_build_camera()
-	elapsed = 0.0
-	top_speed_kmh = 0.0
-	started = false
 	is_active = true
 	return true
 
@@ -477,9 +471,6 @@ func _physics_process(_delta: float) -> void:
 	vehicle.handbrake_input = hand
 	vehicle.clutch_input = clampf(hand, 0.0, 1.0)
 
-	if raw_throttle > 0.1 or raw_brake > 0.1:
-		started = true
-
 	# Safety net: recover if the car falls out of the world.
 	if vehicle.global_position.y < spawn_point.y - 45.0:
 		reset_car()
@@ -487,13 +478,9 @@ func _physics_process(_delta: float) -> void:
 func _process(delta: float) -> void:
 	if not is_active or vehicle == null:
 		return
-	# 相机自己每帧算机位（CameraRig._process），这里只管统计数据。
+	# 相机自己每帧算机位（CameraRig._process），这里只管镜头抖动。
 	if _shake_cd > 0.0:
 		_shake_cd = maxf(0.0, _shake_cd - delta)
-	elapsed += delta
-	var kmh := vehicle.speed * 3.6
-	if kmh > top_speed_kmh:
-		top_speed_kmh = kmh
 
 func reset_car() -> void:
 	if vehicle == null:
@@ -578,12 +565,6 @@ func hud_state() -> Dictionary:
 		"rpm": rpm,
 		"rpm_ratio": rpm_ratio,
 		"gear": gear,
-		"elapsed": elapsed,
-		"top_speed": top_speed_kmh,
-		"started": started,
-		"track_display": str(track.display),
-		"track_cn": str(track.cn),
-		"car_display": str(spec.display),
 		"car_x": car_x,
 		"car_z": car_z,
 		"car_yaw": car_yaw,
