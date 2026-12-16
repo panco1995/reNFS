@@ -39,16 +39,20 @@ signal view_changed(index: int)
 const VIEWS := [
 	{
 		"id": "close", "name": "近身追尾", "kind": "follow",
-		"distance": 5.0, "height": 2.2, "look_ahead": 6.0, "fov": 70.0, "shake": true,
+		"distance": 5.2, "height": 2.2, "look_ahead": 6.0, "fov": 70.0, "shake": true,
 		"hide_body": false,
 		# 鼠标左右 = 绕着车身转（轨道式），不是原地扭头
 		"look": "orbit",
 	},
 	{
 		# 远景追尾（GTA5 的第二档追尾）。
-		# 远档不只是「拉远」：机位同时**抬高**，俯角从近身档的 5.1° 变成 8.9°，
+		# 远档不只是「拉远」：机位同时**抬高**，俯角从近身档的 5.5° 变成 8.9°，
 		# 于是画面下缘能看到车头附近的路面，上半屏留给远处的弯 —— 高速时
 		# 能提前看见下一个弯才是远档的意义。
+		#
+		# 俯角 = atan((height − 1.15) / (distance + look_ahead)) ——
+		# 视点固定在车前 ahead 米、车顶上方 1.15 m 处（见 _update 的 want_look）。
+		# 改了任一档的 distance / height / look_ahead，这个角度要重算。
 		# FOV 跟近身档一样（70°）：远档的视野变化应该来自机位，不是来自镜头。
 		"id": "far", "name": "远景追尾", "kind": "follow",
 		"distance": 7.2, "height": 3.3, "look_ahead": 6.5, "fov": 70.0, "shake": true,
