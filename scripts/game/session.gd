@@ -382,6 +382,24 @@ func _build_vehicle() -> bool:
 	vehicle.collision_layer = 2
 	vehicle.collision_mask = 1
 	vehicle.axis_lock_angular_x = false
+	## **线性阻尼必须关掉**（Godot 默认给刚体 0.1，见 project setting
+	## `physics/3d/default_linear_damp`）。
+	##
+	## 线性阻尼是「速度每过一秒衰减 10%」的额外阻力，对车来说等于凭空多出
+	## 一份 F = 0.1 × 质量 × v 的阻力：1066 kg 的 996 在 100 km/h 时就是
+	## 2.8 kN，比空气阻力（280 N）大十倍，车会被死死按在终端速度上 ——
+	## 实测 996 永远卡在 100 km/h、914 卡在 44 km/h，都是这个原因。
+	##
+	## 真正的空气阻力由 spec.drag / spec.frontal_area 单独算（GEVP 的
+	## process_drag），这里不该再叠一层。
+	##
+	## **注意：真正生效的是 project.godot 里的 `3d/default_linear_damp=0`**，
+	## 下面这两行只是把意图写明（Godot 4.8 + Jolt 下 RigidBody3D.linear_damp
+	## 属性并不会同步到物理服务器，改它没有效果 —— 这一点实测确认过：
+	## 只改属性不改项目设置，终极速度一点没变）。
+	vehicle.linear_damp = 0.0
+	## 角阻尼只影响旋转、不影响车速，保留默认值 0.1（撞车后能自然停下来）。
+	vehicle.angular_damp = 0.1
 	# 接触监测：撞到东西时按冲量抖镜头（见 _on_body_entered）。
 	# max_contacts_reported 必须 > 0 才会记录接触点与冲量。
 	vehicle.contact_monitor = true

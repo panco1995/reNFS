@@ -34,6 +34,7 @@ joypads/ignore_joypad_on_unfocused_application=true
 
 common/physics_ticks_per_second=120
 3d/physics_engine="Jolt Physics"
+3d/default_linear_damp=0.0
 
 [rendering]
 
