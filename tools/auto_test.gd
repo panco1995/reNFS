@@ -177,6 +177,23 @@ func _run() -> void:
 	_check(v.global_position.distance_to(s.spawn_point) < 3.0, "R key resets the car to spawn")
 	await _shot("test_auto_reset.png")
 
+	# out-of-world: the car must NOT be teleported back to spawn on its own.
+	# Dropping below spawn - 45 m used to trigger an automatic reset, which
+	# also fired by mistake whenever the track dipped far below the spawn point.
+	var rid := v.get_rid()
+	var oow := v.global_transform
+	oow.origin.y = s.spawn_point.y - 60.0
+	PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_TRANSFORM, oow)
+	PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, Vector3.ZERO)
+	PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, Vector3.ZERO)
+	v.global_transform = oow
+	await _frames(45)
+	_log("after out-of-world drop: pos=%s dist=%.2f" % [str(v.global_position), v.global_position.distance_to(s.spawn_point)])
+	_check(v.global_position.y < s.spawn_point.y - 40.0, "falling out of the world does not auto-reset (y=%.1f)" % v.global_position.y)
+	await _tap_key(KEY_R)
+	await _frames(40)
+	_check(v.global_position.distance_to(s.spawn_point) < 3.0, "R key still recovers the car from out of the world")
+
 	# reverse test from a standstill
 	Input.action_press("brake")
 	await _frames(330)

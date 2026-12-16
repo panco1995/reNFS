@@ -29,6 +29,10 @@ var is_active := false
 
 var max_steer_rad := 0.6
 
+## 车掉出世界（低于出生点 45 m）时置位：只用来避免每帧重复弹提示。
+## 不再触发任何自动复位 —— 复位一律由玩家按 R 或暂停菜单触发。
+var _out_of_world := false
+
 # camera state
 var body_mi: MeshInstance3D
 var wheel_meshes: Array[MeshInstance3D] = []
@@ -526,9 +530,18 @@ func _physics_process(_delta: float) -> void:
 	vehicle.handbrake_input = hand
 	vehicle.clutch_input = clampf(hand, 0.0, 1.0)
 
-	# Safety net: recover if the car falls out of the world.
+	# 掉出世界不再自动复位 —— 只提示玩家按 R。
+	#
+	# 以前的兜底是「低于出生点 45 m 就瞬移回出生点」。判据看的是出生点的高度，
+	# 而不是赛道本身的高低：出生点在高架或坡顶时，开进谷底 / 桥下同样会越过这条线，
+	# 车在人还往前开的时候就被拽回起点。物理修好之后车真的能飞起来，
+	# 这条兜底更是经常误触发，所以去掉，只留一句提示。
 	if vehicle.global_position.y < spawn_point.y - 45.0:
-		reset_car()
+		if not _out_of_world:
+			_out_of_world = true
+			toast.emit("掉出世界了 —— 按 R 回到出发点")
+	else:
+		_out_of_world = false
 
 func _process(delta: float) -> void:
 	if not is_active or vehicle == null:
