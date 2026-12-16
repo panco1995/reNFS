@@ -20,8 +20,10 @@ func _shot(name: String) -> void:
 	# 跳过截图便于快速跑逻辑回归（RENFS_TEST_NO_SHOTS=1 同理）。
 	if DisplayServer.get_name() == "headless" or OS.has_environment("RENFS_TEST_NO_SHOTS"):
 		return
-	await process_frame
-	await RenderingServer.frame_post_draw
+	## 不能死等 RenderingServer.frame_post_draw：窗口被别的窗口盖住时它可能
+	## 永远不触发，整个门禁会挂在这里。多等几帧读纹理就够了。
+	for i in 4:
+		await process_frame
 	var img := get_root().get_texture().get_image()
 	img.save_png(ProjectSettings.globalize_path(SHOT_DIR + name))
 	print("[SHOT] ", name)

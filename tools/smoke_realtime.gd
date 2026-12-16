@@ -53,8 +53,9 @@ func _run() -> void:
 	var total := float(Time.get_ticks_msec() - t0)
 	var avg_fps := float(frames) / (total / 1000.0)
 	print("[SMOKE] drive 6s: frames=%d avg_fps=%.1f worst_frame=%.1fms speed=%.1f km/h gear=%d rpm=%.0f pos=%s" % [frames, avg_fps, worst_ms, v.speed * 3.6, v.current_gear, v.motor_rpm, str(v.global_position.snapped(Vector3(0.1, 0.1, 0.1)))])
-	await process_frame
-	await RenderingServer.frame_post_draw
+	## 窗口被别的窗口盖住时 frame_post_draw 可能永远不触发，别死等。
+	for i in 4:
+		await process_frame
 	get_root().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://tools/shots/smoke_realtime.png"))
 	print("[SMOKE] shot smoke_realtime.png")
 	print("[SMOKE] RESULT: " + ("OK" if v.speed * 3.6 > 60.0 and avg_fps > 30.0 else "CHECK"))

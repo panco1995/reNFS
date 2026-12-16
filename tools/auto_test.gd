@@ -16,8 +16,9 @@ func _shot(name: String) -> void:
 	# 跳过截图便于快速跑逻辑回归（RENFS_TEST_NO_SHOTS=1 同理）。
 	if DisplayServer.get_name() == "headless" or OS.has_environment("RENFS_TEST_NO_SHOTS"):
 		return
-	await process_frame
-	await RenderingServer.frame_post_draw
+	## 窗口被别的窗口盖住时 frame_post_draw 可能永远不触发，别死等。
+	for i in 4:
+		await process_frame
 	var img := get_root().get_texture().get_image()
 	var path := ProjectSettings.globalize_path(SHOT_DIR + name)
 	img.save_png(path)
