@@ -272,6 +272,26 @@ GEVP 的轮子只是射线，没有实体碰撞体，视觉轮子的位置由射
 - `tools/measure_arch_gaps.mjs` 用**轮胎圆柱**（不是球）与车身三角形做实体求交，逐轮量出「胎顶还能抬多高才顶到外覆车身」，结果写进 `generated/arch_gaps.json`。轮拱内衬（WheelWell / Bottom / BRAKE_*）与被 alpha 裁剪掉的覆盖件不计入。`scripts/game/session.gd` 读这份数据交给每个轮子，作为胎壁压缩的上限。
 - `tools/test_suspension.gd` 在真实场景里跑落地（2.5 m 落差）与急刹，四个方向一起查：胎顶有效上抬量 ≤ 轮拱余量、底盘碰撞盒不入地、**车壳最低点始终在地面之上（绝对判据，不许刮地）**、轮胎最低点始终在地面上。
 
+### 车身配色
+
+菜单里选车时可以选车身配色（色板在车卡片下面），每辆车各存一份，存进 `user://settings.cfg` 的 paint 段。
+
+**两代车模的换色机制完全不同**，但对外是同一份色板（`scripts/game/car_specs.gd` 的 `PAINT_SCHEMES`：白 / 红 / 蓝 / 绿 / 黑 / 银，m5 另有原生的「警车涂装」）：
+
+| | NFS5（gt1 / 356_1 / 914 / 996） | NFS6（m5） |
+|---|---|---|
+| 颜色存在哪 | 烘焙在 `assets/page_N.png` 图集里，每辆车独一份，**没有多套配色资源** | `textures/skins/skin00..07-skin.png` 共 9 套原生配色（`skins.json` 里有名字和高光参数） |
+| 怎么换 | 只能对「涂装面」做**乘法染色**（贴图白 × 目标色，AO 暗部跟着变暗） | **换整张 skin 贴图**，一次换掉整车（连内饰、底盘一起换） |
+| 精度 | 只染涂装面；贴花（`Decal`）、副涂装件保持原色，和 NFS5 原版行为一致 | 100% 原生，还原度最高 |
+
+实现要点：
+
+- **NFS5 的涂装面**在构建时单独拆成 `paint: true` 的 surface（`tools/build_assets.mjs` 的 `PAINT_PARTS`）：`article.flags & 1`（NFS5 原版标记的「随车身涂装」零件）**并上**一份语义名单（Body / Roof / HoodOut / DoorOut / 裙边 / 尾翼…）。两个来源都要：flags 在各车之间不一致（914 的门板在里面、gt1 的不在），光靠 flags 会出现「红车身 + 白尾翼」的半成品配色。乘法染色对深色像素天然无影响（黑 × 任何颜色还是黑），所以原本就是黑色的排气 / 扩散器不会被染坏。
+- **实测确认 NFS5 的车漆是中性白底**（gt1 214/232、356_1 214、914 216、996 210），这是乘法染色能成立的前提。用 `node tools/build_assets.mjs --diag-paint` 可以逐零件打印贴图主色与涂装归属。
+- `scripts/core/paint_settings.gd` 是配色的唯一定义处：菜单写入、RaceSession 建车时读取。存的是**方案 id** 而不是下标 —— 色板以后增删条目时，下标会错位（选好的红车突然变蓝）。
+- `tools/test_paint.gd` 门禁：每辆车每个方案都建一次车，逐 surface 检查涂装面上了色、副涂装面和轮子没被染、surface 数量没变，外加持久化往返（写进去读得回来、非法 id 不写盘、每辆车互不串）。
+- `tools/preview_paint.gd`：目视复核工具，把每辆车每个方案渲成一张特写（需开窗口）。
+
 ## 测试与验证
 
 ```powershell
@@ -296,6 +316,12 @@ godot --headless --fixed-fps 60 --path . -s res://tools/test_suspension.gd
 # 5b) 悬挂目视复核（把车摔下来，在压缩最深时从侧面截图，需开窗口）
 godot --path . --resolution 1280x720 --fixed-fps 60 -s res://tools/preview_squash.gd
 
+# 5c) 车身配色门禁（涂装面上色 / 副涂装件与轮子不被染 / 持久化往返）
+godot --headless --fixed-fps 60 --path . -s res://tools/test_paint.gd
+
+# 5d) 配色目视复核（每辆车每个方案渲一张特写，需开窗口）
+godot --path . --resolution 900x600 --fixed-fps 60 -s res://tools/preview_paint.gd
+
 # 6) 重新生成 README 的交付截图（docs/screenshots/，需开窗口）
 godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_docs.gd
 ```
@@ -311,6 +337,7 @@ godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture
 - `test_camera.gd`：**ALL PASSED**（12 项）。视角表自洽（3 个视角参数齐全、鼠标模式标对）→ 鼠标面：车外横移 100 px 机位绕车身转 12.00°（标准档 0.12 度/像素）、绕车过程中距离恒定 4.60 m、顶在 180° 上限、纵向位移完全无效；引擎盖的鼠标位移机位与朝向一动不动；切视角后偏转清零 → 视角面：`V` 键轮完 3 个视角、每个视角的 FOV 等于视角表写死的值、第一人称藏车身其余露车身 → 距离面：车速最高 37.5 m/s 时机位距离仍是 4.60 m / 7.20 m（自测偏差 0.000 m）。
 - `verify_tracks.gd`：**ALL PASSED**（15/15 赛道）。逐张图验证：地图加载成功 → 四轮着地（contacts=4）→ 怠速停在出生点（漂移 0.00~3.47 m）→ 全油门 2 秒后 46~68 km/h 并驶离出生点；每张图都留了 `tools/shots/verify_<trackId>.png` 与 `verify_<trackId>_drive.png` 实机截图。
 - `test_suspension.gd`：**ALL PASSED**（五辆车 × 落地 + 急刹）。GEVP 的轮子没有实体碰撞体，悬挂一压缩轮胎就相对车身上抬，上抬量 = 行程 × (1 − rest) − 当前弹簧长度；门禁在真实场景里把车从 2.5 m 高处落下、再全油门后急刹，量实测上抬量并与实测轮拱余量对比。实测余量（`tools/measure_arch_gaps.mjs` 产出）：GT1 前 7.5 / 后 57.5 mm，356 1.5 前 135 / 后 10 mm，914 前 65 / 后 156 mm，996 前 72.5 / 后 45 mm，M5 前 57.5 / 后 35 mm；当前设定的上抬量分别是 5.0/30.0、29.9/5.3、29.7/30.0、25.0/29.9、25.0/29.9 mm，全部落在余量内。
+- `test_paint.gd`：**ALL PASSED**（五辆车 × 每个配色方案）。逐 surface 查：涂装面材质颜色等于方案色、副涂装面（尾翼 / 裙边 / 贴花）与轮子保持原色、选色不改变 surface 数量；外加持久化往返（写进去读得回来、非法方案 id 不写盘、每辆车互不串）。门禁跑完会还原玩家原本的配色。
 - `smoke_realtime.gd`：**OK**。RTX 4060 Laptop @ 1280×720 D3D12 Forward+：加载 220 ms，6 秒驾驶平均 **99.6 FPS**，最差帧 27 ms，0→85 km/h。
 - 所有 GDScript 脚本通过 `--headless --check-only`；`--headless --import` 无报错、无警告。
 

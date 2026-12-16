@@ -19,7 +19,7 @@ BUILD_DIR ?= build
 GODOT_VERSION ?= 4.8.0
 
 .DEFAULT_GOAL := help
-.PHONY: help assets art gaps import run test test-camera test-suspension test-tracks test-auto screenshots export clean
+.PHONY: help assets art gaps import run test test-camera test-suspension test-paint test-tracks test-auto screenshots export clean
 
 help: ## 显示这份帮助
 	@echo reNFS 常用命令：
@@ -31,6 +31,7 @@ help: ## 显示这份帮助
 	@echo   make test            跑全部门禁（相机 / 悬挂 / 赛道 / 端到端）
 	@echo   make test-camera     只跑相机门禁
 	@echo   make test-suspension 只跑悬挂门禁
+	@echo   make test-paint     只跑车身配色门禁
 	@echo   make test-tracks     只跑全赛道批量验证
 	@echo   make test-auto       只跑端到端测试
 	@echo   make screenshots     重新生成 README 的交付截图
@@ -58,13 +59,16 @@ test-camera: ## 相机门禁（无头可跑）
 test-suspension: ## 悬挂门禁（无头可跑）
 	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/test_suspension.gd
 
+test-paint: ## 车身配色门禁（无头可跑）
+	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/test_paint.gd
+
 test-tracks: ## 全赛道批量验证
 	$(GODOT) --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/verify_tracks.gd
 
 test-auto: ## 端到端测试（必须开窗口）
 	$(GODOT) --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/auto_test.gd
 
-test: test-camera test-suspension test-tracks test-auto ## 跑全部门禁
+test: test-camera test-suspension test-paint test-tracks test-auto ## 跑全部门禁
 
 screenshots: ## 重新生成 README 的交付截图（docs/screenshots/，需开窗口）
 	$(GODOT) --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_docs.gd
