@@ -96,6 +96,33 @@ func _build_environment() -> void:
 		env.fog_density = fog_density
 		env.fog_sky_affect = 0.1
 
+	# --- 辉光
+	#
+	# 阈值 0.95 = ACES 色调映射**之前**的 HDR 值。亮沥青（约 0.8）和雪地
+	# （约 0.9）都在阈值附近或以下，不会被整片带亮；真正过曝的才会发光：
+	# 太阳圆盘（1.0）、镜面高光、以后加的车灯。
+	#
+	# levels 收得很紧是关键。Godot 默认是 0 / 0.8 / 0.4 / 0.1 —— 第 2、3 级
+	# 是大范围模糊，只要路面有一个像素过阈，整条路就糊成一片白（实测雪地
+	# 赛道整车被冲淡）。改成 1 / 0.5 / 0.15 之后光晕只贴着亮像素本身，
+	# 雪地赛道的画面与不开辉光几乎无差别。
+	#
+	# bloom 保持 0：bloom 会给低于阈值的暗部也加一层泛光，整幅画面发灰。
+	#
+	# 要按赛道微调就在 car_specs 的该赛道里加 "glow" 字段（不给就用默认值）。
+	env.glow_enabled = true
+	env.glow_intensity = float(track.get("glow", 1.5))
+	env.glow_strength = 1.5
+	env.glow_bloom = 0.0
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	env.glow_hdr_threshold = 0.95
+	env.glow_hdr_scale = 2.0
+	env.glow_hdr_luminance_cap = 12.0
+	env.glow_normalized = false
+	var glow_levels := [1.0, 0.5, 0.15, 0.0, 0.0, 0.0, 0.0]
+	for i in 7:
+		env.set("glow_levels/" + str(i + 1), glow_levels[i])
+
 	var we := WorldEnvironment.new()
 	we.name = "WorldEnvironment"
 	we.environment = env
