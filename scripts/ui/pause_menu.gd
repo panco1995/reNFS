@@ -17,8 +17,6 @@ var _btn_reset: Button
 var _btn_exit: Button
 var _look_value_labels: Dictionary = {}
 var _render_value_labels: Dictionary = {}
-## 当前赛道是不是夜里的（决定车灯那一行显示什么）。
-var _night := false
 
 func _ready() -> void:
 	layer = 20
@@ -79,18 +77,19 @@ func _build() -> void:
 	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 2)))
 	col.add_child(RenfsUI.make_label("设置", 13, RenfsUI.C_ACCENT, 800))
 	# 两列排布：竖排会把面板撑出 720 px（1280×720 下顶满屏幕、按钮全挤在屏幕
-	# 边上）。六项两列 = 三行。
-	var settings_grid := GridContainer.new()
-	settings_grid.columns = 2
-	settings_grid.add_theme_constant_override("h_separation", 8)
-	settings_grid.add_theme_constant_override("v_separation", 6)
-	settings_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(settings_grid)
+	# 边上）。四行两列 = 两行网格，辉光再独占下面一整行。
+	var look_grid := GridContainer.new()
+	look_grid.columns = 2
+	look_grid.add_theme_constant_override("h_separation", 8)
+	look_grid.add_theme_constant_override("v_separation", 6)
+	look_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(look_grid)
 	for opt in [LookSettings.Opt.ENABLED, LookSettings.Opt.RECENTER,
 			LookSettings.Opt.SENSITIVITY, LookSettings.Opt.VIEW]:
-		settings_grid.add_child(_make_look_row(int(opt)))
-	settings_grid.add_child(_make_render_row(int(RenderSettings.Opt.GLOW)))
-	settings_grid.add_child(_make_render_row(int(RenderSettings.Opt.HEADLIGHTS)))
+		look_grid.add_child(_make_look_row(int(opt)))
+	# 辉光单独占一整行：满宽（跟上面三个主按钮同宽），不放进两列网格 ——
+	# 放进去的话 5 项会变成 3 行，面板又高出一截。
+	col.add_child(_make_render_row(int(RenderSettings.Opt.GLOW), 380.0))
 
 	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 4)))
 	var credit := RenfsUI.make_label("车辆物理 · Godot Easy Vehicle Physics（MIT）", 11, RenfsUI.C_DIM, 500)
@@ -141,10 +140,10 @@ func _make_look_row(opt: int) -> Button:
 	b.pressed.connect(func(): _cycle_look(opt))
 	return b
 
-## 画面设置的一行（辉光 / 车灯）。跟视角设置共用同一个行控件 —— 两边长得
-## 一样，区别只是数据来源和切换后通知谁。
+## 画面设置的一行（辉光开关）。跟视角设置共用同一个行控件 —— 两边长得一样，
+## 区别只是数据来源和切换后通知谁。
 ##
-## width：默认 186（两列网格里的宽度）。
+## width：默认 186（两列网格里的宽度）；辉光那一行要满宽，跟上面的主按钮对齐。
 func _make_render_row(opt: int, width: float = 186.0) -> Button:
 	var value := RenfsUI.make_label("", 14, RenfsUI.C_ACCENT, 700)
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -196,15 +195,11 @@ func _refresh_look_rows() -> void:
 func _refresh_render_rows() -> void:
 	for opt in _render_value_labels:
 		var l: Label = _render_value_labels[opt]
-		if int(opt) == RenderSettings.Opt.HEADLIGHTS:
-			l.text = RenderSettings.headlight_label(_night)
-		else:
-			l.text = RenderSettings.value_label(int(opt))
+		l.text = RenderSettings.value_label(int(opt))
 
 func show_for(session) -> void:
 	if session != null:
 		_sub.text = "%s · %s" % [str(session.track.display), str(session.spec.display)]
-		_night = session.is_night
 	_refresh_look_rows()
 	_refresh_render_rows()
 	visible = true
