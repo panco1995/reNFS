@@ -3,14 +3,14 @@ extends Control
 ## 圆形仪表盘（右下角）—— 样式参考 race 项目的速度表。
 ##
 ## 盘面：近黑半透明底盘 + 一圈速度弧（进度弧青柠，进红区转橙红）+ 40 格刻度
-## + 9 个刻度数字 + 内圈转速弧 + 细指针 + 盘心的大号速度 + 盘底挡位框。
+## + 9 个刻度数字 + 细指针 + 盘心的大号速度 + 盘底挡位框。
 ##
 ## 全部用 _draw 画：指针、刻度数字、弧段必须按同一个角度严格对齐，
 ## 用 Control 拼装做不到 —— 弧是一个整体，指针是它上面的一根线。
 ##
 ## 量程：320 km/h。8 格 × 40 km/h，主刻度（每 5 格）正好落在 0/40/…/320 上，
-## 刻度数字就是这几个值。各车理论极速 213~358 km/h（齿比 × 轮胎半径算的），
-## 320 能让最快的车用到表盘 90% 以上，慢的车也不至于空一大半。
+## 刻度数字就是这几个值。各车极速 199~327 km/h（bench_perf.gd 实测），
+## 320 能让最快的车基本用满表盘，慢的车也不至于空一大半。
 
 const DIAL_BG_RADIUS := 122.0   ## 底盘半径 (px)
 const DIAL_RADIUS := 86.0       ## 速度弧半径
@@ -20,14 +20,9 @@ const SWEEP_DEG := 260.0        ## 弧扫过的角度（经顶部到右下）
 const RED_FROM := 0.75          ## 红区起点（占满程的比例）
 const TICKS := 40               ## 刻度格数（每 5 格一根主刻度 → 9 个数字位）
 const MAX_KMH := 320.0          ## 表盘满程 (km/h)
-const RPM_RADIUS := 50.0        ## 转速弧半径（在刻度数字内侧）
-const RPM_WIDTH := 4.0
-const RPM_REDLINE := 0.84       ## 转速红区
 const DIAL_SIZE := 260.0        ## 控件边长 (px)
 
 var speed_kmh := 0.0
-var rpm := 0.0
-var rpm_ratio := 0.0
 var gear := "N"
 
 var _font_num: Font
@@ -47,10 +42,8 @@ func _ready() -> void:
 	_gear_box.border_color = Color(1, 1, 1, 0.22)
 
 ## Feed the dial. Called every frame by the HUD.
-func set_state(p_speed_kmh: float, p_rpm: float, p_rpm_ratio: float, p_gear: String) -> void:
+func set_state(p_speed_kmh: float, p_gear: String) -> void:
 	speed_kmh = p_speed_kmh
-	rpm = p_rpm
-	rpm_ratio = clampf(p_rpm_ratio, 0.0, 1.0)
 	gear = p_gear
 	queue_redraw()
 
@@ -78,7 +71,6 @@ func _draw() -> void:
 
 	_draw_speed_arc(c, start_a, sweep, ratio)
 	_draw_ticks(c, start_a, sweep)
-	_draw_rpm_arc(c, start_a, sweep)
 	_draw_needle(c, start_a, sweep, ratio)
 	_draw_readout(c)
 
@@ -128,22 +120,6 @@ func _draw_ticks(c: Vector2, start_a: float, sweep: float) -> void:
 			Color(0, 0, 0, 0.85))
 		draw_string(_font_num, p, txt, HORIZONTAL_ALIGNMENT_CENTER, 40, 11, Color(1, 1, 1, 0.78))
 
-# ------------------------------------------------------------------ rpm arc
-
-## 内圈转速弧：比速度表细一圈，在刻度数字里面。
-func _draw_rpm_arc(c: Vector2, start_a: float, sweep: float) -> void:
-	draw_arc(c, RPM_RADIUS, start_a, start_a + sweep, 72, Color(1, 1, 1, 0.10), RPM_WIDTH, true)
-	if rpm_ratio <= 0.0:
-		return
-	var red_start := start_a + sweep * RPM_REDLINE
-	if rpm_ratio <= RPM_REDLINE:
-		draw_arc(c, RPM_RADIUS, start_a, start_a + sweep * rpm_ratio, 48,
-			RenfsUI.C_ACCENT_SOFT, RPM_WIDTH, true)
-	else:
-		draw_arc(c, RPM_RADIUS, start_a, red_start, 40, RenfsUI.C_ACCENT_SOFT, RPM_WIDTH, true)
-		draw_arc(c, RPM_RADIUS, red_start, start_a + sweep * rpm_ratio, 16,
-			RenfsUI.C_WARN, RPM_WIDTH, true)
-
 # ------------------------------------------------------------------ needle
 
 ## 指针：细橙红线，从盘心往外指，停在刻度数字内侧。
@@ -157,19 +133,15 @@ func _draw_needle(c: Vector2, start_a: float, sweep: float, ratio: float) -> voi
 
 # ------------------------------------------------------------------ readout
 
-## 盘心：大号速度 + KM/H + 转速读数；盘底：挡位框。
+## 盘心：速度读数 + KM/H；盘底：挡位框。
+##
+## 转速读数与内圈转速弧都已去掉 —— 表盘只留速度这一个量，读数区空出来之后
+## 速度数字往盘心靠一点，配角也正好落在下半盘。
 func _draw_readout(c: Vector2) -> void:
-	# 转速数字（盘心上方，给大号速度让出位置）。带深色描边：指针会从这儿
-	# 穿过去，压着字的那一段要还看得清。
-	var rpm_pos := c + Vector2(-45, -18)
-	draw_string_outline(_font_small, rpm_pos, "%d RPM" % int(round(rpm)),
-		HORIZONTAL_ALIGNMENT_CENTER, 90, 13, 3, Color(0, 0, 0, 0.85))
-	draw_string(_font_small, rpm_pos, "%d RPM" % int(round(rpm)),
-		HORIZONTAL_ALIGNMENT_CENTER, 90, 13, Color(0.80, 0.86, 0.64, 0.95))
-	# 大号速度
-	draw_string(_font_bold, c + Vector2(-60, 50), "%d" % int(round(speed_kmh)),
-		HORIZONTAL_ALIGNMENT_CENTER, 120, 46, RenfsUI.C_TEXT)
-	draw_string(_font_small, c + Vector2(-40, 74), "KM/H", HORIZONTAL_ALIGNMENT_CENTER, 80, 15,
+	# 速度数字
+	draw_string(_font_bold, c + Vector2(-60, 44), "%d" % int(round(speed_kmh)),
+		HORIZONTAL_ALIGNMENT_CENTER, 120, 36, RenfsUI.C_TEXT)
+	draw_string(_font_small, c + Vector2(-40, 66), "KM/H", HORIZONTAL_ALIGNMENT_CENTER, 80, 13,
 		Color(0.80, 0.85, 0.92))
 	# 挡位框：盘底正中
 	var gsz := Vector2(38.0, 30.0)

@@ -600,16 +600,12 @@ func gear_text() -> String:
 
 func hud_state() -> Dictionary:
 	var kmh := 0.0
-	var rpm := 0.0
-	var rpm_ratio := 0.0
 	var gear := "N"
 	var car_x := 0.0
 	var car_z := 0.0
 	var car_yaw := 0.0
 	if vehicle != null:
 		kmh = vehicle.speed * 3.6
-		rpm = vehicle.motor_rpm
-		rpm_ratio = clampf(rpm / maxf(1.0, vehicle.max_rpm), 0.0, 1.0)
 		gear = gear_text()
 		var pos := vehicle.global_position
 		car_x = pos.x
@@ -617,8 +613,6 @@ func hud_state() -> Dictionary:
 		car_yaw = Minimap.yaw_of(vehicle.global_transform.basis)
 	return {
 		"speed_kmh": kmh,
-		"rpm": rpm,
-		"rpm_ratio": rpm_ratio,
 		"gear": gear,
 		"car_x": car_x,
 		"car_z": car_z,

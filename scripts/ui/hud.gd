@@ -38,7 +38,7 @@ func _build() -> void:
 	minimap.offset_bottom = -18.0
 	root.add_child(minimap)
 
-	# --- bottom-right: dial (speed + gear + rpm)
+	# --- bottom-right: dial (speed + gear)
 	speedometer = Speedometer.new()
 	speedometer.name = "Speedometer"
 	speedometer.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -85,12 +85,10 @@ func reset_for_session(track_id: String = "") -> void:
 func refresh(state: Dictionary) -> void:
 	if root == null or state.is_empty():
 		return
-	# --- dial: speed, gear, rpm
+	# --- dial: speed, gear
 	if speedometer != null:
 		speedometer.set_state(
 			float(state.get("speed_kmh", 0.0)),
-			float(state.get("rpm", 0.0)),
-			float(state.get("rpm_ratio", 0.0)),
 			str(state.get("gear", "N")))
 
 	# --- minimap: the car, heading up
