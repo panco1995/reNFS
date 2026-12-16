@@ -28,6 +28,9 @@ godot --headless --fixed-fps 60 --path . -s res://tools/test_paint.gd
 # 小地图投影门禁
 godot --headless --fixed-fps 60 --path . -s res://tools/test_minimap.gd
 
+# 速度表盘门禁
+godot --headless --fixed-fps 60 --path . -s res://tools/test_dial.gd
+
 # 悬挂目视复核（把车摔下来，在压缩最深时从侧面截图，需开窗口）
 godot --path . --resolution 1280x720 --fixed-fps 60 -s res://tools/preview_squash.gd
 
@@ -38,7 +41,7 @@ godot --path . --resolution 900x600 --fixed-fps 60 -s res://tools/preview_paint.
 godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_docs.gd
 ```
 
-或者用 Makefile：`make test` 跑全部门禁，`make test-camera` / `make test-suspension` / `make test-paint` / `make test-minimap` / `make test-tracks` / `make test-auto` / `make smoke` 单独跑。
+或者用 Makefile：`make test` 跑全部门禁，`make test-camera` / `make test-suspension` / `make test-paint` / `make test-minimap` / `make test-dial` / `make test-tracks` / `make test-auto` / `make smoke` 单独跑。
 
 Makefile 里的窗口类命令（`test-tracks` / `test-auto` / `smoke` / `screenshots`）都带了 `--position $(GUI_POS)`：那是窗口**创建时**的落点，默认的 `20000,20000` 故意取在所有屏幕之外，免得窗口先在屏幕中央闪一下再被挪走；最终位置由 `WindowHelper.hide_offscreen()` 在启动时按实际屏幕布局算出来。想看着它跑：`make test-auto GUI_POS=0,0`。
 
@@ -62,6 +65,7 @@ Makefile 里的窗口类命令（`test-tracks` / `test-auto` / `smoke` / `screen
 | `test_suspension.gd` | 每辆车：落地（从高处落下）与急刹两种工况下 —— 胎顶有效上抬量 ≤ 轮拱余量、底盘碰撞盒不入地、**车壳最低点始终在地面之上**、轮胎最低点始终贴地 |
 | `test_paint.gd` | 每辆车每个配色方案：涂装面材质颜色等于方案色、副涂装面与轮子保持原色、选色不改变 surface 数量；外加持久化往返 |
 | `test_minimap.gd` | 小地图投影：车头永远映射到屏幕上方、车头右手边永远在右边、北向在四个朝向下都落在正确一侧、面板边缘对应 MAP_RANGE/2 米、视点中心在车前方 LOOK_AHEAD；外加每条赛道都有路网数据、出生点落在路网上 |
+| `test_dial.gd` | 速度表盘：0 速指针在弧起点、满程在终点、角度随速度单调递增（顺时针）、半速在正上方；9 个刻度的速度值线性铺满量程且都是整数（表盘上排得齐）、最后一个刻度正好是满程、指针与刻度用的是同一套角度换算 |
 | `smoke_realtime.gd` | 不锁帧率跑一段驾驶，统计平均 FPS 与最差帧，截图存证 |
 
 ## 注意事项

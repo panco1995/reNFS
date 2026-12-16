@@ -31,7 +31,7 @@ GODOT_VERSION ?= 4.8.stable
 GUI_POS ?= 20000,20000
 
 .DEFAULT_GOAL := help
-.PHONY: help assets art gaps minimap-data import run test test-camera test-suspension test-paint test-minimap test-tracks test-auto smoke screenshots export clean
+.PHONY: help assets art gaps minimap-data import run test test-camera test-suspension test-paint test-minimap test-dial test-tracks test-auto smoke screenshots export clean
 
 help: ## 显示这份帮助
 	@echo reNFS 常用命令：
@@ -46,6 +46,7 @@ help: ## 显示这份帮助
 	@echo   make test-suspension 只跑悬挂门禁
 	@echo   make test-paint     只跑车身配色门禁
 	@echo   make test-minimap   只跑小地图投影门禁
+	@echo   make test-dial       只跑速度表盘门禁
 	@echo   make test-tracks     只跑全赛道批量验证
 	@echo   make test-auto       只跑端到端测试
 	@echo   make smoke           只跑实时冒烟测试（统计 FPS）
@@ -83,6 +84,9 @@ test-paint: ## 车身配色门禁（无头可跑）
 test-minimap: ## 小地图投影门禁（无头可跑）
 	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/test_minimap.gd
 
+test-dial: ## 速度表盘门禁（无头可跑）
+	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/test_dial.gd
+
 test-tracks: ## 全赛道批量验证
 	$(GODOT) --path . --resolution 1280x720 --position $(GUI_POS) --fixed-fps 60 --script res://tools/verify_tracks.gd
 
@@ -92,7 +96,7 @@ test-auto: ## 端到端测试（必须开窗口）
 smoke: ## 实时冒烟测试（统计实际 FPS）
 	$(GODOT) --path . --resolution 1280x720 --position $(GUI_POS) --script res://tools/smoke_realtime.gd
 
-test: test-camera test-suspension test-paint test-minimap test-tracks test-auto ## 跑全部门禁
+test: test-camera test-suspension test-paint test-minimap test-dial test-tracks test-auto ## 跑全部门禁
 
 screenshots: ## 重新生成 README 的交付截图（docs/screenshots/，需开窗口）
 	$(GODOT) --path . --resolution 1280x720 --position $(GUI_POS) --fixed-fps 60 --script res://tools/capture_docs.gd
