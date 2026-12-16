@@ -39,7 +39,7 @@ signal view_changed(index: int)
 const VIEWS := [
 	{
 		"id": "close", "name": "近身追尾", "kind": "follow",
-		"distance": 5.2, "height": 2.2, "look_ahead": 6.0, "fov": 70.0, "shake": true,
+		"distance": 5.0, "height": 2.2, "look_ahead": 6.0, "fov": 70.0, "shake": true,
 		"hide_body": false,
 		# 鼠标左右 = 绕着车身转（轨道式），不是原地扭头
 		"look": "orbit",
