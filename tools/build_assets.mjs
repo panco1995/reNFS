@@ -141,7 +141,11 @@ function buildSurfaces(verts, uvs, faces, creaseDeg, opts = {}) {
     const f = faces[i];
     // 覆盖件（大灯 / 门把手 / 贴花）是独立的平板零件，靠贴图 alpha=0 抠掉空白；
     // 车漆面用同一张图集但 alpha 是烘焙 AO，必须保持不透明。两者拆成不同 surface。
-    const surfKey = f.cutout ? `${f.mat}|cutout` : f.mat;
+    // 涂装面（NFS5 里 article.flags & 1 的零件：车身 / 车顶 / 门板 / 玻璃）再拆一层，
+    // 运行时才能只给它们上色 —— 同一张图集里还有尾翼、裙边、贴花这些副涂装件，
+    // 混在一个 surface 里的话整车都会被染。
+    const paintKey = f.paint ? '|paint' : '';
+    const surfKey = f.cutout ? `${f.mat}${paintKey}|cutout` : `${f.mat}${paintKey}`;
     const s = getSurf(surfKey);
     const n = fn[i];
     const len = Math.hypot(n[0], n[1], n[2]);
@@ -317,7 +321,7 @@ function writeFile(name, header, payload) {
 // 烘焙 AO。所以只要按 alpha 裁剪，车身的暗部不会破，而那些平板零件会只剩
 // 贴图里真正画了内容的部分。
 // 只取 alpha 通道，所以自己解 PNG（无第三方依赖）：8bit，色彩类型 0/2/3/4/6。
-function decodePngAlpha(pngPath) {
+function decodePng(pngPath) {
   if (!fs.existsSync(pngPath)) return null;
   const buf = fs.readFileSync(pngPath);
   if (buf.length < 8 || buf.readUInt32BE(0) !== 0x89504e47) return null;
@@ -385,7 +389,14 @@ function decodePngAlpha(pngPath) {
       alpha[y * width + x] = a;
     }
   }
-  return { width, height, alpha };
+  return { width, height, alpha, rgba: out, channels, colorType };
+}
+
+// 只要 alpha 通道的薄包装（保留原调用点）
+function decodePngAlpha(pngPath) {
+  const p = decodePng(pngPath);
+  if (!p) return null;
+  return { width: p.width, height: p.height, alpha: p.alpha };
 }
 
 // ---------------------------------------------------------------- cars
@@ -453,6 +464,137 @@ const CAR_DEFS = [
     crease: 46,
   },
 ];
+
+// ---------------------------------------------------------------- 车漆诊断
+// 「选车身配色」功能的前置调查：NFS5 的车漆颜色是烘焙在 page_N.png 图集里的，
+// NFS6 则是每套 skin 一张独立贴图。两边换色的机制完全不同（NFS5 只能对
+// 车漆面做乘法染色 / 换色，NFS6 直接换整张 skin 贴图），所以先摸清
+// 每辆车的「车漆基准色」—— 才知道染色公式能不能用乘法。
+//
+// 用法：node tools/build_assets.mjs --diag-paint
+function diagPaint() {
+  for (const def of CAR_DEFS) {
+    const objPath = path.join(ROOT, def.dir, 'geometry.obj');
+    const meta = JSON.parse(fs.readFileSync(path.join(ROOT, def.dir, 'geometry_extra.json'), 'utf8'));
+    const mtl = parseMtl(path.join(ROOT, def.dir, 'material.mtl'));
+    const { verts, uvs, objs } = parseObj(objPath, def.nfs6 ? carPointNfs6 : carPoint);
+    const pngCache = new Map();
+    const texFor = (mat) => {
+      if (pngCache.has(mat)) return pngCache.get(mat);
+      const m = mtl[mat] || {};
+      const texRel = m.texture || `assets/${mat}.png`;
+      const img = decodePng(path.join(ROOT, def.dir, texRel));
+      pngCache.set(mat, img);
+      return img;
+    };
+    // part -> { n, hist:Map, mats:Set, flags }
+    const byPart = new Map();
+    const bump = (key, rgb) => {
+      let acc = byPart.get(key);
+      if (!acc) { acc = { n: 0, hist: new Map(), mats: new Set(), flags: 0, paint: false }; byPart.set(key, acc); }
+      acc.n++;
+      const q = `${rgb[0] >> 5}_${rgb[1] >> 5}_${rgb[2] >> 5}`;
+      const e = acc.hist.get(q) || { c: 0, r: 0, g: 0, b: 0 };
+      e.c++; e.r += rgb[0]; e.g += rgb[1]; e.b += rgb[2];
+      acc.hist.set(q, e);
+    };
+    if (def.nfs6) {
+      const objInfo = meta.objects || {};
+      for (const o of objs) {
+        const m = o.name.match(/^(hp|mp|lp)_(\d+)_(?:GEOM_)?(?:ALPHA_(?:OPAQUE|TRANS|ADD)_)?(.+)Shape$/);
+        if (!m) continue;
+        const [, tier, , rest] = m;
+        if (!def.tiers.includes(tier)) continue;
+        if (def.exclude && def.exclude.includes(rest)) continue;
+        if (/(WFL|WFR|WRL|WRR)$/.test(rest)) continue;
+        const info = objInfo[o.name] || {};
+        const baseMat = o.faces.length ? o.faces[0].mat : 'skin';
+        const img = texFor(baseMat);
+        if (!img) continue;
+        const key = rest;
+        byPart.set(key, byPart.get(key) || { n: 0, hist: new Map(), mats: new Set(), flags: 0, paint: false });
+        byPart.get(key).mats.add(baseMat);
+        for (const f of o.faces) {
+          const A = uvs[f.ta], B = uvs[f.tb], C = uvs[f.tc];
+          if (!A || !B || !C) continue;
+          const u = (A[0] + B[0] + C[0]) / 3, v = (A[1] + B[1] + C[1]) / 3;
+          const x = Math.min(img.width - 1, Math.max(0, Math.round(u * img.width)));
+          const y = Math.min(img.height - 1, Math.max(0, Math.round(v * img.height)));
+          const o2 = y * img.channels + x * img.channels;
+          bump(key, [img.rgba[o2], img.rgba[o2 + 1], img.rgba[o2 + 2]]);
+        }
+      }
+    } else {
+      const arts = meta.nfs5Car.articles;
+      const artByIdx = new Map(arts.map((a) => [a.index, a]));
+      const artByName = new Map(arts.map((a) => [a.name, a]));
+      for (const o of objs) {
+        const m = o.name.match(/^(.*)_a(\d+)_LOD(\d+)_ai(\d+)_([A-Za-z0-9_]+)$/);
+        if (!m) continue;
+        const [, base, idxS, lodS, aiS, mat] = m;
+        if (!def.allow.includes(base)) continue;
+        if (+aiS !== 0) continue;
+        const a = artByIdx.get(+idxS);
+        const lods = a && a.lods && a.lods.length ? a.lods : [1];
+        const targetLod = lods.includes(1) ? 1 : Math.min(...lods);
+        if (+lodS !== targetLod) continue;
+        const img = texFor(mat);
+        if (!img) continue;
+        const key = base;
+        if (!byPart.has(key)) byPart.set(key, { n: 0, hist: new Map(), mats: new Set(), flags: 0 });
+        const acc = byPart.get(key);
+        acc.mats.add(mat);
+        acc.flags |= (a && a.flags) ? a.flags : 0;
+        acc.paint = !!(acc.paint || ((a && (a.flags & 1)) || PAINT_PARTS.has(base)));
+        // 几何包围盒（零件在车上的位置，用来对着截图认人）
+        if (!acc.bb) acc.bb = { min: [1e9, 1e9, 1e9], max: [-1e9, -1e9, -1e9] };
+        for (const f of o.faces) for (const vi of [f.a, f.b, f.c]) {
+          const v = verts[vi];
+          if (!v) continue;
+          for (let k = 0; k < 3; k++) {
+            if (v[k] < acc.bb.min[k]) acc.bb.min[k] = v[k];
+            if (v[k] > acc.bb.max[k]) acc.bb.max[k] = v[k];
+          }
+        }
+        for (const f of o.faces) {
+          const A = uvs[f.ta], B = uvs[f.tb], C = uvs[f.tc];
+          if (!A || !B || !C) continue;
+          const u = (A[0] + B[0] + C[0]) / 3, v = (A[1] + B[1] + C[1]) / 3;
+          const x = Math.min(img.width - 1, Math.max(0, Math.round(u * img.width)));
+          const y = Math.min(img.height - 1, Math.max(0, Math.round(v * img.height)));
+          const o2 = y * img.channels + x * img.channels;
+          bump(key, [img.rgba[o2], img.rgba[o2 + 1], img.rgba[o2 + 2]]);
+        }
+      }
+    }
+    console.log(`\n=== ${def.id} (${def.nfs6 ? 'NFS6' : 'NFS5'}) ===`);
+    const rows = [...byPart.entries()].filter(([, v]) => v.n > 0).sort((a, b) => b[1].n - a[1].n);
+    for (const [name, v] of rows) {
+      const top = [...v.hist.entries()].sort((a, b) => b[1].c - a[1].c).slice(0, 2)
+        .map(([, e]) => `(${Math.round(e.r / e.c)},${Math.round(e.g / e.c)},${Math.round(e.b / e.c)})x${Math.round(100 * e.c / v.n)}%`);
+      const bb = v.bb ? ` @(${v.bb.min.map((x) => x.toFixed(2)).join(',')} .. ${v.bb.max.map((x) => x.toFixed(2)).join(',')})` : '';
+      console.log(`  ${name.padEnd(16)} flags=${v.flags} paint=${v.paint ? 'YES' : '-  '} 面=${String(v.n).padStart(5)} ${[...v.mats].join(',').padEnd(18)} ${top.join('  ')}${bb}`);
+    }
+  }
+}
+
+// NFS5 的涂装面（可上色的车身外覆盖板）。
+//
+// 两类来源取并集：
+// 1) article.flags & 1 —— NFS5 原版标记的「随车身涂装」零件（车身 / 车顶 / 玻璃）。
+//    但这个标记在各车之间不一致：914 的 DoorOut（车门外板）在里面，gt1 的不在。
+// 2) 下面这份语义名单 —— 按 part 名认「车身外覆盖板」。补齐第 1 类漏掉的门板 /
+//    裙边 / 尾翼，否则染完色会出现「红车身 + 白尾翼」这种半成品配色。
+//
+// 乘法染色对深色像素天然无影响（黑 × 任何颜色还是黑），所以把原本就是黑色的
+// 门板 / 排气 / 扩散器纳入也不会染坏它们 —— 深色就还是深色。
+const PAINT_PARTS = new Set([
+  'Body', 'Body1', 'Body2', 'Roof',
+  'HoodOut', 'TrunkOut', 'DoorOut',
+  'SkirtF', 'SkirtR', 'SkirtS', 'SkirtF1',
+  'Spoiler', 'SpoilerUp', 'MoveSpoiler',
+  'Handle', 'Fender', 'FenderL', 'FenderR',
+]);
 
 function buildCar(def) {
   const objPath = path.join(ROOT, def.dir, 'geometry.obj');
@@ -554,12 +696,17 @@ function buildCar(def) {
       const key = o.name;
       if (seen.has(key)) continue;
       seen.add(key);
+      // NFS5 的 article.flags & 1 = 「这个零件跟随车身涂装」（车身 / 车顶 / 门板 /
+      // 玻璃）。这是原版 NFS5 的主涂装件集合；再并上 PAINT_PARTS 语义名单，
+      // 补齐各车 flags 不一致时漏掉的外覆盖板（gt1 的门板 / 尾翼就是漏的）。
+      const art = artByIdx.get(idx);
+      const isPaint = !!(art && (art.flags & 1)) || PAINT_PARTS.has(base);
       if (def.wheels.front.includes(base) || def.wheels.rear.includes(base)) {
         const g = wheelGroups.get(o.name) || { name: o.name, base, idx, mat, faces: [] };
         for (const f of o.faces) g.faces.push({ ...f, objName: o.name, part: base, cutout: faceIsCutout(f, base) });
         wheelGroups.set(o.name, g);
       } else {
-        for (const f of o.faces) bodyFaces.push({ ...f, objName: o.name, part: base, cutout: faceIsCutout(f, base) });
+        for (const f of o.faces) bodyFaces.push({ ...f, objName: o.name, part: base, paint: isPaint, cutout: faceIsCutout(f, base) });
       }
     }
   }
@@ -588,14 +735,16 @@ function buildCar(def) {
       if (!s.icount) continue;
       const b = surfaceToBlocks(s);
       // NFS6 的伪材质名是 "base|trans|0.6"（同一张贴图按对象的混合模式分开）；
-      // NFS5 多一个 "mat|cutout"（同一张贴图里，按 alpha 拆成不透明与需裁切两份）。
+      // NFS5 多一个 "mat|cutout"（同一张贴图里，按 alpha 拆成不透明与需裁切两份），
+      // 涂装面再多一个 "mat|paint"（可上色的主涂装件，见 buildCar 里的 flags & 1）。
       const parts = matKey.split('|');
       const cutout = parts.includes('cutout');
-      const [mat, blend, blendAlphaS] = parts.filter((p) => p !== 'cutout');
+      const isPaint = parts.includes('paint');
+      const [mat, blend, blendAlphaS] = parts.filter((p) => p !== 'cutout' && p !== 'paint');
       const m = mtl[mat] || {};
       const texRel = m.texture || `assets/${mat}.png`;
       const rec = {
-        name: blend ? `${mat}_${blend}` : (cutout ? `${mat}_cutout` : mat),
+        name: `${mat}${isPaint ? '_paint' : ''}${cutout ? '_cutout' : ''}${blend ? '_' + blend : ''}`,
         texture: 'res://' + path.posix.join(def.dir, texRel).replace(/\\/g, '/'),
         alpha: cutout ? 'cutout' : (def.nfs6 ? (m.alpha || 'opaque') : 'opaque'),
         vcount: s.vcount, icount: s.icount,
@@ -605,6 +754,11 @@ function buildCar(def) {
         rec.blend = blend;
         rec.blend_alpha = +blendAlphaS;
       }
+      // 涂装面：运行时给它单独上色（乘法染色），其余 surface 保持原贴图本色。
+      if (isPaint) rec.paint = true;
+      // NFS6：车身所有零件（车漆 / 内饰 / 底盘 / 灯罩）共用 skin 一张图集，
+      // 轮子用 wl00 / wlod —— 所以「换整车配色」= 换掉 skin 这一张贴图。
+      if (mat === 'skin') rec.skin = true;
       ids.push(header.surfaces.length);
       header.surfaces.push(rec);
     }
@@ -659,6 +813,10 @@ function buildCar(def) {
   writeFile(def.id + '.car.bin', header, payload);
 }
 
-for (const def of MAP_DEFS) buildMap(def);
-for (const def of CAR_DEFS) buildCar(def);
+if (process.argv.includes('--diag-paint')) {
+  diagPaint();
+} else {
+  for (const def of MAP_DEFS) buildMap(def);
+  for (const def of CAR_DEFS) buildCar(def);
+}
 console.log('done.');

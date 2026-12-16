@@ -58,6 +58,10 @@ var _car_group := ButtonGroup.new()
 var _track_chips: Dictionary = {}
 var _car_chips: Dictionary = {}
 var _start_btn: Button
+## 车身配色色板（每辆车能选的方案不一样，所以换车要重建）
+var _paint_row: HBoxContainer
+var _paint_swatch: Dictionary = {}
+var _paint_name: Label
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -139,6 +143,14 @@ func _build() -> void:
 	col.add_child(car_row)
 	for cid in CarSpecs.CAR_ORDER:
 		car_row.add_child(_make_car_card(cid))
+
+	# ----- 车身配色
+	# 每辆车能选的方案不一样（NFS5 是白底染色，NFS6 是原生 skin 贴图），
+	# 所以色板跟着当前选中的车走，换车就重建。
+	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 10)))
+	_paint_row = RenfsUI.hbox(8)
+	col.add_child(_paint_row)
+	_rebuild_paint_row()
 
 	col.add_child(RenfsUI.spacer(true, true))
 
@@ -349,6 +361,64 @@ func _select_car(id: String) -> void:
 		return
 	selected_car = id
 	_refresh_cards()
+	_rebuild_paint_row()
+
+# ---------------------------------------------------------------- 车身配色
+
+## 按当前选中的车重建配色色板。
+##
+## 每辆车能选的方案不一样：NFS5 的车只能从统一色板里染色，NFS6 的 m5 除了
+## 色板还有原生的「警车涂装」（skincop）。所以色板跟着车走，换车就重建。
+func _rebuild_paint_row() -> void:
+	if _paint_row == null:
+		return
+	for c in _paint_row.get_children():
+		_paint_row.remove_child(c)
+		c.queue_free()
+	_paint_swatch.clear()
+	_paint_row.add_child(RenfsUI.make_label("车身配色", 12, RenfsUI.C_MUTED, 700))
+	var cid := selected_car
+	var car_def: Dictionary = CarSpecs.CARS.get(cid, {})
+	var car_label := str(car_def.get("display", cid))
+	for sid in PaintSettings.schemes_for(cid):
+		var s: Dictionary = CarSpecs.PAINT_SCHEMES.get(sid, {})
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(24, 24)
+		b.focus_mode = Control.FOCUS_NONE
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		b.tooltip_text = "%s · %s" % [str(s.get("label", sid)), car_label]
+		b.pressed.connect(func(): _select_paint(sid))
+		_paint_row.add_child(b)
+		_paint_swatch[sid] = b
+	_paint_name = RenfsUI.make_label("", 12, RenfsUI.C_TEXT, 700)
+	_paint_row.add_child(_paint_name)
+	_paint_row.add_child(RenfsUI.spacer(true, false))
+	_refresh_paint_row()
+
+
+## 选中态是 accent 色描边。
+## 不用白色描边：白色方案本身就是白色块，白描边叠上去等于没画。
+func _refresh_paint_row() -> void:
+	var cur := PaintSettings.current(selected_car)
+	for sid in _paint_swatch:
+		var b: Button = _paint_swatch[sid]
+		var s: Dictionary = CarSpecs.PAINT_SCHEMES.get(sid, {})
+		var col: Color = s.get("color", Color.WHITE)
+		var on: bool = sid == cur
+		var border := RenfsUI.C_ACCENT if on else Color(1, 1, 1, 0.22)
+		RenfsUI.apply_button_style(b,
+			RenfsUI.flat_box(col, border, 2 if on else 1, 12, Vector4(0, 0, 0, 0)),
+			RenfsUI.flat_box(col.lightened(0.14), border, 2 if on else 1, 12, Vector4(0, 0, 0, 0)),
+			RenfsUI.flat_box(col.darkened(0.14), border, 2 if on else 1, 12, Vector4(0, 0, 0, 0)),
+			RenfsUI.flat_box(col, border, 2 if on else 1, 12, Vector4(0, 0, 0, 0)))
+	if _paint_name != null:
+		_paint_name.text = "· %s" % PaintSettings.label_for(selected_car)
+
+
+## 选配色：每辆车各存一份到设置文件，然后刷新高亮。
+func _select_paint(scheme_id: String) -> void:
+	PaintSettings.set_current(selected_car, scheme_id)
+	_refresh_paint_row()
 
 func _refresh_cards() -> void:
 	for tid in _track_chips:

@@ -195,7 +195,9 @@ func _load_arch_gaps() -> Dictionary:
 # ---------------------------------------------------------------- vehicle
 
 func _build_vehicle() -> bool:
-	var car: Dictionary = RenfsMesh.build_car(str(spec.bin))
+	## paint：车模的配色方案。两代车模的实现不同，参数由 PaintSettings 统一给出
+	## （NFS5 用 tint 涂装面，NFS6 用 skin 贴图换整车，见 CarSpecs.PAINT_SCHEMES）。
+	var car: Dictionary = RenfsMesh.build_car(str(spec.bin), PaintSettings.build_params(car_id))
 	if car.is_empty():
 		push_error("RaceSession: failed to load car %s" % car_id)
 		return false

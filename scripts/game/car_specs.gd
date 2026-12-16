@@ -396,6 +396,39 @@ const TRACK_ORDER := [
 	"forest", "industrial", "monaco1", "monaco2", "monaco3", "monaco4", "monaco5", "skidpad",
 ]
 
+## 车身配色方案（**统一色板**，两代车模通用）。
+##
+## 两代车模的换色机制完全不同，这里把它们收敛到同一份色板：
+##
+## NFS5（gt1 / 356_1 / 914 / 996）
+##   颜色是烘焙在 assets/page_N.png 图集里的，每辆车独一份，没有多套配色资源。
+##   实测车漆区域是**中性白底**（gt1 214/232、356_1 214、914 216、996 210），
+##   所以换色 = 对「涂装面」做乘法染色（贴图白 × 目标色），AO 暗部跟着一起变暗。
+##   涂装面 = 资产里 paint: true 的 surface：构建时按 NFS5 article 的 flags & 1
+##   拆出来的（Body / Roof / DoorOut / BackWindow / DoorWindow…），正是 NFS5 原版
+##   「主涂装件」的集合 —— 尾翼、裙边、贴花这些副涂装件保持原色，与原版一致。
+##
+## NFS6（m5）
+##   车身所有零件（车漆 / 内饰 / 底盘 / 灯罩）共用一张 skin 图集，
+##   assets/NFS6_export/cars/m5/textures/skins/ 下有 9 套原生配色（skins.json 里
+##   有名字和高光参数）。换色 = 换整张 skin 贴图，一次换掉整车（含内饰），
+##   与原版一致。当前资产用的 skin.png 就等于 skin00（白）。
+##
+## color 是 NFS5 用的染色色，skin 是 NFS6 用的贴图名（NFS5 忽略）。
+## 每辆车能选哪些看 CARS[id].paint。
+const PAINT_SCHEMES := {
+	"white": {"label": "珍珠白", "color": Color(1.0, 0.99, 0.97), "skin": "skin00"},
+	"red": {"label": "烈焰红", "color": Color(0.80, 0.10, 0.11), "skin": "skin01"},
+	"blue": {"label": "深海蓝", "color": Color(0.09, 0.22, 0.62), "skin": "skin03"},
+	"green": {"label": "墨绿", "color": Color(0.10, 0.38, 0.26), "skin": "skin04"},
+	"black": {"label": "曜石黑", "color": Color(0.06, 0.06, 0.08), "skin": "skin02"},
+	"silver": {"label": "流银", "color": Color(0.72, 0.75, 0.80), "skin": "skin07"},
+	"cop": {"label": "警车涂装", "color": Color(0.05, 0.05, 0.07), "skin": "skincop"},
+}
+
+## NFS6 车模的 skin 贴图目录（换配色 = 换这里的一张图）
+const NFS6_SKIN_DIR := "res://assets/NFS6_export/cars/m5/textures/skins/"
+
 ## clutch_out_rpm 是离合器从滑磨过渡到完全锁止的发动机转速：GEVP 起步时离合
 ## 从怠速开始渐进接合，到这个转速完全锁止。低扭矩老车用较低值，起步响应更快；
 ## 扭矩大的车保持较高值，避免低转直接锁止把发动机拖低。
@@ -451,6 +484,7 @@ const CARS := {
 		"long_ratio": {"Road": 0.5, "Dirt": 0.5, "Grass": 0.5},
 		"collision_size": Vector3(1.7, 0.6, 4.25),
 		"ride_height": 0.09,
+		"paint": ["white", "red", "blue", "green", "black", "silver"],
 		"collision_pos": Vector3(0.0, 0.58, 0.03),
 		"stats": [0.92, 0.8, 0.9],
 	},
@@ -505,6 +539,7 @@ const CARS := {
 		"long_ratio": {"Road": 0.5, "Dirt": 0.5, "Grass": 0.5},
 		"collision_size": Vector3(1.5, 0.56, 3.3),
 		"ride_height": 0.0,
+		"paint": ["white", "red", "blue", "green", "black", "silver"],
 		"collision_pos": Vector3(0.0, 0.62, 0.03),
 		"stats": [0.55, 0.72, 0.5],
 	},
@@ -559,6 +594,7 @@ const CARS := {
 		"long_ratio": {"Road": 0.5, "Dirt": 0.5, "Grass": 0.5},
 		"collision_size": Vector3(1.60, 0.56, 3.60),
 		"ride_height": 0.0,
+		"paint": ["white", "red", "blue", "green", "black", "silver"],
 		"collision_pos": Vector3(0.0, 0.52, 0.05),
 		"stats": [0.58, 0.76, 0.56],
 	},
@@ -613,6 +649,7 @@ const CARS := {
 		"long_ratio": {"Road": 0.5, "Dirt": 0.5, "Grass": 0.5},
 		"collision_size": Vector3(1.66, 0.60, 3.95),
 		"ride_height": 0.0,
+		"paint": ["white", "red", "blue", "green", "black", "silver"],
 		"collision_pos": Vector3(0.0, 0.48, 0.03),
 		"stats": [0.82, 0.84, 0.8],
 	},
@@ -668,6 +705,8 @@ const CARS := {
 		"long_ratio": {"Road": 0.5, "Dirt": 0.5, "Grass": 0.5},
 		"collision_size": Vector3(1.78, 0.64, 4.25),
 		"ride_height": 0.0,
+		"nfs6": true,
+		"paint": ["white", "red", "blue", "green", "black", "silver", "cop"],
 		"collision_pos": Vector3(0.0, 0.50, 0.03),
 		"stats": [0.85, 0.74, 0.74],
 	},
