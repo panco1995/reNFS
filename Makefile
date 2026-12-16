@@ -19,9 +19,19 @@ BUILD_DIR ?= build
 # Godot 的版本字符串是「主.次.stable」（4.8.stable），不是三段号 4.8.0。
 # 导出模板目录名要用这个格式，见 .github/workflows/release.yml。
 GODOT_VERSION ?= 4.8.stable
+# 窗口类门禁的窗口位置：默认放到屏幕外，别在用户面前弹窗。
+#
+# 为什么不能改成 --headless：auto_test 的合成鼠标事件要走**窗口的** GUI
+# 命中测试，无头模式下按不到任何控件（见 docs/testing.md）。窗口是真窗口，
+# 只是挪到看不见的地方。
+#
+# 这个值只是「窗口一创建时」的落点（macOS 会把它拉到最近的屏幕边上），
+# 真正精确的位置由 tools/window_helper.gd 在启动时按实际屏幕布局算出来。
+# 想看着它跑：make test-auto GUI_POS=0,0
+GUI_POS ?= 20000,20000
 
 .DEFAULT_GOAL := help
-.PHONY: help assets art gaps minimap-data import run test test-camera test-suspension test-paint test-minimap test-tracks test-auto screenshots export clean
+.PHONY: help assets art gaps minimap-data import run test test-camera test-suspension test-paint test-minimap test-tracks test-auto smoke screenshots export clean
 
 help: ## 显示这份帮助
 	@echo reNFS 常用命令：
@@ -38,6 +48,7 @@ help: ## 显示这份帮助
 	@echo   make test-minimap   只跑小地图投影门禁
 	@echo   make test-tracks     只跑全赛道批量验证
 	@echo   make test-auto       只跑端到端测试
+	@echo   make smoke           只跑实时冒烟测试（统计 FPS）
 	@echo   make screenshots     重新生成 README 的交付截图
 	@echo   make export          导出 Windows 版到 build/
 	@echo   make clean           删掉构建产物
@@ -73,15 +84,18 @@ test-minimap: ## 小地图投影门禁（无头可跑）
 	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/test_minimap.gd
 
 test-tracks: ## 全赛道批量验证
-	$(GODOT) --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/verify_tracks.gd
+	$(GODOT) --path . --resolution 1280x720 --position $(GUI_POS) --fixed-fps 60 --script res://tools/verify_tracks.gd
 
 test-auto: ## 端到端测试（必须开窗口）
-	$(GODOT) --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/auto_test.gd
+	$(GODOT) --path . --resolution 1280x720 --position $(GUI_POS) --fixed-fps 60 --script res://tools/auto_test.gd
+
+smoke: ## 实时冒烟测试（统计实际 FPS）
+	$(GODOT) --path . --resolution 1280x720 --position $(GUI_POS) --script res://tools/smoke_realtime.gd
 
 test: test-camera test-suspension test-paint test-minimap test-tracks test-auto ## 跑全部门禁
 
 screenshots: ## 重新生成 README 的交付截图（docs/screenshots/，需开窗口）
-	$(GODOT) --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_docs.gd
+	$(GODOT) --path . --resolution 1280x720 --position $(GUI_POS) --fixed-fps 60 --script res://tools/capture_docs.gd
 
 export: ## 导出 Windows 版到 build/（需要本机装好导出模板）
 	$(NODE) -e "require('fs').mkdirSync('$(BUILD_DIR)',{recursive:true})"

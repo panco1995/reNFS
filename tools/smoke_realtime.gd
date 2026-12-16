@@ -4,6 +4,8 @@ extends SceneTree
 ## Usage: godot --path . --resolution 1280x720 --script res://tools/smoke_realtime.gd
 
 func _initialize() -> void:
+	# 门禁的窗口挪到所有屏幕之外：别在用户面前弹窗（见 window_helper.gd）
+	WindowHelper.hide_offscreen()
 	_run()
 
 func _wait_driving(main, max_ms: int) -> bool:

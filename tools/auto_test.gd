@@ -9,6 +9,8 @@ var main: Node
 var failed := false
 
 func _initialize() -> void:
+	# 门禁的窗口挪到所有屏幕之外：别在用户面前弹窗（见 window_helper.gd）
+	WindowHelper.hide_offscreen()
 	_run()
 
 func _shot(name: String) -> void:

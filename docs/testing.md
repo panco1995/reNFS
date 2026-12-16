@@ -8,6 +8,7 @@
 # 端到端测试（真实主场景 + 真实键鼠事件，双地图双车 + 逐车体检，输出截图到 tools/shots/）
 godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/auto_test.gd
 #    加环境变量 RENFS_TEST_NO_SHOTS=1 可跳过截图；无头（--headless）下也会自动跳过截图
+#    窗口会被挪到所有屏幕之外（见下面「窗口别弹在人眼前」）；想看着它跑：RENFS_SHOW_WINDOW=1
 
 # 全赛道批量验证（逐张图加载、落车、起步，输出截图到 tools/shots/）
 godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/verify_tracks.gd
@@ -37,7 +38,19 @@ godot --path . --resolution 900x600 --fixed-fps 60 -s res://tools/preview_paint.
 godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_docs.gd
 ```
 
-或者用 Makefile：`make test` 跑全部门禁，`make test-camera` / `make test-suspension` / `make test-paint` / `make test-minimap` / `make test-tracks` / `make test-auto` 单独跑。
+或者用 Makefile：`make test` 跑全部门禁，`make test-camera` / `make test-suspension` / `make test-paint` / `make test-minimap` / `make test-tracks` / `make test-auto` / `make smoke` 单独跑。
+
+Makefile 里的窗口类命令（`test-tracks` / `test-auto` / `smoke` / `screenshots`）都带了 `--position $(GUI_POS)`：那是窗口**创建时**的落点，默认的 `20000,20000` 故意取在所有屏幕之外，免得窗口先在屏幕中央闪一下再被挪走；最终位置由 `WindowHelper.hide_offscreen()` 在启动时按实际屏幕布局算出来。想看着它跑：`make test-auto GUI_POS=0,0`。
+
+## 窗口别弹在人眼前
+
+窗口类门禁（`auto_test` / `verify_tracks` / `capture_docs` / `smoke_realtime`）需要**真的窗口**：合成鼠标事件要走窗口的 GUI 命中测试，无头模式下按不到任何控件。但窗口弹出屏幕正中央会挡住人，还容易被误触 —— 一次误触的 Esc 就能把游戏暂停掉，后面一串检查全红。
+
+所以这四个脚本启动时都会调 `WindowHelper.hide_offscreen()`（`tools/window_helper.gd`），把窗口挪到**所有屏幕之外**：
+
+- 位置是按实际屏幕布局算出来的：取所有屏幕并集的右下角再往外推一大截。macOS 会把窗口拉回「标题栏还在屏幕上」的位置，所以这个落点必须自己算 —— 传一个落在屏幕范围内的坐标，窗口会被整个拖回屏幕中央偏下，双屏机器上尤其明显。
+- 渲染与命中测试都不受影响：截图逐字节一致，合成点击照常命中。
+- 想亲眼看着门禁跑：`RENFS_SHOW_WINDOW=1`（或 `make test-auto GUI_POS=0,0`）。
 
 ## 各门禁查什么
 
