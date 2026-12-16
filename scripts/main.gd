@@ -59,6 +59,7 @@ func _build_ui() -> void:
 	pause_ui.reset_requested.connect(_reset_from_pause)
 	pause_ui.exit_requested.connect(_exit_to_menu)
 	pause_ui.look_changed.connect(_on_look_changed)
+	pause_ui.render_changed.connect(_on_render_changed)
 
 	loading = LoadingScript.new()
 	loading.name = "Loading"
@@ -184,6 +185,13 @@ func _on_look_changed() -> void:
 	# 不然要退出菜单才看得出变化。
 	if session != null and session.camera != null:
 		session.camera.set_view(LookSettings.view_index())
+
+## 画面设置改了（辉光开关）：立刻应用到当前环境。
+##
+## 不立刻生效的话，菜单上写着「关」、画面里辉光还在，玩家会以为这开关没用。
+func _on_render_changed() -> void:
+	if session != null:
+		session.apply_render_settings()
 
 ## 捕获鼠标：鼠标视角要用相对位移，鼠标得锁在屏幕中心。
 ##

@@ -110,7 +110,7 @@ func _build_environment() -> void:
 	# bloom 保持 0：bloom 会给低于阈值的暗部也加一层泛光，整幅画面发灰。
 	#
 	# 要按赛道微调就在 car_specs 的该赛道里加 "glow" 字段（不给就用默认值）。
-	env.glow_enabled = true
+	env.glow_enabled = RenderSettings.glow_enabled()
 	env.glow_intensity = float(track.get("glow", 1.5))
 	env.glow_strength = 1.5
 	env.glow_bloom = 0.0
@@ -141,6 +141,16 @@ func _build_environment() -> void:
 	sun.shadow_bias = 0.08
 	sun.shadow_normal_bias = 1.6
 	add_child(sun)
+
+
+## 把画面设置应用到已经建好的环境（暂停菜单里改了辉光开关时调）。
+##
+## 必须立刻生效：菜单上写着「关」、画面里还有辉光，玩家会以为这个开关没用。
+func apply_render_settings() -> void:
+	var we := get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if we == null or we.environment == null:
+		return
+	we.environment.glow_enabled = RenderSettings.glow_enabled()
 
 # ---------------------------------------------------------------- map
 

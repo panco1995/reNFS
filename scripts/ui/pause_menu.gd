@@ -6,6 +6,8 @@ signal reset_requested
 signal exit_requested
 ## 视角设置改了（开关 / 灵敏度 / 回中 / 镜头视角）。
 signal look_changed
+## 画面设置改了（辉光开关）。
+signal render_changed
 
 var _dim: ColorRect
 var _panel: PanelContainer
@@ -14,6 +16,7 @@ var _btn_resume: Button
 var _btn_reset: Button
 var _btn_exit: Button
 var _look_value_labels: Dictionary = {}
+var _render_value_labels: Dictionary = {}
 
 func _ready() -> void:
 	layer = 20
@@ -72,9 +75,9 @@ func _build() -> void:
 	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 4)))
 	col.add_child(RenfsUI.thick_line(Color(1, 1, 1, 0.07), 1))
 	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 2)))
-	col.add_child(RenfsUI.make_label("视角设置", 13, RenfsUI.C_ACCENT, 800))
-	# 两列排布：竖排四行会把面板撑到 719 px 高，1280×720 下顶满屏幕、
-	# 按钮全挤在屏幕边上。两列各两行，面板回到 720 px 以内。
+	col.add_child(RenfsUI.make_label("设置", 13, RenfsUI.C_ACCENT, 800))
+	# 两列排布：竖排会把面板撑出 720 px（1280×720 下顶满屏幕、按钮全挤在屏幕
+	# 边上）。四行两列 = 两行网格，辉光再独占下面一整行。
 	var look_grid := GridContainer.new()
 	look_grid.columns = 2
 	look_grid.add_theme_constant_override("h_separation", 8)
@@ -84,6 +87,9 @@ func _build() -> void:
 	for opt in [LookSettings.Opt.ENABLED, LookSettings.Opt.RECENTER,
 			LookSettings.Opt.SENSITIVITY, LookSettings.Opt.VIEW]:
 		look_grid.add_child(_make_look_row(int(opt)))
+	# 辉光单独占一整行：满宽（跟上面三个主按钮同宽），不放进两列网格 ——
+	# 放进去的话 5 项会变成 3 行，面板又高出一截。
+	col.add_child(_make_render_row(int(RenderSettings.Opt.GLOW), 380.0))
 
 	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 4)))
 	var credit := RenfsUI.make_label("车辆物理 · Godot Easy Vehicle Physics（MIT）", 11, RenfsUI.C_DIM, 500)
@@ -127,8 +133,30 @@ func _make_button(text: String, key_hint: String, primary: bool) -> Button:
 ## 所以按钮的最小宽度就是 0 —— 放进两列网格里列宽会被压成 0，文字直接叠在一起。
 ## 186 是「名字 + 值 + 内边距」刚好放得下的宽度（面板内宽 388 = 186×2 + 8）。
 func _make_look_row(opt: int) -> Button:
+	var value := RenfsUI.make_label("", 14, RenfsUI.C_ACCENT, 700)
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_look_value_labels[opt] = value
+	var b := _make_setting_row(LookSettings.label(opt), value)
+	b.pressed.connect(func(): _cycle_look(opt))
+	return b
+
+## 画面设置的一行（辉光开关）。跟视角设置共用同一个行控件 —— 两边长得一样，
+## 区别只是数据来源和切换后通知谁。
+##
+## width：默认 186（两列网格里的宽度）；辉光那一行要满宽，跟上面的主按钮对齐。
+func _make_render_row(opt: int, width: float = 186.0) -> Button:
+	var value := RenfsUI.make_label("", 14, RenfsUI.C_ACCENT, 700)
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_render_value_labels[opt] = value
+	var b := _make_setting_row(RenderSettings.label(opt), value, width)
+	b.pressed.connect(func(): _cycle_render(opt))
+	return b
+
+## 一行设置：左边名字，右边当前值。值那一格是外面塞进来的 Label，
+## 因为切换后要原地更新它。
+func _make_setting_row(name_text: String, value: Label, width: float = 186.0) -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(186, 38)
+	b.custom_minimum_size = Vector2(width, 38)
 	b.focus_mode = Control.FOCUS_ALL
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	RenfsUI.apply_button_style(
@@ -143,13 +171,9 @@ func _make_look_row(opt: int) -> Button:
 	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	content.offset_left = 10
 	content.offset_right = -10
-	content.add_child(RenfsUI.make_label(LookSettings.label(opt), 14, RenfsUI.C_MUTED, 600))
+	content.add_child(RenfsUI.make_label(name_text, 14, RenfsUI.C_MUTED, 600))
 	content.add_child(RenfsUI.spacer(true, false))
-	var value := RenfsUI.make_label("", 14, RenfsUI.C_ACCENT, 700)
-	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	content.add_child(value)
-	_look_value_labels[opt] = value
-	b.pressed.connect(func(): _cycle_look(opt))
 	return b
 
 func _cycle_look(opt: int) -> void:
@@ -157,16 +181,27 @@ func _cycle_look(opt: int) -> void:
 	_refresh_look_rows()
 	look_changed.emit()
 
+func _cycle_render(opt: int) -> void:
+	RenderSettings.cycle(opt)
+	_refresh_render_rows()
+	render_changed.emit()
+
 ## 刷新每一行右边显示的值（菜单打开时读一次盘，之后跟着设置走）。
 func _refresh_look_rows() -> void:
 	for opt in _look_value_labels:
 		var l: Label = _look_value_labels[opt]
 		l.text = LookSettings.value_label(int(opt))
 
+func _refresh_render_rows() -> void:
+	for opt in _render_value_labels:
+		var l: Label = _render_value_labels[opt]
+		l.text = RenderSettings.value_label(int(opt))
+
 func show_for(session) -> void:
 	if session != null:
 		_sub.text = "%s · %s" % [str(session.track.display), str(session.spec.display)]
 	_refresh_look_rows()
+	_refresh_render_rows()
 	visible = true
 	if _btn_resume != null:
 		_btn_resume.grab_focus.call_deferred()
