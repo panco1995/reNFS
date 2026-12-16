@@ -1,0 +1,66 @@
+# 测试与验证
+
+门禁只留给**会静默出错、玩家自己看不出来**的核心逻辑：物理、赛道生成、车辆构建、比赛流程、配置持久化。纯 UI 样式改动不写门禁。
+
+## 命令清单
+
+```bash
+# 端到端测试（真实主场景 + 真实键鼠事件，双地图双车 + 逐车体检，输出截图到 tools/shots/）
+godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/auto_test.gd
+#    加环境变量 RENFS_TEST_NO_SHOTS=1 可跳过截图；无头（--headless）下也会自动跳过截图
+
+# 全赛道批量验证（逐张图加载、落车、起步，输出截图到 tools/shots/）
+godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/verify_tracks.gd
+
+# 真实时间冒烟测试（不锁帧率，统计实际 FPS 并截图）
+godot --path . --resolution 1280x720 --script res://tools/smoke_realtime.gd
+
+# 相机门禁
+godot --headless --fixed-fps 60 --path . -s res://tools/test_camera.gd
+
+# 悬挂门禁
+godot --headless --fixed-fps 60 --path . -s res://tools/test_suspension.gd
+
+# 车身配色门禁
+godot --headless --fixed-fps 60 --path . -s res://tools/test_paint.gd
+
+# 悬挂目视复核（把车摔下来，在压缩最深时从侧面截图，需开窗口）
+godot --path . --resolution 1280x720 --fixed-fps 60 -s res://tools/preview_squash.gd
+
+# 配色目视复核（每辆车每个方案渲一张特写，需开窗口）
+godot --path . --resolution 900x600 --fixed-fps 60 -s res://tools/preview_paint.gd
+
+# 重新生成交付截图（docs/screenshots/，需开窗口）
+godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_docs.gd
+```
+
+或者用 Makefile：`make test` 跑全部门禁，`make test-camera` / `make test-suspension` / `make test-paint` / `make test-tracks` / `make test-auto` 单独跑。
+
+## 各门禁查什么
+
+| 门禁 | 查什么 |
+| --- | --- |
+| `auto_test.gd` | 主菜单 → 加载赛道与车辆 → 四轮着地、怠速不漂移 → 起步 → 转向改变航向 → 刹车到停 → 暂停 → 暂停菜单重置 → 物理 `R` 键重置 → 停住后自动倒挡 → 倒挡中回 1 挡 → 返回主菜单释放会话 → 逐辆车体检（着地 / 怠速 / 起步时间 / 加速） |
+| `verify_tracks.gd` | 每条赛道：地图加载成功 → 四轮着地 → 怠速停在出生点附近 → 油门能起步并驶离出生点 |
+| `test_camera.gd` | 视角表自洽（每个视角的参数齐全、鼠标模式标对）→ 车外横移时绕车转且机位距离恒定 → 引擎盖视角鼠标位移不动 → 切视角后偏转清零 → 每个视角的 FOV 等于视角表写死的值 → 第一人称藏车身其余露车身 → 高速时机位距离不变 |
+| `test_suspension.gd` | 每辆车：落地（从高处落下）与急刹两种工况下 —— 胎顶有效上抬量 ≤ 轮拱余量、底盘碰撞盒不入地、**车壳最低点始终在地面之上**、轮胎最低点始终贴地 |
+| `test_paint.gd` | 每辆车每个配色方案：涂装面材质颜色等于方案色、副涂装面与轮子保持原色、选色不改变 surface 数量；外加持久化往返 |
+| `smoke_realtime.gd` | 不锁帧率跑一段驾驶，统计平均 FPS 与最差帧，截图存证 |
+
+## 注意事项
+
+- **`auto_test.gd` 必须开窗口跑**（别加 `--headless`）：合成鼠标事件要经过窗口的 GUI 命中测试，无头模式下按不到任何控件 —— 主菜单卡片和暂停菜单按钮都不响应，门禁会从「暂停菜单点重置」那一步整片变红，后面全是连锁反应。`test_camera.gd` 不点鼠标，无头跑即可。
+- **截图等待不要死等 `RenderingServer.frame_post_draw`**：窗口被别的窗口盖住时它可能永远不触发，整个门禁会静默挂在这里。现在的做法是有界帧等待（`for i in 4: await process_frame`）。
+- **别在门禁运行时另开 Godot 窗口**：会抢渲染资源。
+- **重建车资产后要重跑 `node tools/measure_arch_gaps.mjs`**：悬挂门禁的比对基准来自 `generated/arch_gaps.json`。
+- **配色门禁会写设置文件**：它跑完会还原玩家原本的配色，不会把你的车漆改掉。
+- 长门禁的输出重定向到文件再看，**不要用管道接 grep** —— grep 的缓冲会让输出全看不到。
+
+## 门禁之外
+
+有些问题门禁查不出来，只能靠眼睛：
+
+- `tools/preview_squash.gd` —— 轮胎压扁、胎顶有没有插进翼子板。
+- `tools/preview_paint.gd` —— 每个配色方案的实际观感。
+- `tools/preview_built.gd` —— 车身网格的静态预览。
+- `tools/render_art.gd` —— 菜单缩略图。
