@@ -9,7 +9,7 @@
 
 ### 对上游的修正
 
-共四处，均带注释说明：
+共五处，均带注释说明：
 
 1. **轮子历史播种**（`scripts/game/session.gd`）：GEVP 的 `Wheel.previous_global_position` 初值为 `(0,0,0)`，首帧会算出极大的轮速并由轮胎模型把车弹飞。现在在车辆加入场景后以及每次重置时，为 `Vehicle` 与每个 `Wheel` 重新播种 `previous_global_position`、清零 `local_velocity / previous_velocity / spin / force_vector / slip_vector / previous_compression`，并把传动系（档位、转速、油门 / 刹车 / 离合量、换挡标志）一并复位 —— 否则倒挡高转速下重置会自行倒车。
 
@@ -18,6 +18,50 @@
 3. **重置瞬移走物理服务器**（`scripts/game/session.gd` 的 `reset_car()`）：在输入处理阶段直接给 `RigidBody3D.global_transform` 赋值，会被刚体旧的物理服务器状态在下一物理帧拉回，造成「重置后被弹飞」。现在用 `PhysicsServer3D.body_set_state()` 同步写入 `TRANSFORM / LINEAR_VELOCITY / ANGULAR_VELOCITY`。
 
 4. **起步离合渐进接合**（`addons/gevp/scripts/vehicle.gd` 的 `process_throttle()` / `process_transmission()`）：上游在起步时把离合完全分离，要等发动机空转到 `clutch_out_rpm` 才接合（空挡还要超过该转速才挂 1 挡），低扭矩的车停车后再给油要空等一秒以上车才动，倒车同理。现在踩下油门时离合器从怠速开始随转速线性滑磨接合，到 `clutch_out_rpm` 完全锁止；空挡状态下踩油门立即挂 1 挡。挂挡过程中仍完全分离离合，手刹（`clutch_input`）仍能断开离合。
+
+5. **马达阻力被扣了两次**（`addons/gevp/scripts/vehicle.gd` 的 `process_motor()`）：`torque_output` 里已经减过一次 `drag_torque`，转速积分那一行又减了一次，等于发动机内部阻力算了两遍。上游写法是 `motor_rpm += ... * (torque_output - drag_torque) / motor_moment`，改成只用一个 `torque_output`。影响很大：107 N·m 的 914 在 5700 rpm 只有 18 N·m 真正传到离合器（而不是 46 N·m），车被按在 83 km/h 上不去。
+
+## 加速与极速：三个致命问题
+
+这一节记录的是「车太慢」的真正原因。**不是参数保守，是三处硬伤**，修完之后同一套参数直接快了 2~3 倍。
+
+### 1. 刚体的线性阻尼（最大的一个）
+
+Godot 默认给每个 `RigidBody3D` `linear_damp = 0.1`（项目设置 `physics/3d/default_linear_damp`）。线性阻尼是「速度每秒衰减 10%」，对车来说等于凭空多出一份 **F = 0.1 × 质量 × v** 的阻力：
+
+| 车 | 速度 | 线性阻尼的阻力 | 真正的空气阻力 |
+| --- | --- | --- | --- |
+| 996（1066 kg） | 100 km/h | **2.8 kN** | 0.28 kN |
+| m5（1795 kg） | 100 km/h | **4.9 kN** | 0.36 kN |
+
+阻尼比风阻大一个数量级，车会被死死按在终端速度上：实测 **996 永远卡在 100 km/h、914 卡在 44 km/h**，而且都卡在某个挡位里升不上去。
+
+修法：`project.godot` 里加 `3d/default_linear_damp=0.0`。
+
+> **坑：改 `RigidBody3D.linear_damp` 属性没用。** 实测确认过：Godot 4.8 + Jolt 后端下，设置 `vehicle.linear_damp = 0.0` 后终点速度一点没变（属性不会同步到物理服务器）。只有项目设置这一条路管用 —— `scripts/game/session.gd` 里那两行只是把意图写明，别以为改它就能生效。
+
+### 2. 马达阻力被扣了两次
+
+见上面「对上游的修正」第 5 条。
+
+### 3. 自动挡的升挡点在红断油上
+
+上游 GEVP 是「理想转速超过红断油才升挡」。真车自动挡在 90~95% 红线就升挡了；而游戏里这条规则有个致命副作用：**扭矩稍弱的车会永远卡在低挡上** —— 914 就卡在 2 挡 5712 rpm（红断油 5800）上不去，升挡条件差 88 rpm 永远不满足。
+
+修法（`addons/gevp/scripts/vehicle.gd`）：升挡点提前到 93% 红线（`UPSHIFT_RPM_RATIO`）。降挡判据用的是**低一挡**的转速，所以不会来回打齿。
+
+### 调参工具
+
+`tools/bench_perf.gd`：在无限大的平直路面上全油门，量每台车的 0-100 / 0-200 / 0-300 和极速。真实赛道有坡有弯，数值不可比；平直路面才能横向对比各车的动力参数。
+
+```bash
+make bench                                   # 全部车
+RENFS_PERF_CARS=996,m5 make bench            # 只跑指定车
+RENFS_PERF_SECONDS=30 make bench             # 只跑 30 秒
+```
+
+改完 `scripts/game/car_specs.gd` 的动力参数**必须**跑一遍复测 —— 光看参数看不出极速对不对。各车的目标值与三个参数（扭矩 / 齿比 / 风阻）之间的关系写在 `car_specs.gd` 的文件头注释里。
+
 
 ## 悬挂行程与轮胎穿模
 
