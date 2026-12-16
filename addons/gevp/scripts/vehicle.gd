@@ -255,6 +255,17 @@ extends RigidBody3D
 ## a beam axle. This setting does not affect vehicle handling.
 @export var rear_beam_axle := false
 
+@export_group("Suspension Limits")
+## Multiplier for the hard-stop stiffness: the extra force (as a multiple of
+## the spring rate, per millimeter) applied for every millimeter the body sinks
+## past the fully compressed suspension.
+##
+## The GEVP bump stop alone is not enough: once the spring is fully compressed
+## its force is pinned at a maximum, so a hard landing keeps driving the body
+## down and the car ends up buried in the road. This term grows with the
+## penetration depth and stops it.
+@export var bump_stop_stiffness_multiplier := 30.0
+
 @export_group("Tires")
 ## Represents the length of the tire contact patch in the brush tire model.
 @export var contact_patch := 0.2
@@ -513,6 +524,7 @@ func initialize():
 		wheel.steering_ratio = front_steering_ratio
 		wheel.spring_length = front_spring_length
 		wheel.spring_rate = front_spring_rate
+		wheel.bump_stop_rate = front_spring_rate * bump_stop_stiffness_multiplier
 		wheel.antiroll = front_spring_rate * front_arb_ratio
 		wheel.slow_bump = front_damping_rate * front_bump_damp_multiplier
 		wheel.slow_rebound = front_damping_rate * front_rebound_damp_multiplier
@@ -534,6 +546,7 @@ func initialize():
 		wheel.steering_ratio = rear_steering_ratio
 		wheel.spring_length = rear_spring_length
 		wheel.spring_rate = rear_spring_rate
+		wheel.bump_stop_rate = rear_spring_rate * bump_stop_stiffness_multiplier
 		wheel.antiroll = rear_spring_rate * rear_arb_ratio
 		wheel.slow_bump = rear_damping_rate * rear_bump_damp_multiplier
 		wheel.slow_rebound = rear_damping_rate * rear_rebound_damp_multiplier

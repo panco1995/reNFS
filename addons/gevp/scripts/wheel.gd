@@ -54,8 +54,30 @@ var previous_global_position := Vector3.ZERO
 var force_vector := Vector2.ZERO
 var slip_vector := Vector2.ZERO
 var previous_compression := 0.0
+## Compression of the suspension right now (mm).
+var current_compression := 0.0
 var spring_current_length := 0.0
+## The unclamped spring length. Negative once the body has sunk past the fully
+## compressed suspension, which is the amount the bump stop is overrun by.
+var raw_spring_length := 0.0
 var max_spring_length := 0.0
+## Compression (mm) the suspension sits at when the car is at rest. Used to
+## work out how far the tyre has risen into the wheel arch.
+var rest_compression := 0.0
+## How far the tyre top may rise into the wheel arch before it would poke
+## through the fender (meters). 0 disables the limit.
+var max_visual_rise := 0.0
+## How far the tyre sidewall may squash to keep the tyre top inside the arch.
+## 50 mm on a ~330 mm radius tyre is already a very hard landing; anything
+## beyond that is left to poke into the arch rather than turn the tyre into a
+## pancake.
+var max_tire_deflection := 0.05
+## Sidewall squash currently applied to the visual tyre (meters).
+var tire_deflection := 0.0
+## Extra force per millimeter the body sinks past the fully compressed
+## suspension (N/mm). Keeps the body from sinking through the road once the
+## bump stop is overrun.
+var bump_stop_rate := 0.0
 var antiroll_force := 0.0
 var damping_force := 0.0
 var steering_ratio := 0.0
@@ -79,11 +101,41 @@ var vehicle : Vehicle
 
 func _process(delta : float) -> void:
 	if wheel_node:
-		wheel_node.position.y = minf(0.0, -spring_current_length)
 		if not is_zero_approx(beam_axle):
 			var wheel_lookat_vector := (opposite_wheel.transform * opposite_wheel.wheel_node.position) - (transform * wheel_node.position)
 			wheel_node.rotation.z = wheel_lookat_vector.angle_to(Vector3.RIGHT * beam_axle) * signf(wheel_lookat_vector.y * beam_axle)
 		wheel_node.rotation.x -= (wrapf(spin * delta, 0, TAU))
+
+## Place the visual tyre and squash its sidewall so the tyre top never climbs
+## past the wheel arch.
+##
+## GEVP has no tyre sidewall model, so the tyre is a rigid cylinder glued to
+## the road. That makes "how far the tyre rose into the fender" identical to
+## "how far the body sank" -- and the body has to sink to absorb a landing, so
+## the two goals (tyre stays in the arch, body does not sink through the road)
+## fight each other.
+##
+## Real tyres solve this by squashing: the sidewall collapses, the contact
+## patch stays on the road and the tyre top stops climbing. This mirrors that.
+## The wheel centre drops by the squash amount and the tyre is scaled down by
+## the same amount, so the contact patch still touches the ground.
+##
+## Called from the physics step, not from _process: the squash has to match the
+## compression it was derived from, otherwise the tyre top overshoots the
+## arch by one frame's worth of compression.
+func _update_visual_tyre() -> void:
+	var rise: float = (current_compression - rest_compression) * 0.001
+	var squash := 0.0
+	if max_visual_rise > 0.0 and rise > max_visual_rise:
+		## Squashing by half the excess lowers the tyre top by the same amount
+		## the wheel centre dropped, so the top ends up exactly at the limit.
+		squash = minf((rise - max_visual_rise) * 0.5, max_tire_deflection)
+	tire_deflection = squash
+	## raw_spring_length is unclamped, so the contact patch stays glued to the
+	## road even while the body is sinking past the fully compressed spring.
+	## The clamp is only there to stop the wheel from drooping past full travel.
+	wheel_node.position.y = -minf(raw_spring_length, max_spring_length) - squash
+	wheel_node.scale.y = (tire_radius - squash) / tire_radius
 		
 func initialize() -> void:
 	wheel_node.rotation_order = EULER_ORDER_ZXY
@@ -199,25 +251,41 @@ func process_forces(opposite_compression : float, braking : bool, delta : float)
 		return 0.0
 
 func process_suspension(opposite_compression : float, delta : float) -> float:
+	## Measured spring length: how far the wheel would have to stretch for the
+	## tyre to touch the road. Negative once the body has sunk past the fully
+	## compressed suspension.
+	var measured := spring_length
 	if is_colliding() and last_collider:
-		spring_current_length = last_collision_point.distance_to(global_position) - tire_radius
-	else:
-		spring_current_length = spring_length
+		measured = last_collision_point.distance_to(global_position) - tire_radius
+	raw_spring_length = measured
 	
 	var no_contact := false
-	if spring_current_length > max_spring_length:
-		spring_current_length = max_spring_length
+	var length := measured
+	if length > max_spring_length:
+		length = max_spring_length
 		no_contact = true
 	
+	## How far the body has sunk past the fully compressed suspension. The old
+	## code clamped this away, which threw away the information the bump stop
+	## needs: the spring force stayed pinned at its maximum, the body kept
+	## sinking and the car ended up buried in the road.
 	var bottom_out := false
-	if spring_current_length < 0.0:
-		spring_current_length = 0.0
+	var over_travel := 0.0
+	if length < 0.0:
+		over_travel = -length
+		length = 0.0
 		bottom_out = true
+	spring_current_length = length
 	
-	var compression := (spring_length - spring_current_length) * 1000.0
+	## Compression is measured against the unclamped length so the damping and
+	## the bump stop keep seeing how fast the body is still sinking once the
+	## spring is fully compressed.
+	var compression_raw := (spring_length - measured) * 1000.0
+	var compression := minf(compression_raw, spring_length * 1000.0)
+	current_compression = compression
 	
-	var spring_speed_mm_per_seconds := (compression - previous_compression) / delta
-	previous_compression = compression
+	var spring_speed_mm_per_seconds := (compression_raw - previous_compression) / delta
+	previous_compression = compression_raw
 	
 	spring_force = compression * spring_rate
 	antiroll_force = antiroll * (compression - opposite_compression)
@@ -229,8 +297,19 @@ func process_suspension(opposite_compression : float, delta : float) -> float:
 	var bottom_out_damping_fast := 0.0
 	var bottom_out_force := 0.0
 	if bottom_out:
-		var gravity_on_spring := clampf(global_transform.basis.y.dot(-vehicle.current_gravity.normalized()), 0.0, 1.0)
-		bottom_out_force = (((mass_over_wheel * clampf(spring_speed_mm_per_seconds * 0.001, 0.0, 5.0)) / delta) + (mass_over_wheel * vehicle.current_gravity.length() * gravity_on_spring)) * bump_stop_multiplier
+		var gravity := vehicle.current_gravity
+		if gravity.length_squared() < 0.01:
+			gravity = Vector3.DOWN * 9.8
+		## The support direction is the road normal, not the car's up axis: the
+		## body pitches and rolls on impact, and using basis.y made the static
+		## part of the bump stop collapse to a fraction of its value exactly
+		## when the car needed it most.
+		var gravity_on_spring := clampf(last_collision_normal.dot(-gravity.normalized()), 0.0, 1.0)
+		bottom_out_force = (((mass_over_wheel * clampf(spring_speed_mm_per_seconds * 0.001, 0.0, 5.0)) / delta) + (mass_over_wheel * gravity.length() * gravity_on_spring)) * bump_stop_multiplier
+		## Hard stop: the force keeps growing with how deep the body has sunk
+		## past the fully compressed suspension, so the body cannot sink
+		## arbitrarily far into the road.
+		bottom_out_force += over_travel * 1000.0 * bump_stop_rate
 		bottom_out_damping = -slow_bump
 		bottom_out_damping_fast = -fast_bump
 	
@@ -254,9 +333,12 @@ func process_suspension(opposite_compression : float, delta : float) -> float:
 	# and zeroes the spring force, letting the car sink through the ground. Keep the full
 	# travel available instead; droop and bump-stop limits are enforced by the clamps above.
 	max_spring_length = spring_length
-
 	if no_contact:
 		spring_force = 0.0
+	
+	## Keep the visual tyre in sync with the compression it was derived from.
+	if wheel_node:
+		_update_visual_tyre()
 	
 	return compression
 

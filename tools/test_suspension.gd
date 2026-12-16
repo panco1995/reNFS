@@ -1,16 +1,27 @@
 extends SceneTree
-## 悬挂穿模门禁：轮胎在落地 / 急刹时会不会插进车身。
+## 悬挂门禁：轮胎不能插进车身，车身也不能沉进地面。
 ##
 ## GEVP 的悬挂是射线模型，轮子没有实体碰撞体，视觉轮子的位置由射线长度决定
-## （addons/gevp/scripts/wheel.gd: wheel_node.position.y = min(0, -spring_current_length)），
-## 所以悬挂一压缩，轮胎就相对车身上抬：
+## （addons/gevp/scripts/wheel.gd: wheel_node.position.y = min(0, -raw_spring_length)），
+## 所以悬挂一压缩，轮胎就相对车身上抬。两条恒等式决定了这个门禁要查什么：
 ##
-##     上抬量 = 行程 × (1 - rest) - 当前弹簧长度
+##     胎顶上抬量 ≡ 车身下沉量
 ##
-## 胎顶一旦高过翼子板就会「插进车身」。每辆车的轮拱余量（NFS5 车模差别很大，
-## gt1 前轮只剩 7.5 mm）由 tools/measure_arch_gaps.mjs 实测并写进
-## generated/arch_gaps.json，本门禁在真实场景里跑落地与急刹，量实测上抬量，
-## 核对它有没有超过余量。
+## 轮胎始终贴地（轮心离地恒为 tire_radius），车身一沉，胎心就相对车身上抬。
+## 于是「胎顶插进翼子板」和「车身沉进地面」是同一个量的两面：轮拱余量只剩
+## 7.5 mm 的 gt1 前轮，既要落地时胎顶不进翼子板，又要车身不扎进地面，两头
+## 都顾不到。
+##
+## 现在的解法是把两件事解耦：
+##   - **胎壁压缩**（wheel.gd：tire_deflection）—— 超出轮拱余量的上抬量由压扁的
+##     胎壁吃掉，接触面仍然贴地；
+##   - **硬限位**（wheel.gd：bump_stop_rate）—— 车身压过悬挂行程后，力随下沉深度
+##     增长，不再像原来那样被钉在上限任其沉进地面。
+##
+## 所以本门禁同时查三个方向，任何一个退步都算 FAIL：
+##   1. 胎顶上抬量（扣掉胎壁压缩后）≤ 该轴轮拱余量；
+##   2. 车身（底盘碰撞盒下沿）不得低于地面；
+##   3. 轮胎最低点不得低于地面。
 ##
 ## 用法：godot --headless --fixed-fps 60 --path . -s res://tools/test_suspension.gd
 
@@ -20,10 +31,24 @@ const DROP_HEIGHT := 2.5     # 落地测试的落差（米）
 const THROTTLE_FRAMES := 240 # 加速帧数（4 秒 @60fps）
 const BRAKE_FRAMES := 150    # 刹车采样帧数（2.5 秒）
 const GAP_FILE := "res://generated/arch_gaps.json"
+## 允许车身（底盘碰撞盒下沿）低于地面的深度（米）。
+const MAX_BODY_SINK := 0.005
+## 允许轮胎最低点低于地面的深度（米）。
+const MAX_TYRE_SINK := 0.005
+## 车壳最低点允许低于地面的深度（米）。
+##
+## 这是绝对判据：车壳不许刮到路面。NFS5 车模的离地余量天差地别，gt1 的前
+## 扰流板静止时离地只有 31 mm，急刹点头 0.9°（车头在 2.41 m 外，就是 38 mm
+## 下坠）就会蹭地 —— 这类车靠 scripts/game/car_specs.gd 的 ride_height 抬车高
+## 解决，抬车高不改变刚度、阻尼与 CG 离地高度，操控不受影响。
+const MAX_MESH_SINK_DRIVE := 0.002
+const MAX_MESH_SINK_LANDING := 0.002
 
 var main: Node
 var failed := false
 var gaps: Dictionary = {}
+## 车壳底部顶点，按车型缓存。
+var _low_verts: Dictionary = {}
 
 
 func _initialize() -> void:
@@ -47,10 +72,22 @@ func _check(cond: bool, msg: String) -> void:
 		print("[SUSP] ok: ", msg)
 
 
-## 某个轴的轮胎上抬量（相对静态姿态，向上为正）。取该轴两个轮子的最大值。
+## 某点正下方的地面高度。
+func _ground_y(x: float, z: float) -> float:
+	var space := get_root().get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(
+		Vector3(x, 60.0, z), Vector3(x, -60.0, z))
+	q.collision_mask = 1
+	var hit := space.intersect_ray(q)
+	if hit.is_empty():
+		return NAN
+	return float(hit.position.y)
+
+
+## 某个轴的轮胎上抬量（相对静态姿态，向上为正，已扣掉胎壁压缩）。
+## 取该轴两个轮子的最大值。
 func _rise(session, axle: String) -> float:
 	var veh = session.vehicle
-	var rest: float = veh.front_resting_ratio if axle == "front" else veh.rear_resting_ratio
 	var worst := -1.0e9
 	for w in veh.wheel_array:
 		var wheel := w as Wheel
@@ -59,20 +96,101 @@ func _rise(session, axle: String) -> float:
 		var is_front: bool = (w == veh.front_left_wheel or w == veh.front_right_wheel)
 		if (axle == "front") != is_front:
 			continue
-		var static_len: float = wheel.spring_length * (1.0 - rest)
-		worst = maxf(worst, static_len - wheel.spring_current_length)
+		var rise: float = (wheel.current_compression - wheel.rest_compression) * 0.001
+		worst = maxf(worst, rise - wheel.tire_deflection * 2.0)
 	return worst
 
 
-## 设计上允许的最大上抬量：行程 × (1 - rest)。
-func _design_rise(session, axle: String) -> float:
+## 底盘碰撞盒下沿四角到地面的最小间隙（负数 = 陷进地面）。
+func _body_clearance(session) -> float:
 	var veh = session.vehicle
-	var length: float = veh.front_spring_length if axle == "front" else veh.rear_spring_length
-	var rest: float = veh.front_resting_ratio if axle == "front" else veh.rear_resting_ratio
-	return length * (1.0 - rest)
+	var worst := 1.0e9
+	for c in veh.get_children():
+		if not (c is CollisionShape3D) or c.name != "BodyShape":
+			continue
+		var col := c as CollisionShape3D
+		var box := col.shape as BoxShape3D
+		var hx := box.size.x * 0.5
+		var hz := box.size.z * 0.5
+		for sx: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				var local: Vector3 = col.position + Vector3(sx * hx, -box.size.y * 0.5, sz * hz)
+				var world: Vector3 = veh.global_transform * local
+				var g := _ground_y(world.x, world.z)
+				if is_nan(g):
+					continue
+				worst = minf(worst, world.y - g)
+	return worst
 
 
-## 把车放到半空让它自由落下，量落地瞬间的上抬量。
+## 车壳网格最低点到地面的间隙（负数 = 车身网格扎进地面）。
+##
+## 用真实顶点而不是包围盒角点：包围盒的角点在车身俯仰时会比实际几何低得多，
+## 会把正常的落地俯仰误判成大幅穿模。只取贴近地面那一圈的顶点，逐帧变换。
+func _body_mesh_clearance(session) -> float:
+	var veh = session.vehicle
+	var verts := _shell_low_vertices(session)
+	if verts.is_empty():
+		return 1.0e9
+	var ground := _ground_y(veh.global_position.x, veh.global_position.z)
+	if is_nan(ground):
+		return 1.0e9
+	var xf: Transform3D = veh.global_transform
+	var worst := 1.0e9
+	for p in verts:
+		var w: Vector3 = xf * p
+		worst = minf(worst, w.y - ground)
+	return worst
+
+
+## 车壳底部那一圈的顶点（只取贴近地面的部分），按车型缓存。
+func _shell_low_vertices(session) -> PackedVector3Array:
+	var key := str(session.car_id)
+	if _low_verts.has(key):
+		return _low_verts[key]
+	var verts := PackedVector3Array()
+	for c in session.vehicle.get_children():
+		if not (c is MeshInstance3D) or c.name != "BodyMesh":
+			continue
+		var mi := c as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		var aabb := mi.mesh.get_aabb()
+		var cutoff := aabb.position.y + 0.25
+		for s in mi.mesh.get_surface_count():
+			var arrays := mi.mesh.surface_get_arrays(s)
+			var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			for p in v:
+				if p.y <= cutoff:
+					verts.append(p)
+	# 顶点多的时候抽样，量最低点不需要全精度
+	if verts.size() > 1500:
+		var stride := int(verts.size() / 1500) + 1
+		var thin := PackedVector3Array()
+		for i in range(0, verts.size(), stride):
+			thin.append(verts[i])
+		verts = thin
+	_low_verts[key] = verts
+	return verts
+
+
+## 轮胎最低点到地面的最小间隙（负数 = 陷进地面）。
+func _tyre_clearance(session) -> float:
+	var veh = session.vehicle
+	var worst := 1.0e9
+	for w in veh.wheel_array:
+		var wheel := w as Wheel
+		if wheel == null or wheel.wheel_node == null:
+			continue
+		var bottom: float = wheel.wheel_node.global_position.y - (wheel.tire_radius - wheel.tire_deflection)
+		var g := _ground_y(wheel.global_position.x, wheel.global_position.z)
+		if is_nan(g):
+			continue
+		worst = minf(worst, bottom - g)
+	return worst
+
+
+## 把车放到半空让它自由落下，量落地瞬间的三个指标。
 func _landing_test(session, v: Vehicle) -> Dictionary:
 	var xform := v.global_transform
 	xform.origin.y += DROP_HEIGHT
@@ -92,17 +210,23 @@ func _landing_test(session, v: Vehicle) -> Dictionary:
 		wheel.previous_compression = 0.0
 	var front := -1.0e9
 	var rear := -1.0e9
+	var body := 1.0e9
+	var mesh := 1.0e9
+	var tyre := 1.0e9
 	var impact := false
 	for i in 180:
 		await process_frame
 		front = maxf(front, _rise(session, "front"))
 		rear = maxf(rear, _rise(session, "rear"))
+		body = minf(body, _body_clearance(session))
+		mesh = minf(mesh, _body_mesh_clearance(session))
+		tyre = minf(tyre, _tyre_clearance(session))
 		if not impact and v.get_wheel_contact_count() >= 3:
 			impact = true
-	return {"front": front, "rear": rear, "impact": impact}
+	return {"front": front, "rear": rear, "body": body, "mesh": mesh, "tyre": tyre, "impact": impact}
 
 
-## 先加速到速度再急刹，量刹车点头时的上抬量。
+## 先加速到速度再急刹，量刹车点头时的三个指标。
 func _braking_test(session) -> Dictionary:
 	session.reset_car()
 	await _frames(90)
@@ -114,12 +238,18 @@ func _braking_test(session) -> Dictionary:
 	Input.action_press("brake")
 	var front := -1.0e9
 	var rear := -1.0e9
+	var body := 1.0e9
+	var mesh := 1.0e9
+	var tyre := 1.0e9
 	for i in BRAKE_FRAMES:
 		await process_frame
 		front = maxf(front, _rise(session, "front"))
 		rear = maxf(rear, _rise(session, "rear"))
+		body = minf(body, _body_clearance(session))
+		mesh = minf(mesh, _body_mesh_clearance(session))
+		tyre = minf(tyre, _tyre_clearance(session))
 	Input.action_release("brake")
-	return {"front": front, "rear": rear, "speed": speed_kmh}
+	return {"front": front, "rear": rear, "body": body, "mesh": mesh, "tyre": tyre, "speed": speed_kmh}
 
 
 func _wait_driving(max_frames: int = 1500) -> bool:
@@ -130,6 +260,25 @@ func _wait_driving(max_frames: int = 1500) -> bool:
 		await process_frame
 		waited += 1
 	return false
+
+
+## 三个方向一起查：胎顶不越余量、车身不入地、轮胎不入地。
+func _check_pose(car_id: String, tag: String, data: Dictionary, gap: Dictionary, mesh_limit: float) -> void:
+	_check(data["front"] <= float(gap.get("front", 0.0)) + 1e-6,
+		"%s: %s keeps the front tyres below the fender (%.1f mm rise, %.1f mm gap)" % [
+			car_id, tag, data["front"] * 1000.0, float(gap.get("front", 0.0)) * 1000.0])
+	_check(data["rear"] <= float(gap.get("rear", 0.0)) + 1e-6,
+		"%s: %s keeps the rear tyres below the fender (%.1f mm rise, %.1f mm gap)" % [
+			car_id, tag, data["rear"] * 1000.0, float(gap.get("rear", 0.0)) * 1000.0])
+	_check(data["body"] >= -MAX_BODY_SINK,
+		"%s: %s keeps the chassis above the road (chassis %.1f mm above ground)" % [
+			car_id, tag, data["body"] * 1000.0])
+	_check(data["mesh"] >= -mesh_limit,
+		"%s: %s keeps the body shell off the road (lowest bodywork %.1f mm above ground)" % [
+			car_id, tag, data["mesh"] * 1000.0])
+	_check(data["tyre"] >= -MAX_TYRE_SINK,
+		"%s: %s keeps the contact patch on the road (tyre %.1f mm above ground)" % [
+			car_id, tag, data["tyre"] * 1000.0])
 
 
 func _run() -> void:
@@ -163,31 +312,34 @@ func _run() -> void:
 		var s = main.session
 		var v: Vehicle = s.vehicle
 		await _frames(120) # 静置，让悬挂稳定
-		var gap: Dictionary = gaps.get(car_id, {})
-		_log("%s: arch gap front = %.1f mm, rear = %.1f mm | design rise front = %.1f mm, rear = %.1f mm" % [
+		## 轮拱余量是按原厂车高量的；抬了 ride_height 之后翼子板也跟着抬高，
+		## 实际余量要加上抬升量（session.gd 给每个轮子的 max_visual_rise 同理）。
+		var ride := float(s.spec.get("ride_height", 0.0))
+		var raw_gap: Dictionary = gaps.get(car_id, {})
+		var gap := {
+			"front": float(raw_gap.get("front", 0.0)) + ride,
+			"rear": float(raw_gap.get("rear", 0.0)) + ride,
+		}
+		_log("%s: arch gap front = %.1f mm, rear = %.1f mm (ride height %.0f mm)" % [
 			car_id, float(gap.get("front", 0.0)) * 1000.0, float(gap.get("rear", 0.0)) * 1000.0,
-			_design_rise(s, "front") * 1000.0, _design_rise(s, "rear") * 1000.0])
+			ride * 1000.0])
+		var rest_shell := _body_mesh_clearance(s)
+		_log("%s: resting body shell %.1f mm above the road" % [car_id, rest_shell * 1000.0])
 
 		var land := await _landing_test(s, v)
+		land["rest_shell"] = rest_shell
 		_check(land["impact"], "%s: landing test actually hit the ground" % car_id)
-		_log("%s landing: rise front = %.1f mm, rear = %.1f mm" % [
-			car_id, land["front"] * 1000.0, land["rear"] * 1000.0])
-		_check(land["front"] <= float(gap.get("front", 0.0)) + 1e-6,
-			"%s: landing keeps the front tyres below the fender (%.1f mm rise, %.1f mm gap)" % [
-				car_id, land["front"] * 1000.0, float(gap.get("front", 0.0)) * 1000.0])
-		_check(land["rear"] <= float(gap.get("rear", 0.0)) + 1e-6,
-			"%s: landing keeps the rear tyres below the fender (%.1f mm rise, %.1f mm gap)" % [
-				car_id, land["rear"] * 1000.0, float(gap.get("rear", 0.0)) * 1000.0])
+		_log("%s landing: rise front = %.1f mm, rear = %.1f mm | chassis %.1f mm, shell %.1f mm, tyre %.1f mm" % [
+			car_id, land["front"] * 1000.0, land["rear"] * 1000.0,
+			land["body"] * 1000.0, land["mesh"] * 1000.0, land["tyre"] * 1000.0])
+		_check_pose(car_id, "landing", land, gap, MAX_MESH_SINK_LANDING)
 
 		var brake := await _braking_test(s)
-		_log("%s braking from %.0f km/h: rise front = %.1f mm, rear = %.1f mm" % [
-			car_id, brake["speed"], brake["front"] * 1000.0, brake["rear"] * 1000.0])
-		_check(brake["front"] <= float(gap.get("front", 0.0)) + 1e-6,
-			"%s: hard braking keeps the front tyres below the fender (%.1f mm rise, %.1f mm gap)" % [
-				car_id, brake["front"] * 1000.0, float(gap.get("front", 0.0)) * 1000.0])
-		_check(brake["rear"] <= float(gap.get("rear", 0.0)) + 1e-6,
-			"%s: hard braking keeps the rear tyres below the fender (%.1f mm rise, %.1f mm gap)" % [
-				car_id, brake["rear"] * 1000.0, float(gap.get("rear", 0.0)) * 1000.0])
+		brake["rest_shell"] = rest_shell
+		_log("%s braking from %.0f km/h: rise front = %.1f mm, rear = %.1f mm | chassis %.1f mm, shell %.1f mm, tyre %.1f mm" % [
+			car_id, brake["speed"], brake["front"] * 1000.0, brake["rear"] * 1000.0,
+			brake["body"] * 1000.0, brake["mesh"] * 1000.0, brake["tyre"] * 1000.0])
+		_check_pose(car_id, "hard braking", brake, gap, MAX_MESH_SINK_DRIVE)
 
 		main._exit_to_menu()
 		await _frames(20)

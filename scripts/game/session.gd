@@ -8,6 +8,10 @@ signal toast(text: String)
 const ROAD_GROUP := "Road"
 const GROUND_RAY_UP := 60.0
 const GROUND_RAY_DOWN := 180.0
+## Measured wheel-arch clearances (see tools/measure_arch_gaps.mjs). Each entry
+## is { front: <m>, rear: <m> }: how far the tyre top may rise inside the arch
+## before it would poke through the fender.
+const ARCH_GAPS_FILE := "res://generated/arch_gaps.json"
 
 var map_id := ""
 var car_id := ""
@@ -169,6 +173,25 @@ func _vec3_from_any(v) -> Vector3:
 		return Vector3(float(v[0]), float(v[1]), float(v[2]))
 	return Vector3.ZERO
 
+## Wheel-arch clearance for this car, as measured by tools/measure_arch_gaps.mjs.
+## Returns { front: <m>, rear: <m> }; zeros when the measurements are missing,
+## which leaves the tyre squash limit switched off.
+func _load_arch_gaps() -> Dictionary:
+	if not FileAccess.file_exists(ARCH_GAPS_FILE):
+		push_warning("RaceSession: %s missing, tyre arch limit disabled (run: make gaps)" % ARCH_GAPS_FILE)
+		return {}
+	var f := FileAccess.open(ARCH_GAPS_FILE, FileAccess.READ)
+	if f == null:
+		return {}
+	var parsed = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return {}
+	var entry = parsed.get(car_id, {})
+	if typeof(entry) != TYPE_DICTIONARY:
+		return {}
+	return {"front": float(entry.get("front", 0.0)), "rear": float(entry.get("rear", 0.0))}
+
 # ---------------------------------------------------------------- vehicle
 
 func _build_vehicle() -> bool:
@@ -245,12 +268,15 @@ func _build_vehicle() -> bool:
 	var col := CollisionShape3D.new()
 	col.name = "BodyShape"
 	col.shape = box
+	## 车壳与碰撞盒都是车体的子节点，车体整体抬高 ride 时它们跟着一起抬，
+	## 这里不用单独补偿（要补偿的是轮子挂点，见下面的 ride_height 注释）。
 	col.position = spec.collision_pos
 	vehicle.add_child(col)
 
 	# --- Wheels
 	var wheels: Array = car.wheels
 	var wheel_by_name: Dictionary = {}
+	var arch_gaps := _load_arch_gaps()
 	for wi in wheels:
 		var wd: Dictionary = wi
 		var wname := str(wd.name)
@@ -267,12 +293,32 @@ func _build_vehicle() -> bool:
 		var center: Vector3 = wd.center
 		var wheel := Wheel.new()
 		wheel.name = "Wheel" + wname
-		wheel.position = Vector3(center.x, radius + spring * (1.0 - rest), center.z)
+		## ride_height：车身抬高多少（米）。
+		##
+		## 实现是把轮子挂点往下挪同样的距离：车身离地 X，轮胎照样贴地，
+		## 悬挂的静态长度、刚度、阻尼、CG 离地高度全都不变（操控零影响），
+		## 代价是胎顶相对翼子板下降 X —— 轮拱余量随之变大。
+		##
+		## NFS5 车模的离地余量天差地别：gt1 的前扰流板静止时离地只有 31 mm，
+		## 急刹点头 0.9° 就会让它蹭到路面（车头在 2.41 m 外，点头 0.9° 就是
+		## 38 mm 下坠）。这种车必须抬。
+		var ride := float(spec.get("ride_height", 0.0))
+		wheel.position = Vector3(center.x, radius + spring * (1.0 - rest) - ride, center.z)
 		wheel.enabled = true
 		wheel.collide_with_bodies = true
 		wheel.collide_with_areas = false
 		wheel.collision_mask = 1
 		wheel.exclude_parent = true
+		## Compression the suspension sits at when the car is at rest (mm) and
+		## the clearance the tyre has inside the wheel arch (m). Together they
+		## let the wheel work out how far the tyre has climbed into the fender
+		## and squash the sidewall before it gets there.
+		##
+		## The measured clearance (generated/arch_gaps.json) was taken at the
+		## stock ride height, so lifting the body adds exactly that much more
+		## room under the fender.
+		wheel.rest_compression = spring * rest * 1000.0
+		wheel.max_visual_rise = float(arch_gaps.get(axle, 0.0)) + ride
 
 		var wn := Node3D.new()
 		wn.name = "WheelNode"

@@ -253,17 +253,24 @@ M5 的 `geometry.obj` 共 38 个对象（32 个 `hp_` + 5 个 `lp_` + 1 个 `mp_
 
 ### 悬挂行程与轮胎穿模
 
-GEVP 的轮子只是射线，没有实体碰撞体，视觉轮子的位置由射线长度决定（`addons/gevp/scripts/wheel.gd`：`wheel_node.position.y = min(0, -spring_current_length)`）。悬挂一压缩，轮胎就相对车身上抬：
+GEVP 的轮子只是射线，没有实体碰撞体，视觉轮子的位置由射线长度决定（`addons/gevp/scripts/wheel.gd`：`wheel_node.position.y = -raw_spring_length - 胎壁压缩`）。这里有两条必须记住的恒等式：
 
 ```
-上抬量 = 行程 × (1 − rest) − 当前弹簧长度        # 静态压缩量 = 行程 × rest
+静态悬挂长度 = 行程 × (1 − rest)                 # 车身能下沉多少才把悬挂压到底
+胎顶上抬量 ≡ 车身下沉量                          # 轮胎始终贴地，车身一沉轮胎就相对车身上抬
+触底支撑力   = 行程 × 1000 × 弹簧刚度 = 单轮重量 / rest
 ```
 
-胎顶一旦高过翼子板就会「插进车身」。NFS5 车模的轮拱余量差别极大（GT1 前轮只剩 7.5 mm，356 1.5 后轮 10 mm，而 914 后轮有 156 mm），因此各车的行程不是统一调法：
+第一条和第三条会互相牵制：把 `rest` 调大能压住胎顶上抬，但触底支撑力会按 `1/rest` 缩水，落地时刹不住剩余速度，车身一路扎进路面。改前 GT1 前轮 `rest = 0.5`（触底力 2 倍单轮重量），改后 `rest = 0.933` 只剩 1.07 倍，实测落地车身下沉 190 mm、轮胎整个埋进地里。
 
-- `tools/measure_arch_gaps.mjs` 用**轮胎圆柱**（不是球）与车身三角形做实体求交，逐轮量出「胎顶还能抬多高才顶到外覆车身」，结果写进 `generated/arch_gaps.json`。轮拱内衬（WheelWell / Bottom / BRAKE_*）与被 alpha 裁剪掉的覆盖件不计入。
-- `scripts/game/car_specs.gd` 的取法：**保持 行程 × rest（静态压缩量）不变**，弹簧刚度与阻尼因此完全不变（GEVP 的 `calculate_spring_rate` 用的就是这个乘积）；只把行程收小、rest 调大，使 行程 × (1 − rest) 始终小于该轴的轮拱余量。余量富余的轴保留约 30 mm 的压缩行程；余量紧的轴（GT1 前轮、356 1.5 后轮）只能留几毫米 —— 代价是过坎时更容易离地。
-- `tools/test_suspension.gd` 在真实场景里跑落地（2.5 m 落差）与急刹，量实测上抬量，核对有没有超过轮拱余量。
+所以现在的做法是**把两件事解耦**，而不是靠调参数二选一：
+
+- **胎壁压缩**（`addons/gevp/scripts/wheel.gd`）：GEVP 没有胎壁模型，轮胎是一根贴地的刚性圆柱，「胎顶上抬多少」和「车身下沉多少」是同一个数，于是「胎顶不插翼子板」和「车身不沉进路面」天然打架。真实车靠胎壁压扁解决：侧壁压下去，接触面仍然贴地，胎顶不再往上爬。现在把超出轮拱余量的那部分上抬量用压扁的胎壁吃掉（轮心下沉多少，胎顶就降多少，胎面始终贴地），胎顶就卡在余量上。
+- **硬限位**（`addons/gevp/scripts/wheel.gd` 的 `bump_stop_rate`）：原代码把车身压过行程的深度 clamp 掉，弹簧力被钉在上限，bump stop 既看不到下沉速度也没有深度项，于是车身继续下沉。现在保留超程深度，力随深度增长；bump stop 的重力分量也改用**地面法线**而不是车身 up 轴（落地俯仰时 `basis.y` 会让这一项塌掉，恰好在最需要的时候失去支撑）。
+- **抬车高**（`scripts/game/car_specs.gd` 的 `ride_height`）：NFS5 车模的离地余量天差地别，gt1 的前扰流板静止时离地只有 31 mm，而车头在 2.41 m 外 —— 急刹点头 0.9° 就是 38 mm 下坠，前唇直接插进路面。急刹点头由弹簧刚度决定（改刚度就改手感），缩短行程也治不了，只能抬车高。实现是**把轮子挂点往下挪同样的距离**：车身离地 X，轮胎照样贴地，悬挂静态长度、刚度、阻尼、CG 离地高度全都不变，**操控零影响**；代价是胎顶相对翼子板下降 X，轮拱余量随之变大（实测余量与胎壁压缩上限都要加上 ride_height）。
+- `scripts/game/car_specs.gd`：各车 `rest` 一律 0.5（触底力 2 倍单轮重量），行程 70~100 mm。改 `rest`/行程时必须保持 `行程 × rest` 不变，否则弹簧刚度与阻尼都会变（GEVP 的 `calculate_spring_rate` 用的就是这个乘积），操控手感会跟着变。
+- `tools/measure_arch_gaps.mjs` 用**轮胎圆柱**（不是球）与车身三角形做实体求交，逐轮量出「胎顶还能抬多高才顶到外覆车身」，结果写进 `generated/arch_gaps.json`。轮拱内衬（WheelWell / Bottom / BRAKE_*）与被 alpha 裁剪掉的覆盖件不计入。`scripts/game/session.gd` 读这份数据交给每个轮子，作为胎壁压缩的上限。
+- `tools/test_suspension.gd` 在真实场景里跑落地（2.5 m 落差）与急刹，四个方向一起查：胎顶有效上抬量 ≤ 轮拱余量、底盘碰撞盒不入地、**车壳最低点始终在地面之上（绝对判据，不许刮地）**、轮胎最低点始终在地面上。
 
 ## 测试与验证
 
@@ -281,10 +288,13 @@ godot --path . --resolution 1280x720 --script res://tools/smoke_realtime.gd
 # 4) 相机门禁（视角表自洽 / 两种鼠标行为 / FOV 恒定 / 车身显隐 / 机位距离恒定）
 godot --headless --fixed-fps 60 --path . -s res://tools/test_camera.gd
 
-# 5) 悬挂门禁（落地 + 急刹时轮胎上抬量不得超过轮拱余量）
+# 5) 悬挂门禁（落地 + 急刹：胎顶上抬量、车身下沉量、轮胎贴地四项一起查）
 #    轮拱余量来自 generated/arch_gaps.json，重新构建车资产后需先跑：
 #    node tools/measure_arch_gaps.mjs
 godot --headless --fixed-fps 60 --path . -s res://tools/test_suspension.gd
+
+# 5b) 悬挂目视复核（把车摔下来，在压缩最深时从侧面截图，需开窗口）
+godot --path . --resolution 1280x720 --fixed-fps 60 -s res://tools/preview_squash.gd
 
 # 6) 重新生成 README 的交付截图（docs/screenshots/，需开窗口）
 godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_docs.gd

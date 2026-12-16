@@ -8,19 +8,39 @@ extends RefCounted
 ##
 ## 悬挂参数（front_spring / rear_spring / front_rest / rear_rest）：
 ## GEVP 的轮子没有实体碰撞体，视觉轮子的位置由射线长度决定
-## （addons/gevp/scripts/wheel.gd：wheel_node.position.y = min(0, -spring_current_length)），
-## 所以悬挂一压缩，轮胎就相对车身上抬「上抬量 = 行程 × (1 - rest)」，抬过头就
-## 插进翼子板（NFS5 车模的轮拱余量差别很大，gt1 前轮只剩 7.5 mm）。
-## 这里的取法：
-##   1. **保持 行程 × rest（静态压缩量）不变** —— 弹簧刚度与阻尼因此完全不变
-##      （GEVP 的 calculate_spring_rate 用的是 行程 × rest），操控响应不受影响；
-##   2. **行程 × (1 - rest) 必须小于该轴的轮拱余量** —— 余量由
-##      tools/measure_arch_gaps.mjs 实测（生成 generated/arch_gaps.json），
-##      门禁 tools/test_suspension.gd 会在落地/急刹时核对实测上抬量；
-##   3. 余量富余的轴保持 30 mm 左右的压缩行程；余量紧的轴（gt1 前、356_1 后）
-##      只能把行程压到几毫米 —— 代价是过坎时更容易离地。
+## （addons/gevp/scripts/wheel.gd：wheel_node.position.y = min(0, -raw_spring_length)）。
+## 两条必须记住的恒等式：
+##   - **静态悬挂长度 = 行程 × (1 - rest)**，也就是车身能下沉多少才把悬挂压到底；
+##   - **胎顶上抬量 ≡ 车身下沉量** —— 轮胎始终贴地，所以车身一沉，轮胎就相对
+##     车身上抬，抬过头就插进翼子板（NFS5 车模的轮拱余量差别很大，gt1 前轮只剩
+##     7.5 mm）。
+## 这两条还互相牵制：GEVP 的**触底支撑力 = 单轮重量 / rest**，行程砍一半、rest 抬到
+## 0.93 以后，触底力只剩单轮重量的 1.07 倍，落地时刹不住剩余速度，车身会一路
+## 扎进地面（实测下沉 190 mm）。把 rest 压回 0.5 触底力才回到 2 倍单轮重量。
+## 所以这里的取法是：
+##   1. **rest 一律 0.5**：触底力 = 2 × 单轮重量，落地不会扎进地面；行程取
+##      70~100 mm 级别的常见值，静态压缩量（行程 × rest）决定刚度与阻尼，
+##      改行程就要同步改 rest 才能保持操控不变；
+##   2. **胎顶不再靠调参数避让，而是靠胎壁压缩** —— wheel.gd 会把超出轮拱余量
+##      的那部分上抬量用胎壁压扁吃掉（余量由 tools/measure_arch_gaps.mjs 实测，
+##      写入 generated/arch_gaps.json，session.gd 读出来交给每个轮子）；
+##   3. 门禁 tools/test_suspension.gd 同时核对「胎顶没超过余量」和「车身没沉进
+##      地面」，两个方向都不许退。
 ## 余量（单位 m）：gt1 0.0075/0.0575、356_1 0.135/0.01、914 0.065/0.156、
 ## 996 0.0725/0.045、m5 0.0575/0.035。
+##
+## 车身离地高度（ride_height）：
+## NFS5 车模的离地余量天差地别，gt1 的前扰流板静止时离地只有 31 mm，而车头在
+## 2.41 m 外 —— 急刹点头 0.9° 就是 38 mm 下坠，落地压缩更深时前唇会直接插进
+## 路面。抬车高是唯一的解：急刹点头由弹簧刚度决定（改刚度就改手感），缩短行程
+## 也治不了。
+##
+## 抬车高的实现是**把轮子挂点往下挪同样的距离**（session.gd）：车身离地 X，
+## 轮胎照样贴地，悬挂的静态长度、弹簧刚度、阻尼、CG 离地高度全都不变，操控零
+## 影响。代价是胎顶相对翼子板下降 X —— 轮拱余量随之变大，所以实测余量
+## （generated/arch_gaps.json）与胎壁压缩上限都要加上 ride_height。
+##
+## 取值：gt1 0.09 m（落地车壳余量 +8.6 mm、急刹 +61.9 mm），其余车 0。
 
 const TRACKS := {
 	"autobahn": {
@@ -408,12 +428,12 @@ const CARS := {
 		"steer_decay": 0.14,
 		"countersteer_assist": 0.75,
 		"steer_exponent": 1.4,
-		"front_spring": 0.075,
-		"rear_spring": 0.12,
+		"front_spring": 0.14,
+		"rear_spring": 0.18,
 		"front_damping": 0.62,
 		"rear_damping": 0.62,
-		"front_rest": 0.933,
-		"rear_rest": 0.75,
+		"front_rest": 0.5,
+		"rear_rest": 0.5,
 		"front_arb": 0.3,
 		"rear_arb": 0.35,
 		"contact_patch": 0.22,
@@ -430,6 +450,7 @@ const CARS := {
 		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
 		"long_ratio": {"Road": 0.5, "Dirt": 0.5, "Grass": 0.5},
 		"collision_size": Vector3(1.7, 0.6, 4.25),
+		"ride_height": 0.09,
 		"collision_pos": Vector3(0.0, 0.58, 0.03),
 		"stats": [0.92, 0.8, 0.9],
 	},
@@ -461,12 +482,12 @@ const CARS := {
 		"steer_decay": 0.18,
 		"countersteer_assist": 0.85,
 		"steer_exponent": 1.5,
-		"front_spring": 0.115,
-		"rear_spring": 0.105,
+		"front_spring": 0.17,
+		"rear_spring": 0.2,
 		"front_damping": 0.5,
 		"rear_damping": 0.5,
-		"front_rest": 0.74,
-		"rear_rest": 0.95,
+		"front_rest": 0.5,
+		"rear_rest": 0.5,
 		"front_arb": 0.25,
 		"rear_arb": 0.25,
 		"contact_patch": 0.2,
@@ -483,6 +504,7 @@ const CARS := {
 		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
 		"long_ratio": {"Road": 0.5, "Dirt": 0.5, "Grass": 0.5},
 		"collision_size": Vector3(1.5, 0.56, 3.3),
+		"ride_height": 0.0,
 		"collision_pos": Vector3(0.0, 0.62, 0.03),
 		"stats": [0.55, 0.72, 0.5],
 	},
@@ -514,12 +536,12 @@ const CARS := {
 		"steer_decay": 0.17,
 		"countersteer_assist": 0.82,
 		"steer_exponent": 1.45,
-		"front_spring": 0.11,
-		"rear_spring": 0.125,
+		"front_spring": 0.16,
+		"rear_spring": 0.19,
 		"front_damping": 0.55,
 		"rear_damping": 0.55,
-		"front_rest": 0.73,
-		"rear_rest": 0.76,
+		"front_rest": 0.5,
+		"rear_rest": 0.5,
 		"front_arb": 0.26,
 		"rear_arb": 0.26,
 		"contact_patch": 0.21,
@@ -536,6 +558,7 @@ const CARS := {
 		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
 		"long_ratio": {"Road": 0.5, "Dirt": 0.5, "Grass": 0.5},
 		"collision_size": Vector3(1.60, 0.56, 3.60),
+		"ride_height": 0.0,
 		"collision_pos": Vector3(0.0, 0.52, 0.05),
 		"stats": [0.58, 0.76, 0.56],
 	},
@@ -567,12 +590,12 @@ const CARS := {
 		"steer_decay": 0.15,
 		"countersteer_assist": 0.78,
 		"steer_exponent": 1.4,
-		"front_spring": 0.1,
-		"rear_spring": 0.115,
+		"front_spring": 0.15,
+		"rear_spring": 0.17,
 		"front_damping": 0.6,
 		"rear_damping": 0.6,
-		"front_rest": 0.75,
-		"rear_rest": 0.74,
+		"front_rest": 0.5,
+		"rear_rest": 0.5,
 		"front_arb": 0.3,
 		"rear_arb": 0.3,
 		"contact_patch": 0.22,
@@ -589,6 +612,7 @@ const CARS := {
 		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
 		"long_ratio": {"Road": 0.5, "Dirt": 0.5, "Grass": 0.5},
 		"collision_size": Vector3(1.66, 0.60, 3.95),
+		"ride_height": 0.0,
 		"collision_pos": Vector3(0.0, 0.48, 0.03),
 		"stats": [0.82, 0.84, 0.8],
 	},
@@ -621,12 +645,12 @@ const CARS := {
 		"steer_decay": 0.15,
 		"countersteer_assist": 0.78,
 		"steer_exponent": 1.4,
-		"front_spring": 0.1,
-		"rear_spring": 0.115,
+		"front_spring": 0.15,
+		"rear_spring": 0.17,
 		"front_damping": 0.58,
 		"rear_damping": 0.58,
-		"front_rest": 0.75,
-		"rear_rest": 0.74,
+		"front_rest": 0.5,
+		"rear_rest": 0.5,
 		"front_arb": 0.28,
 		"rear_arb": 0.3,
 		"contact_patch": 0.22,
@@ -643,6 +667,7 @@ const CARS := {
 		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
 		"long_ratio": {"Road": 0.5, "Dirt": 0.5, "Grass": 0.5},
 		"collision_size": Vector3(1.78, 0.64, 4.25),
+		"ride_height": 0.0,
 		"collision_pos": Vector3(0.0, 0.50, 0.03),
 		"stats": [0.85, 0.74, 0.74],
 	},
