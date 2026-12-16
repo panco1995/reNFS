@@ -87,6 +87,28 @@ jobs:
           set -euo pipefail
           ./godot --headless --path . --import 2>&1 | tee /tmp/import.log
 
+      - name: 校验导入产物
+        # Godot 的 --import 有一个坑：**导入失败时它照样返回 0**。
+        # 本项目就踩过 —— 仓库里的 .blend 源文件在无 Blender 的环境里导入失败，
+        # 会连带中断整个导入队列，贴图一张都没生成，而命令本身是「成功」的。
+        # 所以这里必须自己核对产物，别让后面拿一个空 .godot 去导出。
+        run: |
+          set -euo pipefail
+          n=$(ls .godot/imported 2>/dev/null | wc -l)
+          echo "导入产物数: $n"
+          if [ "$n" -lt 1000 ]; then
+            echo "::error::导入产物只有 $n 个 —— Godot 没有真正执行导入"
+            exit 1
+          fi
+          # 再点名核对几张必须用到的图集（车 5 台 + 地图 2 张）
+          for t in car_gt1 car_356_1 car_914 car_996 car_m5 map_alps map_monaco1; do
+            if ! ls .godot/imported/${t}.png-*.ctex >/dev/null 2>&1; then
+              echo "::error::缺少 $t 的导入产物"
+              exit 1
+            fi
+          done
+          echo "OK: 关键图集导入产物齐全"
+
       - name: 门禁（相机 / 悬挂 / 车身配色）
         run: |
           set -euo pipefail

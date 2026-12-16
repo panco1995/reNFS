@@ -163,3 +163,24 @@
 **根因**：Godot 的版本号有**两种格式**，workflow 里用混了。官方 release 的 tag 与资产文件名用短横线（`4.8-stable` → `Godot_v4.8-stable_win64.exe.zip`），而 Godot 找导出模板的目录名用点分隔（`4.8.stable`）。写成三段号 `4.8.0` 既是 404，也是「找不到模板」。
 
 **做法**：拆成两个变量 `GODOT_VERSION`（短横线，给 URL）与 `GODOT_TEMPLATE_DIR`（点，给目录名），并在装完模板后校验 Windows 模板文件确实存在。
+
+### CI 的导出步骤显示成功却没有产物
+
+**现象**：导出步骤绿灯，但打包步骤报「导出没有产出 exe」。步骤耗时也短得离谱（导入 6 秒、导出 5 秒，同样的操作本地要 2 分钟）。
+
+**根因**：Godot 的 **Windows 版是 GUI 子系统程序**。PowerShell 用 `&` 调用 GUI 程序时**不等待它跑完**，也不会设置 `$LASTEXITCODE`（是 `$null`）。脚本秒退、Godot 还在后台跑，下一步去检查产物时文件当然还没生成。
+
+**做法**：改到 `ubuntu-latest` 上跑 Linux 版 Godot 再交叉导出 Windows —— 导出模板里本来就带各平台的预编译二进制，交叉导出是 Godot 支持的标准做法，而 Linux 版是控制台程序，退出码与等待都可靠。
+
+**防复发**：CI 的每一步都检查退出码，并且日志里再扫一遍 `SCRIPT ERROR|Parse Error|Failed to load script` —— Godot 的脚本编译失败也返回 0。
+
+### 资源导入全部静默失败
+
+**现象**：CI 里 `godot --import` 退出码 0，但一张贴图都没导入；随后门禁报「贴图加载失败」，五台车全挂。
+
+**根因**：仓库里的 16 个 `body.blend`（Blender 源文件）会被 Godot 交给 Blender 导入器。没有 Blender 的环境（CI、新机器）里这一步失败，并且**连带把整个导入队列中断** —— 所有贴图都没生成，而命令本身返回 0。
+
+**做法**：把 `.blend` 挪到 `assets/blender_source/` 并放 `.gdignore`，Godot 完全跳过这个目录；本项目因此在任何环境下都不需要装 Blender。细节见[资源与资产流水线](assets.md)。
+
+**防复发**：CI 的导入步骤之后加一道「导入产物自证」—— 产物数低于下限、或关键图集缺产物，直接报错。
+

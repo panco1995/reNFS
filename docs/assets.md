@@ -160,6 +160,12 @@ node tools/extract_routes.mjs --json
 | 轮子 | `WheelFront` / `WheelRear` 零件对象（左右轮是同一零件的不同零件号），按包围盒中心自动分 FL/FR/RL/RR | 每个轮子单独对象：高模 `hp_*_WFL/WFR/WRL/WRR`（材质 `wl00`），低模 `lp_*_LOD_W*`（材质 `wlod`）；构建只取高模，按后缀分四角；刹车盘也是独立对象（不随轮转），留在车身里 |
 | 其它文件 | `body.blend` + 导出附带的贴图页 | 额外有 `skins.json`（多套车漆，带 specular 参数）、`lighting.json`（环境光照 / 反射贴图配置）、`textures/skins/*`、`textures/glows/*`、`textures/environment/*` |
 
+### Blender 源文件放在 `assets/blender_source/`
+
+导出包里的 `body.blend` 是原始 Blender 工程，**游戏与资产流水线都不用它**（几何走 `geometry.obj`，走的是自研的 `tools/build_assets.mjs` 打包，见下文）。它们被单独挪到 `assets/blender_source/` 并放了一个 `.gdignore`，让 Godot 完全跳过这个目录。
+
+原因不是洁癖，是个会咬人的坑：Godot 见到 `.blend` 就会调用 Blender 导入器，而**没有 Blender 的环境（CI、新机器、容器）里这一步会失败，并且连带把整个资源导入队列中断** —— 结果是所有贴图一张都没导入，命令却照样返回 0，只能等到门禁报「贴图加载失败」才看得出问题。挪走之后，本项目在任何环境下都不需要装 Blender。
+
 ## 轮拱余量实测
 
 `tools/measure_arch_gaps.mjs` 用**轮胎圆柱**（不是球）与车身三角形做实体求交，逐轮量出「胎顶还能抬多高才顶到外覆车身」，结果写进 `generated/arch_gaps.json`。轮拱内衬（`WheelWell` / `Bottom` / `BRAKE_*`）与被 alpha 裁剪掉的覆盖件不计入。
