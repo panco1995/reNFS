@@ -42,6 +42,7 @@ generated/
 ├─ <carId>.car.bin     每辆车一个：车身 + 四个轮子
 ├─ routes.json         extract_routes.mjs 产出的起终点与方向数据
 ├─ arch_gaps.json      measure_arch_gaps.mjs 实测的各车轮拱余量
+├─ minimap/            extract_minimap.mjs 提取的小地图路网（每条赛道一个 json）
 └─ ui/                 菜单缩略图（render_art.gd 生成）
 ```
 
@@ -175,3 +176,24 @@ node tools/extract_routes.mjs --json
 ```bash
 node tools/measure_arch_gaps.mjs
 ```
+
+## 小地图路网提取
+
+`tools/extract_minimap.mjs` 从地图几何里抽出**路网中轴**，写进 `generated/minimap/<trackId>.json`，供游戏里的小地图画路用。重建地图资产后需要重跑：
+
+```bash
+node tools/extract_minimap.mjs          # 全部赛道
+node tools/extract_minimap.mjs alps     # 只跑一条
+node tools/extract_minimap.mjs --preview alps   # 顺带写一张俯视对照图到 build/
+```
+
+四步：
+
+1. **栅格化**：把路面（材质名以 `rd` 开头、且接近水平）的三角形扫描线填进 2 m 一格的二值网格；小于 10 格的碎块丢掉。
+2. **细化**：Zhang-Suen 细化把路面削成一格宽的骨架 —— 骨架就是路面的中轴，也就是路的中线。
+3. **追踪**：骨架是图：度数不是 2 的像素是节点（死路与岔口），其余是链路。链路首尾相接处会被合并成整条路（`mergeChains`），否则斜着走的台阶会把路网切成几千段。
+4. **量宽**：每个点垂直于路的方向扫一遍栅格，量出路面的半宽。
+
+产物每条赛道一个 json：`{ "track": id, "chains": [ { "pts": [[x, z, 半宽], ...] } ] }`。运行时 `scripts/ui/minimap.gd` 把这些点投影到小地图上，按半宽画成一条浅色路面（底下垫一圈深色路肩）。
+
+> 坑：合并链路时，岔口处要把节点**重复一次**再接下一段。直接拼接会在岔口拉出一条斜线穿过去；节点重复则只是多一个重合点，渲染时会被跳过。
