@@ -1,5 +1,9 @@
 extends CanvasLayer
-## In-drive HUD: speed, gear, RPM, timing, hints and transient toast messages.
+## In-drive HUD: speed, gear, RPM, timing and the minimap.
+##
+## No instructional text on the driving screen: the controls live in the main
+## menu and the pause menu, so the view stays clean (the minimap takes the
+## bottom-left corner, the speed cluster the bottom-right).
 
 const RpmBar := preload("res://scripts/ui/rpm_bar.gd")
 
@@ -12,11 +16,10 @@ var speed_label: Label
 var gear_label: Label
 var rpm_bar: Control
 var rpm_label: Label
-var start_hint: Control
+var minimap: Minimap
 var toast_panel: PanelContainer
 var toast_label: Label
 var _toast_tween: Tween
-var _start_hint_hidden := false
 var _last_speed_text := ""
 var _last_gear_text := ""
 var _last_rpm_text := ""
@@ -151,40 +154,15 @@ func _build() -> void:
 	rpm_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	speed_col.add_child(rpm_label)
 
-	# --- bottom-left: hints (dark backing plate keeps text readable over bright roads)
-	var bl := MarginContainer.new()
-	bl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	bl.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bl.add_theme_constant_override("margin_left", 38)
-	bl.add_theme_constant_override("margin_bottom", 24)
-	bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(bl)
-	var bl_panel := PanelContainer.new()
-	bl_panel.add_theme_stylebox_override("panel", RenfsUI.flat_box(Color(0.035, 0.05, 0.065, 0.66), Color(1, 1, 1, 0.07), 1, 8, Vector4(14, 8, 16, 9)))
-	bl_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bl.add_child(bl_panel)
-	var bl_box := RenfsUI.vbox(4)
-	bl_panel.add_child(bl_box)
-	bl_box.add_child(RenfsUI.make_label("W / S  油门 · 刹车/倒车     A / D  转向     空格  手刹     V  切换视角     R  重置     Esc  暂停", 13, Color(0.93, 0.95, 0.96, 0.96), 600))
-	bl_box.add_child(RenfsUI.make_label("鼠标左右移动转视角（驾驶时鼠标锁定在屏幕中心，Esc 暂停菜单里可改灵敏度）", 11, Color(0.7, 0.78, 0.82, 0.9), 500))
-	bl_box.add_child(RenfsUI.make_label("车辆物理：Godot Easy Vehicle Physics（MIT）", 11, Color(0.7, 0.78, 0.82, 0.9), 500))
-
-	# --- start hint (center bottom)
-	var sh_wrap := CenterContainer.new()
-	sh_wrap.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	sh_wrap.anchor_top = 1.0
-	sh_wrap.anchor_bottom = 1.0
-	sh_wrap.offset_top = -132.0
-	sh_wrap.offset_bottom = -88.0
-	sh_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(sh_wrap)
-	start_hint = PanelContainer.new()
-	var sh_style := RenfsUI.flat_box(Color(0.045, 0.06, 0.075, 0.84), RenfsUI.C_ACCENT, 1, 20, Vector4(22, 8, 22, 8))
-	start_hint.add_theme_stylebox_override("panel", sh_style)
-	start_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sh_wrap.add_child(start_hint)
-	var sh_label := RenfsUI.make_label("按 W 或 ↑ 踩下油门出发", 16, RenfsUI.C_ACCENT, 700)
-	start_hint.add_child(sh_label)
+	# --- bottom-left: minimap (circular, road + car, heading up)
+	minimap = Minimap.new()
+	minimap.name = "Minimap"
+	minimap.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	minimap.offset_left = 18.0
+	minimap.offset_top = -18.0 - Minimap.MAP_PANEL
+	minimap.offset_right = 18.0 + Minimap.MAP_PANEL
+	minimap.offset_bottom = -18.0
+	root.add_child(minimap)
 
 	# --- toast (top center)
 	var toast_wrap := CenterContainer.new()
@@ -214,11 +192,9 @@ func show_toast(text: String) -> void:
 	_toast_tween.tween_interval(1.4)
 	_toast_tween.tween_property(toast_panel, "modulate:a", 0.0, 0.5)
 
-func reset_for_session() -> void:
-	_start_hint_hidden = false
-	if start_hint != null:
-		start_hint.visible = true
-		start_hint.modulate.a = 1.0
+func reset_for_session(track_id: String = "") -> void:
+	if minimap != null:
+		minimap.setup(track_id)
 	if toast_panel != null:
 		toast_panel.modulate.a = 0.0
 	_last_speed_text = ""
@@ -271,8 +247,10 @@ func refresh(state: Dictionary) -> void:
 		top_label.text = top_text
 		_last_top_text = top_text
 
-	if not _start_hint_hidden and bool(state.get("started", false)):
-		_start_hint_hidden = true
-		var tw := create_tween()
-		tw.tween_property(start_hint, "modulate:a", 0.0, 0.35)
-		tw.tween_callback(func(): start_hint.visible = false)
+	# --- minimap: the car, heading up
+	if minimap != null:
+		minimap.set_car(
+			float(state.get("car_x", 0.0)),
+			float(state.get("car_z", 0.0)),
+			float(state.get("car_yaw", 0.0)))
+		minimap.queue_redraw()

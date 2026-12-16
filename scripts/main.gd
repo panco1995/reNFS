@@ -109,7 +109,7 @@ func _start_session(map_id: String, car_id: String) -> void:
 		return
 
 	session.toast.connect(hud.show_toast)
-	hud.reset_for_session()
+	hud.reset_for_session(session.map_id)
 	loading.hide_loading()
 	hud.visible = true
 	state = State.DRIVING

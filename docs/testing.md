@@ -24,6 +24,9 @@ godot --headless --fixed-fps 60 --path . -s res://tools/test_suspension.gd
 # 车身配色门禁
 godot --headless --fixed-fps 60 --path . -s res://tools/test_paint.gd
 
+# 小地图投影门禁
+godot --headless --fixed-fps 60 --path . -s res://tools/test_minimap.gd
+
 # 悬挂目视复核（把车摔下来，在压缩最深时从侧面截图，需开窗口）
 godot --path . --resolution 1280x720 --fixed-fps 60 -s res://tools/preview_squash.gd
 
@@ -34,7 +37,7 @@ godot --path . --resolution 900x600 --fixed-fps 60 -s res://tools/preview_paint.
 godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_docs.gd
 ```
 
-或者用 Makefile：`make test` 跑全部门禁，`make test-camera` / `make test-suspension` / `make test-paint` / `make test-tracks` / `make test-auto` 单独跑。
+或者用 Makefile：`make test` 跑全部门禁，`make test-camera` / `make test-suspension` / `make test-paint` / `make test-minimap` / `make test-tracks` / `make test-auto` 单独跑。
 
 ## 各门禁查什么
 
@@ -45,6 +48,7 @@ godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture
 | `test_camera.gd` | 视角表自洽（每个视角的参数齐全、鼠标模式标对）→ 车外横移时绕车转且机位距离恒定 → 引擎盖视角鼠标位移不动 → 切视角后偏转清零 → 每个视角的 FOV 等于视角表写死的值 → 第一人称藏车身其余露车身 → 高速时机位距离不变 |
 | `test_suspension.gd` | 每辆车：落地（从高处落下）与急刹两种工况下 —— 胎顶有效上抬量 ≤ 轮拱余量、底盘碰撞盒不入地、**车壳最低点始终在地面之上**、轮胎最低点始终贴地 |
 | `test_paint.gd` | 每辆车每个配色方案：涂装面材质颜色等于方案色、副涂装面与轮子保持原色、选色不改变 surface 数量；外加持久化往返 |
+| `test_minimap.gd` | 小地图投影：车头永远映射到屏幕上方、车头右手边永远在右边、北向在四个朝向下都落在正确一侧、面板边缘对应 MAP_RANGE/2 米、视点中心在车前方 LOOK_AHEAD；外加每条赛道都有路网数据、出生点落在路网上 |
 | `smoke_realtime.gd` | 不锁帧率跑一段驾驶，统计平均 FPS 与最差帧，截图存证 |
 
 ## 注意事项

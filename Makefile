@@ -21,19 +21,21 @@ BUILD_DIR ?= build
 GODOT_VERSION ?= 4.8.stable
 
 .DEFAULT_GOAL := help
-.PHONY: help assets art gaps import run test test-camera test-suspension test-paint test-tracks test-auto screenshots export clean
+.PHONY: help assets art gaps minimap-data import run test test-camera test-suspension test-paint test-minimap test-tracks test-auto screenshots export clean
 
 help: ## 显示这份帮助
 	@echo reNFS 常用命令：
 	@echo   make assets          由 OBJ 重新生成 generated/*.bin（车 + 地图）
 	@echo   make art             重新渲染菜单缩略图与赛道缩略图
 	@echo   make gaps            重新实测各车轮拱余量（写回 generated/arch_gaps.json）
+	@echo   make minimap-data    从地图几何重新提取小地图路网（generated/minimap/*.json）
 	@echo   make import          导入资源（首次拉仓库后跑一次）
 	@echo   make run             启动游戏
 	@echo   make test            跑全部门禁（相机 / 悬挂 / 赛道 / 端到端）
 	@echo   make test-camera     只跑相机门禁
 	@echo   make test-suspension 只跑悬挂门禁
 	@echo   make test-paint     只跑车身配色门禁
+	@echo   make test-minimap   只跑小地图投影门禁
 	@echo   make test-tracks     只跑全赛道批量验证
 	@echo   make test-auto       只跑端到端测试
 	@echo   make screenshots     重新生成 README 的交付截图
@@ -48,6 +50,9 @@ art: ## 重新渲染菜单缩略图与赛道缩略图
 
 gaps: ## 重新实测各车轮拱余量 → generated/arch_gaps.json
 	$(NODE) tools/measure_arch_gaps.mjs
+
+minimap-data: ## 从地图几何重新提取小地图路网 → generated/minimap/*.json
+	$(NODE) tools/extract_minimap.mjs
 
 import: ## 导入资源（首次拉仓库后跑一次）
 	$(GODOT) --headless --path . --import
@@ -64,13 +69,16 @@ test-suspension: ## 悬挂门禁（无头可跑）
 test-paint: ## 车身配色门禁（无头可跑）
 	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/test_paint.gd
 
+test-minimap: ## 小地图投影门禁（无头可跑）
+	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/test_minimap.gd
+
 test-tracks: ## 全赛道批量验证
 	$(GODOT) --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/verify_tracks.gd
 
 test-auto: ## 端到端测试（必须开窗口）
 	$(GODOT) --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/auto_test.gd
 
-test: test-camera test-suspension test-paint test-tracks test-auto ## 跑全部门禁
+test: test-camera test-suspension test-paint test-minimap test-tracks test-auto ## 跑全部门禁
 
 screenshots: ## 重新生成 README 的交付截图（docs/screenshots/，需开窗口）
 	$(GODOT) --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_docs.gd
