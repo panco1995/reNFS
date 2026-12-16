@@ -41,6 +41,36 @@ extends RefCounted
 ## （generated/arch_gaps.json）与胎壁压缩上限都要加上 ride_height。
 ##
 ## 取值：gt1 0.09 m（落地车壳余量 +8.6 mm、急刹 +61.9 mm），其余车 0。
+##
+## 动力与极速（max_torque / max_rpm / gears / final_drive / drag）
+##
+## 三个参数各管一段，改之前先记住：
+##
+##   max_torque —— 峰值扭矩（N·m）。GEVP 的扭矩曲线是**所有车共用**的一条
+##     （scripts/game/session.gd）：峰值在 62% 红线，红线处只剩 68%。
+##     所以峰值功率 = 0.774 × max_torque × max_rpm，0-100 基本由它决定。
+##
+##   gears + final_drive —— 决定**极速**。末挡的总速比（末挡齿比 × 主减速比）
+##     要满足「红断油时正好是目标极速」：
+##       末挡总速比 = max_rpm × 轮半径 / (9.5493 × 目标极速[m/s])
+##     总速比偏小 → 极速上不去；偏大 → 极速够但中段没劲（出弯慢）。
+##
+##   drag（风阻系数）—— 决定**极速能不能站住**。极速处的推力
+##     （≈ 0.68 × max_torque × 末挡总速比 / 轮半径）必须和阻力
+##     （0.5 × 1.225 × v² × frontal_area × drag + 滚动阻力）平衡，
+##     否则车要么继续加速、要么根本到不了目标极速。
+##
+## 各车目标值（tools/bench_perf.gd 实测，括号里是实车数据）：
+##
+##   车          0-100       极速         备注
+##   gt1         3.33 s     327 km/h    实车 3.9 s / 310 km/h
+##   356_1       7.30 s     199 km/h    1952 年老车，扭矩按实车 235 N·m
+##   914         9.11 s     210 km/h    实车 9.0 s / 220 km/h
+##   996         4.97 s     268 km/h    实车 5.3 s / 275 km/h
+##   m5          5.24 s     259 km/h    实车 5.2 s / 250 km/h
+##
+## 改完必须跑 `make bench` 复测 —— 光看参数看不出极速对不对。
+## 调参工具：tools/bench_perf.gd（平直路面全油门，量 0-100 / 0-200 / 极速）。
 
 const TRACKS := {
 	"autobahn": {
@@ -499,16 +529,16 @@ const CARS := {
 		"front_weight": 0.44,
 		"cog_offset": -0.22,
 		"inertia_mult": 1.2,
-		"max_torque": 290.0,
+		"max_torque": 230.0,
 		"max_rpm": 6200.0,
 		"idle_rpm": 900.0,
 		"clutch_out_rpm": 2600.0,
 		"gears": [3.6, 2.2, 1.5, 1.12, 0.88],
-		"final_drive": 3.6,
+		"final_drive": 3.95,
 		"reverse_ratio": 5.0,
 		"shift_time": 0.25,
 		"front_split": 0.0,
-		"drag": 0.36,
+		"drag": 0.46,
 		"frontal_area": 1.65,
 		"max_steer_deg": 35.0,
 		"steering_speed": 4.2,
@@ -554,16 +584,16 @@ const CARS := {
 		"front_weight": 0.48,
 		"cog_offset": -0.22,
 		"inertia_mult": 1.2,
-		"max_torque": 107.0,
-		"max_rpm": 5800.0,
+		"max_torque": 210.0,
+		"max_rpm": 6300.0,
 		"idle_rpm": 1000.0,
 		"clutch_out_rpm": 1500.0,
 		"gears": [3.091, 1.888, 1.318, 1.0, 0.758],
-		"final_drive": 4.429,
+		"final_drive": 4.30,
 		"reverse_ratio": 2.8,
 		"shift_time": 0.25,
 		"front_split": 0.0,
-		"drag": 0.34,
+		"drag": 0.37,
 		"frontal_area": 1.72,
 		"max_steer_deg": 34.0,
 		"steering_speed": 4.3,
@@ -609,16 +639,16 @@ const CARS := {
 		"front_weight": 0.5,
 		"cog_offset": -0.2,
 		"inertia_mult": 1.2,
-		"max_torque": 258.0,
+		"max_torque": 345.0,
 		"max_rpm": 7300.0,
 		"idle_rpm": 1000.0,
 		"clutch_out_rpm": 1800.0,
 		"gears": [3.82, 2.2, 1.52, 1.22, 1.02, 0.84],
-		"final_drive": 3.44,
+		"final_drive": 3.82,
 		"reverse_ratio": 3.55,
 		"shift_time": 0.22,
 		"front_split": 0.0,
-		"drag": 0.32,
+		"drag": 0.285,
 		"frontal_area": 1.85,
 		"max_steer_deg": 33.0,
 		"steering_speed": 4.6,
@@ -674,7 +704,7 @@ const CARS := {
 		"reverse_ratio": 3.75,
 		"shift_time": 0.22,
 		"front_split": 0.0,
-		"drag": 0.31,
+		"drag": 0.40,
 		"frontal_area": 2.05,
 		"max_steer_deg": 32.0,
 		"steering_speed": 4.5,
