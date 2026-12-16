@@ -342,6 +342,17 @@ extends RigidBody3D
 
 const ANGULAR_VELOCITY_TO_RPM := 60.0 / TAU
 
+## 上换挡点（占红断油转速的比例）。
+##
+## 上游是「理想转速超过红断油才升挡」，也就是把每台车都推到断油极限才换挡。
+## 真车的自动挡在 ~90~95% 红线就升挡了；而在游戏里，上游这条规则有个致命的
+## 副作用：**扭矩稍弱的车会永远卡在低挡上**。914 就是卡在 2 挡 5712 rpm
+## （红断油 5800）上不去 —— 升挡条件差 88 rpm 永远不满足，车就钉在那儿了。
+##
+## 提前到 93% 红线升挡后，扭矩余量小一点的车也能顺利换上挡。
+## 降挡判据用的是**低一挡**的转速（见 process_transmission），所以不会来回打齿。
+const UPSHIFT_RPM_RATIO := 0.93
+
 var wheel_array : Array[Wheel] = []
 var axles : Array[Axle] = []
 var front_axle : Axle
@@ -776,7 +787,15 @@ func process_motor(delta : float) -> void:
 		if new_rpm > max_rpm * 1.1:
 			motor_is_redline = true
 	
-	motor_rpm += ANGULAR_VELOCITY_TO_RPM * delta * (torque_output - drag_torque) / motor_moment
+	## reNFS patch: the original subtracts the motor drag a second time here
+	## (`torque_output - drag_torque`), even though torque_output above has
+	## already had it removed. The engine therefore lost its drag twice, and
+	## only the remainder reached the clutch: a 107 Nm engine idling at
+	## 5700 rpm delivered 18 Nm instead of 46 Nm, which capped the 914 at
+	## 83 km/h. The drag is an internal loss of the engine, so it belongs
+	## in torque_output exactly once; the clutch reaction is handled by
+	## process_clutch() below.
+	motor_rpm += ANGULAR_VELOCITY_TO_RPM * delta * torque_output / motor_moment
 	
 	## Disengage clutch when near idle
 	if motor_rpm < idle_rpm + 100:
@@ -860,10 +879,10 @@ func process_transmission() -> void:
 			
 			if current_gear < gear_ratios.size():
 				if current_gear > 0:
-					if current_ideal_gear_rpm > max_rpm:
+					if current_ideal_gear_rpm > max_rpm * UPSHIFT_RPM_RATIO:
 						if delta_time - last_shift_delta_time > shift_time:
 							shift(1)
-					if current_ideal_gear_rpm > max_rpm * 0.8 and current_real_gear_rpm > max_rpm:
+					if current_ideal_gear_rpm > max_rpm * 0.8 and current_real_gear_rpm > max_rpm * UPSHIFT_RPM_RATIO:
 						if delta_time - last_shift_delta_time > shift_time:
 							shift(1)
 				elif current_gear == 0 and (throttle_input > 0.05 or motor_rpm > maxf(clutch_out_rpm, idle_rpm)):
