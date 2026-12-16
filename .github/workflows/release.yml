@@ -16,7 +16,17 @@ permissions:
   contents: write
 
 env:
-  GODOT_VERSION: 4.8.0
+  # ⚠️ 这两个版本号**格式不同**，别混用成一个变量：
+  #
+  #   GODOT_VERSION      官方 release 的 tag / 资产文件名用**短横线**：
+  #                      4.8-stable → Godot_v4.8-stable_win64.exe.zip
+  #                      （写成 4.8.0-stable 会 404 —— Godot 从来不发三段号的 tag）
+  #
+  #   GODOT_TEMPLATE_DIR Godot 找导出模板的目录名用**点分隔**（它的 VERSION_FULL）：
+  #                      4.8.stable
+  #                      （写成 4.8.0-stable 或 4.8-stable 都会「找不到导出模板」）
+  GODOT_VERSION: 4.8
+  GODOT_TEMPLATE_DIR: 4.8.stable
   BUILD_DIR: build
 
 jobs:
@@ -34,7 +44,8 @@ jobs:
           $url = "https://github.com/godotengine/godot/releases/download/${{ env.GODOT_VERSION }}-stable/Godot_v${{ env.GODOT_VERSION }}-stable_win64.exe.zip"
           Invoke-WebRequest -Uri $url -OutFile godot.zip
           Expand-Archive -Path godot.zip -DestinationPath godot_bin
-          $godot = (Get-ChildItem godot_bin -Filter "*.exe" | Select-Object -First 1).FullName
+          $godot = (Get-ChildItem godot_bin -Filter "*.exe" | Where-Object { $_.Name -notlike "*_console*" } | Select-Object -First 1).FullName
+          if (-not $godot) { throw "Godot 压缩包里没有找到可执行文件（$url）" }
           "GODOT=$godot" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: 下载并安装导出模板
@@ -43,17 +54,23 @@ jobs:
           $url = "https://github.com/godotengine/godot/releases/download/${{ env.GODOT_VERSION }}-stable/Godot_v${{ env.GODOT_VERSION }}-stable_export_templates.tpz"
           Invoke-WebRequest -Uri $url -OutFile templates.zip
           Expand-Archive -Path templates.zip -DestinationPath templates_pkg
+          # 模板包顶层目录名不写死（Godot 一直叫 templates，但探测一次更稳）
+          $top = Get-ChildItem templates_pkg -Directory | Select-Object -First 1
+          if (-not $top) { throw "模板包里没有找到顶层目录（$url）" }
           # Godot 按「主.次.修订.stable」的目录名找模板，version.txt 必须与目录名一致
-          $dest = "$env:APPDATA\Godot\export_templates\${{ env.GODOT_VERSION }}-stable"
+          $dest = "$env:APPDATA\Godot\export_templates\${{ env.GODOT_TEMPLATE_DIR }}"
           New-Item -ItemType Directory -Force -Path $dest | Out-Null
-          Copy-Item -Path "templates_pkg\templates\*" -Destination $dest -Recurse -Force
-          "${{ env.GODOT_VERSION }}-stable" | Out-File -FilePath "$dest\version.txt" -Encoding utf8 -NoNewline
+          Copy-Item -Path (Join-Path $top.FullName "*") -Destination $dest -Recurse -Force
+          "${{ env.GODOT_TEMPLATE_DIR }}" | Out-File -FilePath "$dest\version.txt" -Encoding utf8 -NoNewline
+          if (-not (Test-Path "$dest\windows_release_x86_64.exe")) { throw "导出模板里没有 windows_release_x86_64.exe，版本可能对不上" }
 
       - name: 导入资源
-        run: $env:GODOT --headless --path . --import
+        shell: pwsh
+        run: '& "$env:GODOT" --headless --path . --import'
 
       - name: 导出 Windows 版
-        run: $env:GODOT --headless --path . --export-release "Windows Desktop" "$env:BUILD_DIR\reNFS.exe"
+        shell: pwsh
+        run: '& "$env:GODOT" --headless --path . --export-release "Windows Desktop" "$env:BUILD_DIR\reNFS.exe"'
 
       - name: 打包 zip
         shell: pwsh

@@ -16,7 +16,9 @@
 GODOT ?= godot
 NODE  ?= node
 BUILD_DIR ?= build
-GODOT_VERSION ?= 4.8.0
+# Godot 的版本字符串是「主.次.stable」（4.8.stable），不是三段号 4.8.0。
+# 导出模板目录名要用这个格式，见 .github/workflows/release.yml。
+GODOT_VERSION ?= 4.8.stable
 
 .DEFAULT_GOAL := help
 .PHONY: help assets art gaps import run test test-camera test-suspension test-paint test-tracks test-auto screenshots export clean
