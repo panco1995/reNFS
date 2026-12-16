@@ -33,6 +33,29 @@ var max_steer_rad := 0.6
 var body_mi: MeshInstance3D
 var wheel_meshes: Array[MeshInstance3D] = []
 var _shake_cd := 0.0
+# 车灯（车头射灯 + 刹车灯）
+var car_lights: CarLights
+
+## 这条赛道是夜里的吗（car_specs 的 "night" 字段）。
+##
+## 夜赛道用一套通用的夜间环境（见 NIGHT_ENV），车灯也默认开近光。
+var is_night := false
+
+## 夜间赛道的通用环境。夜间赛道只有一条规则：整体压暗、天空变深蓝、
+## 光源变成冷色月光、雾变浓。赛道想微调就在 car_specs 里加同名字段覆盖。
+const NIGHT_ENV := {
+	"sky_top": Color(0.020, 0.028, 0.062),
+	"sky_horizon": Color(0.075, 0.095, 0.165),
+	"ground_horizon": Color(0.045, 0.055, 0.075),
+	"ground_bottom": Color(0.015, 0.018, 0.026),
+	"sun_rot": Vector3(-34.0, -60.0, 0.0),
+	"sun_color": Color(0.62, 0.70, 0.92),
+	"sun_energy": 0.30,
+	"ambient": 0.22,
+	"fog_color": Color(0.050, 0.060, 0.100),
+	"fog_density": 0.00055,
+	"exposure": 1.05,
+}
 
 func build(p_track_id: String, p_car_id: String) -> bool:
 	map_id = p_track_id
@@ -63,17 +86,27 @@ func build(p_track_id: String, p_car_id: String) -> bool:
 # ---------------------------------------------------------------- environment
 
 func _build_environment() -> void:
+	is_night = bool(track.get("night", false))
+	# 夜赛道：整套环境换成夜间值。默认用 NIGHT_ENV，赛道自己在 "night_env"
+	# 里写的同名键会覆盖它 —— 所以「夜里但天空想自己配」的赛道也能单独调。
+	var t := track
+	if is_night:
+		t = NIGHT_ENV.duplicate()
+		var over: Dictionary = track.get("night_env", {})
+		for k in over:
+			t[k] = over[k]
+
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.background_energy_multiplier = 1.0
 
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = track.sky_top
-	sky_mat.sky_horizon_color = track.sky_horizon
+	sky_mat.sky_top_color = t.sky_top
+	sky_mat.sky_horizon_color = t.sky_horizon
 	sky_mat.sky_curve = 0.12
-	sky_mat.ground_horizon_color = track.ground_horizon
-	sky_mat.ground_bottom_color = track.ground_bottom
+	sky_mat.ground_horizon_color = t.ground_horizon
+	sky_mat.ground_bottom_color = t.ground_bottom
 	sky_mat.ground_curve = 0.06
 	sky_mat.sun_angle_max = 10.0
 	sky_mat.sun_curve = 0.1
@@ -82,17 +115,17 @@ func _build_environment() -> void:
 	env.sky = sky
 
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = float(track.ambient)
+	env.ambient_light_energy = float(t.ambient)
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = float(track.exposure)
+	env.tonemap_exposure = float(t.exposure)
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.06
 	env.adjustment_saturation = 1.1
-	var fog_density: float = float(track.fog_density)
+	var fog_density: float = float(t.fog_density)
 	if fog_density > 0.0:
 		env.fog_enabled = true
-		env.fog_light_color = track.fog_color
+		env.fog_light_color = t.fog_color
 		env.fog_density = fog_density
 		env.fog_sky_affect = 0.1
 
@@ -130,9 +163,9 @@ func _build_environment() -> void:
 
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
-	sun.rotation_degrees = track.sun_rot
-	sun.light_color = track.sun_color
-	sun.light_energy = float(track.sun_energy)
+	sun.rotation_degrees = t.sun_rot
+	sun.light_color = t.sun_color
+	sun.light_energy = float(t.sun_energy)
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 140.0
@@ -143,14 +176,15 @@ func _build_environment() -> void:
 	add_child(sun)
 
 
-## 把画面设置应用到已经建好的环境（暂停菜单里改了辉光开关时调）。
+## 把画面设置应用到已经建好的环境（暂停菜单里改了辉光 / 车灯时调）。
 ##
 ## 必须立刻生效：菜单上写着「关」、画面里还有辉光，玩家会以为这个开关没用。
 func apply_render_settings() -> void:
 	var we := get_node_or_null("WorldEnvironment") as WorldEnvironment
-	if we == null or we.environment == null:
-		return
-	we.environment.glow_enabled = RenderSettings.glow_enabled()
+	if we != null and we.environment != null:
+		we.environment.glow_enabled = RenderSettings.glow_enabled()
+	if car_lights != null:
+		car_lights.set_mode(RenderSettings.headlight_mode(is_night))
 
 # ---------------------------------------------------------------- map
 
@@ -295,6 +329,18 @@ func _build_vehicle() -> bool:
 	body_mi.name = "BodyMesh"
 	body_mi.mesh = car.body_mesh
 	vehicle.add_child(body_mi)
+
+	# --- 车灯
+	#
+	# 挂在车身下（不是车体下）：车身会随悬挂上下俯仰，灯跟着车皮走才对。
+	# 灯位从车模包围盒推（见 CarLights 的注释）。
+	var bounds: Dictionary = car.get("bounds", {})
+	if bounds.has("min") and bounds.has("max"):
+		car_lights = CarLights.new()
+		car_lights.name = "CarLights"
+		car_lights.setup(_vec3_from_any(bounds["min"]), _vec3_from_any(bounds["max"]))
+		body_mi.add_child(car_lights)
+		car_lights.set_mode(RenderSettings.headlight_mode(is_night))
 
 	var box := BoxShape3D.new()
 	box.size = spec.collision_size

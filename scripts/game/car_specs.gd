@@ -77,6 +77,15 @@ const TRACKS := {
 		"spawn": Vector3(-101.83, 266.25, 1856.16),
 		"yaw": -3.006,
 		"finish": Vector3(163.20, 12.73, 5305.45),
+		## 夜赛道：整套环境换成 session.gd 的 NIGHT_ENV（暗天空 + 月光 + 浓雾），
+		## 车灯也默认开近光（RenderSettings.headlight_mode）。
+		##
+		## 下面那些白天的 sky / sun / fog 字段在这里**不起作用**（夜间值会盖住
+		## 它们）。夜里想单独调某几项，写在 "night_env" 里 —— 同名的键会覆盖
+		## NIGHT_ENV 的默认值。
+		##
+		## 雪地夜路是 NFS5 最经典的一张脸。
+		"night": true,
 		"sky_top": Color(0.10, 0.26, 0.62),
 		"sky_horizon": Color(0.66, 0.79, 0.93),
 		"ground_horizon": Color(0.62, 0.68, 0.74),

@@ -1,6 +1,6 @@
 class_name RenderSettings
 extends RefCounted
-## 画面设置：辉光开关（以后 SSAO、体积雾、昼夜预设都往这里放）。
+## 画面设置：辉光开关、车灯档位（以后 SSAO、体积雾、昼夜预设都往这里放）。
 ##
 ## 跟 LookSettings 分开：那边管的是「怎么看」（镜头、鼠标视角），这边管的是
 ## 「画面本身长什么样」。
@@ -12,7 +12,7 @@ extends RefCounted
 
 const SECTION := "render"
 
-enum Opt { GLOW }
+enum Opt { GLOW, HEADLIGHTS }
 
 ## 每一项：
 ##   id       存进设置文件的键名
@@ -25,6 +25,19 @@ const OPTIONS := [
 		# 辉光默认开着 —— 它的阈值卡得很紧，只有真正过曝的东西会发光
 		# （太阳圆盘、刹车灯、镜面高光），路面和天空都不会被带亮。
 		"values": ["开", "关"], "default": 0,
+	},
+	{
+		"id": "headlights", "label": "车灯",
+		# 车灯档位：0 自动 / 1 远光 / 2 近光 / 3 关。
+		#
+		# 「自动」是第 0 项而不是一个特殊值（比如 -1）：值域一旦有 -1，
+		# set_value 的夹取（clampi(v, 0, size-1)）就会把它变成 0，「自动」
+		# 永远存不进盘 —— 而且是静默的：菜单里显示「远光」，玩家看不出
+		# 自己存的其实是别的。
+		#
+		# 自动的含义：夜赛道开近光，白天关灯。玩家一旦在菜单里点过，
+		# 就存成明确档位，之后不管哪条赛道都按它来。
+		"values": ["自动", "远光", "近光", "关"], "default": 0,
 	},
 ]
 
@@ -89,3 +102,38 @@ static func cycle(idx: int) -> void:
 ## 辉光开着吗
 static func glow_enabled() -> bool:
 	return value_of(Opt.GLOW) == 0
+
+
+## 车灯当前实际档位（CarLights.MODE_*）。
+##
+## 盘上存的是「玩家选了什么」（0 自动 / 1 远光 / 2 近光 / 3 关），
+## 这里解析成「车实际怎么亮」（CarLights.MODE_*）。
+static func headlight_mode(night: bool) -> int:
+	return resolve_headlight_mode(value_of(Opt.HEADLIGHTS), night)
+
+
+## 把「玩家选的档位」解析成「实际档位」。纯函数，不读盘 —— 门禁可以直接测它。
+##
+## 玩家选过明确档位就按它来：玩家在夜赛道特意选了「关」，白天也不该
+## 突然自己开灯。只有「自动」才看赛道是白天的还是夜里的。
+static func resolve_headlight_mode(stored: int, night: bool) -> int:
+	match stored:
+		0:
+			return CarLights.MODE_LOW if night else CarLights.MODE_OFF
+		1:
+			return CarLights.MODE_HIGH
+		2:
+			return CarLights.MODE_LOW
+		_:
+			return CarLights.MODE_OFF
+
+
+## 车灯当前档位的显示文案。
+##
+## 「自动」要带上它解析出来的实际状态 —— 只显示「自动」的话，玩家在夜赛道
+## 上根本看不出灯现在是亮的。
+static func headlight_label(night: bool) -> String:
+	var stored := value_of(Opt.HEADLIGHTS)
+	if stored == 0:
+		return "自动（近光）" if night else "自动（关）"
+	return label_of(Opt.HEADLIGHTS, stored)

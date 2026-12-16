@@ -31,6 +31,12 @@ godot --headless --fixed-fps 60 --path . -s res://tools/test_minimap.gd
 # 速度表盘门禁
 godot --headless --fixed-fps 60 --path . -s res://tools/test_dial.gd
 
+# 车灯门禁
+godot --headless --fixed-fps 60 --path . -s res://tools/test_lights.gd
+
+# 车灯目视复核（夜赛道三档，截图到 /tmp/light_*.png）
+godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/verify_lights.gd
+
 # 悬挂目视复核（把车摔下来，在压缩最深时从侧面截图，需开窗口）
 godot --path . --resolution 1280x720 --fixed-fps 60 -s res://tools/preview_squash.gd
 
@@ -41,7 +47,7 @@ godot --path . --resolution 900x600 --fixed-fps 60 -s res://tools/preview_paint.
 godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_docs.gd
 ```
 
-或者用 Makefile：`make test` 跑全部门禁，`make test-camera` / `make test-suspension` / `make test-paint` / `make test-minimap` / `make test-dial` / `make test-tracks` / `make test-auto` / `make smoke` 单独跑。
+或者用 Makefile：`make test` 跑全部门禁，`make test-camera` / `make test-suspension` / `make test-paint` / `make test-minimap` / `make test-dial` / `make test-lights` / `make test-tracks` / `make test-auto` / `make verify-lights` / `make smoke` 单独跑。
 
 Makefile 里的窗口类命令（`test-tracks` / `test-auto` / `smoke` / `screenshots`）都带了 `--position $(GUI_POS)`：那是窗口**创建时**的落点，默认的 `20000,20000` 故意取在所有屏幕之外，免得窗口先在屏幕中央闪一下再被挪走；最终位置由 `WindowHelper.hide_offscreen()` 在启动时按实际屏幕布局算出来。想看着它跑：`make test-auto GUI_POS=0,0`。
 
@@ -66,6 +72,7 @@ Makefile 里的窗口类命令（`test-tracks` / `test-auto` / `smoke` / `screen
 | `test_paint.gd` | 每辆车每个配色方案：涂装面材质颜色等于方案色、副涂装面与轮子保持原色、选色不改变 surface 数量；外加持久化往返 |
 | `test_minimap.gd` | 小地图投影：车头永远映射到屏幕上方、车头右手边永远在右边、北向在四个朝向下都落在正确一侧、面板边缘对应 MAP_RANGE/2 米、视点中心在车前方 LOOK_AHEAD；外加每条赛道都有路网数据、出生点落在路网上 |
 | `test_dial.gd` | 速度表盘：0 速指针在弧起点、满程在终点、角度随速度单调递增（顺时针）、半速在正上方；9 个刻度的速度值线性铺满量程且都是整数（表盘上排得齐）、最后一个刻度正好是满程、指针与刻度用的是同一套角度换算 |
+| `test_lights.gd` | 车灯档位解析：自动档夜里开近光白天关灯、玩家选定的档位不看昼夜；设置持久化往返（越界值被夹回、负值不写进盘、循环走完四档回到原点）；大灯的状态机（远/近/关的角度·射程·能量·可见性）；夜赛道标记（至少有一条、不是全部、alps 是夜赛道） |
 | `smoke_realtime.gd` | 不锁帧率跑一段驾驶，统计平均 FPS 与最差帧，截图存证 |
 
 ## 注意事项
@@ -75,6 +82,8 @@ Makefile 里的窗口类命令（`test-tracks` / `test-auto` / `smoke` / `screen
 - **别在门禁运行时另开 Godot 窗口**：会抢渲染资源。
 - **重建车资产后要重跑 `node tools/measure_arch_gaps.mjs`**：悬挂门禁的比对基准来自 `generated/arch_gaps.json`。
 - **配色门禁会写设置文件**：它跑完会还原玩家原本的配色，不会把你的车漆改掉。
+- **车灯门禁不碰玩家存档**：`GameSettings.path_override` 把设置路径指到临时文件，测完删掉。
+- **车灯目视复核也不碰玩家存档**：同样走临时配置文件 —— 门禁改掉玩家在玩的存档，症状是「我明明设了远光，怎么又变回自动了」，玩家自己根本查不出是谁改的。
 - 长门禁的输出重定向到文件再看，**不要用管道接 grep** —— grep 的缓冲会让输出全看不到。
 
 ## 门禁之外
@@ -85,3 +94,4 @@ Makefile 里的窗口类命令（`test-tracks` / `test-auto` / `smoke` / `screen
 - `tools/preview_paint.gd` —— 每个配色方案的实际观感。
 - `tools/preview_built.gd` —— 车身网格的静态预览。
 - `tools/render_art.gd` —— 菜单缩略图。
+- `tools/verify_lights.gd` —— 车灯的实际观感：光斑落在车前还是天上、三档的差别够不够明显。
