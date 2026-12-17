@@ -274,6 +274,7 @@ func _build_vehicle() -> bool:
 	vehicle.rear_arb_ratio = float(spec.rear_arb)
 	vehicle.contact_patch = float(spec.contact_patch)
 	vehicle.braking_grip_multiplier = float(spec.braking_grip_mult)
+	vehicle.brake_decel = float(spec.get("brake_decel", 13.0))
 	vehicle.traction_control_max_slip = float(spec.traction_control)
 	vehicle.wheel_to_body_torque_multiplier = float(spec.wheel_to_body_torque)
 	vehicle.tire_stiffnesses = spec.stiffness

@@ -60,6 +60,23 @@ extends RefCounted
 ##     （0.5 × 1.225 × v² × frontal_area × drag + 滚动阻力）平衡，
 ##     否则车要么继续加速、要么根本到不了目标极速。
 ##
+## 轮胎与刹车（cof / long_ratio / brake_decel）
+##
+##   cof —— 路面摩擦系数。真胎峰值 μ 是 1.0~1.4，GEVP 算出来的有效摩擦力
+##     约等于 cof（胎宽修正只占 ~9%），所以 cof 直接决定极限横向加速度：
+##     实测 cof=3.0 时车能以 2.5 g 过弯（真车 1.0~1.3 g），前轮载荷在弯道里
+##     塌掉 62%，整台车一直在打滑。现在按胎宽逐车给真实量级。
+##
+##   long_ratio —— 纵向力能用多少摩擦圆。1.0 = 纵向可用满整个摩擦圆
+##     （真胎就是这样）；原来的 0.5 是在补偿偏大的 cof。
+##
+##   brake_decel —— 刹车系统的目标减速度（m/s²），与轮胎摩擦系数无关。
+##     刹车系统和胎摩擦是两回事：胎决定「最多能刹住多少」，刹车系统决定
+##     「想刹多狠」。实际减速度取两者小的那个，实测 0.92~1.08 g。
+##     （改之前刹车扭矩是从轮胎摩擦系数推出来的，改 cof 会连刹车一起改。）
+##
+## 改完这三项必须跑 `make probe` + `make bench` 复测 —— 手感和加速都会变。
+##
 ## 各车目标值（tools/bench_perf.gd 实测，括号里是实车数据）：
 ##
 ##   车          0-100       极速         备注
@@ -501,6 +518,7 @@ const CARS := {
 		"rear_arb": 0.35,
 		"contact_patch": 0.22,
 		"braking_grip_mult": 1.4,
+		"brake_decel": 14.0,
 		"traction_control": 9.0,
 		"wheel_to_body_torque": 1.0,
 		"front_tire_width": 255.0,
@@ -508,10 +526,10 @@ const CARS := {
 		"front_wheel_mass": 16.0,
 		"rear_wheel_mass": 20.0,
 		"stiffness": {"Road": 10.0, "Dirt": 0.5, "Grass": 0.5},
-		"cof": {"Road": 3.0, "Dirt": 2.4, "Grass": 2.0},
+		"cof": {"Road": 1.35, "Dirt": 1.1, "Grass": 0.9},
 		"rolling": {"Road": 1.0, "Dirt": 2.0, "Grass": 4.0},
 		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
-		"long_ratio": {"Road": 0.5, "Dirt": 0.5, "Grass": 0.5},
+		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
 		"collision_size": Vector3(1.7, 0.6, 4.25),
 		"ride_height": 0.09,
 		"paint": ["white", "red", "blue", "green", "black", "silver"],
@@ -556,6 +574,7 @@ const CARS := {
 		"rear_arb": 0.25,
 		"contact_patch": 0.2,
 		"braking_grip_mult": 1.4,
+		"brake_decel": 11.0,
 		"traction_control": 8.0,
 		"wheel_to_body_torque": 1.0,
 		"front_tire_width": 176.0,
@@ -563,10 +582,10 @@ const CARS := {
 		"front_wheel_mass": 11.0,
 		"rear_wheel_mass": 11.0,
 		"stiffness": {"Road": 10.0, "Dirt": 0.5, "Grass": 0.5},
-		"cof": {"Road": 3.0, "Dirt": 2.4, "Grass": 2.0},
+		"cof": {"Road": 1.05, "Dirt": 0.85, "Grass": 0.7},
 		"rolling": {"Road": 1.0, "Dirt": 2.0, "Grass": 4.0},
 		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
-		"long_ratio": {"Road": 0.5, "Dirt": 0.5, "Grass": 0.5},
+		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
 		"collision_size": Vector3(1.5, 0.56, 3.3),
 		"ride_height": 0.0,
 		"paint": ["white", "red", "blue", "green", "black", "silver"],
@@ -611,6 +630,7 @@ const CARS := {
 		"rear_arb": 0.26,
 		"contact_patch": 0.21,
 		"braking_grip_mult": 1.4,
+		"brake_decel": 12.0,
 		"traction_control": 7.0,
 		"wheel_to_body_torque": 1.0,
 		"front_tire_width": 185.0,
@@ -618,10 +638,10 @@ const CARS := {
 		"front_wheel_mass": 12.0,
 		"rear_wheel_mass": 13.0,
 		"stiffness": {"Road": 10.0, "Dirt": 0.5, "Grass": 0.5},
-		"cof": {"Road": 3.0, "Dirt": 2.4, "Grass": 2.0},
+		"cof": {"Road": 1.15, "Dirt": 0.95, "Grass": 0.78},
 		"rolling": {"Road": 1.0, "Dirt": 2.0, "Grass": 4.0},
 		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
-		"long_ratio": {"Road": 0.5, "Dirt": 0.5, "Grass": 0.5},
+		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
 		"collision_size": Vector3(1.60, 0.56, 3.60),
 		"ride_height": 0.0,
 		"paint": ["white", "red", "blue", "green", "black", "silver"],
@@ -666,6 +686,7 @@ const CARS := {
 		"rear_arb": 0.3,
 		"contact_patch": 0.22,
 		"braking_grip_mult": 1.4,
+		"brake_decel": 13.0,
 		"traction_control": 8.0,
 		"wheel_to_body_torque": 1.0,
 		"front_tire_width": 240.0,
@@ -673,10 +694,10 @@ const CARS := {
 		"front_wheel_mass": 14.0,
 		"rear_wheel_mass": 18.0,
 		"stiffness": {"Road": 10.0, "Dirt": 0.5, "Grass": 0.5},
-		"cof": {"Road": 3.0, "Dirt": 2.4, "Grass": 2.0},
+		"cof": {"Road": 1.25, "Dirt": 1.0, "Grass": 0.82},
 		"rolling": {"Road": 1.0, "Dirt": 2.0, "Grass": 4.0},
 		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
-		"long_ratio": {"Road": 0.5, "Dirt": 0.5, "Grass": 0.5},
+		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
 		"collision_size": Vector3(1.66, 0.60, 3.95),
 		"ride_height": 0.0,
 		"paint": ["white", "red", "blue", "green", "black", "silver"],
@@ -722,6 +743,7 @@ const CARS := {
 		"rear_arb": 0.3,
 		"contact_patch": 0.22,
 		"braking_grip_mult": 1.4,
+		"brake_decel": 12.5,
 		"traction_control": 8.0,
 		"wheel_to_body_torque": 1.0,
 		"front_tire_width": 245.0,
@@ -729,10 +751,10 @@ const CARS := {
 		"front_wheel_mass": 15.0,
 		"rear_wheel_mass": 17.0,
 		"stiffness": {"Road": 10.0, "Dirt": 0.5, "Grass": 0.5},
-		"cof": {"Road": 3.0, "Dirt": 2.4, "Grass": 2.0},
+		"cof": {"Road": 1.2, "Dirt": 0.98, "Grass": 0.8},
 		"rolling": {"Road": 1.0, "Dirt": 2.0, "Grass": 4.0},
 		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
-		"long_ratio": {"Road": 0.5, "Dirt": 0.5, "Grass": 0.5},
+		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
 		"collision_size": Vector3(1.78, 0.64, 4.25),
 		"ride_height": 0.0,
 		"nfs6": true,

@@ -73,7 +73,19 @@ extends RigidBody3D
 ## Braking input is between 0 and 1. Speed is in units per second.
 @export var braking_speed := 10.0
 ## Multiplies the automatically calculated brake force.
+## [br][br]
+## reNFS patch：刹车扭矩上限现在由 brake_decel 决定，这个系数只管「轮胎已经
+## 抱死时能提供多大摩擦力」这一项（见 wheel.gd 的 braking_help）。
 @export var brake_force_multiplier := 1.0
+## 刹车系统的能力上限（m/s²，目标减速度）。
+## [br][br]
+## reNFS patch：原来刹车扭矩是拿**轮胎的摩擦系数**推出来的
+## （calculate_brake_force → calculate_average_tire_friction），
+## 于是改胎摩擦系数会连刹车一起改 —— μ 从 3.0 降到 1.35，刹车减速度
+## 直接掉一半。刹车系统和轮胎的路面摩擦系数是两回事：轮胎决定「最多能
+## 刹住多少」，刹车系统决定「想刹多狠」。现在刹车扭矩按这个上限给，
+## 实际减速度取刹车系统能力与轮胎摩擦力的较小值。
+@export var brake_decel := 13.0
 ## Ratio of total brake force applied as front wheels : back wheels. If this value is
 ## below 0.0, this value will be automatically calculated instead.
 @export var front_brake_bias := -1.0
@@ -1167,9 +1179,12 @@ func calculate_average_tire_friction(weight : float, surface : String) -> float:
 	return friction
 
 func calculate_brake_force() -> void:
-	var friction := calculate_average_tire_friction(vehicle_mass * 9.8, "Road")
-	max_brake_force = ((friction * braking_grip_multiplier) * average_drive_wheel_radius) / wheel_array.size()
-	max_handbrake_force = ((friction * braking_grip_multiplier * 0.05) / average_drive_wheel_radius)
+	## 刹车扭矩上限 = 目标减速度 × 质量 × 轮半径。
+	## 实际减速度由轮胎能提供的摩擦力（μ × 载荷）决定，取两者小的那个。
+	## [br][br]
+	## reNFS patch：原来这里用轮胎的摩擦系数推刹车扭矩，改 μ 就等于改刹车。
+	max_brake_force = brake_decel * mass * average_drive_wheel_radius
+	max_handbrake_force = max_brake_force
 
 func calculate_center_of_gravity(front_distribution : float) -> Vector3:
 	front_axle_position = front_left_wheel.position.lerp(front_right_wheel.position, 0.5)
