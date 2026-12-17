@@ -47,6 +47,8 @@ var _skid_player: AudioStreamPlayer
 var _last_gear := 0
 ## 引擎声开关（AudioSettings.engine_enabled() 的缓存，不在每帧读盘）
 var _engine_on := true
+## 轮胎 / 碰撞等车辆音效开关（AudioSettings.vehicle_enabled() 的缓存）
+var _vehicle_on := true
 var _engine_vol := 0.0
 var _skid_level := 0.0
 ## 撞车音效的冷却（跟镜头抖动分开：轻蹭不抖镜头，但也要有声音）
@@ -528,6 +530,7 @@ func _on_body_entered(_body: Node) -> void:
 ## （见 _update_vehicle_audio），一开始先压到 -80 dB 免得突然炸响。
 func _build_audio() -> void:
 	_engine_on = AudioSettings.engine_enabled()
+	_vehicle_on = AudioSettings.vehicle_enabled()
 	_last_gear = vehicle.current_gear
 
 	_engine_player = AudioStreamPlayer.new()
@@ -553,9 +556,13 @@ func _build_audio() -> void:
 ## 音量走 AudioManager.apply_volumes() 的总线，不在这里改。
 func apply_audio_settings() -> void:
 	_engine_on = AudioSettings.engine_enabled()
+	_vehicle_on = AudioSettings.vehicle_enabled()
 	if not _engine_on and _engine_player != null:
 		_engine_vol = 0.0
 		_engine_player.volume_db = -80.0
+	if not _vehicle_on and _skid_player != null:
+		_skid_level = 0.0
+		_skid_player.volume_db = -80.0
 
 
 ## 每帧按车辆状态更新引擎声和轮胎声。
@@ -584,7 +591,7 @@ func _update_vehicle_audio(delta: float) -> void:
 	#     超过阈值才出声；速度太低不出（原地蹭不出胎响）。
 	if _skid_player != null:
 		var target_skid := 0.0
-		if vehicle.speed > 2.5:
+		if _vehicle_on and vehicle.speed > 2.5:
 			for w in vehicle.wheel_array:
 				var ww := w as Wheel
 				if ww == null:

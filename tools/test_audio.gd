@@ -47,8 +47,11 @@ func _run() -> void:
 	await process_frame
 	_log("engine=" + str(Engine.get_version_info().string))
 
-	# 门禁不该改玩家的音频设置 —— 先存下来，结束前还回去
+	# 门禁不该改玩家的音频设置 —— 先存下来，结束前还回去；
+	# 测试过程从默认值起步（玩家可能自己关了引擎声 / 改了音量）。
 	var saved := AudioSettings.values()
+	for i in AudioSettings.count():
+		AudioSettings.set_value(i, int(AudioSettings.OPTIONS[i]["default"]))
 
 	# ---------- 启动主场景：菜单 BGM + 总线 + UI 按钮挂音效
 	var scene: PackedScene = load("res://scenes/main.tscn")
@@ -182,6 +185,19 @@ func _run() -> void:
 	_check(ui_found, "UI 点击音效进入播放池并开始播放")
 
 	# ---------- 音量设置 → 总线
+	var master_bus := AudioServer.get_bus_index("Master")
+	AudioSettings.set_value(AudioSettings.Opt.MASTER, 5)   # 50%
+	main._on_audio_changed()
+	var master_db := AudioServer.get_bus_volume_db(master_bus)
+	_check(absf(master_db - linear_to_db(0.5)) < 0.01,
+		"主音量 50%% 写到 Master 总线（%.2f dB）" % master_db)
+	AudioSettings.set_value(AudioSettings.Opt.MASTER, 0)
+	main._on_audio_changed()
+	_check(AudioServer.is_bus_mute(master_bus), "主音量 0% 时 Master 总线静音")
+	AudioSettings.set_value(AudioSettings.Opt.MASTER, 10)   # 恢复 100%
+	main._on_audio_changed()
+	_check(not AudioServer.is_bus_mute(master_bus), "主音量 100% 时 Master 总线取消静音")
+
 	AudioSettings.set_value(AudioSettings.Opt.MUSIC, 5)   # 50%
 	AudioSettings.set_value(AudioSettings.Opt.SFX, 3)     # 30%
 	main._on_audio_changed()
@@ -197,13 +213,79 @@ func _run() -> void:
 	_check(AudioServer.is_bus_mute(music_bus), "音乐音量 0% 时 Music 总线静音")
 	_check(AudioServer.is_bus_mute(sfx_bus), "音效音量 0% 时 SFX 总线静音")
 
-	# 设置页 Audio 页的三行都真接上了，Voice 仍然置灰
+	# ---------- 界面音效开关
+	AudioSettings.set_value(AudioSettings.Opt.UI, 1)   # 关
+	main._on_audio_changed()
+	for p in AudioManager._sfx_players:
+		p.stop()
+	AudioManager.play_sfx("click")
+	var ui_blocked := true
+	for p in AudioManager._sfx_players:
+		if p.playing:
+			ui_blocked = false
+	_check(ui_blocked, "关闭界面音效后，UI 音效不再播放")
+	AudioSettings.set_value(AudioSettings.Opt.UI, 0)   # 开
+	main._on_audio_changed()
+	AudioManager.play_sfx("click")
+	ui_found = false
+	for p in AudioManager._sfx_players:
+		if p.playing and click_streams.has(p.stream):
+			ui_found = true
+	_check(ui_found, "重新打开界面音效后，UI 音效恢复播放")
+
+	# ---------- 轮胎与碰撞音效开关
+	AudioSettings.set_value(AudioSettings.Opt.VEHICLE, 1)   # 关
+	main._on_audio_changed()
+	await _frames(4)
+	_check(session._skid_player.volume_db <= -79.0, "关闭轮胎与碰撞音效后，打滑声静音")
+	for p in AudioManager._sfx_players:
+		p.stop()
+	AudioManager.play_crash(1.0)
+	AudioManager.play_gear_shift()
+	var vehicle_blocked := true
+	for p in AudioManager._sfx_players:
+		if p.playing:
+			vehicle_blocked = false
+	_check(vehicle_blocked, "关闭轮胎与碰撞音效后，碰撞声和换挡声不再播放")
+	AudioSettings.set_value(AudioSettings.Opt.VEHICLE, 0)   # 开
+	main._on_audio_changed()
+	for p in AudioManager._sfx_players:
+		p.stop()
+	AudioManager.play_crash(1.0)
+	var crash_back := false
+	for p in AudioManager._sfx_players:
+		if p.playing and crash_streams.has(p.stream):
+			crash_back = true
+	_check(crash_back, "重新打开轮胎与碰撞音效后，碰撞声恢复播放")
+
+	# ---------- Audio 页「恢复默认」按钮
+	main._options.show_panel()
+	main._options._on_tab_pressed("audio")
+	_check(main._options._rows.size() == 7,
+		"Audio 页有 6 行设置 + 1 行恢复默认（%d）" % main._options._rows.size())
+	AudioSettings.set_value(AudioSettings.Opt.MASTER, 3)
+	AudioSettings.set_value(AudioSettings.Opt.MUSIC, 2)
+	AudioSettings.set_value(AudioSettings.Opt.ENGINE, 1)
+	AudioSettings.set_value(AudioSettings.Opt.UI, 1)
+	main._on_audio_changed()
+	main._options._on_reset_audio()
+	var defaults: Array = []
+	for o: Dictionary in AudioSettings.OPTIONS:
+		defaults.append(int(o["default"]))
+	_check(AudioSettings.values() == defaults,
+		"恢复默认后所有音频设置回到默认值（%s）" % str(AudioSettings.values()))
+	_check(absf(AudioServer.get_bus_volume_db(master_bus)) < 0.01 and not AudioServer.is_bus_mute(master_bus),
+		"恢复默认后主音量立刻回到 100%")
+	_check(str(main._options._rows[0].value) == "100%",
+		"恢复默认后行上的数值文字跟着刷新（%s）" % str(main._options._rows[0].value))
+
+	# 设置页 Audio 页的选项都接上了
 	var audio_page: Dictionary = OptionsPanel.PAGES["audio"]
 	var binds: Array = []
 	for entry: Dictionary in audio_page["rows"]:
 		binds.append(str(entry.get("bind", "")))
-	_check(binds == ["audio:music", "audio:sfx", "audio:engine", ""],
-		"Audio 页：音乐 / 音效 / 引擎已接通，语音置灰（%s）" % str(binds))
+	_check(binds == ["audio:master", "audio:music", "audio:sfx", "audio:ui", "audio:engine", "audio:vehicle"],
+		"Audio 页：主音量 / 音乐 / 音效 / 界面 / 引擎 / 轮胎与碰撞全部接通（%s）" % str(binds))
 
 	_finish(saved)
 

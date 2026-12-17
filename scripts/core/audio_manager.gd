@@ -17,6 +17,10 @@ extends RefCounted
 
 const MUSIC_BUS := "Music"
 const SFX_BUS := "SFX"
+## 车辆音效的两条子总线：都送到 SFX（音效音量会再乘一层），
+## 各自再由设置页的「引擎声」「轮胎与碰撞」单独调节。
+const ENGINE_BUS := "Engine"
+const VEHICLE_BUS := "Vehicle"
 
 const BGM_MENU := "res://assets/music/bgm_menu_synthwave.mp3"
 ## 竞速曲：开赛随机挑一首，播完再随机挑下一首（不连着放同一首）。
@@ -33,52 +37,53 @@ const VEH_DIR := "res://assets/sounds/Vehicles_Engines_SFX_FREE_Lite_34/WAV/"
 const ENGINE_LOOP := VEH_DIR + "Engines/idle_loop/idle_loop_01.wav"
 const TIRE_SKID_LOOP := VEH_DIR + "Tires_Crashes/tire_skid/tire_skid_01.wav"
 
-## 音效表：名字 → { files: 采样列表（随机挑一个）, db: 基准音量, spread: 音高抖动 }。
+## 音效表：名字 → { files: 采样列表（随机挑一个）, db: 基准音量, spread: 音高抖动,
+##                    category: "ui" / "vehicle"（对应设置页里的开关）}。
 ## 相关音效都给了 01/02 两个变体，随机选一个免得连续响一模一样的声音。
 const SFX_DEFS := {
 	"hover": {
 		"files": [UI_DIR + "UI/hover/hover_01.wav", UI_DIR + "UI/hover/hover_02.wav"],
-		"db": -12.0, "spread": 0.02,
+		"db": -12.0, "spread": 0.02, "category": "ui"
 	},
 	"click": {
 		"files": [UI_DIR + "UI/click/click_01.wav", UI_DIR + "UI/click/click_02.wav"],
-		"db": -3.0, "spread": 0.02,
+		"db": -3.0, "spread": 0.02, "category": "ui"
 	},
 	"confirm": {
 		"files": [UI_DIR + "UI/confirm/confirm_01.wav", UI_DIR + "UI/confirm/confirm_02.wav"],
-		"db": -3.0, "spread": 0.0,
+		"db": -3.0, "spread": 0.0, "category": "ui"
 	},
 	"cancel": {
 		"files": [UI_DIR + "UI/cancel/cancel_01.wav", UI_DIR + "UI/cancel/cancel_02.wav"],
-		"db": -4.0, "spread": 0.0,
+		"db": -4.0, "spread": 0.0, "category": "ui"
 	},
 	"toggle": {
 		"files": [UI_DIR + "UI/toggle/toggle_01.wav", UI_DIR + "UI/toggle/toggle_02.wav"],
-		"db": -6.0, "spread": 0.02,
+		"db": -6.0, "spread": 0.02, "category": "ui"
 	},
 	"error": {
 		"files": [UI_DIR + "UI/error/error_01.wav", UI_DIR + "UI/error/error_02.wav"],
-		"db": -6.0, "spread": 0.0,
+		"db": -6.0, "spread": 0.0, "category": "ui"
 	},
 	"menu_open": {
 		"files": [UI_DIR + "UI/menu_open/menu_open_01.wav"],
-		"db": -6.0, "spread": 0.0,
+		"db": -6.0, "spread": 0.0, "category": "ui"
 	},
 	"menu_close": {
 		"files": [UI_DIR + "UI/menu_close/menu_close_01.wav"],
-		"db": -6.0, "spread": 0.0,
+		"db": -6.0, "spread": 0.0, "category": "ui"
 	},
 	"notify": {
 		"files": [UI_DIR + "UI/notify/notify_01.wav"],
-		"db": -10.0, "spread": 0.0,
+		"db": -10.0, "spread": 0.0, "category": "ui"
 	},
 	"gear_shift": {
 		"files": [VEH_DIR + "Engines/gear_shift/gear_shift_01.wav", VEH_DIR + "Engines/gear_shift/gear_shift_02.wav"],
-		"db": -10.0, "spread": 0.05,
+		"db": -10.0, "spread": 0.05, "category": "vehicle"
 	},
 	"crash": {
 		"files": [VEH_DIR + "Tires_Crashes/car_crash/car_crash_01.wav", VEH_DIR + "Tires_Crashes/car_crash/car_crash_02.wav"],
-		"db": -4.0, "spread": 0.05,
+		"db": -4.0, "spread": 0.05, "category": "vehicle"
 	},
 }
 
@@ -163,7 +168,10 @@ static func _ensure_bus(bus_name: String) -> int:
 
 
 ## 把 AudioSettings 里的音量写到总线上。改了设置 / 启动时调。
+##
+## Master 是 Music / SFX 的上一级（二者的 send 都是 Master），主音量在这里生效。
 static func apply_volumes() -> void:
+	_set_bus_percent(AudioServer.get_bus_index("Master"), AudioSettings.master_percent())
 	_set_bus_percent(_ensure_bus(MUSIC_BUS), AudioSettings.music_percent())
 	_set_bus_percent(_ensure_bus(SFX_BUS), AudioSettings.sfx_percent())
 
@@ -354,6 +362,13 @@ static func _play(sfx_name: String, extra_db: float) -> void:
 	var def: Dictionary = SFX_DEFS.get(sfx_name, {})
 	if def.is_empty():
 		return
+	match str(def.get("category", "")):
+		"ui":
+			if not AudioSettings.ui_enabled():
+				return
+		"vehicle":
+			if not AudioSettings.vehicle_enabled():
+				return
 	var files: Array = def["files"]
 	var stream := _load_stream(str(files[randi() % files.size()]))
 	if stream == null:

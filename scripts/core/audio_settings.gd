@@ -1,19 +1,21 @@
 class_name AudioSettings
 extends RefCounted
-## 音频设置：音乐音量 / 音效音量 / 引擎声开关。
+## 音频设置：主音量 / 音乐音量 / 音效音量 / 界面音效开关 /
+## 引擎声开关 / 轮胎与碰撞开关。
 ##
 ## 跟 RenderSettings / LookSettings 同一套写法：存储是 user://settings.cfg 的
 ## audio 段，每项一个下标（int，指向 OPTIONS 里的 values）；越界回落默认值。
 ##
 ## 这里只管配置，不碰 AudioServer —— 真正把数值应用到总线上的是 AudioManager
-## （apply_volumes()），引擎声开关由 RaceSession 读。
+## （apply_volumes()），引擎声 / 轮胎与碰撞 / 界面音效开关由 AudioManager 与
+## RaceSession 读。
 
 const SECTION := "audio"
 
 ## 选项下标（和 OPTIONS 的顺序一一对应）
-enum Opt { MUSIC, SFX, ENGINE }
+enum Opt { MASTER, MUSIC, SFX, ENGINE, UI, VEHICLE }
 
-## 音量档位（百分比）。默认 80%（下标 8）—— 跟旧版设置页里的占位值一致。
+## 音量档位（百分比）。默认值见各选项的 default。
 const VOLUME_STEPS := [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
 
 ## 每一项：
@@ -23,15 +25,27 @@ const VOLUME_STEPS := [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
 ##   default 默认值的下标
 const OPTIONS := [
 	{
+		"id": "master", "label": "主音量",
+		"values": VOLUME_STEPS, "default": 10,   # 100%
+	},
+	{
 		"id": "music", "label": "音乐音量",
-		"values": VOLUME_STEPS, "default": 8,
+		"values": VOLUME_STEPS, "default": 8,    # 80%
 	},
 	{
 		"id": "sfx", "label": "音效音量",
-		"values": VOLUME_STEPS, "default": 8,
+		"values": VOLUME_STEPS, "default": 8,    # 80%
 	},
 	{
 		"id": "engine", "label": "引擎声",
+		"values": ["开", "关"], "default": 0,
+	},
+	{
+		"id": "ui", "label": "界面音效",
+		"values": ["开", "关"], "default": 0,
+	},
+	{
+		"id": "vehicle", "label": "轮胎与碰撞",
 		"values": ["开", "关"], "default": 0,
 	},
 ]
@@ -62,9 +76,27 @@ static func values() -> Array:
 	return out
 
 
+# 音频选项在每次 UI 事件 / 每帧车辆音效里都会读，不能每次都读盘 ——
+# 跟 LookSettings 一样按 GameSettings.config_version 自动失效的缓存。
+static var _cache: Array = []
+static var _cache_version := -1
+
+
+## 主动刷新缓存（写完盘会各自刷新，不靠调用方记得调）
+static func refresh() -> void:
+	_cache = values()
+	_cache_version = GameSettings.config_version
+
+
+static func _ensure() -> void:
+	if _cache_version != GameSettings.config_version or _cache.is_empty():
+		refresh()
+
+
 ## 这一项当前选中的值下标
 static func value_of(idx: int) -> int:
-	return int(values()[idx])
+	_ensure()
+	return int(_cache[idx])
 
 
 ## 值下标 -> 显示文案
@@ -87,9 +119,21 @@ static func cycle(idx: int) -> void:
 	set_value(idx, (value_of(idx) + 1) % (option(idx)["values"] as Array).size())
 
 
+## 全部恢复默认（Audio 页底部的「恢复默认」按钮）
+static func reset_all() -> void:
+	var cfg := GameSettings.load_config()
+	for o: Dictionary in OPTIONS:
+		cfg.set_value(SECTION, str(o["id"]), int(o["default"]))
+	GameSettings.save_config(cfg)
+
+
 ## 当前音量百分比（0..100）
 static func percent(idx: int) -> int:
 	return int(label_of(idx, value_of(idx)))
+
+
+static func master_percent() -> int:
+	return percent(Opt.MASTER)
 
 
 static func music_percent() -> int:
@@ -103,3 +147,13 @@ static func sfx_percent() -> int:
 ## 引擎声开着吗（0 = 开，1 = 关）
 static func engine_enabled() -> bool:
 	return value_of(Opt.ENGINE) == 0
+
+
+## 界面音效开着吗（0 = 开，1 = 关）
+static func ui_enabled() -> bool:
+	return value_of(Opt.UI) == 0
+
+
+## 轮胎打滑 / 换挡 / 碰撞这些车辆音效开着吗（0 = 开，1 = 关）
+static func vehicle_enabled() -> bool:
+	return value_of(Opt.VEHICLE) == 0

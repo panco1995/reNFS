@@ -4,14 +4,14 @@ extends Control
 ##
 ## 版面：左边一列分类标签（Gameplay / Audio / Video / Controls / Keys / Language，
 ## 带剪影图标），右边是当前分类的设置面板：子标题牌 + 一行行「◀ 名字 值 ▶」，
-## 底部一行当前项的说明，左下 BACK / 右下 APPLY 两个按钮。
+## 左下 BACK / 右下 APPLY 两个按钮。
 ##
 ## **没实现的项一律置灰**（点不动）：设计稿上有的项先摆出来，位置和节奏
 ## 才是真的；等实现了再接上。
 ##
 ## 真接上的只有这些（其余全灰）：
-## - Audio：Music Volume / Sound Effects（音量档位）、Engine（引擎声开关）；
-##   Voice 还没有语音素材，置灰
+## - Audio：Master / Music / Sound Effects（音量档位）、UI Sounds / Engine /
+##   Tire & Crash（开关）
 ## - Video：Glow（画面辉光）、Camera View（镜头视角）
 ## - Controls：Mouse Look / Sensitivity / Auto Recenter
 ## - Keys：7 个动作 × 2 个键位格 + RESET KEYS（这一页是后加的，设计稿上只有
@@ -20,7 +20,7 @@ extends Control
 ## 没做的是：难度、驾驶风格、变速箱、小地图、路线线、损伤、分辨率、画质、
 ## 转向设置、语音。
 ##
-## 文案全部走 I18n（locales/<lang>.json）：分类 / 页标题 / 行名 / 值 / 底部说明都是 key。
+## 文案全部走 I18n（locales/<lang>.json）：分类 / 页标题 / 行名 / 值都是 key。
 ## 语言页（"i18n:lang"）被点时会发 language_changed，由 main.gd 去让所有页面 retranslate()。
 
 signal closed
@@ -57,11 +57,10 @@ const ROW_H := 38.0
 const ROW_STEP := 46.0
 
 ## Keys 页的行高 / 行距：7 条动作行 + 一条 RESET 行，压紧一点才一屏放下
-## （214 + 7 × 38 + 36 = 516，底部说明在 528）。
+## （214 + 7 × 38 + 36 = 516）。
 const KEY_ROW_H := 36.0
 const KEY_ROW_STEP := 38.0
 
-const HINT_TEXT_X := 582.0
 
 # ---------------------------------------------------------------- 配色
 
@@ -94,64 +93,48 @@ const TABS := [
 ##   "render:<Opt>" → RenderSettings.Opt 的名字
 ##   "i18n:lang"    → 界面语言（OptionsPanel 自己处理）
 ##
-## 文案全部走 key（locales/*.json）：name_key / value_key / hint_key / title_key。
+## 文案全部走 key（locales/*.json）：name_key / value_key / title_key。
 ## value_key 是置灰项摆着的占位值（"common.on" 这些），纯字面量（如 "80%"）写 "value"。
 const PAGES := {
 	"gameplay": {
 		"title_key": "options.page.gameplay",
 		"rows": [
-			{"name_key": "options.row.difficulty", "value_key": "value.normal", "bind": "",
-				"hint_key": "options.hint.difficulty"},
-			{"name_key": "options.row.racing_style", "value_key": "value.arcade", "bind": "",
-				"hint_key": "options.hint.racing_style"},
-			{"name_key": "options.row.transmission", "value_key": "value.automatic", "bind": "",
-				"hint_key": "options.hint.transmission"},
+			{"name_key": "options.row.difficulty", "value_key": "value.normal", "bind": ""},
+			{"name_key": "options.row.racing_style", "value_key": "value.arcade", "bind": ""},
+			{"name_key": "options.row.transmission", "value_key": "value.automatic", "bind": ""},
 			{"sep": true},
-			{"name_key": "options.row.minimap", "value_key": "common.on", "bind": "",
-				"hint_key": "options.hint.minimap"},
-			{"name_key": "options.row.raceline", "value_key": "common.on", "bind": "",
-				"hint_key": "options.hint.raceline"},
-			{"name_key": "options.row.damage", "value_key": "common.off", "bind": "",
-				"hint_key": "options.hint.damage"},
+			{"name_key": "options.row.minimap", "value_key": "common.on", "bind": ""},
+			{"name_key": "options.row.raceline", "value_key": "common.on", "bind": ""},
+			{"name_key": "options.row.damage", "value_key": "common.off", "bind": ""},
 		],
 	},
 	"audio": {
 		"title_key": "options.page.audio",
 		"rows": [
-			{"name_key": "options.row.music", "bind": "audio:music",
-				"hint_key": "options.hint.music"},
-			{"name_key": "options.row.sfx", "bind": "audio:sfx",
-				"hint_key": "options.hint.sfx"},
-			{"name_key": "options.row.engine", "bind": "audio:engine",
-				"hint_key": "options.hint.engine"},
-			{"name_key": "options.row.voice", "value_key": "common.on", "bind": "",
-				"hint_key": "options.hint.voice"},
+			{"name_key": "options.row.master", "bind": "audio:master"},
+			{"name_key": "options.row.music", "bind": "audio:music"},
+			{"name_key": "options.row.sfx", "bind": "audio:sfx"},
+			{"name_key": "options.row.ui", "bind": "audio:ui"},
+			{"name_key": "options.row.engine", "bind": "audio:engine"},
+			{"name_key": "options.row.vehicle", "bind": "audio:vehicle"},
 		],
 	},
 	"video": {
 		"title_key": "options.page.video",
 		"rows": [
-			{"name_key": "options.row.glow", "bind": "render:glow",
-				"hint_key": "options.hint.glow"},
-			{"name_key": "options.row.camera_view", "bind": "look:view",
-				"hint_key": "options.hint.camera_view"},
-			{"name_key": "options.row.resolution", "value": "1280 x 720", "bind": "",
-				"hint_key": "options.hint.resolution"},
-			{"name_key": "options.row.antialiasing", "value_key": "common.on", "bind": "",
-				"hint_key": "options.hint.antialiasing"},
+			{"name_key": "options.row.glow", "bind": "render:glow"},
+			{"name_key": "options.row.camera_view", "bind": "look:view"},
+			{"name_key": "options.row.resolution", "value": "1280 x 720", "bind": ""},
+			{"name_key": "options.row.antialiasing", "value_key": "common.on", "bind": ""},
 		],
 	},
 	"controls": {
 		"title_key": "options.page.controls",
 		"rows": [
-			{"name_key": "options.row.mouse_look", "bind": "look:enabled",
-				"hint_key": "options.hint.mouse_look"},
-			{"name_key": "options.row.sensitivity", "bind": "look:sensitivity",
-				"hint_key": "options.hint.sensitivity"},
-			{"name_key": "options.row.auto_recenter", "bind": "look:recenter",
-				"hint_key": "options.hint.auto_recenter"},
-			{"name_key": "options.row.steering", "value_key": "value.keyboard", "bind": "",
-				"hint_key": "options.hint.steering"},
+			{"name_key": "options.row.mouse_look", "bind": "look:enabled"},
+			{"name_key": "options.row.sensitivity", "bind": "look:sensitivity"},
+			{"name_key": "options.row.auto_recenter", "bind": "look:recenter"},
+			{"name_key": "options.row.steering", "value_key": "value.keyboard", "bind": ""},
 		],
 	},
 	# 键位页的行不是写死的：每个动作一行（名字 + 两个键位格），
@@ -160,13 +143,11 @@ const PAGES := {
 	"keys": {
 		"title_key": "options.page.keys",
 		"rows": [],
-		"note_key": "keys.note",
 	},
 	"language": {
 		"title_key": "options.page.language",
 		"rows": [
-			{"name_key": "options.row.language", "bind": "i18n:lang",
-				"hint_key": "options.hint.language"},
+			{"name_key": "options.row.language", "bind": "i18n:lang"},
 		],
 	},
 }
@@ -174,8 +155,10 @@ const PAGES := {
 var _page_id := "gameplay"
 var _tabs: Array = []
 var _rows: Array = []
+## 行间分隔线：不在 _rows 里（_rows 要跟设置项一一对应），但切页/重建时
+## 也得跟着释放 —— 漏掉的话 Gameplay 页的分隔线会残留到别的页面上。
+var _row_decor: Array[Control] = []
 var _subtitle: Label
-var _hint_label: Label
 var _first_tab: TabItem
 var _back_btn: MenuItem
 var _apply_btn: MenuItem
@@ -249,7 +232,7 @@ func _build_tabs() -> void:
 			_first_tab = tab
 
 
-## 右侧主面板：蓝边板 + 子标题牌 + 选项行 + 底部说明文字。
+## 右侧主面板：蓝边板 + 子标题牌 + 选项行。
 func _build_panel() -> void:
 	var frame := RectBox.new()
 	frame.position = Vector2(PANEL_X, PANEL_TOP)
@@ -276,17 +259,6 @@ func _build_panel() -> void:
 	_subtitle.position = Vector2(PANEL_X + 44, SUBTITLE_Y + 3)
 	_subtitle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_subtitle)
-
-	# 底部说明：当前项是干什么的（说明文字挨着最后一行设置）
-	_hint_label = Label.new()
-	_hint_label.add_theme_font_override("font", RenfsUI.display_font(700, -0.12))
-	_hint_label.add_theme_font_size_override("font_size", 17)
-	_hint_label.add_theme_color_override("font_color", Color("c8d6e4"))
-	_hint_label.position = Vector2(HINT_TEXT_X, 528)
-	_hint_label.size = Vector2(505, 28)
-	_hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_hint_label)
 
 
 ## 底部两个按钮：左边 BACK（红，取消变体），右边 APPLY（绿，确认变体）。
@@ -334,8 +306,8 @@ func retranslate() -> void:
 		c.queue_free()
 	_tabs.clear()
 	_rows.clear()
+	_row_decor.clear()
 	_subtitle = null
-	_hint_label = null
 	_first_tab = null
 	_back_btn = null
 	_apply_btn = null
@@ -350,7 +322,6 @@ func retranslate() -> void:
 	_refresh_values()
 	if not _rows.is_empty():
 		_row_index = clampi(keep_row, 0, _rows.size() - 1)
-	_update_hint()
 	if visible:
 		if not _rows.is_empty():
 			_focus_row(_row_index)
@@ -368,7 +339,6 @@ func _on_tab_pressed(id: String) -> void:
 	_build_rows()
 	for t in _tabs:
 		t.set_picked(str(t.get_meta("id", "")) == id)
-	_refresh_hint()
 
 
 ## 当前分类的选项行：重建（不同分类的项不一样）。
@@ -376,6 +346,10 @@ func _build_rows() -> void:
 	for r in _rows:
 		r.queue_free()
 	_rows.clear()
+	for d in _row_decor:
+		if is_instance_valid(d):
+			d.queue_free()
+	_row_decor.clear()
 	# 换页 / 重开面板时正在收键的那一格直接作废（行都没了，捕获挂着没意义）。
 	_end_capture()
 
@@ -387,9 +361,10 @@ func _build_rows() -> void:
 		y = _build_key_rows(y)
 	else:
 		y = _build_setting_rows(page, y)
+		if _page_id == "audio":
+			_build_reset_row(y, I18n.t("audio.reset"), _on_reset_audio)
 
 	_row_index = 0
-	_update_hint()
 
 
 ## Keys 页的行：每个动作一行（名字 + 两个键位格），末尾一条 RESET TO DEFAULTS。
@@ -404,24 +379,11 @@ func _build_key_rows(y: float) -> float:
 		var idx := _rows.size()
 		row.cell_pressed.connect(func(slot: int): _on_cell_pressed(idx, slot))
 		row.nav_requested.connect(func(step: int): _focus_row(posmod(idx + step, maxi(_rows.size(), 1))))
-		row.focus_entered.connect(func():
-			_row_index = idx
-			_update_hint())
+		row.focus_entered.connect(func(): _row_index = idx)
 		add_child(row)
 		_rows.append(row)
 		y += KEY_ROW_STEP
-	var reset := ButtonRow.new()
-	reset.title = I18n.t("keys.reset")
-	reset.position = Vector2(ROW_X, y)
-	reset.size = Vector2(ROW_W, KEY_ROW_H)
-	var ridx := _rows.size()
-	reset.nav_requested.connect(func(step: int): _focus_row(posmod(ridx + step, maxi(_rows.size(), 1))))
-	reset.focus_entered.connect(func():
-		_row_index = ridx
-		_update_hint())
-	reset.pressed.connect(_on_reset_keys)
-	add_child(reset)
-	_rows.append(reset)
+	_build_reset_row(y, I18n.t("keys.reset"), _on_reset_keys)
 	return y + KEY_ROW_STEP
 
 
@@ -435,6 +397,7 @@ func _build_setting_rows(page: Dictionary, y: float) -> float:
 			sep.size = Vector2(ROW_W - 32, 2)
 			sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			add_child(sep)
+			_row_decor.append(sep)
 			# 分隔线只占一小段行距，别把后面的行往下推
 			y += 20
 			continue
@@ -453,10 +416,24 @@ func _build_setting_rows(page: Dictionary, y: float) -> float:
 	return y
 
 
+## 一整行的重置按钮（Keys 页的重置键位 / Audio 页的重置音频设置共用这套外观）。
+func _build_reset_row(y: float, title: String, callback: Callable) -> Control:
+	var reset := ButtonRow.new()
+	reset.title = title
+	reset.position = Vector2(ROW_X, y)
+	reset.size = Vector2(ROW_W, KEY_ROW_H)
+	var ridx := _rows.size()
+	reset.nav_requested.connect(func(step: int): _focus_row(posmod(ridx + step, maxi(_rows.size(), 1))))
+	reset.focus_entered.connect(func(): _row_index = ridx)
+	reset.pressed.connect(callback)
+	add_child(reset)
+	_rows.append(reset)
+	return reset
+
+
 ## 点一行 = 切一档（点左箭头是上一档，其余是下一档）。
 func _on_row_pressed(entry: Dictionary, row_index: int, dir: int) -> void:
 	_row_index = row_index
-	_update_hint()
 	_step_row(entry, dir)
 
 
@@ -517,36 +494,6 @@ func _refresh_keys() -> void:
 			kr.set_codes(KeyBindings.current(kr.action))
 
 
-## 底部的说明文字跟着当前项走。
-func _update_hint() -> void:
-	if _page_id == "keys":
-		# 收键时提示改成操作说明 —— 这时候最该知道的是「怎么取消」
-		if not _capturing_action.is_empty():
-			_hint_label.text = I18n.t("keys.capturing")
-			return
-		if _row_index >= 0 and _row_index < _rows.size() and _rows[_row_index] is KeyRow:
-			var kr := _rows[_row_index] as KeyRow
-			_hint_label.text = I18n.t("keys.hint." + kr.action)
-			return
-		_hint_label.text = I18n.t("keys.note")
-		return
-	var page: Dictionary = PAGES.get(_page_id, {})
-	var rows: Array = page.get("rows", [])
-	var idx := 0
-	for entry: Dictionary in rows:
-		if bool(entry.get("sep", false)):
-			continue
-		if idx == _row_index:
-			_hint_label.text = I18n.t(str(entry.get("hint_key", "")))
-			return
-		idx += 1
-	_hint_label.text = I18n.t(str(page.get("note_key", "")))
-
-
-func _refresh_hint() -> void:
-	_update_hint()
-
-
 # ---------------------------------------------------------------- 值
 
 func _value_of(entry: Dictionary) -> String:
@@ -587,19 +534,25 @@ func _render_opt(name: String) -> int:
 
 func _audio_opt(name: String) -> int:
 	match name:
+		"master":
+			return AudioSettings.Opt.MASTER
 		"music":
 			return AudioSettings.Opt.MUSIC
 		"sfx":
 			return AudioSettings.Opt.SFX
 		"engine":
 			return AudioSettings.Opt.ENGINE
+		"ui":
+			return AudioSettings.Opt.UI
+		"vehicle":
+			return AudioSettings.Opt.VEHICLE
 	return 0
 
 
 func _audio_value_text(opt: int) -> String:
-	if opt == AudioSettings.Opt.ENGINE:
-		return I18n.t("common.on") if AudioSettings.value_of(opt) == 0 else I18n.t("common.off")
-	return "%d%%" % AudioSettings.percent(opt)
+	if opt == AudioSettings.Opt.MASTER or opt == AudioSettings.Opt.MUSIC or opt == AudioSettings.Opt.SFX:
+		return "%d%%" % AudioSettings.percent(opt)
+	return I18n.t("common.on") if AudioSettings.value_of(opt) == 0 else I18n.t("common.off")
 
 
 func _look_value_text(opt: int) -> String:
@@ -727,7 +680,6 @@ func _begin_capture(action: String, slot: int) -> void:
 	_capturing_action = action
 	_capturing_slot = slot
 	_refresh_capture_view()
-	_update_hint()
 
 
 ## 结束收键
@@ -737,8 +689,6 @@ func _end_capture() -> void:
 	_capturing_action = ""
 	_capturing_slot = -1
 	_refresh_capture_view()
-	if _hint_label != null:
-		_update_hint()
 
 
 ## 刷新键位格的显示（含「正在收键」的高亮）
@@ -787,7 +737,14 @@ func _on_reset_keys() -> void:
 	KeyBindings.reset_all()
 	_end_capture()
 	_refresh_keys()
-	_hint_label.text = I18n.t("keys.reset_done")
+
+
+## Audio 页底部「恢复默认」：全部音频设置回默认值，并立刻应用到总线。
+func _on_reset_audio() -> void:
+	AudioSettings.reset_all()
+	audio_changed.emit()
+	_refresh_values()
+	AudioManager.play_sfx("confirm")
 
 
 func _focus_on_row() -> bool:
@@ -802,7 +759,6 @@ func _focus_row(index: int) -> void:
 	var i := clampi(index, 0, _rows.size() - 1)
 	_row_index = i
 	(_rows[i] as Control).grab_focus()
-	_update_hint()
 
 
 ## 第 index 个设置项的定义（跳过分隔线）。
