@@ -5,15 +5,19 @@
 ## 命令清单
 
 ```bash
-# 端到端测试（真实主场景 + 真实键鼠事件，双地图双车 + 逐车体检，输出截图到 tools/shots/）
+# 端到端测试（真实主场景 + 真实键鼠事件，双地图双车 + 逐车体检，输出截图到 tools/shots/；~45s）
 godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/auto_test.gd
-#    加环境变量 RENFS_TEST_NO_SHOTS=1 可跳过截图；无头（--headless）下也会自动跳过截图
+#    加快 4 倍（~11s）：RENFS_TEST_NO_SHOTS=1 跳过截图并加 --disable-render-loop
+#    关掉渲染循环 —— 门禁逻辑不依赖渲染，固定帧率下帧跑满
+#    无头（--headless）下也会自动跳过截图（但 auto_test 必须开窗口，见下）
 #    窗口会被挪到所有屏幕之外（见下面「窗口别弹在人眼前」）；想看着它跑：RENFS_SHOW_WINDOW=1
 
-# 全赛道批量验证（逐张图加载、落车、起步，输出截图到 tools/shots/）
-godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/verify_tracks.gd
+# 全赛道批量验证（15 条赛道逐张加载、落车、起步，**无头可跑**，~5s）
+godot --headless --fixed-fps 60 --path . --script res://tools/verify_tracks.gd
+#    要出每赛道截图就去掉 --headless 开窗口跑（48s，输出截图到 tools/shots/）：
+#    godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/verify_tracks.gd
 
-# 真实时间冒烟测试（不锁帧率，统计实际 FPS 并截图）
+# 真实时间冒烟测试（不锁帧率，统计实际 FPS 并截图；不是门禁，看性能用）
 godot --path . --resolution 1280x720 --script res://tools/smoke_realtime.gd
 
 # 相机门禁
@@ -45,13 +49,13 @@ godot --path . --resolution 900x600 --fixed-fps 60 -s res://tools/preview_paint.
 godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_docs.gd
 ```
 
-或者用 Makefile：`make test` 跑全部门禁，`make test-camera` / `make test-suspension` / `make test-paint` / `make test-minimap` / `make test-dial` / `make test-tracks` / `make test-auto` / `make smoke` / `make bench` 单独跑。
+或者用 Makefile：`make test` 跑全部门禁（无截图快速模式，~20s），`make test-camera` / `make test-suspension` / `make test-paint` / `make test-minimap` / `make test-dial` / `make test-tracks` / `make test-auto` / `make smoke` / `make bench` 单独跑；`make test-auto NO_SHOTS=1` 跳过截图并关渲染循环（45s → 11s），`make test-auto` 默认照旧带截图。
 
 Makefile 里的窗口类命令（`test-tracks` / `test-auto` / `smoke` / `screenshots`）都带了 `--position $(GUI_POS)`：那是窗口**创建时**的落点，默认的 `20000,20000` 故意取在所有屏幕之外，免得窗口先在屏幕中央闪一下再被挪走；最终位置由 `WindowHelper.hide_offscreen()` 在启动时按实际屏幕布局算出来。想看着它跑：`make test-auto GUI_POS=0,0`。
 
 ## 窗口别弹在人眼前
 
-窗口类门禁（`auto_test` / `verify_tracks` / `capture_docs` / `smoke_realtime`）需要**真的窗口**：合成鼠标事件要走窗口的 GUI 命中测试，无头模式下按不到任何控件。但窗口弹出屏幕正中央会挡住人，还容易被误触 —— 一次误触的 Esc 就能把游戏暂停掉，后面一串检查全红。
+窗口类脚本（`auto_test` / `capture_docs` / `smoke_realtime`，以及要出截图时的 `verify_tracks`）需要**真的窗口**：合成鼠标事件要走窗口的 GUI 命中测试，无头模式下按不到任何控件。但窗口弹出屏幕正中央会挡住人，还容易被误触 —— 一次误触的 Esc 就能把游戏暂停掉，后面一串检查全红。
 
 所以这几个脚本启动时都会调 `WindowHelper.hide_offscreen()`（`tools/window_helper.gd`），把窗口挪到**所有屏幕之外**：
 
@@ -79,16 +83,20 @@ Makefile 里的窗口类命令（`test-tracks` / `test-auto` / `smoke` / `screen
 | `test_paint.gd` | 每辆车每个配色方案：涂装面材质颜色等于方案色、副涂装面与轮子保持原色、选色不改变 surface 数量；选色语义：`clear_all()` 回落各自第一个、合法方案设得进读得回、非法方案 id 拒绝、全局一份（两车共有方案一起变，色板里没有的回落默认）、不写 `settings.cfg` |
 | `test_minimap.gd` | 小地图投影：车头永远映射到屏幕上方、车头右手边永远在右边、北向在四个朝向下都落在正确一侧、面板边缘对应 MAP_RANGE/2 米、视点中心在车前方 LOOK_AHEAD；外加每条赛道都有路网数据、出生点落在路网上 |
 | `test_dial.gd` | 速度表盘：0 速指针在弧起点、满程在终点、角度随速度单调递增（顺时针）、半速在正上方；9 个刻度的速度值线性铺满量程且都是整数（表盘上排得齐）、最后一个刻度正好是满程、指针与刻度用的是同一套角度换算 |
-| `smoke_realtime.gd` | 不锁帧率跑一段驾驶，统计平均 FPS 与最差帧，截图存证 |
+| `smoke_realtime.gd` | 不锁帧率跑一段驾驶，统计平均 FPS 与最差帧，截图存证（不是门禁，看性能用） |
 | `bench_perf.gd` | 动力基准：在平直路面全油门，量每台车的 0-100 / 0-200 / 0-300 与极速，用来核对 `car_specs.gd` 的扭矩 / 齿比 / 风阻（不是门禁，是调参工具） |
+
+每次 push 时 GitHub runner 会跑 `.github/workflows/gates.yml`：全部 6 个无头门禁 `test_camera` / `test_suspension` / `test_paint` / `test_minimap` / `test_dial` / `verify_tracks`（合计约 10s，外加 Godot 下载与资源导入）。`auto_test` 要开窗口，runner 上跑不了，只在本地跑 `make test-auto`。
+发版走 `.github/workflows/release.yml`（`release: published` / 手动触发）：只导入资源 + 打包 Windows 版 + 挂到 Release，**不跑门禁**。
 
 ## 注意事项
 
-- **`auto_test.gd` 必须开窗口跑**（别加 `--headless`）：合成鼠标事件要经过窗口的 GUI 命中测试，无头模式下按不到任何控件 —— 主菜单卡片和暂停菜单按钮都不响应，门禁会从「暂停菜单点设置」那一步整片变红，后面全是连锁反应。`test_camera.gd` 不点鼠标，无头跑即可。
+- **`auto_test.gd` 必须开窗口跑**（别加 `--headless`）：合成鼠标事件要经过窗口的 GUI 命中测试，无头模式下按不到任何控件 —— 主菜单卡片和暂停菜单按钮都不响应，门禁会从「暂停菜单点设置」那一步整片变红，后面全是连锁反应。其余门禁（`test_camera` / `test_suspension` / `test_paint` / `test_minimap` / `test_dial` / `verify_tracks`）都不点鼠标，无头跑即可 —— `verify_tracks` 无头比开窗口快 9 倍（5.4s vs 48s）。
+- **关截图时加 `--disable-render-loop`**：门禁逻辑不依赖渲染，关掉渲染循环后固定帧率下帧跑满，`auto_test` 从 45s 降到 11s。只有要截图时才需要真渲染。
 - **截图等待不要死等 `RenderingServer.frame_post_draw`**：窗口被别的窗口盖住时它可能永远不触发，整个门禁会静默挂在这里。现在的做法是有界帧等待（`for i in 4: await process_frame`）。
 - **别在门禁运行时另开 Godot 窗口**：会抢渲染资源。
 - **重建车资产后要重跑 `node tools/measure_arch_gaps.mjs`**：悬挂门禁的比对基准来自 `generated/arch_gaps.json`。
-- **配色门禁会写设置文件**：它跑完会还原玩家原本的配色，不会把你的车漆改掉。
+- **配色门禁不再写设置文件**：选色只在内存里（不落盘），门禁还会校验 `settings.cfg` 前后逐字节不变。
 - **门禁 / 截图脚本启动时 `I18n.force("en")`**：本机系统地区不是英文时界面会按地区变成中文 / 日文，按英文文案写的断言会全红。`force()` 只改内存、不写 `settings.cfg`。语言相关的那段测试会往 `settings.cfg` 的 `[language]` 段写，跑完会还原玩家原来的语言设置。
 - 长门禁的输出重定向到文件再看，**不要用管道接 grep** —— grep 的缓冲会让输出全看不到。
 

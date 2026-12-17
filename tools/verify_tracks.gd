@@ -1,7 +1,11 @@
 extends SceneTree
 ## Batch check for every playable track: loads the map, settles the car on the
 ## road, drives for a moment and saves a screenshot of the spawn.
-## Usage: godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/verify_tracks.gd
+##
+## 无头可跑（**推荐**）：不渲染，固定帧率下帧跑满，15 条赛道 5.4s（开着窗口是 48s）。
+##   godot --headless --fixed-fps 60 --path . --script res://tools/verify_tracks.gd
+## 要出每赛道的截图就去掉 --headless 开窗口跑（无头下 _shot 自动跳过）：
+##   godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/verify_tracks.gd
 
 const SHOT_DIR := "res://tools/shots/"
 

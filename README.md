@@ -180,7 +180,8 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 
 ## 下载与发版
 
-- 发布 Release 后，`.github/workflows/release.yml` 会在 `windows-latest` 上自动：下载 Godot 与官方导出模板 → 导入资源 → 按 `export_presets.cfg` 导出 Windows 版 → 打成 zip → 挂到该 Release 的附件（`GITHUB_TOKEN` 即可，不需要额外密钥）。
+- 每次 push，`.github/workflows/gates.yml` 会在 `ubuntu-latest` 上跑全部 6 个无头门禁（相机 / 悬挂 / 配色 / 小地图 / 表盘 / 全赛道；`auto_test` 要开窗口，只在本地跑）。
+- 发布 Release 后，`.github/workflows/release.yml` 会在 `ubuntu-latest` 上自动：下载 Godot 与官方导出模板 → 导入资源 → 按 `export_presets.cfg` 导出 Windows 版 → 打成 zip → 挂到该 Release 的附件（`GITHUB_TOKEN` 即可，不需要额外密钥）。发版流程**不跑门禁**（门禁在 push 时已经跑过）。
 - 也可以在 Actions 里手动触发该工作流（tag 留空则用当前分支名）。
 - 本地出包：`make export`，产物在 `build/`。导出预设已入库，CI 与本地共用同一份。
 

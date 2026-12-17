@@ -1,0 +1,86 @@
+name: 门禁测试
+
+# 每次 push 在 GitHub runner 上跑全部门禁（6 个无头门禁，见 docs/testing.md）。
+# 发版走 release.yml（只打包，不跑门禁）。
+# 手动触发：Actions → 门禁测试 → Run workflow
+on:
+  push:
+  workflow_dispatch:
+
+# 同一个分支上的新推送会取消上一次还没跑完的门禁
+concurrency:
+  group: gates-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # 官方 release 的 tag 用**短横线**：4.8-stable → Godot_v4.8-stable_linux.x86_64.zip
+  # （写成 4.8.0-stable 会 404 —— Godot 从来不发三段号的 tag）
+  GODOT_RELEASE: "4.8-stable"
+  GODOT_URL_BASE: "https://github.com/godotengine/godot/releases/download"
+
+jobs:
+  gates:
+    name: 无头门禁（相机 / 悬挂 / 配色 / 小地图 / 表盘 / 全赛道）
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: 下载 Godot 编辑器
+        run: |
+          set -euo pipefail
+          url="${GODOT_URL_BASE}/${GODOT_RELEASE}/Godot_v${GODOT_RELEASE}_linux.x86_64.zip"
+          curl -fL --retry 3 --retry-delay 2 -o godot.zip "$url"
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_RELEASE}_linux.x86_64" godot
+          chmod +x godot
+          echo "$PWD" >> "$GITHUB_PATH"
+
+      - name: 导入资源
+        # .godot/ 不入库，必须先导入一次生成导入缓存。
+        # pipefail 不能省：管道默认只返回 tee 的退出码，导入失败会被吞掉。
+        run: |
+          set -euo pipefail
+          ./godot --headless --path . --import 2>&1 | tee /tmp/import.log
+
+      - name: 校验导入产物
+        # Godot 的 --import 有一个坑：**导入失败时它照样返回 0**。
+        # 本项目就踩过 —— 仓库里的 .blend 源文件在无 Blender 的环境里导入失败，
+        # 会连带中断整个导入队列，贴图一张都没生成，而命令本身是「成功」的。
+        # 所以这里必须自己核对产物，别让后面拿一个空 .godot 去跑门禁。
+        run: |
+          set -euo pipefail
+          n=$(ls .godot/imported 2>/dev/null | wc -l)
+          echo "导入产物数: $n"
+          if [ "$n" -lt 1000 ]; then
+            echo "::error::导入产物只有 $n 个 —— Godot 没有真正执行导入"
+            exit 1
+          fi
+          # 再点名核对几张必须用到的图集（车 5 台 + 地图 2 张）
+          for t in car_gt1 car_356_1 car_914 car_996 car_m5 map_alps map_monaco1; do
+            if ! ls .godot/imported/${t}.png-*.ctex >/dev/null 2>&1; then
+              echo "::error::缺少 $t 的导入产物"
+              exit 1
+            fi
+          done
+          echo "OK: 关键图集导入产物齐全"
+
+      - name: 门禁（相机 / 悬挂 / 配色 / 小地图 / 表盘 / 全赛道）
+        run: |
+          set -euo pipefail
+          # 6 个无头门禁（合计 ~10s）；auto_test.gd 要开窗口（合成鼠标事件要过
+          # 窗口的 GUI 命中测试），runner 上跑不了，本地跑 make test-auto。
+          for t in test_camera test_suspension test_paint test_minimap test_dial verify_tracks; do
+            echo "::group::$t"
+            ./godot --headless --fixed-fps 60 --path . -s "res://tools/$t.gd" 2>&1 | tee "/tmp/$t.log"
+            # 脚本**编译失败**时 Godot 照样返回 0，所以不能只看退出码，
+            # 必须自己扫一遍日志。
+            if grep -qE "SCRIPT ERROR|Parse Error|Failed to load script" "/tmp/$t.log"; then
+              echo "::error::$t 出现脚本错误，详见上面的日志"
+              exit 1
+            fi
+            echo "::endgroup::"
+          done

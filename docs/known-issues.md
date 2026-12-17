@@ -83,7 +83,7 @@ NFS5 没给这几张图发场景文件，起点是用官方相机路径 + 路面
 
 ## 工程待办
 
-- **CI 不跑门禁**：`.github/workflows/release.yml` 只做导出，不跑任何测试。`test_camera` / `test_suspension` / `test_paint` 这三个是无头可跑的，可以挂进 workflow 当发版前置。
-- **CI 的版本号修复还没在 Windows runner 上实跑验证**：修复本身经过了离线验证（官方 release 的 tag 命名、模板目录名、模板文件名、`.tpz` 顶层结构都查过，本机也实跑过完整导出），但 GitHub 的 Windows runner 环境没实跑过 —— 需要 push 后手动触发一次 `workflow_dispatch` 确认。
+- **`auto_test` 在 CI 上跑不了**：合成鼠标事件要过窗口的 GUI 命中测试，runner 上没有显示环境。CI 只跑 6 个无头门禁（`.github/workflows/gates.yml`，每次 push）；端到端那套只在本地 `make test-auto`。
+- **CI 的版本号修复还没实跑验证**：修复本身经过了离线验证（官方 release 的 tag 命名、模板目录名、模板文件名、`.tpz` 顶层结构都查过，本机也实跑过完整导出），但 GitHub runner 环境没实跑过 —— 需要 push 后手动触发一次 `workflow_dispatch` 确认。
 - **原版游戏数据不在仓库里**：赛道起终点与 NFS5 四辆车的性能参数需要玩家本地有 NFS5 安装目录才能重新提取。没有这些数据时游戏照常能跑，但赛道起终点会退回到几何推断。
 - **资产重建没有自动化校验**：`node tools/build_assets.mjs` 改完跑一遍才知道结果对不对，没有「重建前后资产一致性」的检查。

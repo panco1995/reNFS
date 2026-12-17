@@ -30,6 +30,12 @@ GODOT_VERSION ?= 4.8.stable
 # 想看着它跑：make test-auto GUI_POS=0,0
 GUI_POS ?= 20000,20000
 
+# 端到端门禁加速：关了截图就没必要真渲染 —— 加 --disable-render-loop 后固定帧率
+# 下帧可以跑满（实测 45s → 11s）。默认（不设 RENFS_TEST_NO_SHOTS）照旧开渲染，
+# 门禁会往 tools/shots/ 出截图。
+NO_SHOTS ?= $(RENFS_TEST_NO_SHOTS)
+FAST_AUTO_FLAGS := $(if $(filter 1,$(NO_SHOTS)),--disable-render-loop,)
+
 .DEFAULT_GOAL := help
 .PHONY: help assets art menu-bars gaps minimap-data import run test test-camera test-suspension test-paint test-minimap test-dial test-tracks test-auto smoke bench probe screenshots export clean
 
@@ -42,14 +48,14 @@ help: ## 显示这份帮助
 	@echo   make minimap-data    从地图几何重新提取小地图路网（generated/minimap/*.json）
 	@echo   make import          导入资源（首次拉仓库后跑一次）
 	@echo   make run             启动游戏
-	@echo   make test            跑全部门禁（相机 / 悬挂 / 赛道 / 端到端）
+	@echo   make test            跑全部门禁（无截图快速模式，~20s）
 	@echo   make test-camera     只跑相机门禁
 	@echo   make test-suspension 只跑悬挂门禁
 	@echo   make test-paint     只跑车身配色门禁
 	@echo   make test-minimap   只跑小地图投影门禁
 	@echo   make test-dial       只跑速度表盘门禁
-	@echo   make test-tracks     只跑全赛道批量验证
-	@echo   make test-auto       只跑端到端测试
+	@echo   make test-tracks     全赛道批量验证（无头，~5s）
+	@echo   make test-auto       端到端测试（开窗口，要截图；NO_SHOTS=1 快 4 倍）
 	@echo   make smoke           只跑实时冒烟测试（统计 FPS）
 	@echo   make bench           跑动力基准（平直路面全油门，量 0-100 与极速）
 	@echo   make probe           跑操控手感探针（量化抖动 / 转向拖沓 / 轮胎模型）
@@ -93,11 +99,11 @@ test-minimap: ## 小地图投影门禁（无头可跑）
 test-dial: ## 速度表盘门禁（无头可跑）
 	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/test_dial.gd
 
-test-tracks: ## 全赛道批量验证
-	$(GODOT) --path . --resolution 1280x720 --position $(GUI_POS) --fixed-fps 60 --script res://tools/verify_tracks.gd
+test-tracks: ## 全赛道批量验证（无头，~5s；要出截图去 docs/testing.md 看窗口跑法）
+	$(GODOT) --headless --fixed-fps 60 --path . --script res://tools/verify_tracks.gd
 
-test-auto: ## 端到端测试（必须开窗口）
-	$(GODOT) --path . --resolution 1280x720 --position $(GUI_POS) --fixed-fps 60 --script res://tools/auto_test.gd
+test-auto: ## 端到端测试（必须开窗口；NO_SHOTS=1 跳过截图并关渲染，快 4 倍）
+	$(if $(filter 1,$(NO_SHOTS)),env RENFS_TEST_NO_SHOTS=1,) $(GODOT) --path . --resolution 1280x720 --position $(GUI_POS) --fixed-fps 60 $(FAST_AUTO_FLAGS) --script res://tools/auto_test.gd
 
 smoke: ## 实时冒烟测试（统计实际 FPS）
 	$(GODOT) --path . --resolution 1280x720 --position $(GUI_POS) --script res://tools/smoke_realtime.gd
@@ -108,7 +114,8 @@ bench: ## 动力基准（平直路面全油门，量 0-100 / 0-200 与极速）
 probe: ## 操控手感探针（量化直行噪声 / 转向响应 / 定舵滑梯 / 落地振荡）
 	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/probe_handling.gd
 
-test: test-camera test-suspension test-paint test-minimap test-dial test-tracks test-auto ## 跑全部门禁
+test: ## 跑全部门禁（无截图快速模式，~20s；要看截图单独跑 make test-auto）
+	$(MAKE) NO_SHOTS=1 test-camera test-suspension test-paint test-minimap test-dial test-tracks test-auto
 
 screenshots: ## 重新生成 README 的交付截图（docs/screenshots/，需开窗口）
 	$(GODOT) --path . --resolution 1280x720 --position $(GUI_POS) --fixed-fps 60 --script res://tools/capture_docs.gd

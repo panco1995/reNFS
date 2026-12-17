@@ -1,6 +1,7 @@
 name: Release Windows
 
-# 发版时跑门禁 + 打包 Windows 版并挂到 Release 上。
+# 发版时打包 Windows 版并挂到 Release 上（**不跑门禁** —— 门禁由 gates.yml
+# 在每次 push 时跑；发版只负责打包）。
 # 手动触发：Actions → Release Windows → Run workflow（tag 留空则用当前分支名）
 on:
   release:
@@ -36,7 +37,7 @@ env:
 
 jobs:
   build:
-    name: 门禁 + 打包 Windows 版
+    name: 打包 Windows 版
     # 在 Linux 上跑 Godot，再交叉导出 Windows 版：导出模板里带各平台的预编译
     # 二进制，跨平台导出是 Godot 支持的标准做法。
     #
@@ -108,23 +109,6 @@ jobs:
             fi
           done
           echo "OK: 关键图集导入产物齐全"
-
-      - name: 门禁（相机 / 悬挂 / 车身配色）
-        run: |
-          set -euo pipefail
-          # 只跑无头门禁：auto_test.gd / verify_tracks.gd 需要开窗口
-          # （合成鼠标事件要过窗口的 GUI 命中测试），CI 上跑不了。
-          for t in test_camera test_suspension test_paint; do
-            echo "::group::$t"
-            ./godot --headless --fixed-fps 60 --path . -s "res://tools/$t.gd" 2>&1 | tee "/tmp/$t.log"
-            # Godot 的 quit() 失败时也返回 0；脚本**编译失败**更是直接返回 0，
-            # 所以不能只看退出码，必须自己扫一遍日志。
-            if grep -qE "SCRIPT ERROR|Parse Error|Failed to load script" "/tmp/$t.log"; then
-              echo "::error::$t 出现脚本错误，详见上面的日志"
-              exit 1
-            fi
-            echo "::endgroup::"
-          done
 
       - name: 导出 Windows 版
         run: |
