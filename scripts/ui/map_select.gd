@@ -3,7 +3,7 @@ extends SelectPage
 ##
 ## 版面：左边一列赛道缩略图（15 条，滚动），右边大预览 + 赛道名 +
 ## 赛道长度 / 圈数 / 最好单圈，右下角是路线轮廓图（带红色起点标记），
-## 底部是 START RACE。
+## 底部是 BACK 和 NEXT。
 
 signal back_requested
 ## 地图选好了，点下一步去选车
@@ -120,18 +120,21 @@ func _build_route() -> void:
 	add_child(_route)
 
 
-## 底部两个按钮：左边退回主菜单，右边下一步去选车。
+## 底部两个按钮：位置跟选车页对齐 —— BACK 在整屏左下角，主操作键在右下。
+## （BACK 固定在 (36, 634)，NEXT 右边缘对齐到 1228，两页底部基线都是 680。）
 func _build_buttons() -> void:
 	_back_btn = MenuItem.new()
 	_back_btn.setup("BACK", Vector2(180, 46), 19)
-	_back_btn.position = Vector2(764, 634)
+	_back_btn.set_variant(MenuItem.Variant.CANCEL)
+	_back_btn.position = Vector2(36, 634)
 	_back_btn.pressed.connect(func(): back_requested.emit())
 	add_child(_back_btn)
 
 	_next_btn = MenuItem.new()
 	_next_btn.setup("NEXT", Vector2(240, 50), 21)
+	_next_btn.set_variant(MenuItem.Variant.CONFIRM)
 	_next_btn.always_selected = true
-	_next_btn.position = Vector2(988, 632)
+	_next_btn.position = Vector2(988, 630)
 	_next_btn.pressed.connect(func(): next_requested.emit())
 	add_child(_next_btn)
 

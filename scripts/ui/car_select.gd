@@ -45,7 +45,7 @@ func _build() -> void:
 	_build_preview()
 	_build_stats()
 	_build_colors()
-	_build_back()
+	_build_buttons()
 	refresh()
 
 
@@ -129,18 +129,22 @@ func _build_colors() -> void:
 	add_child(_chip_row)
 
 
-func _build_back() -> void:
+## 底部两个按钮：位置跟选地图页对齐 —— BACK 在整屏左下角，主操作键在右下。
+## （BACK 固定在 (36, 634)，主操作键右边缘对齐到 1228，两页底部基线都是 680。）
+func _build_buttons() -> void:
 	_back_btn = MenuItem.new()
-	_back_btn.setup("BACK", Vector2(180, 44), 19)
-	_back_btn.position = Vector2(1046, 630)
+	_back_btn.setup("BACK", Vector2(180, 46), 19)
+	_back_btn.set_variant(MenuItem.Variant.CANCEL)
+	_back_btn.position = Vector2(36, 634)
 	_back_btn.pressed.connect(func(): back_requested.emit())
 	add_child(_back_btn)
 
 	# 开始游戏：车和地图都定下来了，这才开赛。
 	_start_btn = MenuItem.new()
-	_start_btn.setup("START RACE", Vector2(210, 46), 20)
+	_start_btn.setup("START", Vector2(150, 50), 20)
+	_start_btn.set_variant(MenuItem.Variant.CONFIRM)
 	_start_btn.always_selected = true
-	_start_btn.position = Vector2(824, 630)
+	_start_btn.position = Vector2(1078, 630)
 	_start_btn.pressed.connect(func(): race_requested.emit(selected_car))
 	add_child(_start_btn)
 
