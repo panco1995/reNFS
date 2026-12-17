@@ -52,6 +52,16 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: 缓存导入产物
+        # 跟 gates.yml 同一把钥匙：.godot/imported 有 ~3600 张贴图（109 MB），
+        # 从零导入要 683s；缓存命中后 --import 只补差量。
+        uses: actions/cache@v5
+        with:
+          path: .godot
+          key: godot-import-${{ runner.os }}-${{ hashFiles('assets/**', 'generated/**', 'scenes/**', 'addons/**', 'icon.svg', 'project.godot') }}
+          restore-keys: |
+            godot-import-${{ runner.os }}-
+
       - name: 缓存导出模板
         id: templates
         uses: actions/cache@v5

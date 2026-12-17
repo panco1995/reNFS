@@ -29,6 +29,18 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: 缓存导入产物
+        # .godot/imported 里是 ~3600 张贴图的导入产物（109 MB）：不缓存的话每次
+        # runner 都从零导入 —— 实测这一步 683s（11 分钟），门禁本体才 ~10s。
+        # key 跟着资源走：资源没变就整份命中；变了也靠 restore-keys 拿上一次的
+        # 缓存垫底，后面的 --import 只补差量。
+        uses: actions/cache@v5
+        with:
+          path: .godot
+          key: godot-import-${{ runner.os }}-${{ hashFiles('assets/**', 'generated/**', 'scenes/**', 'addons/**', 'icon.svg', 'project.godot') }}
+          restore-keys: |
+            godot-import-${{ runner.os }}-
+
       - name: 下载 Godot 编辑器
         run: |
           set -euo pipefail
