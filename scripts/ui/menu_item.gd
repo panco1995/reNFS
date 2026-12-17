@@ -70,6 +70,11 @@ var _tag: Label
 var _selected := false
 var _hovered := false
 var _font_size := 28
+## 选中时的文字颜色。
+##
+## 普通菜单项默认黄字（NFS 菜单的经典信号）；设计稿里的暂停菜单选中项是
+## 白字，暂停菜单自己改成白的。
+var selected_text_color := Color("ffd83d")
 ## 当前样式变体（普通 / 确认 / 取消），set_variant() 改。
 var variant := Variant.NORMAL
 ## 一直保持选中外观（主按钮用：START 那种「默认就该被看见」的条）。
@@ -222,7 +227,7 @@ func _refresh_style() -> void:
 	_bg.texture = load(tex)
 	_bg.modulate = MOD_SELECTED if on else (MOD_DISABLED if disabled else MOD_IDLE)
 	if _label != null:
-		var col := TEXT_SELECTED if on else (TEXT_DISABLED if disabled else TEXT_IDLE)
+		var col := selected_text_color if on else (TEXT_DISABLED if disabled else TEXT_IDLE)
 		if variant == Variant.CONFIRM:
 			col = CONFIRM_TEXT_ACTIVE if on else CONFIRM_TEXT
 		elif variant == Variant.CANCEL:

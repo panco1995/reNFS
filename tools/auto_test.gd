@@ -97,7 +97,7 @@ func _run() -> void:
 	if opt_btn != null:
 		_click_at(opt_btn.get_global_rect().get_center())
 	await _frames(10)
-	var opt_panel = main.main_menu._options
+	var opt_panel = main._options
 	_check(opt_panel != null and opt_panel.visible, "Options opens the options page")
 	if opt_panel != null and opt_panel.visible:
 		# 切到 Video 页（第三张分类标签）
@@ -125,17 +125,17 @@ func _run() -> void:
 		# 点左下角的 BACK 按钮关掉设置页（走真实按钮，不直接 emit 信号）
 		_click_at(opt_panel._back_btn.get_global_rect().get_center())
 	await _frames(8)
-	_check(main.state == 0 and not main.main_menu._options.visible,
+	_check(main.state == 0 and not main._options.visible,
 		"the BACK button closes Options and returns to the main menu")
 
 	# ---------- 再开一次，点右下角的 APPLY 按钮
 	_click_at(opt_btn.get_global_rect().get_center())
 	await _frames(10)
-	var opt_panel2 = main.main_menu._options
+	var opt_panel2 = main._options
 	if opt_panel2 != null and opt_panel2.visible:
 		_click_at(opt_panel2._apply_btn.get_global_rect().get_center())
 	await _frames(8)
-	_check(main.state == 0 and not main.main_menu._options.visible,
+	_check(main.state == 0 and not main._options.visible,
 		"the APPLY button closes Options and returns to the main menu")
 
 	# ---------- session 1: autobahn + gt1 (default selection)
@@ -195,16 +195,28 @@ func _run() -> void:
 	var moved_dist: float = v.global_position.distance_to(s.spawn_point)
 	_check(moved_dist > 30.0, "car travelled away from spawn before reset tests (%.1f m)" % moved_dist)
 
-	# pause via real Esc key, then reset through the pause menu button
+	# pause via real Esc key, then walk the three-button pause menu
 	await _tap_key(KEY_ESCAPE)
 	await _frames(8)
 	_check(main.state == 3 and paused, "Esc key pauses the game")
 	await _shot("test_auto_pause.png")
-	_click_at(main.pause_ui._btn_reset.get_global_rect().get_center())
-	await _frames(40)
-	_log("after pause-menu reset: state=%d paused=%s pos=%s dist=%.2f" % [main.state, str(paused), str(v.global_position), v.global_position.distance_to(s.spawn_point)])
-	_check(main.state == 2 and not paused, "pause menu reset resumes the drive")
-	_check(v.global_position.distance_to(s.spawn_point) < 3.0, "pause menu reset returns the car to spawn")
+
+	# 「设置」→ 进设置页（跟主菜单点 OPTIONS 是同一个页面实例）；
+	# 设置页的 BACK 关掉后要回到暂停菜单，不是回主菜单。
+	_click_at(main.pause_ui._btn_options.get_global_rect().get_center())
+	await _frames(10)
+	_check(main._options != null and main._options.visible,
+		"the pause menu OPTIONS button opens the settings page")
+	await _shot("test_auto_pause_options.png")
+	_click_at(main._options._back_btn.get_global_rect().get_center())
+	await _frames(10)
+	_check(not main._options.visible and main.pause_ui.visible,
+		"closing the settings page returns to the pause menu")
+
+	# 「继续游戏」→ 回到驾驶
+	_click_at(main.pause_ui._btn_resume.get_global_rect().get_center())
+	await _frames(10)
+	_check(main.state == 2 and not paused, "the pause menu RESUME button resumes the drive")
 
 	# drive a bit, then press the physical R key to reset
 	Input.action_press("throttle")
@@ -257,6 +269,20 @@ func _run() -> void:
 	await _tap_key(KEY_ESCAPE)
 	await _frames(6)
 	_check(main.state == 2 and not paused, "Esc resumes the drive")
+
+	# Restart Race：暂停菜单里重开同一局 —— 同赛道 + 同车，车回出发点
+	await _tap_key(KEY_ESCAPE)
+	await _frames(6)
+	var old_session = main.session
+	_click_at(main.pause_ui._btn_restart.get_global_rect().get_center())
+	await _frames(20)
+	var ok_restart := await _wait_driving()
+	_check(ok_restart, "Restart Race reloads the race")
+	_check(main.session != null and main.session != old_session,
+		"Restart Race builds a new session")
+	_check(main.session != null and main.session.map_id == "autobahn"
+			and main.session.car_id == "gt1",
+		"Restart Race keeps the same track and car")
 
 	# exit to menu via pause menu button
 	await _tap_key(KEY_ESCAPE)

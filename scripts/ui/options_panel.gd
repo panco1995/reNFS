@@ -65,7 +65,7 @@ const EN_SENSITIVITY := ["Very Slow", "Slow", "Medium", "Fast", "Very Fast"]
 ## 视角的英文名（按 CameraRig.VIEWS 的顺序，键是视角 id）。
 const EN_VIEWS := {"close": "Close Chase", "far": "Far Chase", "hood": "Hood"}
 
-## 分类标签（图标种类见 Icon）。
+## 分类标签（图标种类见 GlyphIcon）。
 const TABS := [
 	{"id": "gameplay", "label": "Gameplay", "icon": "gear"},
 	{"id": "audio", "label": "Audio", "icon": "speaker"},
@@ -572,7 +572,7 @@ class TabItem extends Control:
 	var icon_kind := "gear"
 	var picked := false
 
-	var _icon: Icon
+	var _icon: GlyphIcon
 	var _label: Label
 
 	func setup(t: String, kind: String) -> void:
@@ -581,7 +581,7 @@ class TabItem extends Control:
 		focus_mode = Control.FOCUS_ALL
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
-		_icon = Icon.new()
+		_icon = GlyphIcon.new()
 		_icon.kind = kind
 		_icon.position = Vector2(34, 20)
 		_icon.size = Vector2(28, 28)
@@ -771,70 +771,3 @@ class Arrow extends Control:
 			pts.append(Vector2(s.x * 0.12, s.y * 0.06))
 			pts.append(Vector2(s.x * 0.12, s.y * 0.94))
 		draw_colored_polygon(pts, color)
-
-
-## 分类标签上的剪影图标。
-##
-## 自己画，不用 emoji 字符：emoji 会渲染成彩色，跟 NFS 风格打架。
-class Icon extends Control:
-	var kind := "gear"
-	var color := Color("8fa6bd")
-
-	func _draw() -> void:
-		var s := size
-		var w := s.x
-		var h := s.y
-		if w <= 0.0 or h <= 0.0:
-			return
-		match kind:
-			"gear":
-				_draw_gear(w, h)
-			"speaker":
-				_draw_speaker(w, h)
-			"monitor":
-				_draw_monitor(w, h)
-			"pad":
-				_draw_pad(w, h)
-
-	## 齿轮：外圈圆环 + 八个齿。
-	func _draw_gear(w: float, h: float) -> void:
-		var c := Vector2(w * 0.5, h * 0.5)
-		var r := minf(w, h) * 0.28
-		draw_arc(c, r, 0.0, TAU, 24, color, maxf(2.0, w * 0.11), true)
-		for i in 8:
-			var a := TAU * float(i) / 8.0
-			var dir := Vector2(cos(a), sin(a))
-			var p0 := c + dir * (r * 0.92)
-			var p1 := c + dir * (r * 1.42)
-			draw_line(p0, p1, color, maxf(2.0, w * 0.13), true)
-
-	## 喇叭：梯形喇叭身 + 两道音波。
-	func _draw_speaker(w: float, h: float) -> void:
-		var body := PackedVector2Array([
-			Vector2(w * 0.12, h * 0.38), Vector2(w * 0.38, h * 0.38),
-			Vector2(w * 0.62, h * 0.12), Vector2(w * 0.62, h * 0.88),
-			Vector2(w * 0.38, h * 0.62), Vector2(w * 0.12, h * 0.62),
-		])
-		draw_colored_polygon(body, color)
-		for i in 2:
-			var r := w * (0.22 + 0.16 * float(i))
-			draw_arc(Vector2(w * 0.64, h * 0.5), r, -0.9, 0.9, 10, color, maxf(1.5, w * 0.07), true)
-
-	## 显示器：屏幕 + 底座。
-	func _draw_monitor(w: float, h: float) -> void:
-		draw_rect(Rect2(w * 0.10, h * 0.14, w * 0.80, h * 0.54), color)
-		draw_rect(Rect2(w * 0.42, h * 0.68, w * 0.16, h * 0.14), color)
-		draw_rect(Rect2(w * 0.24, h * 0.82, w * 0.52, h * 0.10), color)
-
-	## 手柄：圆角机身 + 十字键 + 两个按钮。
-	func _draw_pad(w: float, h: float) -> void:
-		var body := PackedVector2Array([
-			Vector2(w * 0.18, h * 0.30), Vector2(w * 0.82, h * 0.30),
-			Vector2(w * 0.92, h * 0.58), Vector2(w * 0.74, h * 0.80),
-			Vector2(w * 0.26, h * 0.80), Vector2(w * 0.08, h * 0.58),
-		])
-		draw_colored_polygon(body, color)
-		draw_rect(Rect2(w * 0.22, h * 0.42, w * 0.18, h * 0.12), Color(0, 0, 0, 0.75))
-		draw_rect(Rect2(w * 0.27, h * 0.37, w * 0.08, h * 0.22), Color(0, 0, 0, 0.75))
-		draw_circle(Vector2(w * 0.70, h * 0.48), w * 0.07, Color(0, 0, 0, 0.75))
-		draw_circle(Vector2(w * 0.60, h * 0.60), w * 0.07, Color(0, 0, 0, 0.75))

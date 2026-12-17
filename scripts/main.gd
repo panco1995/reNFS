@@ -37,6 +37,16 @@ var pause_ui: CanvasLayer
 var loading: CanvasLayer
 var session: RaceSession
 
+## 设置页（Options）：主菜单和暂停菜单共用**同一个实例**。
+##
+## 挂在独立的一层 CanvasLayer（40）上，不在主菜单里 ——
+## 主菜单开着的时候它能盖住主菜单，暂停的时候也能盖住暂停菜单；
+## 要是塞在主菜单底下，主菜单一隐藏设置页也跟着没了。
+var _options_layer: CanvasLayer
+var _options: OptionsPanel
+## 设置页是从哪儿打开的：关掉时才知道该回哪一边、焦点还给谁。
+var _options_origin := ""
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_register_inputs()
@@ -57,10 +67,8 @@ func _build_ui() -> void:
 	main_menu.name = "MainMenu"
 	add_child(main_menu)
 	main_menu.quick_race_requested.connect(_open_map_select)
-	main_menu.options_requested.connect(func(): main_menu.show_options())
+	main_menu.options_requested.connect(func(): _open_options("menu"))
 	main_menu.quit_requested.connect(_quit_game)
-	main_menu.look_changed.connect(_on_look_changed)
-	main_menu.render_changed.connect(_on_render_changed)
 
 	car_select = CarSelectScript.new()
 	car_select.name = "CarSelect"
@@ -86,10 +94,22 @@ func _build_ui() -> void:
 	pause_ui.name = "PauseMenu"
 	add_child(pause_ui)
 	pause_ui.resume_requested.connect(_resume)
-	pause_ui.reset_requested.connect(_reset_from_pause)
+	pause_ui.restart_requested.connect(_restart_race)
+	pause_ui.options_requested.connect(func(): _open_options("pause"))
 	pause_ui.exit_requested.connect(_exit_to_menu)
-	pause_ui.look_changed.connect(_on_look_changed)
-	pause_ui.render_changed.connect(_on_render_changed)
+
+	# 设置页：独立一层（40 在暂停菜单 20、加载画面 30 之上），主菜单和暂停菜单共用。
+	_options_layer = CanvasLayer.new()
+	_options_layer.name = "OptionsLayer"
+	_options_layer.layer = 40
+	add_child(_options_layer)
+	_options = OptionsPanel.new()
+	_options.name = "Options"
+	_options.visible = false
+	_options_layer.add_child(_options)
+	_options.closed.connect(_on_options_closed)
+	_options.look_changed.connect(_on_look_changed)
+	_options.render_changed.connect(_on_render_changed)
 
 	loading = LoadingScript.new()
 	loading.name = "Loading"
@@ -161,6 +181,45 @@ func _on_car_race_requested(car_id: String) -> void:
 func _quit_game() -> void:
 	get_tree().quit()
 
+
+## 重新开始这一局：同一条赛道、同一台车，重新载入。
+##
+## 走的是 _start_session（不是 _on_start_requested）—— 后者只在主菜单状态
+## 下认，而重开是从暂停状态发起的。
+func _restart_race() -> void:
+	if session == null:
+		return
+	var map_id := session.map_id
+	var car_id := session.car_id
+	get_tree().paused = false
+	pause_ui.hide_menu()
+	_start_session(map_id, car_id)
+
+
+# ---------------------------------------------------------------- 设置页
+
+## 打开设置页。origin = "menu"（主菜单点的）/ "pause"（暂停菜单点的）。
+##
+## 两边共用同一个设置页实例，所以视角 / 画面设置只在一处改。
+func _open_options(origin: String) -> void:
+	_options_origin = origin
+	if origin == "pause":
+		pause_ui.set_focusable(false)
+	else:
+		main_menu.set_items_focusable(false)
+	_options.show_panel()
+
+
+## 关掉设置页：回到开它的那一边，焦点也还回去。
+func _on_options_closed() -> void:
+	_options.visible = false
+	if _options_origin == "pause":
+		pause_ui.set_focusable(true)
+		pause_ui.focus_first.call_deferred()
+	else:
+		main_menu.set_items_focusable(true)
+		main_menu.focus_first.call_deferred()
+
 # ---------------------------------------------------------------- flow
 
 func _on_start_requested(map_id: String, car_id: String) -> void:
@@ -222,6 +281,13 @@ func _process(_delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
+		# 设置页开着的时候 Esc 归设置页管（关设置页，不是退出暂停）。
+		# 不在这里挡一道的话，设置页的 Esc 处理跟这里的「Esc 恢复游戏」
+		# 会撞在一起 —— 谁先收到事件全看节点顺序，不可靠。
+		if _options != null and _options.visible:
+			_on_options_closed()
+			get_viewport().set_input_as_handled()
+			return
 		if state == State.DRIVING:
 			_pause()
 			get_viewport().set_input_as_handled()
@@ -239,6 +305,8 @@ func _pause() -> void:
 	state = State.PAUSED
 	get_tree().paused = true
 	pause_ui.show_for(session)
+	# HUD 藏起来：小地图和速度表在暂停页上只会跟菜单抢注意力。
+	hud.visible = false
 	# 菜单里的按钮要用鼠标点，鼠标得放出来。
 	_release_mouse()
 
@@ -250,11 +318,6 @@ func _resume() -> void:
 	hud.visible = true
 	state = State.DRIVING
 	_capture_mouse()
-
-func _reset_from_pause() -> void:
-	if session != null:
-		session.reset_car()
-	_resume()
 
 func _exit_to_menu() -> void:
 	get_tree().paused = false

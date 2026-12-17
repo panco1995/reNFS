@@ -5,18 +5,15 @@ extends Control
 ##
 ## 层级关系：Quick Race 进**选地图页**（scripts/ui/map_select.gd），选完点下一步
 ## 进**选车页**（scripts/ui/car_select.gd），选好点开始游戏才开赛；
-## Career / Multiplayer 还没做，置灰标 SOON；Options 是本页上的覆盖层
-## （scripts/ui/options_panel.gd）。
+## Career / Multiplayer 还没做，置灰标 SOON；Options 是独立一层上的设置页
+## （scripts/ui/options_panel.gd，由 main.gd 持有 —— 主菜单和暂停菜单共用一个）。
 ##
 ## 文案全英文：这一屏是照着 NFS 原版菜单复刻的，字面的味道也一起复刻。
-## （游戏内的 HUD、暂停菜单仍是中文，不在这一屏的范围内。）
+## （游戏内的 HUD 是中文，不在这一屏的范围内。）
 
 signal quick_race_requested
 signal options_requested
 signal quit_requested
-## 设置面板改了视角 / 画面设置（透传给 main.gd，让改动立刻生效）
-signal look_changed
-signal render_changed
 
 const TEX_BG := "res://assets/image/main_bg.png"
 
@@ -34,7 +31,6 @@ const MENU_X := 58.0
 const MENU_TOP := 250.0
 
 var _items: Array[MenuItem] = []
-var _options: OptionsPanel
 var _first_enabled: MenuItem
 
 
@@ -176,43 +172,16 @@ static func app_version() -> String:
 	return str(ProjectSettings.get_setting("application/config/version", "v0.0.0"))
 
 
-# ---------------------------------------------------------------- options
+# ---------------------------------------------------------------- focus
 
-## 打开设置覆盖层（Options 页）。
-func show_options() -> void:
-	if _options == null:
-		_options = OptionsPanel.new()
-		_options.closed.connect(hide_options)
-		_options.look_changed.connect(func(): look_changed.emit())
-		_options.render_changed.connect(func(): render_changed.emit())
-		add_child(_options)
-	# 设置面板开着的时候，主菜单那一列不许再抢焦点 ——
-	# 不然 Tab 几下就跑到面板背后的菜单项上，看着像面板自己关了。
-	_set_items_focusable(false)
-	_options.show_panel()
-
-
-func hide_options() -> void:
-	if _options != null:
-		_options.visible = false
-	_set_items_focusable(true)
-	# 设置面板盖住了整屏，关掉之后要把焦点还给主菜单，
-	# 否则键盘还按在已经看不见的那一项上。
-	focus_first.call_deferred()
-
-
-func _set_items_focusable(on: bool) -> void:
+## 设置页盖在主菜单上时，主菜单那一列不许再抢焦点 ——
+## 不然 Tab 几下就跑到面板背后的菜单项上，看着像面板自己关了。
+func set_items_focusable(on: bool) -> void:
 	for item in _items:
 		if item.disabled:
 			continue
 		item.focus_mode = Control.FOCUS_ALL if on else Control.FOCUS_NONE
 
-
-func options_visible() -> bool:
-	return _options != null and _options.visible
-
-
-# ---------------------------------------------------------------- focus
 
 ## 键盘第一下落在哪个菜单项上。
 func focus_first() -> void:

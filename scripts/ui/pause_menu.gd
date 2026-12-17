@@ -1,22 +1,61 @@
 extends CanvasLayer
-## Pause overlay. Runs with PROCESS_MODE_ALWAYS so it works while the tree is paused.
+## 暂停菜单：按 design/pause.png 重做。
+##
+## 版面跟设计稿一一对应：
+## - 左上角「PAUSED」标题牌（跟设置页的 OPTIONS 牌同位，换页时标题牌不动）
+## - 左侧一列四条斜切菜单条：**Resume Game / Restart Race / Options /
+##   Quit to Main Menu**，右端按设计稿呈阶梯状收窄
+## - 底下左角是按键提示（✕ Select / △ Back）
+##
+## 四条都是普通菜单项样式（暗底 + 银边 + 暗方格旗），当前聚焦的那条变成
+## 蓝框发光 + 亮方格旗 —— 跟设计稿里 Resume Game 那条的选中态一样。
+## 这套配色跟主菜单是同一套，不另起「绿=确认 红=取消」那套：
+## 设计稿里四条是同一种条目，只有选中与否的区别。
+##
+## 「设置」进的是 scripts/ui/options_panel.gd，跟主菜单点 OPTIONS 是**同一个
+## 设置页实例**（挂在 main.gd 的独立 CanvasLayer 上），不是两份 —— 视角 /
+## 画面设置只在一处改。
 
 signal resume_requested
-signal reset_requested
+signal restart_requested
+signal options_requested
 signal exit_requested
-## 视角设置改了（开关 / 灵敏度 / 回中 / 镜头视角）。
-signal look_changed
-## 画面设置改了（辉光开关）。
-signal render_changed
 
-var _dim: ColorRect
-var _panel: PanelContainer
-var _sub: Label
-var _btn_resume: Button
-var _btn_reset: Button
-var _btn_exit: Button
-var _look_value_labels: Dictionary = {}
-var _render_value_labels: Dictionary = {}
+## 标题牌：跟设置页的 OPTIONS 牌同位。
+const TITLE_POS := Vector2(23, 8)
+const TITLE_SIZE := Vector2(666, 95)
+
+## 四条菜单条。
+##
+## 宽度按设计稿收窄（右端阶梯），但**文字起点统一** —— MenuItem 的文字从
+## 条宽的 7% 处起排，条子越宽字起得越靠右，不统一的话四条的字看着是散的。
+## 所以条子左缘 = 统一起点 - 0.07 × 宽。
+const BAR_H := 46.0
+const BAR_GAP := 8.0
+const BAR_TOP := 230.0
+const TEXT_X := 160.0
+
+## [文字, 条宽]：设计稿量出来换算到 1280 的宽度。
+const BARS := [
+	["Resume Game", 545.0],
+	["Restart Race", 486.0],
+	["Options", 440.0],
+	["Quit to Main Menu", 417.0],
+]
+
+## 当前赛道 · 车辆：摆在标题牌正下方，跟四条菜单的文字对齐。
+##
+## 不能放底部 —— 底部左右两块被 HUD 占着（左下小地图、右下速度表）。
+const INFO_X := 160.0
+const INFO_Y := 118.0
+
+var _bars: Array[MenuItem] = []
+var _btn_resume: MenuItem
+var _btn_restart: MenuItem
+var _btn_options: MenuItem
+var _btn_exit: MenuItem
+var _info: Label
+
 
 func _ready() -> void:
 	layer = 20
@@ -24,187 +63,108 @@ func _ready() -> void:
 	_build()
 	visible = false
 
+
+# ---------------------------------------------------------------- build
+
 func _build() -> void:
-	_dim = ColorRect.new()
-	_dim.color = Color(0.015, 0.022, 0.03, 0.72)
-	_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(_dim)
+	_add_background()
+	_add_title()
+	_add_bars()
+	_add_footer()
 
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(center)
 
-	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override("panel", RenfsUI.flat_box(Color("0f151a"), RenfsUI.C_LINE_HI, 1, 14, Vector4(30, 26, 30, 26)))
-	_panel.custom_minimum_size = Vector2(440, 0)
-	center.add_child(_panel)
-
-	var col := RenfsUI.vbox(10)
-	_panel.add_child(col)
-
-	var tag := RenfsUI.hbox(8)
-	col.add_child(tag)
-	var bar := ColorRect.new()
-	bar.color = RenfsUI.C_ACCENT
-	bar.custom_minimum_size = Vector2(26, 4)
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tag.add_child(bar)
-	tag.add_child(RenfsUI.make_label("PAUSED", 13, RenfsUI.C_ACCENT, 800))
-	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 2)))
-	col.add_child(RenfsUI.make_label("已暂停", 38, RenfsUI.C_TEXT, 900, true))
-	_sub = RenfsUI.make_label("", 14, RenfsUI.C_MUTED, 500)
-	col.add_child(_sub)
-	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 6)))
-	col.add_child(RenfsUI.thick_line(Color(1, 1, 1, 0.07), 1))
-	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 6)))
-
-	_btn_resume = _make_button("继续驾驶", "Esc", true)
-	_btn_resume.pressed.connect(func(): resume_requested.emit())
-	col.add_child(_btn_resume)
-
-	_btn_reset = _make_button("重置车辆", "R", false)
-	_btn_reset.pressed.connect(func(): reset_requested.emit())
-	col.add_child(_btn_reset)
-
-	_btn_exit = _make_button("返回主菜单", "", false)
-	_btn_exit.pressed.connect(func(): exit_requested.emit())
-	col.add_child(_btn_exit)
-
-	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 4)))
-	col.add_child(RenfsUI.thick_line(Color(1, 1, 1, 0.07), 1))
-	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 2)))
-	col.add_child(RenfsUI.make_label("设置", 13, RenfsUI.C_ACCENT, 800))
-	# 两列排布：竖排会把面板撑出 720 px（1280×720 下顶满屏幕、按钮全挤在屏幕
-	# 边上）。四行两列 = 两行网格，辉光再独占下面一整行。
-	var look_grid := GridContainer.new()
-	look_grid.columns = 2
-	look_grid.add_theme_constant_override("h_separation", 8)
-	look_grid.add_theme_constant_override("v_separation", 6)
-	look_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(look_grid)
-	for opt in [LookSettings.Opt.ENABLED, LookSettings.Opt.RECENTER,
-			LookSettings.Opt.SENSITIVITY, LookSettings.Opt.VIEW]:
-		look_grid.add_child(_make_look_row(int(opt)))
-	# 辉光单独占一整行：满宽（跟上面三个主按钮同宽），不放进两列网格 ——
-	# 放进去的话 5 项会变成 3 行，面板又高出一截。
-	col.add_child(_make_render_row(int(RenderSettings.Opt.GLOW), 380.0))
-
-	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 4)))
-	var credit := RenfsUI.make_label("车辆物理 · Godot Easy Vehicle Physics（MIT）", 11, RenfsUI.C_DIM, 500)
-	credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(credit)
-
-func _make_button(text: String, key_hint: String, primary: bool) -> Button:
-	var b := Button.new()
-	b.text = text if key_hint == "" else "%s    %s" % [text, key_hint]
-	b.custom_minimum_size = Vector2(0, 52)
-	b.focus_mode = Control.FOCUS_ALL
-	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.add_theme_font_override("font", RenfsUI.font(800, true if primary else false))
-	b.add_theme_font_size_override("font_size", 21 if primary else 18)
-	if primary:
-		RenfsUI.apply_button_style(
-			b,
-			RenfsUI.flat_box(RenfsUI.C_ACCENT, RenfsUI.C_ACCENT, 0, 8),
-			RenfsUI.flat_box(Color("e3ff72"), Color("ffffff"), 0, 8),
-			RenfsUI.flat_box(Color("b3dd2c"), Color("b3dd2c"), 0, 8),
-			RenfsUI.flat_box(Color(0, 0, 0, 0), Color("ffffff"), 2, 8)
-		)
-		for cname in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
-			b.add_theme_color_override(cname, RenfsUI.C_ON_ACCENT)
-	else:
-		RenfsUI.apply_button_style(
-			b,
-			RenfsUI.flat_box(RenfsUI.C_PANEL, RenfsUI.C_LINE, 1, 8),
-			RenfsUI.flat_box(RenfsUI.C_PANEL_HI, RenfsUI.C_LINE_HI, 1, 8),
-			RenfsUI.flat_box(RenfsUI.C_PANEL, RenfsUI.C_ACCENT, 1, 8),
-			RenfsUI.flat_box(Color(0, 0, 0, 0), RenfsUI.C_ACCENT, 1, 8)
-		)
-	return b
-
-## 视角设置的一行：左边是名字，右边是当前值，点一下切到下一个值。
+## 背景：整层压黑。
 ##
-## 数值只有一格一格循环（开/关、很慢…很快），所以做成按钮而不是下拉框 ——
-## 暂停时鼠标是放开的，点一下就切，不用在列表里挑。
-##
-## ⚠️ 最小宽度必须写死：按钮的文字不是它的 text（内容是自己塞进去的 HBox），
-## 所以按钮的最小宽度就是 0 —— 放进两列网格里列宽会被压成 0，文字直接叠在一起。
-## 186 是「名字 + 值 + 内边距」刚好放得下的宽度（面板内宽 388 = 186×2 + 8）。
-func _make_look_row(opt: int) -> Button:
-	var value := RenfsUI.make_label("", 14, RenfsUI.C_ACCENT, 700)
-	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_look_value_labels[opt] = value
-	var b := _make_setting_row(LookSettings.label(opt), value)
-	b.pressed.connect(func(): _cycle_look(opt))
-	return b
+## 底色用纯黑，不用带蓝的暗色 —— 菜单条本身是近黑的底 + 银边 / 蓝边，
+## 压在纯黑上边界反而更清楚。压得够黑还有个好处：暂停时人一眼就知道
+## 画面已经停住了，不用去分辨。
+func _add_background() -> void:
+	var dim := ColorRect.new()
+	dim.color = Color(0.0, 0.0, 0.0, 0.72)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(dim)
 
-## 画面设置的一行（辉光开关）。跟视角设置共用同一个行控件 —— 两边长得一样，
-## 区别只是数据来源和切换后通知谁。
-##
-## width：默认 186（两列网格里的宽度）；辉光那一行要满宽，跟上面的主按钮对齐。
-func _make_render_row(opt: int, width: float = 186.0) -> Button:
-	var value := RenfsUI.make_label("", 14, RenfsUI.C_ACCENT, 700)
-	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_render_value_labels[opt] = value
-	var b := _make_setting_row(RenderSettings.label(opt), value, width)
-	b.pressed.connect(func(): _cycle_render(opt))
-	return b
 
-## 一行设置：左边名字，右边当前值。值那一格是外面塞进来的 Label，
-## 因为切换后要原地更新它。
-func _make_setting_row(name_text: String, value: Label, width: float = 186.0) -> Button:
-	var b := Button.new()
-	b.custom_minimum_size = Vector2(width, 38)
-	b.focus_mode = Control.FOCUS_ALL
-	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	RenfsUI.apply_button_style(
-		b,
-		RenfsUI.flat_box(RenfsUI.C_PANEL, RenfsUI.C_LINE, 1, 8),
-		RenfsUI.flat_box(RenfsUI.C_PANEL_HI, RenfsUI.C_LINE_HI, 1, 8),
-		RenfsUI.flat_box(RenfsUI.C_PANEL, RenfsUI.C_ACCENT, 1, 8),
-		RenfsUI.flat_box(Color(0, 0, 0, 0), RenfsUI.C_ACCENT, 1, 8)
-	)
-	var content := RenfsUI.hbox(10)
-	b.add_child(content)
-	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	content.offset_left = 10
-	content.offset_right = -10
-	content.add_child(RenfsUI.make_label(name_text, 14, RenfsUI.C_MUTED, 600))
-	content.add_child(RenfsUI.spacer(true, false))
-	content.add_child(value)
-	return b
 
-func _cycle_look(opt: int) -> void:
-	LookSettings.cycle(opt)
-	_refresh_look_rows()
-	look_changed.emit()
+## PAUSED 标题牌。
+func _add_title() -> void:
+	var head := SelectPage.TitleBlock.new()
+	head.setup("PAUSED", "")
+	head.position = TITLE_POS
+	head.size = TITLE_SIZE
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(head)
 
-func _cycle_render(opt: int) -> void:
-	RenderSettings.cycle(opt)
-	_refresh_render_rows()
-	render_changed.emit()
 
-## 刷新每一行右边显示的值（菜单打开时读一次盘，之后跟着设置走）。
-func _refresh_look_rows() -> void:
-	for opt in _look_value_labels:
-		var l: Label = _look_value_labels[opt]
-		l.text = LookSettings.value_label(int(opt))
+## 四条菜单条。
+func _add_bars() -> void:
+	var y := BAR_TOP
+	for i in BARS.size():
+		var entry: Array = BARS[i]
+		var w := float(entry[1])
+		var bar := MenuItem.new()
+		bar.setup(str(entry[0]), Vector2(w, BAR_H), 26)
+		# 设计稿里选中那条是白字，不是主菜单那种黄字。
+		bar.selected_text_color = Color("ffffff")
+		bar.position = Vector2(TEXT_X - w * MenuItem.SLANT_RATIO, y)
+		bar.pressed.connect(func(): _on_bar_pressed(i))
+		add_child(bar)
+		_bars.append(bar)
+		match i:
+			0: _btn_resume = bar
+			1: _btn_restart = bar
+			2: _btn_options = bar
+			3: _btn_exit = bar
+		y += BAR_H + BAR_GAP
 
-func _refresh_render_rows() -> void:
-	for opt in _render_value_labels:
-		var l: Label = _render_value_labels[opt]
-		l.text = RenderSettings.value_label(int(opt))
+
+## 底部：赛道 / 车辆。
+func _add_footer() -> void:
+	_info = Label.new()
+	_info.add_theme_font_override("font", RenfsUI.display_font(700, -0.1))
+	_info.add_theme_font_size_override("font_size", 17)
+	_info.add_theme_color_override("font_color", Color(1, 1, 1, 0.45))
+	_info.position = Vector2(INFO_X, INFO_Y)
+	_info.size = Vector2(420, 24)
+	_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_info)
+
+
+## 第 index 条被点了。
+func _on_bar_pressed(index: int) -> void:
+	match index:
+		0:
+			resume_requested.emit()
+		1:
+			restart_requested.emit()
+		2:
+			options_requested.emit()
+		3:
+			exit_requested.emit()
+
+
+# ---------------------------------------------------------------- 开关
 
 func show_for(session) -> void:
-	if session != null:
-		_sub.text = "%s · %s" % [str(session.track.display), str(session.spec.display)]
-	_refresh_look_rows()
-	_refresh_render_rows()
+	if session != null and _info != null:
+		_info.text = "%s · %s" % [str(session.track.display), str(session.spec.display)]
 	visible = true
-	if _btn_resume != null:
-		_btn_resume.grab_focus.call_deferred()
+	focus_first.call_deferred()
+
 
 func hide_menu() -> void:
 	visible = false
+
+
+## 键盘第一下落在哪个按钮上。
+func focus_first() -> void:
+	if not _bars.is_empty():
+		_bars[0].grab_focus.call_deferred()
+
+
+## 设置页盖在暂停菜单上面时，暂停菜单不许再抢焦点 ——
+## 不然 Tab 几下就跑到面板背后的按钮上，看着像面板自己关了。
+func set_focusable(on: bool) -> void:
+	for bar in _bars:
+		bar.focus_mode = Control.FOCUS_ALL if on else Control.FOCUS_NONE
