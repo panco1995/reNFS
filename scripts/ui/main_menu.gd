@@ -34,7 +34,6 @@ const MENU_X := 58.0
 const MENU_TOP := 250.0
 
 var _items: Array[MenuItem] = []
-var _hint: Label
 var _options: OptionsPanel
 var _first_enabled: MenuItem
 
@@ -122,30 +121,21 @@ func _add_menu() -> void:
 
 	# 顺序跟设计稿一致。Career / Multiplayer 还没做 —— 置灰标 SOON，
 	# 键鼠都跳过它们，避免玩家按了半天没反应。
-	_add_item(col, "Quick Race", "Pick a track and a car, then race.", true)
-	_add_item(col, "Career", "Career mode is still being built.", false, "SOON")
-	_add_item(col, "Multiplayer", "Multiplayer is still being built.", false, "SOON")
-	_add_item(col, "Car Select", "Browse the track and car roster.", true)
-	_add_item(col, "Options", "Camera, sensitivity and graphics.", true)
-	_add_item(col, "Quit", "Exit reNFS.", true)
-
-	_hint = Label.new()
-	_hint.add_theme_font_override("font", RenfsUI.font(600))
-	_hint.add_theme_font_size_override("font_size", 14)
-	_hint.add_theme_color_override("font_color", Color(0.75, 0.83, 0.92, 0.75))
-	_hint.position = Vector2(MENU_X + 4, MENU_TOP + ITEM_H * 6 + ITEM_GAP * 5 + 12)
-	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_hint)
+	_add_item(col, "Quick Race", true)
+	_add_item(col, "Career", false, "SOON")
+	_add_item(col, "Multiplayer", false, "SOON")
+	_add_item(col, "Car Select", true)
+	_add_item(col, "Options", true)
+	_add_item(col, "Quit", true)
 
 
-func _add_item(col: VBoxContainer, text: String, hint: String, enabled: bool, tag: String = "") -> void:
+func _add_item(col: VBoxContainer, text: String, enabled: bool, tag: String = "") -> void:
 	var item := MenuItem.new()
 	item.name = text.replace(" ", "")
 	# disabled 要在 setup 之前设：setup 结尾会按 disabled 重画一次外观。
 	item.disabled = not enabled
 	item.setup(text, Vector2(ITEM_W, ITEM_H), 22)
 	item.set_tag(tag)
-	item.focus_entered.connect(func(): _set_hint(hint))
 	if enabled:
 		if _first_enabled == null:
 			_first_enabled = item
@@ -162,37 +152,13 @@ func _add_item(col: VBoxContainer, text: String, hint: String, enabled: bool, ta
 	_items.append(item)
 
 
-func _set_hint(text: String) -> void:
-	if _hint != null:
-		_hint.text = text
-
-
 # ---------------------------------------------------------------- footer
 
 func _add_footer() -> void:
-	var foot := HBoxContainer.new()
-	foot.add_theme_constant_override("separation", 26)
-	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	foot.position = Vector2(MENU_X, 648)
-	foot.size = Vector2(700, 34)
-	add_child(foot)
-
-	var sel := Glyph.new()
-	sel.glyph = Glyph.Kind.X
-	sel.custom_minimum_size = Vector2(26, 26)
-	sel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	foot.add_child(sel)
-	foot.add_child(_foot_label("Select"))
-
-	var back := Glyph.new()
-	back.glyph = Glyph.Kind.TRIANGLE
-	back.custom_minimum_size = Vector2(26, 26)
-	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	foot.add_child(back)
-	foot.add_child(_foot_label("Back"))
-
+	# 左下角原来有 ✕ Select / △ Back 两个手柄按键提示，按要求去掉了 ——
+	# 底图上那块位置空着反而干净，键盘操作习惯大家都熟。
 	var ver := Label.new()
-	ver.text = "PROTOTYPE v0.1"
+	ver.text = app_version()
 	ver.add_theme_font_override("font", RenfsUI.display_font(700, -0.1))
 	ver.add_theme_font_size_override("font_size", 13)
 	ver.add_theme_color_override("font_color", Color(1, 1, 1, 0.35))
@@ -203,15 +169,13 @@ func _add_footer() -> void:
 	add_child(ver)
 
 
-func _foot_label(text: String) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_override("font", RenfsUI.display_font(700, -0.12))
-	l.add_theme_font_size_override("font_size", 18)
-	l.add_theme_color_override("font_color", Color(0.88, 0.93, 0.98, 0.9))
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return l
+## 版本号。
+##
+## 单一来源放在 project.godot 的 application/config/version ——
+## 那里也是 Windows 导出时写进 exe 文件版本号的地方，改一处就够，
+## 不用在界面代码里再抄一份（抄的那份迟早会忘改）。
+static func app_version() -> String:
+	return str(ProjectSettings.get_setting("application/config/version", "v0.0.0"))
 
 
 # ---------------------------------------------------------------- options
@@ -307,24 +271,3 @@ class Frame extends Control:
 		var s := size
 		draw_rect(Rect2(7, 7, s.x - 14, s.y - 14), Color(0.24, 0.55, 1.0, 0.5), false, 2.0)
 		draw_rect(Rect2(0, 0, s.x, 3), Color(0.55, 0.75, 1.0, 0.8), false, 3.0)
-
-
-## 底部按键提示的小图标（手柄的 ✕ / △）。
-class Glyph extends Control:
-	enum Kind { X, TRIANGLE }
-
-	var glyph: int = Kind.X
-
-	func _draw() -> void:
-		var c := size * 0.5
-		var r := minf(size.x, size.y) * 0.5 - 1.5
-		var col := Color(0.86, 0.92, 0.98, 0.85)
-		draw_arc(c, r, 0, TAU, 28, col, 2.0, true)
-		if glyph == Kind.X:
-			var d := r * 0.45
-			draw_line(c + Vector2(-d, -d), c + Vector2(d, d), col, 2.0, true)
-			draw_line(c + Vector2(-d, d), c + Vector2(d, -d), col, 2.0, true)
-		else:
-			draw_colored_polygon(PackedVector2Array([
-				c + Vector2(0, -r * 0.6), c + Vector2(r * 0.58, r * 0.45), c + Vector2(-r * 0.58, r * 0.45),
-			]), col)
