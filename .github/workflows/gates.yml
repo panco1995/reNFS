@@ -90,8 +90,11 @@ jobs:
             ./godot --headless --fixed-fps 60 --path . -s "res://tools/$t.gd" 2>&1 | tee "/tmp/$t.log"
             # 脚本**编译失败**时 Godot 照样返回 0，所以不能只看退出码，
             # 必须自己扫一遍日志。
-            if grep -qE "SCRIPT ERROR|Parse Error|Failed to load script" "/tmp/$t.log"; then
-              echo "::error::$t 出现脚本错误，详见上面的日志"
+            # `remapped parameter not found` 也扫：写了个 Godot 3 时代的属性名
+            # （如 SpatialMaterial 的 alpha_scissor_shadow）时 Godot 只打一条警告
+            # 然后当空操作 —— 正是门禁该抓的静默失效。
+            if grep -qE "SCRIPT ERROR|Parse Error|Failed to load script|remapped parameter not found" "/tmp/$t.log"; then
+              echo "::error::$t 日志里出现脚本错误 / 无效材质属性，详见上面的日志"
               exit 1
             fi
             echo "::endgroup::"

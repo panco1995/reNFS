@@ -186,7 +186,7 @@
 
 **做法**：改到 `ubuntu-latest` 上跑 Linux 版 Godot 再交叉导出 Windows —— 导出模板里本来就带各平台的预编译二进制，交叉导出是 Godot 支持的标准做法，而 Linux 版是控制台程序，退出码与等待都可靠。
 
-**防复发**：CI 的每一步都检查退出码，并且日志里再扫一遍 `SCRIPT ERROR|Parse Error|Failed to load script` —— Godot 的脚本编译失败也返回 0。
+**防复发**：CI 的每一步都检查退出码，并且日志里再扫一遍 `SCRIPT ERROR|Parse Error|Failed to load script|remapped parameter not found` —— Godot 的脚本编译失败也返回 0，写错/写过时的材质属性名也只打警告当空操作。
 
 ### 资源导入全部静默失败
 

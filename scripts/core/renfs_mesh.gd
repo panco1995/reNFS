@@ -117,8 +117,9 @@ static func make_car_material(rec: Dictionary, cache: Dictionary, paint: Diction
 	if alpha_mode == "cutout":
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		mat.alpha_scissor_threshold = 0.25
-		# 阴影也按 alpha 抠，否则平板零件会在车皮上投出一块方形的影子。
-		mat.alpha_scissor_shadow = true
+		# Godot 4 的 alpha scissor 阴影是随 transparency 自动生效的，没有 Godot 3
+		# SpatialMaterial 的 alpha_scissor_shadow 这个属性；写上它只是没用的空操作，
+		# 还会每建一个材质打一条「remapped parameter not found」警告。
 	if blend == "trans" or blend == "add":
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
