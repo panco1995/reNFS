@@ -122,6 +122,68 @@ func _run() -> void:
 			# 还原：门禁不该把用户的画质设置改了
 			RenderSettings.set_value(RenderSettings.Opt.GLOW, glow_before)
 			opt_panel._refresh_values()
+		# ---- Keys 页：点格子收键 → 改键 → 落盘 → 重启还原 → 清空 → 取消 → 恢复默认
+		# 门禁验完要把玩家原来的键位还回去，先存一份；
+		# 验的时候从出厂键位起步（玩家自己改过键也不该让门禁变红）。
+		var saved_bindings: Dictionary = GameSettings.load_bindings()
+		KeyBindings.reset_all()
+		if opt_tabs.size() >= 5:
+			_click_at((opt_tabs[4] as Control).get_global_rect().get_center())
+		await _frames(8)
+		_check(str(opt_panel._subtitle.text) == "Key Bindings",
+			"the Keys tab shows the Key Bindings page (%s)" % opt_panel._subtitle.text)
+		if opt_panel._rows.size() >= 8:
+			var krow = opt_panel._rows[0]   # 第一行是 Throttle
+			# 键位格在行内 (346..486)，点格子中心
+			var cell0: Vector2 = (krow as Control).get_global_rect().position + Vector2(416, 18)
+			_check(KeyBindings.current("throttle").size() == 2,
+				"throttle starts with two keys bound (%s)" % str(KeyBindings.current("throttle")))
+			# 点第一格进收键，按 Y → 槽位 0 换成 Y
+			_click_at(cell0)
+			await _frames(6)
+			_check(not str(opt_panel._capturing_action).is_empty(),
+				"clicking a key cell starts capturing a key")
+			await _tap_key(KEY_Y)
+			await _frames(6)
+			var after_codes: Array = KeyBindings.current("throttle")
+			_check(after_codes.size() == 2 and int(after_codes[0]) == KEY_Y,
+				"pressing Y rebinds throttle key 1 to Y (%s)" % str(after_codes))
+			_check(str(krow._cells[0].text) == "Y",
+				"the key cell label follows the new key (%s)" % str(krow._cells[0].text))
+			# 落盘 + 重启还原：抹掉 InputMap 再 register_all()，要能读回 Y
+			var persisted: Array = GameSettings.load_bindings().get("throttle", [])
+			_check(persisted.size() == 2 and int(persisted[0]) == KEY_Y,
+				"the new binding is written to settings.cfg (%s)" % str(persisted))
+			InputMap.action_erase_events("throttle")
+			KeyBindings.register_all()
+			var reloaded: Array = KeyBindings.current("throttle")
+			_check(reloaded.size() == 2 and int(reloaded[0]) == KEY_Y,
+				"the saved binding is applied again after a reload (%s)" % str(reloaded))
+			# 同一格再按同一个键 = 清空这一格
+			_click_at(cell0)
+			await _frames(6)
+			await _tap_key(KEY_Y)
+			await _frames(6)
+			_check(KeyBindings.current("throttle").size() == 1,
+				"pressing the same key again clears that slot (%s)" % str(KeyBindings.current("throttle")))
+			# 收键期间按 Esc = 取消：绑定不动，面板也不关
+			_click_at(cell0)
+			await _frames(6)
+			var before_esc: Array = KeyBindings.current("throttle")
+			await _tap_key(KEY_ESCAPE)
+			await _frames(6)
+			_check(opt_panel.visible and KeyBindings.current("throttle") == before_esc,
+				"Esc cancels the capture without closing the panel")
+			# RESET TO DEFAULTS 行（末尾那行）：键位回到出厂
+			var reset_row = opt_panel._rows[opt_panel._rows.size() - 1]
+			_click_at((reset_row as Control).get_global_rect().get_center())
+			await _frames(8)
+			var reset_codes: Array = KeyBindings.current("throttle")
+			_check(reset_codes.size() == 2 and int(reset_codes[0]) == KEY_W,
+				"RESET TO DEFAULTS puts the default keys back (%s)" % str(reset_codes))
+		# 还原玩家原本的自定义键位
+		GameSettings.save_bindings(saved_bindings)
+		KeyBindings.register_all()
 		# 点左下角的 BACK 按钮关掉设置页（走真实按钮，不直接 emit 信号）
 		_click_at(opt_panel._back_btn.get_global_rect().get_center())
 	await _frames(8)

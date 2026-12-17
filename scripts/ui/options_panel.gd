@@ -12,6 +12,8 @@ extends Control
 ## 真接上的只有这些（其余全灰）：
 ## - Video：Glow（画面辉光）、Camera View（镜头视角）
 ## - Controls：Mouse Look / Sensitivity / Auto Recenter
+## - Keys：7 个动作 × 2 个键位格 + RESET KEYS（这一页是后加的，设计稿上只有
+##   四个分类 —— 键位塞不进 Controls 那 5 行里，索性单开一页）
 ## 没做的是：难度、驾驶风格、变速箱、小地图、路线线、损伤、分辨率、画质、
 ## 转向设置、音频（项目里根本没有音频系统）。
 ##
@@ -48,6 +50,11 @@ const ROW_W := 689.0
 const ROW_H := 38.0
 const ROW_STEP := 46.0
 
+## Keys 页的行高 / 行距：7 条动作行 + 一条 RESET 行，压紧一点才一屏放下
+## （214 + 7 × 38 + 36 = 516，底部说明在 528）。
+const KEY_ROW_H := 36.0
+const KEY_ROW_STEP := 38.0
+
 const HINT_TEXT_X := 582.0
 
 # ---------------------------------------------------------------- 配色
@@ -66,12 +73,27 @@ const EN_SENSITIVITY := ["Very Slow", "Slow", "Medium", "Fast", "Very Fast"]
 const EN_VIEWS := {"close": "Close Chase", "far": "Far Chase", "hood": "Hood"}
 
 ## 分类标签（图标种类见 GlyphIcon）。
+##
+## Keys 是**后加的第五个分类**（设计稿上只有前四个）：键位一共 7 个动作 ×
+## 2 个格子，塞不进 Controls 那几行里 —— 那一页已经有 4 行鼠标设置。
 const TABS := [
 	{"id": "gameplay", "label": "Gameplay", "icon": "gear"},
 	{"id": "audio", "label": "Audio", "icon": "speaker"},
 	{"id": "video", "label": "Video", "icon": "monitor"},
 	{"id": "controls", "label": "Controls", "icon": "pad"},
+	{"id": "keys", "label": "Keys", "icon": "keyboard"},
 ]
+
+## Keys 页每个动作的说明（底部那行提示文字）
+const KEY_HINTS := {
+	"throttle": "Accelerate.",
+	"brake": "Brake — or reverse when the car is rolling backwards.",
+	"steer_left": "Steer left.",
+	"steer_right": "Steer right.",
+	"handbrake": "Handbrake — locks the rear wheels and lets the car slide.",
+	"reset": "Put the car back on the track after a crash.",
+	"camera_cycle": "Switch between the camera views.",
+}
 
 ## 每个分类的选项。
 ##
@@ -134,9 +156,15 @@ const PAGES := {
 				"hint": "Bring the camera back on its own when you stop moving the mouse."},
 			{"name": "Steering", "value": "Keyboard", "bind": "",
 				"hint": "Choose the steering input."},
-			{"name": "Keyboard Layout", "value": "Default", "bind": "",
-				"hint": "Choose the key layout."},
 		],
+	},
+	# 键位页的行不是写死的：每个动作一行（名字 + 两个键位格），
+	# 从 KeyBindings.ACTIONS 现算 —— 动作表加一项，这里就多一行。
+	# 原本这里摆着一行置灰的「Keyboard Layout」，现在真接上了，那一行删掉。
+	"keys": {
+		"title": "Key Bindings",
+		"rows": [],
+		"note": "Click a key cell, then press the key you want to bind it to.",
 	},
 }
 
@@ -149,6 +177,10 @@ var _first_tab: TabItem
 var _back_btn: MenuItem
 var _apply_btn: MenuItem
 var _row_index := 0
+## 正在收键的动作名（空 = 没在收键）与槽位（0 / 1）。
+## 捕获期间 OptionsPanel 自己把键盘全吃掉（见 _input）。
+var _capturing_action := ""
+var _capturing_slot := -1
 
 
 func _ready() -> void:
@@ -263,7 +295,7 @@ func _build_buttons() -> void:
 	_back_btn.setup("BACK", Vector2(180, 46), 19)
 	_back_btn.set_variant(MenuItem.Variant.CANCEL)
 	_back_btn.position = Vector2(36, 634)
-	_back_btn.pressed.connect(func(): closed.emit())
+	_back_btn.pressed.connect(_close_panel)
 	add_child(_back_btn)
 
 	_apply_btn = MenuItem.new()
@@ -273,8 +305,15 @@ func _build_buttons() -> void:
 	# always_selected 是 setup() 之后才设的，得手动刷一次外观。
 	_apply_btn.set_selected(true)
 	_apply_btn.position = Vector2(1078, 630)
-	_apply_btn.pressed.connect(func(): closed.emit())
+	_apply_btn.pressed.connect(_close_panel)
 	add_child(_apply_btn)
+
+
+## 关面板前先把收键状态收掉 —— 否则关闭瞬间还挂着捕获，
+## 面板藏了以后下一个按键会被它当成「要绑的键」吞掉。
+func _close_panel() -> void:
+	_end_capture()
+	closed.emit()
 
 
 # ---------------------------------------------------------------- 切换分类
@@ -294,11 +333,57 @@ func _build_rows() -> void:
 	for r in _rows:
 		r.queue_free()
 	_rows.clear()
+	# 换页 / 重开面板时正在收键的那一格直接作废（行都没了，捕获挂着没意义）。
+	_end_capture()
 
 	var page: Dictionary = PAGES.get(_page_id, {})
 	_subtitle.text = str(page.get("title", ""))
 
 	var y := ROW_TOP
+	if _page_id == "keys":
+		y = _build_key_rows(y)
+	else:
+		y = _build_setting_rows(page, y)
+
+	_row_index = 0
+	_update_hint()
+
+
+## Keys 页的行：每个动作一行（名字 + 两个键位格），末尾一条 RESET TO DEFAULTS。
+func _build_key_rows(y: float) -> float:
+	for action in KeyBindings.ACTIONS.keys():
+		var act := str(action)
+		var row := KeyRow.new()
+		row.setup(act, str(KeyBindings.LABELS.get(act, act)))
+		row.position = Vector2(ROW_X, y)
+		row.size = Vector2(ROW_W, KEY_ROW_H)
+		row.set_codes(KeyBindings.current(act))
+		var idx := _rows.size()
+		row.cell_pressed.connect(func(slot: int): _on_cell_pressed(idx, slot))
+		row.nav_requested.connect(func(step: int): _focus_row(posmod(idx + step, maxi(_rows.size(), 1))))
+		row.focus_entered.connect(func():
+			_row_index = idx
+			_update_hint())
+		add_child(row)
+		_rows.append(row)
+		y += KEY_ROW_STEP
+	var reset := ButtonRow.new()
+	reset.title = "RESET TO DEFAULTS"
+	reset.position = Vector2(ROW_X, y)
+	reset.size = Vector2(ROW_W, KEY_ROW_H)
+	var ridx := _rows.size()
+	reset.nav_requested.connect(func(step: int): _focus_row(posmod(ridx + step, maxi(_rows.size(), 1))))
+	reset.focus_entered.connect(func():
+		_row_index = ridx
+		_update_hint())
+	reset.pressed.connect(_on_reset_keys)
+	add_child(reset)
+	_rows.append(reset)
+	return y + KEY_ROW_STEP
+
+
+## 普通分类的行：◀ 名字 值 ▶，没接上的置灰。
+func _build_setting_rows(page: Dictionary, y: float) -> float:
 	for entry: Dictionary in page.get("rows", []):
 		if bool(entry.get("sep", false)):
 			var sep := ColorRect.new()
@@ -322,8 +407,7 @@ func _build_rows() -> void:
 		_rows.append(row)
 		y += ROW_STEP
 
-	_row_index = 0
-	_update_hint()
+	return y
 
 
 ## 点一行 = 切一档（点左箭头是上一档，其余是下一档）。
@@ -352,6 +436,9 @@ func _step_row(entry: Dictionary, dir: int) -> void:
 
 
 func _refresh_values() -> void:
+	if _page_id == "keys":
+		_refresh_keys()
+		return
 	var page: Dictionary = PAGES.get(_page_id, {})
 	var i := 0
 	for entry: Dictionary in page.get("rows", []):
@@ -363,8 +450,27 @@ func _refresh_values() -> void:
 		i += 1
 
 
+## 刷新 Keys 页所有键位格的文字（改键 / 重置之后调入）
+func _refresh_keys() -> void:
+	for r in _rows:
+		if r is KeyRow:
+			var kr := r as KeyRow
+			kr.set_codes(KeyBindings.current(kr.action))
+
+
 ## 底部的说明文字跟着当前项走。
 func _update_hint() -> void:
+	if _page_id == "keys":
+		# 收键时提示改成操作说明 —— 这时候最该知道的是「怎么取消」
+		if not _capturing_action.is_empty():
+			_hint_label.text = "Press a key to bind it — Esc cancels. Press the same key again to clear."
+			return
+		if _row_index >= 0 and _row_index < _rows.size() and _rows[_row_index] is KeyRow:
+			var kr := _rows[_row_index] as KeyRow
+			_hint_label.text = str(KEY_HINTS.get(kr.action, ""))
+			return
+		_hint_label.text = str(PAGES.get("keys", {}).get("note", ""))
+		return
 	var page: Dictionary = PAGES.get(_page_id, {})
 	var rows: Array = page.get("rows", [])
 	var idx := 0
@@ -466,7 +572,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	# 焦点在选项行上：左右改值，上下一行。
+	#
+	# KeyRow / ButtonRow 不走这里：它们在 _gui_input 里自己把方向键和 Enter
+	# 吃掉（accept_event）。交给 _unhandled_input 的话，Godot 的默认焦点导航
+	# 会先一步把焦点挪到隔壁控件上（实测：在行上按 →，焦点直接跳走，
+	# 本函数根本收不到事件）。
 	if _focus_on_row():
+		var f := get_viewport().gui_get_focus_owner()
+		if not (f is SettingRow):
+			return
 		if event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
 			var dir := -1 if event.is_action_pressed("ui_left") else 1
 			var entry := _row_at(_row_index)
@@ -488,9 +602,107 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## 改键捕获：按下的这个键就是「要绑的键」。
+##
+## 放在 _input 而不是 _unhandled_input：捕获期间任何按键都归它管，
+## 不能让左 / 右 / 上 / 下 / Esc 先被菜单导航吃掉 —— 玩家想绑 ← 键，
+## 结果页面翻了一行，还绑不上。
+## （_input 跑在 GUI 事件和 _unhandled_input 之前，set_input_as_handled() 一挡到底。）
+func _input(event: InputEvent) -> void:
+	if not visible or _capturing_action.is_empty():
+		return
+	if event is InputEventKey:
+		var k := event as InputEventKey
+		if not k.pressed or k.echo:
+			return
+		if k.keycode == KEY_ESCAPE:
+			# Esc = 取消这次捕获：绑定没动过
+			_end_capture()
+		else:
+			var code := k.physical_keycode
+			if code == 0:
+				code = k.keycode
+			_toggle_key(_capturing_action, _capturing_slot, code)
+			_end_capture()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton:
+		# 点面板别处（没点在格子上）= 放弃这次捕获。
+		# 不放开的话捕获会一直挂着，之后随手按的键全被当成绑定吞掉。
+		# 只看按下（抬起是刚才那次点击的尾巴，会把刚开始的捕获立刻掐掉）。
+		# 这里不拦事件：点到的控件该响还得响（点格子会接着开新的捕获）。
+		if (event as InputEventMouseButton).pressed:
+			_end_capture()
+
+
+## 开始收键：只改被点（选中）的那一格
+func _begin_capture(action: String, slot: int) -> void:
+	_capturing_action = action
+	_capturing_slot = slot
+	_refresh_capture_view()
+	_update_hint()
+
+
+## 结束收键
+func _end_capture() -> void:
+	if _capturing_action.is_empty():
+		return
+	_capturing_action = ""
+	_capturing_slot = -1
+	_refresh_capture_view()
+	if _hint_label != null:
+		_update_hint()
+
+
+## 刷新键位格的显示（含「正在收键」的高亮）
+func _refresh_capture_view() -> void:
+	for r in _rows:
+		if r is KeyRow:
+			var kr := r as KeyRow
+			kr.set_capturing_slot(_capturing_slot if kr.action == _capturing_action else -1)
+			kr.set_codes(KeyBindings.current(kr.action))
+
+
+## 收键期间按下某个键：写进被点的那个槽位
+##
+## 规则参考 race 项目的 _toggle_key：
+##   槽位里已经有别的键 → 换成这个键
+##   按的是槽位里原来的键 → 清空这一格（留一格空的）
+##   这个键在同动作的另一格里 → 从那格挪过来（一个动作里同一个键只出现一次）
+func _toggle_key(action: String, slot: int, code: int) -> void:
+	var codes := KeyBindings.current(action)
+	for i in codes.size():
+		if int(codes[i]) == code and i != slot:
+			codes.remove_at(i)
+			if i < slot:
+				slot -= 1
+			break
+	if slot < codes.size():
+		if int(codes[slot]) == code:
+			codes.remove_at(slot)
+		else:
+			codes[slot] = code
+	else:
+		codes.append(code)
+	KeyBindings.rebind(action, codes)
+
+
+func _on_cell_pressed(row_index: int, slot: int) -> void:
+	_row_index = row_index
+	var row := _rows[row_index] as KeyRow
+	row.set_active_slot(slot)
+	_begin_capture(row.action, slot)
+
+
+func _on_reset_keys() -> void:
+	KeyBindings.reset_all()
+	_end_capture()
+	_refresh_keys()
+	_hint_label.text = "All keys are back to their defaults."
+
+
 func _focus_on_row() -> bool:
 	var f := get_viewport().gui_get_focus_owner()
-	return f is SettingRow
+	return f is SettingRow or f is KeyRow or f is ButtonRow
 
 
 ## 把焦点落到第 index 行。
@@ -499,7 +711,7 @@ func _focus_row(index: int) -> void:
 		return
 	var i := clampi(index, 0, _rows.size() - 1)
 	_row_index = i
-	(_rows[i] as SettingRow).grab_focus()
+	(_rows[i] as Control).grab_focus()
 	_update_hint()
 
 
@@ -743,6 +955,225 @@ class SettingRow extends Control:
 				_right.color = Color("4a5461")
 		elif has_focus():
 			draw_polyline(closed, Color(0.45, 0.78, 1.0, 0.9), 2.0, true)
+
+
+## 键位行：动作名 + 两个键位格（对应 KeyBindings.SLOTS），照设置行的样子画。
+##
+## 两个格子是「各管各的槽位」—— 点哪一格就只改哪一格，另一格原样不动。
+## 格子外观三种状态：空着（占位符）/ 有键 / 正在等下一个键（黄框）。
+class KeyRow extends Control:
+	signal cell_pressed(slot: int)
+	## 键盘上下要换行（交给 OptionsPanel 去找下一行该聚焦谁）
+	signal nav_requested(step: int)
+
+	## 格子几何（行内坐标）：两格各 140 宽，居中摆在右半区，
+	## 跟设置行的值区（318..538）大致对齐。
+	const CELL_W := 140.0
+	const CELL_H := 28.0
+	const CELL_Y := 4.0
+	const CELL1_X := 346.0
+	const CELL2_X := 502.0
+
+	var action := ""
+	## 当前键盘选中的格子（Enter 会改这一格）
+	var active_slot := 0
+	## 正在收键的格子（-1 = 没在收）
+	var capturing_slot := -1
+	var codes: Array = []
+
+	var _name: Label
+	var _cells: Array = []
+
+	func setup(act: String, title: String) -> void:
+		action = act
+		focus_mode = Control.FOCUS_ALL
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+		_name = Label.new()
+		_name.text = title
+		_name.add_theme_font_override("font", RenfsUI.display_font(800, -0.2))
+		_name.add_theme_font_size_override("font_size", 22)
+		_name.add_theme_color_override("font_color", C_TEXT)
+		_name.add_theme_color_override("font_outline_color", Color("070d18"))
+		_name.add_theme_constant_override("outline_size", 6)
+		_name.position = Vector2(46, 3)
+		_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_name)
+
+		for i in KeyBindings.SLOTS:
+			var lbl := Label.new()
+			lbl.add_theme_font_override("font", RenfsUI.display_font(800, -0.2))
+			lbl.add_theme_font_size_override("font_size", 19)
+			lbl.add_theme_color_override("font_color", C_VALUE)
+			lbl.add_theme_color_override("font_outline_color", Color("070d18"))
+			lbl.add_theme_constant_override("outline_size", 5)
+			lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			lbl.position = Vector2(CELL1_X if i == 0 else CELL2_X, CELL_Y)
+			lbl.size = Vector2(CELL_W, CELL_H)
+			lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(lbl)
+			_cells.append(lbl)
+
+		focus_entered.connect(func(): queue_redraw())
+		focus_exited.connect(func(): queue_redraw())
+		_refresh_cells()
+
+	func set_codes(c: Array) -> void:
+		codes = c
+		_refresh_cells()
+
+	func set_active_slot(s: int) -> void:
+		active_slot = clampi(s, 0, KeyBindings.SLOTS - 1)
+		queue_redraw()
+
+	func set_capturing_slot(s: int) -> void:
+		capturing_slot = s
+		_refresh_cells()
+
+	func _refresh_cells() -> void:
+		for i in _cells.size():
+			var lbl := _cells[i] as Label
+			if not is_instance_valid(lbl):
+				continue
+			var text := KeyBindings.EMPTY_TEXT
+			if capturing_slot == i:
+				text = "..."
+			elif i < codes.size():
+				text = KeyBindings.key_name(int(codes[i]))
+			lbl.text = text
+			# 空着的那格的占位符压暗，不然跟真键名一样亮
+			var col := C_VALUE
+			if text == KeyBindings.EMPTY_TEXT:
+				col = Color("5f6f7f")
+			if capturing_slot == i:
+				col = Color("ffd83d")
+			lbl.add_theme_color_override("font_color", col)
+		queue_redraw()
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton:
+			var mb := event as InputEventMouseButton
+			if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+				grab_focus()
+				# 点在哪个格子上就是改哪一格（两格之间的分界取中点）
+				var slot := 0 if mb.position.x < (CELL1_X + CELL2_X) * 0.5 else 1
+				active_slot = slot
+				cell_pressed.emit(slot)
+				accept_event()
+			return
+		# 键盘：方向键 / Enter 必须在这里吃掉（accept_event）。
+		# 放给 _unhandled_input 的话，Godot 的默认焦点导航先一步把焦点挪到
+		# 隔壁控件上（实测：按 → 焦点直接跳走），这边根本轮不到。
+		if event is InputEventKey:
+			var k := event as InputEventKey
+			if not k.pressed or k.echo:
+				return
+			match k.keycode:
+				KEY_LEFT:
+					set_active_slot(0)
+					accept_event()
+				KEY_RIGHT:
+					set_active_slot(1)
+					accept_event()
+				KEY_ENTER, KEY_KP_ENTER:
+					# Enter = 在选中的格子上开始收键（跟点那一格一样）
+					cell_pressed.emit(active_slot)
+					accept_event()
+				KEY_UP:
+					nav_requested.emit(-1)
+					accept_event()
+				KEY_DOWN:
+					nav_requested.emit(1)
+					accept_event()
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		if w <= 0.0 or h <= 0.0:
+			return
+		draw_rect(Rect2(0, 0, w, h), Color(0.07, 0.12, 0.22, 0.88))
+		draw_rect(Rect2(0, 0, w, h),
+			Color(0.45, 0.78, 1.0, 0.9) if has_focus() else Color(0.32, 0.58, 0.95, 0.75),
+			false, 2.0 if has_focus() else 1.5)
+		for i in KeyBindings.SLOTS:
+			_draw_cell(i)
+
+	func _draw_cell(i: int) -> void:
+		var r := Rect2(CELL1_X if i == 0 else CELL2_X, CELL_Y, CELL_W, CELL_H)
+		var fill := Color(0.05, 0.09, 0.17, 0.92)
+		var border := Color(0.30, 0.52, 0.85, 0.55)
+		if capturing_slot == i:
+			# 正在等键：黄框 —— 只有这一格亮黄，一眼看出「现在按的键会进这里」
+			fill = Color(0.20, 0.16, 0.04, 0.95)
+			border = Color("ffd83d")
+		elif has_focus() and active_slot == i:
+			fill = Color(0.09, 0.16, 0.30, 0.95)
+			border = Color(0.45, 0.78, 1.0, 0.95)
+		draw_rect(r, fill)
+		draw_rect(r, border, false, 1.5)
+
+
+## 整行就是一个按钮的行（Keys 页的 RESET TO DEFAULTS）。
+##
+## 没有 ◀ ▶ 也没有键位格 —— 外观跟旁边的设置行同一套底色 / 描边，
+## 看起来还是一张列表；文字居中，点一下（或 Enter）就触发。
+class ButtonRow extends Control:
+	signal pressed
+	signal nav_requested(step: int)
+
+	var title := ""
+
+	func _init() -> void:
+		focus_mode = Control.FOCUS_ALL
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+	func _ready() -> void:
+		focus_entered.connect(func(): queue_redraw())
+		focus_exited.connect(func(): queue_redraw())
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton:
+			var mb := event as InputEventMouseButton
+			if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+				grab_focus()
+				pressed.emit()
+				accept_event()
+			return
+		if event is InputEventKey:
+			var k := event as InputEventKey
+			if not k.pressed or k.echo:
+				return
+			match k.keycode:
+				KEY_ENTER, KEY_KP_ENTER:
+					pressed.emit()
+					accept_event()
+				KEY_UP:
+					nav_requested.emit(-1)
+					accept_event()
+				KEY_DOWN:
+					nav_requested.emit(1)
+					accept_event()
+				KEY_LEFT, KEY_RIGHT:
+					# 这一行没有可切的东西：也吃掉，别让默认焦点导航把焦点挪走
+					accept_event()
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		if w <= 0.0 or h <= 0.0:
+			return
+		draw_rect(Rect2(0, 0, w, h), Color(0.06, 0.10, 0.18, 0.88))
+		draw_rect(Rect2(0, 0, w, h),
+			Color(0.45, 0.78, 1.0, 0.9) if has_focus() else Color(0.32, 0.46, 0.70, 0.55),
+			false, 2.0 if has_focus() else 1.5)
+		var font := RenfsUI.display_font(900, -0.2)
+		var fs := 20
+		var asc := font.get_ascent(fs)
+		var desc := font.get_descent(fs)
+		var baseline := (h - (asc + desc)) * 0.5 + asc
+		draw_string(font, Vector2(0, baseline), title, HORIZONTAL_ALIGNMENT_CENTER, w, fs,
+			Color("eaf2ff") if has_focus() else Color("9fc6ff"))
 
 
 ## 小三角箭头（选项行两端的 ◀ ▶）。

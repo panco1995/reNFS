@@ -11,17 +11,6 @@ const PauseScript := preload("res://scripts/ui/pause_menu.gd")
 const LoadingScript := preload("res://scripts/ui/loading.gd")
 const SessionScript := preload("res://scripts/game/session.gd")
 
-const KEY_BINDINGS := {
-	"throttle": [KEY_W, KEY_UP],
-	"brake": [KEY_S, KEY_DOWN],
-	"steer_left": [KEY_A, KEY_LEFT],
-	"steer_right": [KEY_D, KEY_RIGHT],
-	"handbrake": [KEY_SPACE],
-	"reset": [KEY_R],
-	"camera_cycle": [KEY_V],
-	"pause": [KEY_ESCAPE],
-}
-
 var state: int = State.MENU
 ## 主菜单（第一屏）：NFS 风格的选项式菜单
 var main_menu: Control
@@ -49,18 +38,9 @@ var _options_origin := ""
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_register_inputs()
+	# 输入动作的注册与改键都在 KeyBindings 里（默认键位 + 盘上的自定义覆盖）。
+	KeyBindings.register_all()
 	_build_ui()
-
-func _register_inputs() -> void:
-	for action in KEY_BINDINGS:
-		if not InputMap.has_action(action):
-			InputMap.add_action(action, 0.2)
-		if InputMap.action_get_events(action).is_empty():
-			for key in KEY_BINDINGS[action]:
-				var ev := InputEventKey.new()
-				ev.physical_keycode = key
-				InputMap.action_add_event(action, ev)
 
 func _build_ui() -> void:
 	main_menu = MainMenuScript.new()

@@ -31,3 +31,36 @@ static func save_config(cfg: ConfigFile) -> bool:
 	if ok:
 		config_version += 1
 	return ok
+
+
+# ---------------------------------------------------------------- 按键绑定
+#
+# 键位是谁的、长什么样（默认表 / 槽位 / 改键）由 KeyBindings 说了算，
+# 这里只管「怎么存」。
+
+## 读用户自定义按键绑定：{action: [physical_keycode, ...]}
+##
+## 没有 bindings 段（从没改过键）返回空表。
+static func load_bindings() -> Dictionary:
+	var cfg := load_config()
+	var out: Dictionary = {}
+	if not cfg.has_section("bindings"):
+		return out
+	for action in cfg.get_section_keys("bindings"):
+		var v = cfg.get_value("bindings", action, [])
+		if v is Array:
+			out[str(action)] = (v as Array).duplicate()
+	return out
+
+
+## 写按键绑定：整个 bindings 段替换掉。
+##
+## 不能只覆盖给到的键 ——「恢复默认」传空表进来，只删内存不删段的话，
+## 下次启动用户改过的键又回来了。
+static func save_bindings(bindings: Dictionary) -> bool:
+	var cfg := load_config()
+	if cfg.has_section("bindings"):
+		cfg.erase_section("bindings")
+	for action in bindings.keys():
+		cfg.set_value("bindings", str(action), bindings[action])
+	return save_config(cfg)

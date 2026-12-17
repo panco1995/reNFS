@@ -1,13 +1,13 @@
 class_name GlyphIcon
 extends Control
-## 自绘的剪影图标（齿轮 / 喇叭 / 显示器 / 手柄）。
+## 自绘的剪影图标（齿轮 / 喇叭 / 显示器 / 手柄 / 键盘）。
 ##
 ## 不用 emoji 字符：emoji 会渲染成彩色，跟 NFS 风格打架。
 ## 也不用字符本身：字体不一定有这些字形，缺了出豆腐块。
 ##
 ## 设置页的分类标签和暂停菜单的按键提示都用它，所以抽成共用类。
 
-## 画哪种图标：gear / speaker / monitor / pad。
+## 画哪种图标：gear / speaker / monitor / pad / keyboard。
 var kind := "gear"
 var color := Color("8fa6bd")
 
@@ -27,6 +27,8 @@ func _draw() -> void:
 			_draw_monitor(w, h)
 		"pad":
 			_draw_pad(w, h)
+		"keyboard":
+			_draw_keyboard(w, h)
 
 
 ## 齿轮：外圈圆环 + 八个齿。
@@ -74,3 +76,14 @@ func _draw_pad(w: float, h: float) -> void:
 	draw_rect(Rect2(w * 0.27, h * 0.37, w * 0.08, h * 0.22), Color(0, 0, 0, 0.75))
 	draw_circle(Vector2(w * 0.70, h * 0.48), w * 0.07, Color(0, 0, 0, 0.75))
 	draw_circle(Vector2(w * 0.60, h * 0.60), w * 0.07, Color(0, 0, 0, 0.75))
+
+
+## 键盘：机身 + 两排键 + 空格键。
+func _draw_keyboard(w: float, h: float) -> void:
+	draw_rect(Rect2(w * 0.08, h * 0.26, w * 0.84, h * 0.48), color)
+	var k := Color(0, 0, 0, 0.75)
+	for r in 2:
+		for c in 5:
+			draw_rect(Rect2(w * (0.15 + float(c) * 0.145), h * (0.34 + float(r) * 0.15),
+				w * 0.095, h * 0.10), k)
+	draw_rect(Rect2(w * 0.30, h * 0.62, w * 0.40, h * 0.065), k)
