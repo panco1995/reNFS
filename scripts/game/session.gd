@@ -597,6 +597,10 @@ func reset_car() -> void:
 			w.previous_compression = 0.0
 			w.force_vector = Vector2.ZERO
 			w.slip_vector = Vector2.ZERO
+			w.grip_utilization = 0.0
+	## 转向防滑介入的状态也要清掉 —— 不然重置后可能还处在介入里，
+	## 表现为「刚重置方向盘就是沉的」。
+	vehicle._spin_assist_active = false
 	vehicle.reset_physics_interpolation()
 	snap_camera()
 	toast.emit("已重置到出发点")

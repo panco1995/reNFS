@@ -53,6 +53,11 @@ var previous_velocity := Vector3.ZERO
 var previous_global_position := Vector3.ZERO
 var force_vector := Vector2.ZERO
 var slip_vector := Vector2.ZERO
+## 抓地利用率：横向轮胎力占可用摩擦力的比例。
+## 1.0 = 轮胎正好压在摩擦极限上，再往侧偏就是滑移。
+## 诊断用：轮胎力贴到摩擦极限的程度。注意 GEVP 的胎模刚度偏大，
+## 这个值长期贴着 1.0，当不了打滑信号用（详见 vehicle.gd 的说明）。
+var grip_utilization := 0.0
 var previous_compression := 0.0
 ## Compression of the suspension right now (mm).
 var current_compression := 0.0
@@ -247,6 +252,7 @@ func process_forces(opposite_compression : float, braking : bool, delta : float)
 	else:
 		force_vector = Vector2.ZERO
 		slip_vector = Vector2.ZERO
+		grip_utilization = 0.0
 		spin -= signf(spin) * delta * 2.0 / wheel_moment
 		return 0.0
 
@@ -400,7 +406,16 @@ func process_tires(braking : bool, delta : float):
 	
 	if absf(force_vector.x) > max_x_force:
 		force_vector.x = max_x_force * signf(force_vector.x)
-	
+
+	## 抓地利用率：横向力占可用摩擦力的比例。
+	##
+	## reNFS patch：原来的转向防滑介入用的是侧偏角，可侧偏角在转弯初期
+	## 基本就等于转向角本身（轮子已经转过去、车还没跟上），所以只要打方向
+	## 超过 8.6° 就会触发介入，方向盘跟玩家抢方向 —— 实测满舵两秒只能转到
+	## 最大转角的 21%~64%。侧偏角不是打滑的信号，**轮胎力贴到摩擦极限**才是。
+	## 这里把「横向力 / 可用摩擦力」暴露出去，让 vehicle.gd 用它做判据。
+	grip_utilization = absf(force_vector.x) / maxf(friction, 1.0)
+
 	force_vector.y -= process_rolling_resistance() * signf(local_velocity.z)
 
 func process_rolling_resistance() -> float:

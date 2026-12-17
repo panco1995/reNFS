@@ -26,8 +26,21 @@ extends RigidBody3D
 ## Steering speed is divided by the velocity at this magnitude.
 ## The larger the number, the slower the steering at speed.
 @export var steering_speed_decay := 0.20
-## Further steering input is prevented if the wheels' lateral slip is greater than this number.
-@export var steering_slip_assist := 0.15
+## 转向防滑介入的触发倍数：车实际横摆角速度超过「方向盘要求的横摆角速度」多少倍
+## 才算甩尾。
+## [br][br]
+## reNFS patch：原来这里比的是**前轮侧偏角**，但侧偏角在转弯初期基本就等于
+## 转向角本身（轮子已经转过去、车还没跟上），于是只要打方向超过 8.6° 就会
+## 触发介入，方向盘跟玩家抢方向 —— 实测满舵两秒只能转到最大转角的 21%~64%，
+## 而且一半的帧上转向量被反向推回去，手感是「拖沓 + 抖」。
+## 现在改成横摆角速度误差（ESP 的判据）：正常过弯不介入，车真的甩尾才介入。
+## [br][br]
+## 试过用「轮胎抓地利用率」做判据，不行：GEVP 的刷子轮胎模型刚度是实胎的
+## 十几倍（cornering_stiffness ≈ 1.96e6 N/rad），胎在 0.4° 侧偏时就已经用掉
+## 90% 抓地，利用率长期贴着 1.0，介入一触发就再也解不开，方向盘被钉死。
+@export var steering_spin_assist := 1.15
+## 横摆角速度回落到这个比例以下才解除介入（回差，避免在阈值上反复开关）。
+@export var steering_spin_assist_release := 1.0
 ## The magnitude to adjust steering toward the direction of travel based on the vehicle's lateral velocity.
 @export var countersteer_assist := 0.9
 ## Steering input is raised to the power of this number.
@@ -405,6 +418,10 @@ var stability_yaw_torque := 0.0
 var stability_torque_vector := Vector3.ZERO
 var front_axle_position := Vector3.ZERO
 var rear_axle_position := Vector3.ZERO
+## 轴距（米），给自行车模型的横摆角速度参考值用。
+var wheel_base := 2.5
+## 转向防滑介入的当前状态（跨帧保持，回差用）。
+var _spin_assist_active := false
 
 var delta_time := 0.0
 
@@ -569,6 +586,9 @@ func initialize():
 		wheel.abs_spin_difference_threshold = -absf(rear_abs_spin_difference_threshold)
 	
 	var wheel_base := rear_left_wheel.position.z - front_left_wheel.position.z
+	## reNFS patch：轴距要留着给自行车模型的横摆角速度参考值用
+	## （转向防滑介入的判据，见 get_reference_yaw_rate）。
+	self.wheel_base = absf(wheel_base)
 	var front_track_width := front_right_wheel.position.x - front_left_wheel.position.x
 	var front_ackermann := (atan((wheel_base * tan(max_steering_angle)) / (wheel_base - (front_track_width * 0.5 * tan(max_steering_angle)))) / max_steering_angle) - 1.0
 	var rear_track_width := rear_right_wheel.position.x - rear_left_wheel.position.x
@@ -679,40 +699,53 @@ func process_braking(delta : float) -> void:
 	handbrake_force = handbrake_input * max_handbrake_force
 
 func process_steering(delta : float) -> void:
-	var steer_assist_engaged := false
-	var steering_slip := get_max_steering_slip_angle()
-	
 	## Adjust steering speed based on vehicle speed and max steering angle
 	var steer_speed_correction := steering_speed / (speed * steering_speed_decay) / max_steering_angle
-	
+
 	## If the steering input is opposite the current steering, apply countersteering speed instead
 	if signf(steering_input) != signf(steering_amount):
 		steer_speed_correction = countersteer_speed / (speed * steering_speed_decay)
-	
-	## Check steering slip threshold and reduce steering amount if crossed.
-	if absf(steering_slip) > steering_slip_assist:
-		steer_assist_engaged = true
-	
+
+	## 转向防滑介入的判据（reNFS patch）
+	## [br][br]
+	## 原来是「前轮侧偏角 > 0.15 rad」，可侧偏角在转弯初期基本等于转向角本身，
+	## 于是每次打方向都会触发，方向盘跟玩家抢方向。现在用横摆角速度误差：
+	## 车实际转得比轮胎能给的还快 = 真的在甩尾，才介入。
+	## [br][br]
+	## 基准必须是**不依赖方向盘**的抓地极限 —— 早先一版拿自行车模型的参考
+	## 横摆角速度（v·tan(δ)/L）当基准，介入把方向盘拉回 0 之后参考值也跟着
+	## 塌成 0，于是解除条件永远不成立，介入一旦触发就再也解不开（方向盘被钉死）。
+	var yaw_limit := get_grip_yaw_limit()
+	var oversteer := false
+	if absf(steering_input) > 0.05 and signf(angular_velocity.y) == signf(steering_input):
+		oversteer = absf(angular_velocity.y) > yaw_limit * steering_spin_assist
+	if oversteer:
+		_spin_assist_active = true
+	elif absf(angular_velocity.y) < yaw_limit * steering_spin_assist_release:
+		_spin_assist_active = false
+	var steer_assist_engaged := _spin_assist_active
+
 	if (steering_input < steering_amount):
-		if not steer_assist_engaged or steering_slip < 0.0:
-			steering_amount -= steer_speed_correction * delta
-			if (steering_input > steering_amount):
-				steering_amount = steering_input
-		else:
+		if steer_assist_engaged:
+			## 车在甩：把方向盘往回拉（对玩家当前的反打方向）。
 			steering_amount += steer_speed_correction * delta
 			if (steering_amount > 0.0):
 				steering_amount = 0.0
-	
-	elif (steering_input > steering_amount):
-		if not steer_assist_engaged or steering_slip > 0.0:
-			steering_amount += steer_speed_correction * delta
-			if (steering_input < steering_amount):
-				steering_amount = steering_input
 		else:
+			steering_amount -= steer_speed_correction * delta
+			if (steering_input > steering_amount):
+				steering_amount = steering_input
+
+	elif (steering_input > steering_amount):
+		if steer_assist_engaged:
 			steering_amount -= steer_speed_correction * delta
 			if (steering_amount < 0.0):
 				steering_amount = 0.0
-	
+		else:
+			steering_amount += steer_speed_correction * delta
+			if (steering_input < steering_amount):
+				steering_amount = steering_input
+
 	## Steering exponent adjustment
 	var steering_adjust := pow(absf(steering_amount), steering_exponent) * signf(steering_amount)
 	
@@ -1091,6 +1124,41 @@ func get_max_steering_slip_angle() -> float:
 		if absf(steering_slip) < absf(wheel.slip_vector.x):
 			steering_slip = wheel.slip_vector.x
 	return steering_slip
+
+
+## 前轮抓地利用率的最大值（横向力 / 可用摩擦力）。
+## 1.0 = 前轮正好压在摩擦极限上。
+## [br][br]
+## 注意：这个量在 GEVP 的刷子轮胎模型里**不能**当打滑信号用 —— 胎在
+## 0.4° 侧偏时就已经用掉 90% 抓地，长期贴着 1.0。转向防滑介入用的是
+## get_reference_yaw_rate 的横摆角速度误差。
+func get_max_front_grip_utilization() -> float:
+	var worst := 0.0
+	for wheel in front_axle.wheels:
+		worst = maxf(worst, wheel.grip_utilization)
+	return worst
+
+
+## 抓地极限允许的最大横摆角速度（rad/s）。
+## [br][br]
+## 用**平均**摩擦系数而不是瞬时法向载荷：载荷转移会让瞬时载荷剧烈变化，
+## 阈值跟着抖，介入就会反复开关。平均摩擦系数 × g = 最大横向加速度，
+## 再除以车速就是最大横摆角速度（ω = a_lat / v）。
+func get_grip_yaw_limit() -> float:
+	var cof_sum := 0.0
+	for wheel in wheel_array:
+		cof_sum += wheel.current_cof
+	var a_max := cof_sum / maxf(wheel_array.size(), 1) * 9.8
+	return a_max / maxf(speed, 2.0)
+
+
+## 方向盘要求的横摆角速度（rad/s）：自行车模型 ω = v·tan(δ)/L，
+## 并按抓地极限截断 —— 超过极限的部分轮胎给不出来，拿它当参考会误判。
+## 只用于诊断：介入判据不依赖它（见 process_steering 的说明）。
+func get_reference_yaw_rate() -> float:
+	var steer_angle := front_left_wheel.rotation.y
+	var linear := speed * tan(steer_angle) / maxf(wheel_base, 0.1)
+	return signf(linear) * minf(absf(linear), get_grip_yaw_limit())
 
 func calculate_average_tire_friction(weight : float, surface : String) -> float:
 	var friction := 0.0
