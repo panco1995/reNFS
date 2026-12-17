@@ -13,15 +13,21 @@ signal race_requested(car_id: String)
 const LIST_X := 36.0
 const LIST_TOP := 152.0
 const LIST_W := 212.0
-const PREVIEW_RECT := Rect2(296, 170, 926, 424)
-const STAT_POS := Vector2(984, 128)
-const STAT_SIZE := Vector2(268, 150)
+## 3D 预览（展台）的位置和大小。
+##
+## 右缘到 1060 是有讲究的：背景图 main_bg.png 里那辆静态红车正好在
+## 990~1060，展台右缘压到 1060 才盖得住它，窄一点它就会从展台边上露出
+## 一截被切掉的车头。
+const PREVIEW_RECT := Rect2(268, 236, 792, 380)
+## 属性条：贴着屏幕右上角（design/car_select.png 里就是这位置）。
+const STAT_POS := Vector2(1010, 28)
+const STAT_SIZE := Vector2(258, 130)
 const COLOR_Y := 632.0
 
 var selected_car := "gt1"
 
 var _list: ThumbList
-var _preview: TextureRect
+var _preview: Car3DPreview
 var _brand: Label
 var _model: Label
 var _stat_bars: Array[Control] = []
@@ -34,7 +40,11 @@ var _start_btn: Button
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	_build_chrome("CAR SELECT")
+	# 背景只取 main_bg.png 左侧「隧道口 + 崖壁」那一块（宽高比 16:9，铺满
+	# 不变形）。整张图右侧那辆静态红车正好压在展台后面 —— 展台是半透明的，
+	# 它会透出来跟 3D 车叠在一起，看着像两辆车重叠。
+	# region 右缘 1100 要留在红车车头起点（约 1188）之前，不然还是切到半个车头。
+	_build_chrome("CAR SELECT", "", Rect2(0, 430, 1100, 619))
 	_build()
 
 
@@ -69,12 +79,23 @@ func _build_list() -> void:
 
 
 func _build_preview() -> void:
-	_preview = TextureRect.new()
-	_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	# 展台底板：3D 车模是透明背景浮上来的，后面还压着页面背景图里那辆静态
+	# 红车 —— 垫一层半透明深色板把背景车压住，车才像是单独摆在展台上。
+	# 不画边框：边框把展台框成一个「窗口」，反而像贴图接缝。
+	var stage := Panel.new()
+	stage.add_theme_stylebox_override("panel", RenfsUI.flat_box(
+		Color(0.035, 0.055, 0.095, 0.5), Color(0, 0, 0, 0), 0, 0,
+		Vector4(12, 10, 12, 10)))
+	stage.position = PREVIEW_RECT.position
+	stage.size = PREVIEW_RECT.size
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(stage)
+
+	# 右边是活的 3D 车模：车模在页面里慢慢自转，点色板当场换漆。
+	# （原来是一张静态渲染图 generated/ui/car_*.png，换色得等下一张图。）
+	_preview = Car3DPreview.new()
 	_preview.position = PREVIEW_RECT.position
 	_preview.size = PREVIEW_RECT.size
-	_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_preview)
 
 	_brand = Label.new()
@@ -99,9 +120,11 @@ func _build_preview() -> void:
 
 
 func _build_stats() -> void:
+	# 配色走中性银灰：页面主色是电光蓝，BACK / START 又占了红绿，属性条
+	# 再用蓝就全糊成一片。中性银白不抢戏，但比深蓝底清楚。
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", RenfsUI.flat_box(
-		Color(0.02, 0.06, 0.14, 0.82), Color(0.24, 0.55, 1.0, 0.45), 1, 6, Vector4(14, 10, 14, 10)))
+		Color(0.04, 0.05, 0.07, 0.88), Color(0.42, 0.48, 0.56, 0.5), 1, 6, Vector4(14, 10, 14, 10)))
 	panel.position = STAT_POS
 	panel.size = STAT_SIZE
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -123,6 +146,17 @@ func _build_stats() -> void:
 
 
 func _build_colors() -> void:
+	# 色板底条：色块本身是深色车漆（黑车、银车），直接摆在页面背景上分不清
+	# 边界 —— 垫一条深色条，色块和页面背景就分开了。
+	var bar := Panel.new()
+	bar.add_theme_stylebox_override("panel", RenfsUI.flat_box(
+		Color(0.02, 0.035, 0.065, 0.78), Color(0.30, 0.44, 0.62, 0.35), 1, 4,
+		Vector4(12, 6, 12, 6)))
+	bar.position = Vector2(288, COLOR_Y - 15)
+	bar.size = Vector2(532, 60)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bar)
+
 	_chip_row = RenfsUI.hbox(8)
 	_chip_row.position = Vector2(300, COLOR_Y)
 	_chip_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -159,6 +193,16 @@ func _pick_car(id: String) -> void:
 	car_changed.emit(id)
 
 
+## 把车色重置回默认（色板第一个，红色）。
+##
+## 车色不落盘 —— 每次进选车页都从默认色开始，不接着上次选的来。
+func reset_paint() -> void:
+	PaintSettings.clear_all()
+	if _preview != null:
+		_preview.set_paint(PaintSettings.current(selected_car))
+	_rebuild_chips()
+
+
 ## 把页面刷新成当前选中车的状态。
 ## 把键盘焦点落在当前选中的那一项上。
 func focus_selected() -> void:
@@ -172,9 +216,9 @@ func refresh() -> void:
 		return
 	if _list != null:
 		_list.select(selected_car)
-	var tex := _load_tex(str(c.get("thumb", "")))
 	if _preview != null:
-		_preview.texture = tex
+		# 3D 车模：换车重建车模（自带当前配色），同一辆车重复刷新不动它。
+		_preview.set_car(selected_car)
 	if _brand != null:
 		_brand.text = str(c.get("brand", ""))
 	if _model != null:
@@ -219,6 +263,9 @@ func _rebuild_chips() -> void:
 func _pick_paint(scheme_id: String) -> void:
 	PaintSettings.set_current(selected_car, scheme_id)
 	_rebuild_chips()
+	# 实时换漆：直接改 3D 车模的材质，不重建车模。
+	if _preview != null:
+		_preview.set_paint(scheme_id)
 
 
 func _load_tex(path: String) -> Texture2D:
@@ -229,7 +276,7 @@ func _load_tex(path: String) -> Texture2D:
 
 # ---------------------------------------------------------------- 内部控件
 
-## 属性条：深色轨道 + 电光蓝填充。
+## 属性条：深色轨道 + 银白填充（跟属性面板一个配色）。
 class StatBar extends Control:
 	var value := 0.5
 
@@ -238,8 +285,8 @@ class StatBar extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.07, 0.11, 0.18, 0.95))
-		draw_rect(Rect2(Vector2.ZERO, Vector2(size.x * clampf(value, 0.0, 1.0), size.y)), Color("3d8bff"))
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.10, 0.12, 0.15, 0.95))
+		draw_rect(Rect2(Vector2.ZERO, Vector2(size.x * clampf(value, 0.0, 1.0), size.y)), Color("d8e2ee"))
 
 
 ## 配色色块：斜切的小方块，选中的加蓝框。

@@ -116,6 +116,8 @@ func _open_car_select() -> void:
 	map_select.visible = false
 	car_select.visible = true
 	car_select.selected_car = selected_car
+	# 车色不保存：每次进选车页都从默认色开始，不接着上次选的来。
+	car_select.reset_paint()
 	car_select.refresh()
 	car_select.focus_selected.call_deferred()
 

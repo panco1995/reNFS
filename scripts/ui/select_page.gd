@@ -12,11 +12,23 @@ const C_MUTED := Color("9fb0c4")
 const C_BLUE := Color("3d8bff")
 
 ## 标题牌与背景。
-func _build_chrome(title_text: String, subtitle_text: String = "") -> void:
+##
+## bg_region 用来裁背景图的某一块（选车页要避开背景里那辆静态红车，见
+## CarSelect 的调用处）；留空就是整张图铺满。
+func _build_chrome(title_text: String, subtitle_text: String = "", bg_region := Rect2()) -> void:
 	var bg := TextureRect.new()
 	bg.texture = load(TEX_BG)
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	if bg_region.size.x > 0.0:
+		# 裁一块出来：TextureRect 没有 region_rect，得用 AtlasTexture 包一层。
+		# region 宽高比要跟屏幕一致，不然 STRETCH_SCALE 会把图拉变形。
+		var atlas := AtlasTexture.new()
+		atlas.atlas = load(TEX_BG)
+		atlas.region = bg_region
+		bg.texture = atlas
+		bg.stretch_mode = TextureRect.STRETCH_SCALE
+	else:
+		bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)

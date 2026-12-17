@@ -53,7 +53,7 @@ Godot 不在 PATH 时用 `make GODOT="/path/to/godot" <目标>`。
 | `R` | 重置回出发点（行驶中、暂停时都可用） |
 | `Esc` | 暂停 / 继续 |
 
-主菜单是 NFS 风格的选项菜单（Quick Race / Career / Multiplayer / Options / Quit，Career 与 Multiplayer 尚未实现、置灰）：Quick Race 进**选地图页**（左列赛道缩略图 + 大预览 + 路线路径图），选完点 `NEXT` 进**选车页**（左列车辆缩略图 + 大预览 + 四项属性条 + 配色色板），选好点 `START` 开赛。Options 里可调视角与画面设置。
+主菜单是 NFS 风格的选项菜单（Quick Race / Career / Multiplayer / Options / Quit，Career 与 Multiplayer 尚未实现、置灰）：Quick Race 进**选地图页**（左列赛道缩略图 + 大预览 + 路线路径图），选完点 `NEXT` 进**选车页**（左列车辆缩略图 + 3D 车模实时预览 + 四项属性条 + 配色色板），选好点 `START` 开赛。Options 里可调视角与画面设置。
 暂停菜单可继续、重置或返回主菜单，并可调视角设置（鼠标视角开关 / 灵敏度 / 停手回中 / 镜头视角），改动即时生效并写入 `user://settings.cfg`。
 
 ## 已实现的玩法
@@ -78,7 +78,7 @@ Godot 不在 PATH 时用 `make GODOT="/path/to/godot" <目标>`。
 
 - **主菜单**：NFS 风格选项菜单（背景大图 + 文字 LOGO + 斜切菜单条），两个二级页面按设计稿重做：
   - **选地图页**：左列赛道缩略图（15 条，滚动）、大预览、赛道名 + 长度 / 圈数 / 最好单圈、右下角路线路径图（带红色起点标记）、`NEXT` 去选车。
-  - **选车页**：左列车辆缩略图（选中项蓝框发光）、大预览、品牌 + 车型名、右上角属性条（Top Speed / Acceleration / Handling / Braking）、底部配色色板、`START` 开赛。
+  - **选车页**：左列车辆缩略图（选中项蓝框发光）、右侧 **3D 车模实时预览**（展台上往复摆动，点色板当场换漆）、品牌 + 车型名、右上角属性条（Top Speed / Acceleration / Handling / Braking）、底部配色色板、`START` 开赛。车色**不保存**：每次进选车页都从默认色（红）重新开始，不接着上次选的来。
   - **Options**：可用的视角 / 画面设置面板。Career 与 Multiplayer 尚未实现，置灰标 SOON。
 - **加载画面**：切换赛道 / 车辆时的加载层与进度条。
 - **自由驾驶**：

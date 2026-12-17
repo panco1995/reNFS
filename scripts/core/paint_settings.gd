@@ -1,20 +1,23 @@
 class_name PaintSettings
 extends RefCounted
-## 车身配色设置：每辆车选了哪个配色方案。
+## 车身配色设置：本次运行里每辆车选了哪个配色方案。
 ##
-## 存储：user://settings.cfg 的 paint 段，键是车 id，值是**方案 id**。
+## **不落盘。** 车色只是选车页里的一个临时选择：下次进选车页一律从默认色
+## 重新开始，不记住上次选了什么。存档里旧的 paint 段不再读。
 ##
-## 存 id 而不是下标：色板以后增删条目时，下标会错位（选好的红车突然变蓝），
-## id 不会。
-##
-## 写入方：菜单里的配色色板（scripts/ui/menu.gd）。
-## 读取方：RaceSession 建车时（scripts/game/session.gd）。
-## 唯一定义处 —— 两边各取所需，不然改一处必然漏另一处。
+## 为什么原来要存盘：怕「选好了红车，下周打开游戏车却是白的」。现在这层
+## 持久化去掉，换来的是「每次进页面都是干净的默认色」。
 ##
 ## 两代车模的配色机制不一样（见 CarSpecs.PAINT_SCHEMES），但对外是同一套接口：
 ## 每辆车都能选一份色板里的方案，内部怎么实现由车模自己决定。
 
 const SECTION := "paint"
+
+## 当前选中的方案 id。
+##
+## 全局一份，不按车分：选红色就是所有车都红（cop 只有 M5 有，切到别的车
+## 会回退成默认色）。
+static var _override := ""
 
 
 ## 这辆车能选哪些方案（id 列表，顺序就是菜单上色块的顺序）。
@@ -29,28 +32,28 @@ static func schemes_for(car_id: String) -> Array:
 
 ## 当前选中的方案 id。
 ##
-## 盘上没有记录、或者记录的是这辆车现在不支持的方案（换了车模 / 改了色板），
-## 一律回落到第一个（白）—— 不能返回空，否则建车时会拿到没有颜色的材质。
+## 优先用本次运行里选的；没选过就回落到色板第一个（红色）。
+## 不读盘 —— 车色不保存。
 static func current(car_id: String) -> String:
 	var list := schemes_for(car_id)
-	var fallback := str(list[0])
-	var cfg := GameSettings.load_config()
-	var v := str(cfg.get_value(SECTION, car_id, fallback))
-	if list.has(v):
-		return v
-	return fallback
+	if list.is_empty():
+		return "white"
+	if _override != "" and list.has(_override):
+		return _override
+	return str(list[0])
 
 
-## 设某辆车的配色方案。
-## 不在这辆车支持列表里的 id 不写盘 —— 存进去的方案车模用不了，
-## 下次读出来还是得回落，等于白写一次盘。
+## 设当前配色方案。只改内存，不写盘。
 static func set_current(car_id: String, scheme_id: String) -> void:
 	var list := schemes_for(car_id)
 	if not list.has(scheme_id):
 		return
-	var cfg := GameSettings.load_config()
-	cfg.set_value(SECTION, car_id, scheme_id)
-	GameSettings.save_config(cfg)
+	_override = scheme_id
+
+
+## 清掉选择：下次进选车页所有车都从默认色开始。
+static func clear_all() -> void:
+	_override = ""
 
 
 ## 当前方案的显示名

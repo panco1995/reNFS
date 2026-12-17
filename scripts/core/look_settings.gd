@@ -162,8 +162,25 @@ static func _ensure() -> void:
 
 ## 鼠标视角开着吗
 static func enabled() -> bool:
+	if _force_disabled:
+		return false
 	_ensure()
 	return int(_cache[Opt.ENABLED]) == 0
+
+
+## 运行时强制关掉鼠标视角 —— 门禁用。
+##
+## 门禁得开真窗口（合成鼠标事件要走窗口的 GUI 命中测试，无头模式按不到控件），
+## 鼠标一动镜头就跟着转：镜头角度一变，车跑出来的轨迹和断言都会飘；门禁窗口
+## 还在屏幕外，用户正常用鼠标的时候这边把镜头转来转去，纯属捣乱。
+##
+## 这是**运行时**开关，不碰设置文件 —— 用户自己的「鼠标视角：开」原样保留。
+static var _force_disabled := false
+
+
+## 开 / 关鼠标视角（运行时，不落盘）。
+static func set_mouse_look_enabled(on: bool) -> void:
+	_force_disabled = not on
 
 
 ## 灵敏度（度 / 像素）

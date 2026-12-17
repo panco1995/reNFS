@@ -10,7 +10,7 @@ var failed := false
 
 func _initialize() -> void:
 	# 门禁的窗口挪到所有屏幕之外：别在用户面前弹窗（见 window_helper.gd）
-	WindowHelper.hide_offscreen()
+	WindowHelper.prepare_for_test()
 	_run()
 
 func _shot(name: String) -> void:
@@ -244,6 +244,24 @@ func _run() -> void:
 		_click_at(c356_btn.get_global_rect().get_center())
 	await _frames(4)
 	_check(main.selected_car == "356_1", "clicking the 356 entry selects it (selected=%s)" % main.selected_car)
+	# 点色板：3D 车模要当场换漆。车色不落盘，选完只存在内存里 ——
+	# 门禁验完把它清回默认色，别把后面开赛那段的颜色改了。
+	var chip_row: HBoxContainer = main.car_select._chip_row
+	var target_paint := str(PaintSettings.schemes_for("356_1")[1])
+	if chip_row.get_child_count() >= 3:
+		_click_at(chip_row.get_child(2).get_global_rect().get_center())
+	await _frames(8)
+	_check(PaintSettings.current("356_1") == target_paint,
+		"clicking a colour chip switches the paint scheme (%s)" % target_paint)
+	var preview: Car3DPreview = main.car_select._preview
+	var paint_mat := preview.paint_material()
+	var want_col: Color = CarSpecs.PAINT_SCHEMES[target_paint].color
+	_check(paint_mat != null and paint_mat.albedo_color.is_equal_approx(want_col),
+		"the 3D preview repaints when a colour chip is clicked")
+	PaintSettings.clear_all()
+	preview.set_paint(PaintSettings.current("356_1"))
+	_check(PaintSettings.current("356_1") == str(PaintSettings.schemes_for("356_1")[0]),
+		"clearing the paint selection falls back to the default colour")
 	# 车选完点开始游戏 → 开赛
 	_click_at(main.car_select._start_btn.get_global_rect().get_center())
 

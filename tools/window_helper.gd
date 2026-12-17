@@ -27,3 +27,23 @@ static func hide_offscreen() -> void:
 		max_y = maxi(max_y, p.y + s.y)
 	# 往右下角外推：系统会把窗口挂在那个角上，整个露在屏幕之外
 	DisplayServer.window_set_position(Vector2i(max_x + 5000, max_y + 5000))
+
+
+## 驾驶类门禁的统一准备：窗口挪到屏幕外 + 关掉鼠标视角。
+##
+## 鼠标视角必须关：门禁跑自动驾驶，鼠标一动镜头就转，车的轨迹和断言都会
+## 跟着飘（曾出现过「油门踩了 3 秒只跑 8 km/h」这种飘掉的结果）；用户同时在
+## 用鼠标的话，门禁这边转镜头也会碍手碍脚。
+##
+## 测相机本身的门禁（test_camera.gd）别用这个 —— 它就是要测鼠标视角。
+static func prepare_for_test() -> void:
+	hide_offscreen()
+	LookSettings.set_mouse_look_enabled(false)
+	# 别抢键盘焦点：门禁跑的时候用户该能接着用电脑 —— 打字、切窗口都归他。
+	# 门禁自己的键盘输入走 Input.parse_input_event 直接投递，不依赖窗口焦点。
+	# （Godot 4.8 的 Window 没有 focus_mode 属性，用 unfocusable。）
+	var loop := Engine.get_main_loop()
+	if loop is SceneTree:
+		var win := (loop as SceneTree).root
+		if win != null:
+			win.unfocusable = true

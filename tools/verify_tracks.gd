@@ -10,7 +10,7 @@ var failed := 0
 
 func _initialize() -> void:
 	# 门禁的窗口挪到所有屏幕之外：别在用户面前弹窗（见 window_helper.gd）
-	WindowHelper.hide_offscreen()
+	WindowHelper.prepare_for_test()
 	_run()
 
 func _frames(n: int) -> void:
