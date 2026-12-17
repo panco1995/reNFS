@@ -29,7 +29,9 @@ const C_WARN := Color("ff5c38")
 # 展示字体按界面语言挑字库：英文 → Anton，中文 → Noto Sans SC，日文 → Noto Sans JP。
 # 中文日文字库是可变字体，默认实例（wght 最小档）是发丝粗细 —— **必须按 weight
 # 调 wght 轴**，不调的话整个菜单细得像没加载完。
-# 斜体照旧用 FontVariation 的 skew（不依赖字库有没有真斜体，跨平台同一口味道）。
+# **不再施加合成的斜切（skew）**：FontVariation 的 skew 会让整行字往右倒 ——
+# 汉字没有斜体，粗黑体一 skew 就歪；英文 Anton 斜过来也是整行歪（用户明确要求
+# 「中文、英文都不要歪」）。三语言统一切正体，NFS 的味道靠字重 + 描边撑。
 # 品牌字（LOGO / 车型名 / 赛道名这些不翻译的拉丁文）传 latin=true 固定 Anton。
 
 const FONT_LATIN := "res://assets/fonts/Anton-Regular.ttf"
@@ -43,22 +45,22 @@ static var _files: Dictionary = {}
 ## OpenType 的 wght 轴 tag（-1 = 还没算过）
 static var _wght_tag := -1
 
-## NFS 风格的展示字体：粗体 + 人为斜体。
+## NFS 风格的展示字体：粗体。
 ##
-## slant：负值是往右倾（正体字往右倒 = 斜体），-0.22 接近 NFS 菜单的那种斜切感。
+## **不再施加合成斜切**：`_slant` 只是为了不惊动各调用点（都还按旧签名传值），
+## 实际一律正体 —— 合成斜体（skew）让整行字往右倒，中文汉字、英文 Anton 都不例外，
+## 看着就是「歪」。字形风格靠 weight（SC/JP 的 wght 轴）和描边来撑。
 ## weight：中文日文字库按它调 wght 轴（700~900）；Anton 单字重，忽略。
 ## latin：固定用拉丁展示字（品牌 / 车型名 / 赛道名 —— 这些不随语言翻译，
 ##        中文界面里也保持 NFS 原版的拉丁字形）。
-static func display_font(weight: int = 900, slant: float = -0.22, embolden: float = 0.0, latin: bool = false) -> Font:
+static func display_font(weight: int = 900, _slant: float = -0.22, embolden: float = 0.0, latin: bool = false) -> Font:
 	var base := _lang_font(latin)
 	var path := base.resource_path if base != null else ""
-	var key := "%s_%d_%.2f_%.2f" % [path, weight, slant, embolden]
+	var key := "%s_%d_%.2f" % [path, weight, embolden]
 	if _display_cache.has(key):
 		return _display_cache[key]
 	var fv := FontVariation.new()
 	fv.base_font = base
-	# 斜切：字形空间的 y 轴（屏幕上是「向下」）往左偏，字的上半部分就往右倒。
-	fv.variation_transform = Transform2D(Vector2(1, 0), Vector2(slant, 1), Vector2.ZERO)
 	fv.variation_embolden = embolden
 	if path != FONT_LATIN:
 		fv.variation_opentype = {_wght(): float(weight)}
@@ -68,16 +70,16 @@ static func display_font(weight: int = 900, slant: float = -0.22, embolden: floa
 ## 正文字体：HUD 数字、提示条、设置项说明这类「小字」。
 ## 英文 / 中文都用 Noto Sans SC（它的拉丁字形是 Source Sans 一系，干净），
 ## 日文用 JP —— 正文经常中英混排，一个字库能显示全部字符最省事。
-static func font(weight: int = 500, italic: bool = false) -> Font:
+## `_italic` 保留参数位（速度表盘 / 加载页标题还在传 true），
+## 同样不再施加合成斜切 —— 见 display_font 的注释，界面统一正体。
+static func font(weight: int = 500, _italic: bool = false) -> Font:
 	var base := _file(FONT_JP if I18n.lang() == "ja" else FONT_SC)
 	var path := base.resource_path if base != null else ""
-	var key := "%s_%d_%s" % [path, weight, str(italic)]
+	var key := "%s_%d" % [path, weight]
 	if _font_cache.has(key):
 		return _font_cache[key]
 	var fv := FontVariation.new()
 	fv.base_font = base
-	if italic:
-		fv.variation_transform = Transform2D(Vector2(1, 0), Vector2(-0.18, 1), Vector2.ZERO)
 	if path != "":
 		fv.variation_opentype = {_wght(): float(weight)}
 	_font_cache[key] = fv

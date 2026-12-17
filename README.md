@@ -134,7 +134,7 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 
 实现：`scripts/core/i18n.gd`（静态类 `I18n`：`t(key, args)` / `lang()` / `set_lang()` / `detect()`；不用 autoload，无头门禁里的 `-s` 脚本也能解析）。切换语言时各页面走自己的 `retranslate()` **整页重建** —— 字库随语言选，连字体一起换；节点名保持英文 id（`QuickRace` / `Options` …），门禁按名字找节点不受语言影响。
 
-字库在 `assets/fonts/`（都是 **SIL OFL 1.1**，许可全文随文件放在旁边）：**Anton** 拉丁展示字 + **Noto Sans SC / JP** 可变字体（同一文件按 `wght` 轴取字重；`ui_theme.gd` 里缺字兜底链 Anton → SC → JP，单向避免 fallback 成环）。
+字库在 `assets/fonts/`（都是 **SIL OFL 1.1**，许可全文随文件放在旁边）：**Anton** 拉丁展示字 + **Noto Sans SC / JP** 可变字体（同一文件按 `wght` 轴取字重；`ui_theme.gd` 里缺字兜底链 Anton → SC → JP，单向避免 fallback 成环）。三语言统一的展示字都是正体 —— 不做合成的斜切（skew），斜体字会让整行往右倒看着像歪了。
 
 ---
 
