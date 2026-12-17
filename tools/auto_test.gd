@@ -224,7 +224,14 @@ func _run() -> void:
 	await _frames(30)
 	_check(main.state == 0 and main.session == null, "pause menu exit returns to menu and frees session")
 
-	# ---------- real mouse clicks on menu cards + start button
+	# ---------- 主菜单 → 选车页：真实鼠标点主菜单项，再点卡片 + 开始按钮
+	var quick := main.main_menu.find_child("QuickRace", true, false) as Button
+	_check(quick != null, "main menu has a Quick Race entry")
+	if quick != null:
+		_click_at(quick.get_global_rect().get_center())
+	await _frames(8)
+	_check(main.menu.visible and not main.main_menu.visible, "Quick Race opens the track/car select screen")
+	await _shot("test_select_screen.png")
 	var alps_btn := _card_button(main.menu._track_chips["alps"])
 	_click_at(alps_btn.get_global_rect().get_center())
 	await _frames(4)

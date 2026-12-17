@@ -53,7 +53,7 @@ Godot 不在 PATH 时用 `make GODOT="/path/to/godot" <目标>`。
 | `R` | 重置回出发点（行驶中、暂停时都可用） |
 | `Esc` | 暂停 / 继续 |
 
-主菜单点击卡片选赛道与车辆，选车下方可挑车身配色，`Enter` 或点击「开始驾驶 →」开始。
+主菜单是 NFS 风格的选项菜单（Quick Race / Career / Multiplayer / Car Select / Options / Quit）：Quick Race 与 Car Select 进入选车页，点卡片选赛道与车辆，选车下方可挑车身配色，`Enter` 或点击 `START RACE` 开始；Options 里可调视角与画面设置。
 暂停菜单可继续、重置或返回主菜单，并可调视角设置（鼠标视角开关 / 灵敏度 / 停手回中 / 镜头视角），改动即时生效并写入 `user://settings.cfg`。
 
 ## 已实现的玩法
@@ -76,7 +76,7 @@ Godot 不在 PATH 时用 `make GODOT="/path/to/godot" <目标>`。
 
 ### 功能
 
-- **主菜单**：赛道卡片（俯视缩略图 + 简介 + 路面类型 + 已选状态）与车辆卡片（参数条 + 已选状态 + 配色色板）。
+- **主菜单**：NFS 风格选项菜单（背景大图 + 文字 LOGO + 斜切菜单条）；Quick Race / Car Select 进二级选车页 —— 赛道卡片（俯视缩略图 + 简介 + 路面类型）与车辆卡片（参数条 + 配色色板）；Options 为可用的视角 / 画面设置面板。Career 与 Multiplayer 尚未实现，置灰标 SOON。
 - **加载画面**：切换赛道 / 车辆时的加载层与进度条。
 - **自由驾驶**：
   - 四轮射线悬挂 + 刷子轮胎模型 + 自动变速箱（含自动倒挡）+ 手刹；车身碰撞盒 + 地图三角网碰撞。

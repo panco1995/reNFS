@@ -4,6 +4,7 @@ extends Node
 enum State { MENU, LOADING, DRIVING, PAUSED }
 
 const MenuScript := preload("res://scripts/ui/menu.gd")
+const MainMenuScript := preload("res://scripts/ui/main_menu.gd")
 const HudScript := preload("res://scripts/ui/hud.gd")
 const PauseScript := preload("res://scripts/ui/pause_menu.gd")
 const LoadingScript := preload("res://scripts/ui/loading.gd")
@@ -21,6 +22,9 @@ const KEY_BINDINGS := {
 }
 
 var state: int = State.MENU
+## 主菜单（第一屏）：NFS 风格的选项式菜单
+var main_menu: Control
+## 选赛道 + 选车（第二屏）：从主菜单的 Quick Race / Car Select 进来
 var menu: Control
 var hud: CanvasLayer
 var pause_ui: CanvasLayer
@@ -43,10 +47,22 @@ func _register_inputs() -> void:
 				InputMap.action_add_event(action, ev)
 
 func _build_ui() -> void:
+	main_menu = MainMenuScript.new()
+	main_menu.name = "MainMenu"
+	add_child(main_menu)
+	main_menu.quick_race_requested.connect(_open_select_screen)
+	main_menu.car_select_requested.connect(_open_select_screen)
+	main_menu.options_requested.connect(func(): main_menu.show_options())
+	main_menu.quit_requested.connect(_quit_game)
+	main_menu.look_changed.connect(_on_look_changed)
+	main_menu.render_changed.connect(_on_render_changed)
+
 	menu = MenuScript.new()
-	menu.name = "Menu"
+	menu.name = "SelectScreen"
+	menu.visible = false
 	add_child(menu)
 	menu.start_requested.connect(_on_start_requested)
+	menu.back_requested.connect(_back_to_main_menu)
 
 	hud = HudScript.new()
 	hud.name = "Hud"
@@ -65,7 +81,26 @@ func _build_ui() -> void:
 	loading.name = "Loading"
 	add_child(loading)
 
+	main_menu.focus_first.call_deferred()
+
+# ---------------------------------------------------------------- 菜单流转
+
+## 进选车页（二级页面）：Quick Race 和 Car Select 走同一条路。
+func _open_select_screen() -> void:
+	main_menu.visible = false
+	menu.visible = true
 	menu.focus_start.call_deferred()
+
+
+## 从选车页退回主菜单。
+func _back_to_main_menu() -> void:
+	menu.visible = false
+	main_menu.visible = true
+	main_menu.focus_default.call_deferred()
+
+
+func _quit_game() -> void:
+	get_tree().quit()
 
 # ---------------------------------------------------------------- flow
 
@@ -76,6 +111,7 @@ func _on_start_requested(map_id: String, car_id: String) -> void:
 
 func _start_session(map_id: String, car_id: String) -> void:
 	state = State.LOADING
+	main_menu.visible = false
 	menu.visible = false
 	hud.visible = false
 	pause_ui.visible = false
@@ -104,7 +140,9 @@ func _start_session(map_id: String, car_id: String) -> void:
 			session.queue_free()
 			session = null
 		loading.hide_loading()
+		# 加载失败：退回刚才那个选车页（用户是从那儿点的开始），别把人丢回主菜单。
 		menu.visible = true
+		main_menu.visible = false
 		state = State.MENU
 		menu.focus_start()
 		return
@@ -169,9 +207,11 @@ func _exit_to_menu() -> void:
 	await get_tree().process_frame
 	hud.visible = false
 	loading.hide_loading()
-	menu.visible = true
+	# 回主菜单了：显示的是第一屏（选项式主菜单），不是选车页。
+	menu.visible = false
+	main_menu.visible = true
 	state = State.MENU
-	menu.focus_start()
+	main_menu.focus_default.call_deferred()
 
 # ---------------------------------------------------------------- 视角设置
 

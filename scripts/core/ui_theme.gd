@@ -17,6 +17,35 @@ const C_ON_ACCENT := Color("0d1105")
 const C_WARN := Color("ff5c38")
 
 static var _font_cache: Dictionary = {}
+static var _display_cache: Dictionary = {}
+
+## NFS 风格的展示字体：粗体 + 人为斜体。
+##
+## 不用「找一个斜体字库」的思路 —— 系统不一定装（Impact 在 macOS 上就没有斜体版，
+## Windows 上又缺 Helvetica），换台机器菜单字就变样了。FontVariation 可以对任意
+## 基础字库做仿斜体和加粗，所以跨平台能保证同一口味道。
+##
+## slant：负值是往右倾（正体字往右倒 = 斜体），-0.22 接近 NFS 菜单的那种斜切感。
+static func display_font(weight: int = 900, slant: float = -0.22, embolden: float = 0.0) -> Font:
+	var key := "%d_%.2f_%.2f" % [weight, slant, embolden]
+	if _display_cache.has(key):
+		return _display_cache[key]
+	var base := SystemFont.new()
+	base.font_names = PackedStringArray([
+		"Impact", "Arial Black", "Helvetica Neue", "Arial", "Segoe UI",
+		"DejaVu Sans", "Noto Sans", "sans-serif",
+	])
+	base.font_weight = weight
+	base.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+	base.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
+	base.allow_system_fallback = true
+	var fv := FontVariation.new()
+	fv.base_font = base
+	# 斜切：字形空间的 y 轴（屏幕上是「向下」）往左偏，字的上半部分就往右倒。
+	fv.variation_transform = Transform2D(Vector2(1, 0), Vector2(slant, 1), Vector2.ZERO)
+	fv.variation_embolden = embolden
+	_display_cache[key] = fv
+	return fv
 
 static func font(weight: int = 500, italic: bool = false) -> Font:
 	var key := "%d_%s" % [weight, str(italic)]

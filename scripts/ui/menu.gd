@@ -1,7 +1,26 @@
 extends Control
-## Title screen: pick a track and a car, then start driving.
+## 二级页面：选赛道 + 选车。从主菜单的 Quick Race / Car Select 进来。
+##
+## 文案全英文，跟主菜单同一口味道。赛道名 / 车名 / 标语来自 CarSpecs，
+## 那些是内容不是菜单文案，保持原样（卡片上本来就是英文名 + 中文副标题）。
+##
+## 配色也跟着主菜单走：深蓝底 + 电光蓝结构色 + 黄色高亮（NFS 原版的味道）。
 
 signal start_requested(map_id: String, car_id: String)
+signal back_requested
+
+const TEX_BG := "res://assets/image/main_bg.png"
+
+const ACCENT := Color("3d8bff")
+const HILITE := Color("ffd83d")
+const PANEL_BG := Color("0a1322")
+const PANEL_BG_HI := Color("101d33")
+const LINE := Color("1d3358")
+const LINE_HI := Color("2f6fd0")
+const TEXT := Color("e8eef5")
+const MUTED := Color("9fb0c4")
+const DIM := Color("6b7c8f")
+const ON_HILITE := Color("1a1200")
 
 class Backdrop extends Control:
 	func _ready() -> void:
@@ -9,33 +28,16 @@ class Backdrop extends Control:
 
 	func _draw() -> void:
 		var s := size
-		draw_rect(Rect2(Vector2.ZERO, s), RenfsUI.C_BG)
-		# subtle technical grid
+		draw_rect(Rect2(Vector2.ZERO, s), Color("050a12"))
 		var step := 64.0
 		var gx := 0.0
 		while gx < s.x:
-			draw_line(Vector2(gx, 0), Vector2(gx, s.y), Color(1, 1, 1, 0.018), 1.0)
+			draw_line(Vector2(gx, 0), Vector2(gx, s.y), Color(0.25, 0.5, 1.0, 0.03), 1.0)
 			gx += step
 		var gy := 0.0
 		while gy < s.y:
-			draw_line(Vector2(0, gy), Vector2(s.x, gy), Color(1, 1, 1, 0.018), 1.0)
+			draw_line(Vector2(0, gy), Vector2(s.x, gy), Color(0.25, 0.5, 1.0, 0.03), 1.0)
 			gy += step
-		# diagonal speed bands on the right
-		var a := Color(RenfsUI.C_ACCENT.r, RenfsUI.C_ACCENT.g, RenfsUI.C_ACCENT.b, 0.05)
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(s.x - 470, 0), Vector2(s.x - 380, 0), Vector2(s.x - 610, s.y), Vector2(s.x - 700, s.y),
-		]), a)
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(s.x - 330, 0), Vector2(s.x - 310, 0), Vector2(s.x - 540, s.y), Vector2(s.x - 560, s.y),
-		]), Color(1, 1, 1, 0.035))
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(s.x - 250, 0), Vector2(s.x - 230, 0), Vector2(s.x - 460, s.y), Vector2(s.x - 480, s.y),
-		]), Color(1, 1, 1, 0.025))
-		# oversized watermark
-		var f := RenfsUI.font(900, true)
-		draw_string(f, Vector2(s.x - 640, s.y - 34), "OPEN ROAD", HORIZONTAL_ALIGNMENT_LEFT, -1, 128, Color(1, 1, 1, 0.03))
-		# top accent line
-		draw_rect(Rect2(0, 0, s.x, 4), RenfsUI.C_ACCENT)
 
 class StatBar extends Control:
 	var value := 0.5
@@ -44,8 +46,8 @@ class StatBar extends Control:
 		custom_minimum_size = Vector2(132, 6)
 		size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	func _draw() -> void:
-		draw_rect(Rect2(0, 0, size.x, size.y), Color(0.15, 0.19, 0.23, 1.0))
-		draw_rect(Rect2(0, 0, size.x * clampf(value, 0.0, 1.0), size.y), RenfsUI.C_ACCENT)
+		draw_rect(Rect2(0, 0, size.x, size.y), Color(0.09, 0.14, 0.22, 1.0))
+		draw_rect(Rect2(0, 0, size.x * clampf(value, 0.0, 1.0), size.y), Color("3d8bff"))
 
 ## 车辆卡片的固定宽度：5 张并排刚好占满 1280 宽的菜单内容区。
 const CAR_CARD_W := 224
@@ -76,48 +78,70 @@ func _build() -> void:
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(backdrop)
 
+	# 背景大图压在最底下，再盖一层重的暗 —— 卡片是实心的，压暗不够。
+	var bg := TextureRect.new()
+	bg.texture = load(TEX_BG)
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg)
+	add_child(_scrim())
+
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 54)
-	margin.add_theme_constant_override("margin_right", 54)
-	margin.add_theme_constant_override("margin_top", 26)
-	margin.add_theme_constant_override("margin_bottom", 20)
+	margin.add_theme_constant_override("margin_left", 46)
+	margin.add_theme_constant_override("margin_right", 46)
+	margin.add_theme_constant_override("margin_top", 18)
+	margin.add_theme_constant_override("margin_bottom", 16)
 	add_child(margin)
 
 	var col := RenfsUI.vbox(0)
 	margin.add_child(col)
 
 	# ----- header
-	var header := RenfsUI.hbox(16)
-	header.custom_minimum_size = Vector2(0, 64)
+	var header := RenfsUI.hbox(14)
+	header.custom_minimum_size = Vector2(0, 54)
 	col.add_child(header)
-	var brand := RenfsUI.make_label("reNFS", 48, RenfsUI.C_TEXT, 900, true)
+	var brand := Label.new()
+	brand.text = "reNFS"
+	brand.add_theme_font_override("font", RenfsUI.display_font(900, -0.22))
+	brand.add_theme_font_size_override("font_size", 36)
+	brand.add_theme_color_override("font_color", TEXT)
+	brand.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	header.add_child(brand)
 	var brand_side := RenfsUI.vbox(0)
 	brand_side.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(brand_side)
-	brand_side.add_child(RenfsUI.make_label("OPEN ROAD", 20, RenfsUI.C_ACCENT, 800))
-	brand_side.add_child(RenfsUI.make_label("经典极速重制 · 首版驾驶 Demo", 12, RenfsUI.C_MUTED, 500))
+	brand_side.add_child(RenfsUI.make_label("TRACK & CAR SELECT", 15, ACCENT, 800))
+	brand_side.add_child(RenfsUI.make_label("PICK YOUR LINE, THEN GET ON TRACK", 11, DIM, 500))
 	header.add_child(RenfsUI.spacer(true, false))
 	var head_right := RenfsUI.vbox(2)
 	head_right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(head_right)
-	var hr1 := RenfsUI.make_label("%d 张地图 · %d 辆车 · 真实车辆物理" % [CarSpecs.TRACK_ORDER.size(), CarSpecs.CAR_ORDER.size()], 13, RenfsUI.C_MUTED, 500)
+	var hr1 := RenfsUI.make_label("%d TRACKS · %d CARS" % [CarSpecs.TRACK_ORDER.size(), CarSpecs.CAR_ORDER.size()], 13, MUTED, 500)
 	hr1.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	head_right.add_child(hr1)
-	var hr2 := RenfsUI.make_label("PROTOTYPE v0.1", 12, RenfsUI.C_DIM, 700)
+	var hr2 := RenfsUI.make_label("PROTOTYPE v0.1", 12, DIM, 700)
 	hr2.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	head_right.add_child(hr2)
 
-	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 14)))
+	var back := MenuItem.new()
+	back.setup("BACK", Vector2(160, 34), 15)
+	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	back.pressed.connect(func(): back_requested.emit())
+	header.add_child(back)
+
+	col.add_child(RenfsUI.thick_line(Color(0.24, 0.55, 1.0, 0.35), 2))
+	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 10)))
 
 	# ----- section 01 : track
-	col.add_child(_section_header("01", "选择赛道"))
-	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 8)))
+	col.add_child(_section_header("01", "SELECT TRACK"))
+	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 6)))
 	# 15 tracks do not fit on one screen, so the cards live in a scrollable grid.
 	var track_scroll := ScrollContainer.new()
 	track_scroll.name = "TrackScroll"
-	track_scroll.custom_minimum_size = Vector2(0, 218)
+	track_scroll.custom_minimum_size = Vector2(0, 212)
 	track_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	track_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	track_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -130,15 +154,15 @@ func _build() -> void:
 	track_scroll.add_child(track_grid)
 	for tid in CarSpecs.TRACK_ORDER:
 		track_grid.add_child(_make_track_card(tid))
-	var track_hint := RenfsUI.make_label("滚轮上下滚动查看全部 %d 条赛道" % CarSpecs.TRACK_ORDER.size(), 11, RenfsUI.C_DIM, 500)
+	var track_hint := RenfsUI.make_label("SCROLL TO SEE ALL %d TRACKS" % CarSpecs.TRACK_ORDER.size(), 11, DIM, 500)
 	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 4)))
 	col.add_child(track_hint)
 
-	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 14)))
+	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 10)))
 
 	# ----- section 02 : car
-	col.add_child(_section_header("02", "选择车辆"))
-	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 8)))
+	col.add_child(_section_header("02", "SELECT CAR"))
+	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 6)))
 	var car_row := RenfsUI.hbox(12)
 	col.add_child(car_row)
 	for cid in CarSpecs.CAR_ORDER:
@@ -147,7 +171,7 @@ func _build() -> void:
 	# ----- 车身配色
 	# 每辆车能选的方案不一样（NFS5 是白底染色，NFS6 是原生 skin 贴图），
 	# 所以色板跟着当前选中的车走，换车就重建。
-	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 10)))
+	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 8)))
 	_paint_row = RenfsUI.hbox(8)
 	col.add_child(_paint_row)
 	_rebuild_paint_row()
@@ -155,43 +179,50 @@ func _build() -> void:
 	col.add_child(RenfsUI.spacer(true, true))
 
 	# ----- footer
-	col.add_child(RenfsUI.thick_line(Color(1, 1, 1, 0.06), 1))
-	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 12)))
+	col.add_child(RenfsUI.thick_line(Color(0.24, 0.55, 1.0, 0.22), 1))
+	col.add_child(RenfsUI.spacer(false, false, Vector2(0, 8)))
 	var footer := RenfsUI.hbox(18)
-	footer.custom_minimum_size = Vector2(0, 58)
+	footer.custom_minimum_size = Vector2(0, 50)
 	col.add_child(footer)
 	var foot_text := RenfsUI.vbox(2)
 	foot_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	footer.add_child(foot_text)
-	foot_text.add_child(RenfsUI.make_label("W / S  油门 · 刹车/倒车     A / D  转向     空格  手刹     R  重置     Esc  暂停", 13, Color(0.8, 0.86, 0.88, 0.92), 500))
-	foot_text.add_child(RenfsUI.make_label("点击卡片切换赛道与车辆 · 按 Enter 或点击右侧按钮开始 · 驾驶中鼠标左右可转动镜头", 12, RenfsUI.C_DIM, 500))
+	foot_text.add_child(RenfsUI.make_label("W / S  THROTTLE · BRAKE     A / D  STEER     SPACE  HANDBRAKE     R  RESET     ESC  PAUSE", 13, Color(0.8, 0.86, 0.88, 0.92), 500))
+	foot_text.add_child(RenfsUI.make_label("Click a card to change track / car · Press ENTER or click START RACE to race · Mouse turns the camera while driving", 12, DIM, 500))
 	footer.add_child(RenfsUI.spacer(true, false))
 
-	_start_btn = Button.new()
-	_start_btn.text = "开始驾驶   →"
-	_start_btn.custom_minimum_size = Vector2(280, 58)
-	_start_btn.focus_mode = Control.FOCUS_ALL
-	_start_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_start_btn.add_theme_font_override("font", RenfsUI.font(900, true))
-	_start_btn.add_theme_font_size_override("font_size", 24)
-	var accent := RenfsUI.C_ACCENT
-	RenfsUI.apply_button_style(
-		_start_btn,
-		RenfsUI.flat_box(accent, accent, 0, 8, Vector4(18, 8, 18, 8)),
-		RenfsUI.flat_box(Color("e3ff72"), Color("ffffff"), 0, 8, Vector4(18, 8, 18, 8)),
-		RenfsUI.flat_box(Color("b3dd2c"), Color("b3dd2c"), 0, 8, Vector4(18, 8, 18, 8)),
-		RenfsUI.flat_box(Color(0, 0, 0, 0), Color("ffffff"), 2, 8, Vector4(18, 8, 18, 8))
-	)
-	for cname in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
-		_start_btn.add_theme_color_override(cname, RenfsUI.C_ON_ACCENT)
+	_start_btn = MenuItem.new()
+	_start_btn.setup("START RACE", Vector2(230, 48), 20)
+	_start_btn.always_selected = true
+	_start_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_start_btn.pressed.connect(_on_start_pressed)
 	footer.add_child(_start_btn)
 
+
+## 背景图上面盖的暗色渐变（左上深、右下浅，卡片区才看得清，右侧还能透出车）。
+func _scrim() -> TextureRect:
+	var g := Gradient.new()
+	g.set_color(0, Color(0.02, 0.05, 0.11, 0.97))
+	g.set_color(1, Color(0.02, 0.05, 0.11, 0.74))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.width = 256
+	gt.height = 256
+	gt.fill_from = Vector2(0, 0)
+	gt.fill_to = Vector2(1, 1)
+	var tr := TextureRect.new()
+	tr.texture = gt
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_SCALE
+	tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return tr
+
 func _section_header(num: String, title: String) -> HBoxContainer:
 	var row := RenfsUI.hbox(10)
-	row.add_child(RenfsUI.make_label(num, 15, RenfsUI.C_ACCENT, 800))
-	row.add_child(RenfsUI.make_label(title, 17, RenfsUI.C_TEXT, 700))
-	var line := RenfsUI.thick_line(Color(1, 1, 1, 0.08), 1)
+	row.add_child(RenfsUI.make_label(num, 15, HILITE, 800))
+	row.add_child(RenfsUI.make_label(title, 17, TEXT, 700))
+	var line := RenfsUI.thick_line(Color(0.24, 0.55, 1.0, 0.22), 1)
 	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.custom_minimum_size = Vector2(0, 1)
@@ -201,25 +232,16 @@ func _section_header(num: String, title: String) -> HBoxContainer:
 func _style_card(b: Button) -> void:
 	RenfsUI.apply_button_style(
 		b,
-		RenfsUI.flat_box(RenfsUI.C_PANEL, RenfsUI.C_LINE, 1, 12, Vector4.ZERO),
-		RenfsUI.flat_box(RenfsUI.C_PANEL_HI, RenfsUI.C_LINE_HI, 1, 12, Vector4.ZERO),
-		RenfsUI.flat_box(Color("121a13"), RenfsUI.C_ACCENT, 2, 12, Vector4.ZERO),
-		RenfsUI.flat_box(Color(0, 0, 0, 0), Color(1, 1, 1, 0.35), 1, 12, Vector4.ZERO)
+		RenfsUI.flat_box(PANEL_BG, LINE, 1, 8, Vector4.ZERO),
+		RenfsUI.flat_box(PANEL_BG_HI, LINE_HI, 1, 8, Vector4.ZERO),
+		RenfsUI.flat_box(Color("07101d"), HILITE, 2, 8, Vector4.ZERO),
+		RenfsUI.flat_box(Color(0, 0, 0, 0), HILITE, 2, 8, Vector4.ZERO)
 	)
-	b.add_theme_stylebox_override("hover_pressed", RenfsUI.flat_box(Color("121a13"), RenfsUI.C_ACCENT, 2, 12, Vector4.ZERO))
-
-func _selection_chip() -> PanelContainer:
-	var chip := PanelContainer.new()
-	chip.add_theme_stylebox_override("panel", RenfsUI.flat_box(RenfsUI.C_ACCENT, RenfsUI.C_ACCENT, 0, 10, Vector4(9, 2, 9, 3)))
-	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var l := RenfsUI.make_label("已选", 11, RenfsUI.C_ON_ACCENT, 800)
-	chip.add_child(l)
-	return chip
+	b.add_theme_stylebox_override("hover_pressed", RenfsUI.flat_box(Color("07101d"), HILITE, 2, 8, Vector4.ZERO))
 
 func _make_thumb(res_path: String, min_size: Vector2, mode: int, fallback_text: String) -> Control:
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", RenfsUI.flat_box(RenfsUI.C_BG2, Color(1, 1, 1, 0.06), 1, 8, Vector4.ZERO))
+	panel.add_theme_stylebox_override("panel", RenfsUI.flat_box(Color("060d18"), Color(0.25, 0.55, 1.0, 0.16), 1, 6, Vector4.ZERO))
 	panel.custom_minimum_size = min_size
 	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -232,7 +254,7 @@ func _make_thumb(res_path: String, min_size: Vector2, mode: int, fallback_text: 
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		panel.add_child(tr)
 	else:
-		var l := RenfsUI.make_label(fallback_text, 20, RenfsUI.C_DIM, 800, true)
+		var l := RenfsUI.make_label(fallback_text, 20, DIM, 800, true)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		panel.add_child(l)
@@ -245,7 +267,7 @@ func _make_track_card(id: String) -> Button:
 	b.button_group = _track_group
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.custom_minimum_size = Vector2(0, 104)
+	b.custom_minimum_size = Vector2(0, 100)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.clip_contents = true
 	b.tooltip_text = "%s · %s\n%s" % [t.display, t.cn, t.tagline]
@@ -259,11 +281,11 @@ func _make_track_card(id: String) -> Button:
 	b.add_child(content)
 	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	content.offset_left = 10
-	content.offset_top = 11
+	content.offset_top = 9
 	content.offset_right = -12
-	content.offset_bottom = -11
+	content.offset_bottom = -9
 
-	content.add_child(_make_thumb(str(t.thumb), Vector2(124, 78), TextureRect.STRETCH_KEEP_ASPECT_COVERED, str(t.display)))
+	content.add_child(_make_thumb(str(t.thumb), Vector2(124, 64), TextureRect.STRETCH_KEEP_ASPECT_COVERED, str(t.display)))
 
 	var text_col := RenfsUI.vbox(1)
 	text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -273,21 +295,22 @@ func _make_track_card(id: String) -> Button:
 
 	var name_row := RenfsUI.hbox(6)
 	text_col.add_child(name_row)
-	name_row.add_child(RenfsUI.make_label(str(t.display), 21, RenfsUI.C_TEXT, 900, true))
+	# 选中态是标题变黄 + 卡片描黄边。以前这里还挂过一个 SELECTED 标签，
+	# 但标题最长（AUTOBAHN）加上标签就挤不下了，标签被卡片裁掉半截。
+	var name_label := RenfsUI.make_label(str(t.display), 20, TEXT, 900, true)
+	name_row.add_child(name_label)
 	name_row.add_child(RenfsUI.spacer(true, false))
-	var chip := _selection_chip()
-	name_row.add_child(chip)
-	_track_chips[id] = chip
+	_track_chips[id] = name_label
 
-	text_col.add_child(RenfsUI.make_label(str(t.cn), 13, RenfsUI.C_TEXT, 700))
-	var tag := RenfsUI.make_label(str(t.tagline), 11, RenfsUI.C_MUTED, 500)
+	text_col.add_child(RenfsUI.make_label(str(t.cn), 13, TEXT, 700))
+	var tag := RenfsUI.make_label(str(t.tagline), 11, MUTED, 500)
 	tag.clip_text = true
 	tag.custom_minimum_size = Vector2(118, 0)
 	text_col.add_child(tag)
 	var meta := RenfsUI.hbox(6)
 	text_col.add_child(RenfsUI.spacer(false, false, Vector2(0, 2)))
-	meta.add_child(RenfsUI.make_label("路面", 11, RenfsUI.C_DIM, 500))
-	meta.add_child(RenfsUI.make_label(str(t.surface), 11, RenfsUI.C_ACCENT, 700))
+	meta.add_child(RenfsUI.make_label("SURFACE", 11, DIM, 500))
+	meta.add_child(RenfsUI.make_label(str(t.surface), 11, ACCENT, 700))
 	text_col.add_child(meta)
 
 	return b
@@ -299,7 +322,7 @@ func _make_car_card(id: String) -> Button:
 	b.button_group = _car_group
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.custom_minimum_size = Vector2(CAR_CARD_W, 206)
+	b.custom_minimum_size = Vector2(CAR_CARD_W, 210)
 	b.size_flags_horizontal = Control.SIZE_FILL
 	b.clip_contents = true
 	b.tooltip_text = "%s · %s\n%s" % [c.display, c.cn, c.tagline]
@@ -318,18 +341,17 @@ func _make_car_card(id: String) -> Button:
 	content.offset_right = -9
 	content.offset_bottom = -6
 
-	content.add_child(_make_thumb(str(c.thumb), Vector2(CAR_CARD_W - 20, 78), TextureRect.STRETCH_KEEP_ASPECT_CENTERED, str(c.display)))
+	content.add_child(_make_thumb(str(c.thumb), Vector2(CAR_CARD_W - 20, 64), TextureRect.STRETCH_KEEP_ASPECT_CENTERED, str(c.display)))
 
 	var name_row := RenfsUI.hbox(6)
 	content.add_child(name_row)
-	name_row.add_child(RenfsUI.make_label(str(c.display), 18, RenfsUI.C_TEXT, 900, true))
+	var name_label := RenfsUI.make_label(str(c.display), 18, TEXT, 900, true)
+	name_row.add_child(name_label)
 	name_row.add_child(RenfsUI.spacer(true, false))
-	var chip := _selection_chip()
-	name_row.add_child(chip)
-	_car_chips[id] = chip
+	_car_chips[id] = name_label
 
-	content.add_child(RenfsUI.make_label(str(c.cn), 12, RenfsUI.C_TEXT, 700))
-	var tag := RenfsUI.make_label(str(c.tagline), 10, RenfsUI.C_MUTED, 500)
+	content.add_child(RenfsUI.make_label(str(c.cn), 12, TEXT, 700))
+	var tag := RenfsUI.make_label(str(c.tagline), 10, MUTED, 500)
 	tag.clip_text = true
 	content.add_child(tag)
 
@@ -337,7 +359,7 @@ func _make_car_card(id: String) -> Button:
 	for i in CarSpecs.STAT_NAMES.size():
 		var row := RenfsUI.hbox(8)
 		content.add_child(row)
-		var stat_name := RenfsUI.make_label(str(CarSpecs.STAT_NAMES[i]), 10, RenfsUI.C_DIM, 500)
+		var stat_name := RenfsUI.make_label(str(CarSpecs.STAT_NAMES[i]), 10, DIM, 500)
 		stat_name.custom_minimum_size = Vector2(28, 0)
 		row.add_child(stat_name)
 		var bar := StatBar.new()
@@ -376,7 +398,7 @@ func _rebuild_paint_row() -> void:
 		_paint_row.remove_child(c)
 		c.queue_free()
 	_paint_swatch.clear()
-	_paint_row.add_child(RenfsUI.make_label("车身配色", 12, RenfsUI.C_MUTED, 700))
+	_paint_row.add_child(RenfsUI.make_label("BODY COLOR", 12, MUTED, 700))
 	var cid := selected_car
 	var car_def: Dictionary = CarSpecs.CARS.get(cid, {})
 	var car_label := str(car_def.get("display", cid))
@@ -390,13 +412,13 @@ func _rebuild_paint_row() -> void:
 		b.pressed.connect(func(): _select_paint(sid))
 		_paint_row.add_child(b)
 		_paint_swatch[sid] = b
-	_paint_name = RenfsUI.make_label("", 12, RenfsUI.C_TEXT, 700)
+	_paint_name = RenfsUI.make_label("", 12, TEXT, 700)
 	_paint_row.add_child(_paint_name)
 	_paint_row.add_child(RenfsUI.spacer(true, false))
 	_refresh_paint_row()
 
 
-## 选中态是 accent 色描边。
+## 选中态是黄色描边。
 ## 不用白色描边：白色方案本身就是白色块，白描边叠上去等于没画。
 func _refresh_paint_row() -> void:
 	var cur := PaintSettings.current(selected_car)
@@ -405,7 +427,7 @@ func _refresh_paint_row() -> void:
 		var s: Dictionary = CarSpecs.PAINT_SCHEMES.get(sid, {})
 		var col: Color = s.get("color", Color.WHITE)
 		var on: bool = sid == cur
-		var border := RenfsUI.C_ACCENT if on else Color(1, 1, 1, 0.22)
+		var border := HILITE if on else Color(1, 1, 1, 0.22)
 		RenfsUI.apply_button_style(b,
 			RenfsUI.flat_box(col, border, 2 if on else 1, 12, Vector4(0, 0, 0, 0)),
 			RenfsUI.flat_box(col.lightened(0.14), border, 2 if on else 1, 12, Vector4(0, 0, 0, 0)),
@@ -421,10 +443,13 @@ func _select_paint(scheme_id: String) -> void:
 	_refresh_paint_row()
 
 func _refresh_cards() -> void:
+	# 选中的卡片：标题变黄 + 卡片描黄边（描边在 _style_card 的 pressed/focus 上）。
 	for tid in _track_chips:
-		(_track_chips[tid] as Control).visible = tid == selected_track
+		var tl: Label = _track_chips[tid]
+		tl.add_theme_color_override("font_color", HILITE if tid == selected_track else TEXT)
 	for cid in _car_chips:
-		(_car_chips[cid] as Control).visible = cid == selected_car
+		var cl: Label = _car_chips[cid]
+		cl.add_theme_color_override("font_color", HILITE if cid == selected_car else TEXT)
 	# Keep toggle state in sync with the logical selection.
 	for child in get_children():
 		_sync_toggles(child)
