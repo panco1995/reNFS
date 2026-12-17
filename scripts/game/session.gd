@@ -38,6 +38,20 @@ var body_mi: MeshInstance3D
 var wheel_meshes: Array[MeshInstance3D] = []
 var _shake_cd := 0.0
 
+# --- vehicle audio state
+## 引擎 / 轮胎打滑的循环播放器。挂在 session 下面（PROCESS_MODE_PAUSABLE）：
+## 暂停时跟着一起停，session 释放时跟着一起没。
+var _engine_player: AudioStreamPlayer
+var _skid_player: AudioStreamPlayer
+## 上一帧的挡位：变了就播一声换挡
+var _last_gear := 0
+## 引擎声开关（AudioSettings.engine_enabled() 的缓存，不在每帧读盘）
+var _engine_on := true
+var _engine_vol := 0.0
+var _skid_level := 0.0
+## 撞车音效的冷却（跟镜头抖动分开：轻蹭不抖镜头，但也要有声音）
+var _crash_cd := 0.0
+
 func build(p_track_id: String, p_car_id: String) -> bool:
 	map_id = p_track_id
 	car_id = p_car_id
@@ -61,6 +75,7 @@ func build(p_track_id: String, p_car_id: String) -> bool:
 		return false
 
 	_build_camera()
+	_build_audio()
 	is_active = true
 	return true
 
@@ -487,20 +502,116 @@ const SHAKE_IMPULSE_SCALE := 14000.0
 const SHAKE_MIN_STRENGTH := 0.12
 const SHAKE_COOLDOWN := 0.25
 
-## 撞到东西：抖镜头。
+## 撞到东西：抖镜头 + 撞车音效（按冲量定强度）。
 func _on_body_entered(_body: Node) -> void:
-	if camera == null or vehicle == null:
-		return
-	if _shake_cd > 0.0:
+	if vehicle == null:
 		return
 	var impulse := 0.0
 	if vehicle.has_method("get_contact_impulse"):
 		impulse = float(vehicle.get_contact_impulse())
 	var strength := clampf(impulse / SHAKE_IMPULSE_SCALE, 0.0, 1.0)
-	if strength < SHAKE_MIN_STRENGTH:
+	# 音效门槛比镜头抖动低：轻蹭不抖镜头，但也要听得见
+	if strength >= SHAKE_MIN_STRENGTH * 0.5 and _crash_cd <= 0.0:
+		_crash_cd = 0.22
+		AudioManager.play_crash(strength)
+	if camera == null or _shake_cd > 0.0 or strength < SHAKE_MIN_STRENGTH:
 		return
 	_shake_cd = SHAKE_COOLDOWN
 	camera.shake(strength)
+
+# ---------------------------------------------------------------- vehicle audio
+
+## 建车辆音效：引擎循环 + 轮胎打滑循环。
+##
+## 两段采样在 .wav.import 里配好了循环点（idle_loop_01 / tire_skid_01，
+## loop_mode=2），直接 load 就是无缝循环。音量 / 音高每帧按车辆状态更新
+## （见 _update_vehicle_audio），一开始先压到 -80 dB 免得突然炸响。
+func _build_audio() -> void:
+	_engine_on = AudioSettings.engine_enabled()
+	_last_gear = vehicle.current_gear
+
+	_engine_player = AudioStreamPlayer.new()
+	_engine_player.name = "EngineAudio"
+	_engine_player.bus = AudioManager.SFX_BUS
+	_engine_player.stream = AudioManager.engine_stream()
+	_engine_player.volume_db = -80.0
+	add_child(_engine_player)
+	if _engine_player.stream != null:
+		_engine_player.play()
+
+	_skid_player = AudioStreamPlayer.new()
+	_skid_player.name = "SkidAudio"
+	_skid_player.bus = AudioManager.SFX_BUS
+	_skid_player.stream = AudioManager.skid_stream()
+	_skid_player.volume_db = -80.0
+	add_child(_skid_player)
+	if _skid_player.stream != null:
+		_skid_player.play()
+
+
+## 设置页里改了音频选项（引擎声开关）：立刻生效。
+## 音量走 AudioManager.apply_volumes() 的总线，不在这里改。
+func apply_audio_settings() -> void:
+	_engine_on = AudioSettings.engine_enabled()
+	if not _engine_on and _engine_player != null:
+		_engine_vol = 0.0
+		_engine_player.volume_db = -80.0
+
+
+## 每帧按车辆状态更新引擎声和轮胎声。
+func _update_vehicle_audio(delta: float) -> void:
+	if vehicle == null:
+		return
+	# --- 引擎：音高跟转速走，音量跟油门走
+	if _engine_player != null:
+		if _engine_on and _engine_player.stream != null:
+			var max_rpm := maxf(float(vehicle.max_rpm), 1.0)
+			var idle_ratio := clampf(float(vehicle.idle_rpm) / max_rpm, 0.01, 0.5)
+			var rpm_ratio := clampf(vehicle.motor_rpm / max_rpm, 0.0, 1.0)
+			# 把「怠速 → 红线」拉满到 0..1：怠速时音高 0.9，红线时 2.3
+			var norm := clampf((rpm_ratio - idle_ratio) / maxf(1.0 - idle_ratio, 0.01), 0.0, 1.0)
+			var target_pitch := lerpf(0.9, 2.3, norm)
+			_engine_player.pitch_scale = lerpf(_engine_player.pitch_scale, target_pitch, clampf(delta * 8.0, 0.0, 1.0))
+			var throttle := clampf(vehicle.throttle_amount, 0.0, 1.0)
+			var target_lin := lerpf(0.12, 0.45, throttle)
+			_engine_vol = lerpf(_engine_vol, target_lin, clampf(delta * 10.0, 0.0, 1.0))
+			_engine_player.volume_db = linear_to_db(maxf(_engine_vol, 0.0001))
+		else:
+			_engine_vol = 0.0
+			_engine_player.volume_db = -80.0
+
+	# --- 轮胎打滑：横向滑角（slip_vector.x，弧度）和纵向滑移率（slip_vector.y）
+	#     超过阈值才出声；速度太低不出（原地蹭不出胎响）。
+	if _skid_player != null:
+		var target_skid := 0.0
+		if vehicle.speed > 2.5:
+			for w in vehicle.wheel_array:
+				var ww := w as Wheel
+				if ww == null:
+					continue
+				var lat := absf(ww.slip_vector.x)
+				var lon := absf(ww.slip_vector.y)
+				target_skid = maxf(target_skid, clampf((lat - 0.16) / 0.30, 0.0, 1.0))
+				target_skid = maxf(target_skid, clampf((lon - 0.25) / 0.50, 0.0, 1.0))
+		var rate := 6.0 if target_skid > _skid_level else 3.0
+		_skid_level = lerpf(_skid_level, target_skid, clampf(delta * rate, 0.0, 1.0))
+		if _skid_player.stream != null:
+			if _skid_level > 0.01:
+				if not _skid_player.playing:
+					_skid_player.play()
+				_skid_player.pitch_scale = 0.9 + _skid_level * 0.35
+				_skid_player.volume_db = linear_to_db(maxf(_skid_level * 0.35, 0.0001))
+			else:
+				_skid_player.volume_db = -80.0
+
+
+## 挡位变了就播一声换挡。
+func _check_gear_shift() -> void:
+	if _last_gear == vehicle.current_gear:
+		return
+	_last_gear = vehicle.current_gear
+	AudioManager.play_gear_shift()
+
 
 # ---------------------------------------------------------------- runtime
 
@@ -544,12 +655,17 @@ func _physics_process(_delta: float) -> void:
 	else:
 		_out_of_world = false
 
+	_check_gear_shift()
+
 func _process(delta: float) -> void:
 	if not is_active or vehicle == null:
 		return
 	# 相机自己每帧算机位（CameraRig._process），这里只管镜头抖动。
 	if _shake_cd > 0.0:
 		_shake_cd = maxf(0.0, _shake_cd - delta)
+	if _crash_cd > 0.0:
+		_crash_cd = maxf(0.0, _crash_cd - delta)
+	_update_vehicle_audio(delta)
 
 func reset_car() -> void:
 	if vehicle == null:
@@ -603,6 +719,10 @@ func reset_car() -> void:
 	## 表现为「刚重置方向盘就是沉的」。
 	vehicle._spin_assist_active = false
 	vehicle.reset_physics_interpolation()
+	# 换挡 / 打滑 / 撞车音效的状态也跟着重置（不然重置瞬间会多响一声换挡）
+	_last_gear = vehicle.current_gear
+	_skid_level = 0.0
+	_crash_cd = 0.0
 	snap_camera()
 	toast.emit(I18n.t("toast.reset"))
 

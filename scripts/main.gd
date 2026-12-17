@@ -38,9 +38,13 @@ var _options_origin := ""
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# 音频管理器要赶在界面建出来之前初始化：它靠 node_added 给按钮自动挂 UI 音效，
+	# 晚一步的话主菜单那批按钮就漏掉了（init 里也会扫一遍已有节点兜底）。
+	AudioManager.init()
 	# 输入动作的注册与改键都在 KeyBindings 里（默认键位 + 盘上的自定义覆盖）。
 	KeyBindings.register_all()
 	_build_ui()
+	AudioManager.play_menu_music()
 
 func _build_ui() -> void:
 	main_menu = MainMenuScript.new()
@@ -91,6 +95,7 @@ func _build_ui() -> void:
 	_options.look_changed.connect(_on_look_changed)
 	_options.render_changed.connect(_on_render_changed)
 	_options.language_changed.connect(_on_language_changed)
+	_options.audio_changed.connect(_on_audio_changed)
 
 	loading = LoadingScript.new()
 	loading.name = "Loading"
@@ -102,6 +107,7 @@ func _build_ui() -> void:
 
 ## 进选地图页（主菜单 → 快速游戏）：先挑赛道。
 func _open_map_select() -> void:
+	AudioManager.play_menu_open()
 	main_menu.visible = false
 	car_select.visible = false
 	map_select.visible = true
@@ -113,6 +119,7 @@ func _open_map_select() -> void:
 
 ## 进选车页（选地图页 → 下一步）：再挑车。
 func _open_car_select() -> void:
+	AudioManager.play_menu_open()
 	main_menu.visible = false
 	map_select.visible = false
 	car_select.visible = true
@@ -125,6 +132,7 @@ func _open_car_select() -> void:
 
 ## 选车页退回选地图页（下一步的反方向）。
 func _back_to_map_select() -> void:
+	AudioManager.play_sfx("menu_close")
 	car_select.visible = false
 	map_select.visible = true
 	map_select.refresh()
@@ -133,6 +141,7 @@ func _back_to_map_select() -> void:
 
 ## 选地图页退回主菜单。
 func _back_to_main_menu() -> void:
+	AudioManager.play_sfx("menu_close")
 	car_select.visible = false
 	map_select.visible = false
 	main_menu.visible = true
@@ -183,6 +192,7 @@ func _restart_race() -> void:
 ##
 ## 两边共用同一个设置页实例，所以视角 / 画面设置只在一处改。
 func _open_options(origin: String) -> void:
+	AudioManager.play_menu_open()
 	_options_origin = origin
 	if origin == "pause":
 		pause_ui.set_focusable(false)
@@ -228,6 +238,14 @@ func _apply_language() -> void:
 			main_menu.set_items_focusable(false)
 
 
+# ---------------------------------------------------------------- 音频设置
+
+## 设置页里改了音频选项（音量 / 引擎声开关）：立刻应用到总线和当前这局。
+func _on_audio_changed() -> void:
+	AudioManager.apply_volumes()
+	if session != null:
+		session.apply_audio_settings()
+
 # ---------------------------------------------------------------- flow
 
 func _on_start_requested(map_id: String, car_id: String) -> void:
@@ -271,6 +289,7 @@ func _start_session(map_id: String, car_id: String) -> void:
 		map_select.visible = true
 		main_menu.visible = false
 		state = State.MENU
+		AudioManager.play_menu_music()
 		map_select.focus_selected.call_deferred()
 		return
 
@@ -279,7 +298,8 @@ func _start_session(map_id: String, car_id: String) -> void:
 	loading.hide_loading()
 	hud.visible = true
 	state = State.DRIVING
-	# 开赛了：锁住鼠标，鼠标左右移动就能转视角。
+	# 开赛了：切到竞速 BGM（三首随机），锁住鼠标。
+	AudioManager.play_race_music()
 	_capture_mouse()
 
 func _process(_delta: float) -> void:
@@ -310,6 +330,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _pause() -> void:
 	if session == null or state != State.DRIVING:
 		return
+	AudioManager.play_menu_open()
 	state = State.PAUSED
 	get_tree().paused = true
 	pause_ui.show_for(session)
@@ -321,6 +342,7 @@ func _pause() -> void:
 func _resume() -> void:
 	if state != State.PAUSED:
 		return
+	AudioManager.play_sfx("menu_close")
 	get_tree().paused = false
 	pause_ui.hide_menu()
 	hud.visible = true
@@ -328,6 +350,7 @@ func _resume() -> void:
 	_capture_mouse()
 
 func _exit_to_menu() -> void:
+	AudioManager.play_sfx("menu_close")
 	get_tree().paused = false
 	pause_ui.hide_menu()
 	# 回主菜单了：鼠标还给玩家（主菜单里有按钮要点）。
@@ -343,6 +366,7 @@ func _exit_to_menu() -> void:
 	map_select.visible = false
 	main_menu.visible = true
 	state = State.MENU
+	AudioManager.play_menu_music()
 	main_menu.focus_default.call_deferred()
 
 # ---------------------------------------------------------------- 视角设置

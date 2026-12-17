@@ -10,13 +10,15 @@ extends Control
 ## 才是真的；等实现了再接上。
 ##
 ## 真接上的只有这些（其余全灰）：
+## - Audio：Music Volume / Sound Effects（音量档位）、Engine（引擎声开关）；
+##   Voice 还没有语音素材，置灰
 ## - Video：Glow（画面辉光）、Camera View（镜头视角）
 ## - Controls：Mouse Look / Sensitivity / Auto Recenter
 ## - Keys：7 个动作 × 2 个键位格 + RESET KEYS（这一页是后加的，设计稿上只有
 ##   四个分类 —— 键位塞不进 Controls 那 4 行里，索性单开一页）
 ## - Language：界面语言（英文 / 简体中文 / 日文，i18n 之后新加的一页）
 ## 没做的是：难度、驾驶风格、变速箱、小地图、路线线、损伤、分辨率、画质、
-## 转向设置、音频（项目里根本没有音频系统）。
+## 转向设置、语音。
 ##
 ## 文案全部走 I18n（locales/<lang>.json）：分类 / 页标题 / 行名 / 值 / 底部说明都是 key。
 ## 语言页（"i18n:lang"）被点时会发 language_changed，由 main.gd 去让所有页面 retranslate()。
@@ -24,6 +26,8 @@ extends Control
 signal closed
 signal look_changed
 signal render_changed
+## 音频设置改了（音量 / 引擎声开关）。main.gd 收到后立刻把音量应用到总线上。
+signal audio_changed
 ## 界面语言换了（语言页那一行被点了）。main.gd 收到后把所有页面重挂文案。
 signal language_changed
 
@@ -114,11 +118,11 @@ const PAGES := {
 	"audio": {
 		"title_key": "options.page.audio",
 		"rows": [
-			{"name_key": "options.row.music", "value": "80%", "bind": "",
+			{"name_key": "options.row.music", "bind": "audio:music",
 				"hint_key": "options.hint.music"},
-			{"name_key": "options.row.sfx", "value": "80%", "bind": "",
+			{"name_key": "options.row.sfx", "bind": "audio:sfx",
 				"hint_key": "options.hint.sfx"},
-			{"name_key": "options.row.engine", "value_key": "common.on", "bind": "",
+			{"name_key": "options.row.engine", "bind": "audio:engine",
 				"hint_key": "options.hint.engine"},
 			{"name_key": "options.row.voice", "value_key": "common.on", "bind": "",
 				"hint_key": "options.hint.voice"},
@@ -359,6 +363,7 @@ func retranslate() -> void:
 func _on_tab_pressed(id: String) -> void:
 	if id == _page_id:
 		return
+	AudioManager.play_sfx("click")
 	_page_id = id
 	_build_rows()
 	for t in _tabs:
@@ -459,6 +464,8 @@ func _on_row_pressed(entry: Dictionary, row_index: int, dir: int) -> void:
 func _step_row(entry: Dictionary, dir: int) -> void:
 	var bind := str(entry.get("bind", ""))
 	if bind == "":
+		# 置灰项：点/按了也给个反馈，不是没听见
+		AudioManager.play_sfx("error")
 		return
 	if bind.begins_with("look:"):
 		var opt := _look_opt(bind.substr(5))
@@ -478,7 +485,13 @@ func _step_row(entry: Dictionary, dir: int) -> void:
 		var next := posmod(cur + dir, langs.size())
 		I18n.set_lang(str(langs[next]))
 		language_changed.emit()
+	elif bind.begins_with("audio:"):
+		var opt3 := _audio_opt(bind.substr(6))
+		var n3: int = AudioSettings.option(opt3)["values"].size()
+		AudioSettings.set_value(opt3, posmod(AudioSettings.value_of(opt3) + dir, n3))
+		audio_changed.emit()
 	_refresh_values()
+	AudioManager.play_sfx("toggle")
 
 
 func _refresh_values() -> void:
@@ -545,6 +558,8 @@ func _value_of(entry: Dictionary) -> String:
 	if bind.begins_with("i18n:"):
 		# 语言名用各自的母语写法（"English" / "简体中文" / "日本語"）
 		return I18n.t("lang." + I18n.lang())
+	if bind.begins_with("audio:"):
+		return _audio_value_text(_audio_opt(bind.substr(6)))
 	var vk := str(entry.get("value_key", ""))
 	if vk != "":
 		return I18n.t(vk)
@@ -568,6 +583,23 @@ func _render_opt(name: String) -> int:
 	if name == "glow":
 		return RenderSettings.Opt.GLOW
 	return 0
+
+
+func _audio_opt(name: String) -> int:
+	match name:
+		"music":
+			return AudioSettings.Opt.MUSIC
+		"sfx":
+			return AudioSettings.Opt.SFX
+		"engine":
+			return AudioSettings.Opt.ENGINE
+	return 0
+
+
+func _audio_value_text(opt: int) -> String:
+	if opt == AudioSettings.Opt.ENGINE:
+		return I18n.t("common.on") if AudioSettings.value_of(opt) == 0 else I18n.t("common.off")
+	return "%d%%" % AudioSettings.percent(opt)
 
 
 func _look_value_text(opt: int) -> String:
@@ -620,6 +652,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
 	if event.is_action_pressed("pause"):
+		AudioManager.play_sfx("menu_close")
 		closed.emit()
 		get_viewport().set_input_as_handled()
 		return
@@ -641,6 +674,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("ui_down") or event.is_action_pressed("ui_up"):
 			var step := -1 if event.is_action_pressed("ui_up") else 1
+			AudioManager.play_sfx("hover")
 			_focus_row(posmod(_row_index + step, maxi(_rows.size(), 1)))
 			get_viewport().set_input_as_handled()
 		return
@@ -669,12 +703,14 @@ func _input(event: InputEvent) -> void:
 			return
 		if k.keycode == KEY_ESCAPE:
 			# Esc = 取消这次捕获：绑定没动过
+			AudioManager.play_sfx("cancel")
 			_end_capture()
 		else:
 			var code := k.physical_keycode
 			if code == 0:
 				code = k.keycode
 			_toggle_key(_capturing_action, _capturing_slot, code)
+			AudioManager.play_sfx("confirm")
 			_end_capture()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton:
@@ -739,6 +775,7 @@ func _toggle_key(action: String, slot: int, code: int) -> void:
 
 
 func _on_cell_pressed(row_index: int, slot: int) -> void:
+	AudioManager.play_sfx("click")
 	_row_index = row_index
 	var row := _rows[row_index] as KeyRow
 	row.set_active_slot(slot)
@@ -746,6 +783,7 @@ func _on_cell_pressed(row_index: int, slot: int) -> void:
 
 
 func _on_reset_keys() -> void:
+	AudioManager.play_sfx("confirm")
 	KeyBindings.reset_all()
 	_end_capture()
 	_refresh_keys()
@@ -792,6 +830,7 @@ func _move_focus(step: int) -> void:
 			cur = i
 			break
 	var next := posmod(cur + step, n)
+	AudioManager.play_sfx("hover")
 	(_tabs[next] as TabItem).grab_focus()
 
 

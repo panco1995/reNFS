@@ -37,7 +37,7 @@ NO_SHOTS ?= $(RENFS_TEST_NO_SHOTS)
 FAST_AUTO_FLAGS := $(if $(filter 1,$(NO_SHOTS)),--disable-render-loop,)
 
 .DEFAULT_GOAL := help
-.PHONY: help assets art menu-bars gaps minimap-data import run test test-camera test-suspension test-paint test-minimap test-dial test-tracks test-auto smoke bench probe screenshots export clean
+.PHONY: help assets art menu-bars gaps minimap-data import run test test-camera test-suspension test-paint test-minimap test-dial test-audio test-tracks test-auto smoke bench probe screenshots export clean
 
 help: ## 显示这份帮助
 	@echo reNFS 常用命令：
@@ -54,6 +54,7 @@ help: ## 显示这份帮助
 	@echo   make test-paint     只跑车身配色门禁
 	@echo   make test-minimap   只跑小地图投影门禁
 	@echo   make test-dial       只跑速度表盘门禁
+	@echo   make test-audio      只跑音频门禁
 	@echo   make test-tracks     全赛道批量验证（无头，~5s）
 	@echo   make test-auto       端到端测试（开窗口，要截图；NO_SHOTS=1 快 4 倍）
 	@echo   make smoke           只跑实时冒烟测试（统计 FPS）
@@ -99,6 +100,9 @@ test-minimap: ## 小地图投影门禁（无头可跑）
 test-dial: ## 速度表盘门禁（无头可跑）
 	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/test_dial.gd
 
+test-audio: ## 音频门禁（无头可跑）
+	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/test_audio.gd
+
 test-tracks: ## 全赛道批量验证（无头，~5s；要出截图去 docs/testing.md 看窗口跑法）
 	$(GODOT) --headless --fixed-fps 60 --path . --script res://tools/verify_tracks.gd
 
@@ -115,7 +119,7 @@ probe: ## 操控手感探针（量化直行噪声 / 转向响应 / 定舵滑梯 
 	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/probe_handling.gd
 
 test: ## 跑全部门禁（无截图快速模式，~20s；要看截图单独跑 make test-auto）
-	$(MAKE) NO_SHOTS=1 test-camera test-suspension test-paint test-minimap test-dial test-tracks test-auto
+	$(MAKE) NO_SHOTS=1 test-camera test-suspension test-paint test-minimap test-dial test-audio test-tracks test-auto
 
 screenshots: ## 重新生成 README 的交付截图（docs/screenshots/，需开窗口）
 	$(GODOT) --path . --resolution 1280x720 --position $(GUI_POS) --fixed-fps 60 --script res://tools/capture_docs.gd

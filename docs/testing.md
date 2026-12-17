@@ -35,6 +35,9 @@ godot --headless --fixed-fps 60 --path . -s res://tools/test_minimap.gd
 # 速度表盘门禁
 godot --headless --fixed-fps 60 --path . -s res://tools/test_dial.gd
 
+# 音频门禁（总线 / BGM 随机 / 音量 / UI 与车辆音效，无头可跑）
+godot --headless --fixed-fps 60 --path . -s res://tools/test_audio.gd
+
 # 动力基准（平直路面全油门，量 0-100 / 0-200 / 极速）
 godot --headless --fixed-fps 60 --path . -s res://tools/bench_perf.gd
 #    加环境变量 RENFS_PERF_CARS=996,m5 只跑指定车，RENFS_PERF_SECONDS=30 只跑 30 秒
@@ -49,7 +52,7 @@ godot --path . --resolution 900x600 --fixed-fps 60 -s res://tools/preview_paint.
 godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_docs.gd
 ```
 
-或者用 Makefile：`make test` 跑全部门禁（无截图快速模式，~20s），`make test-camera` / `make test-suspension` / `make test-paint` / `make test-minimap` / `make test-dial` / `make test-tracks` / `make test-auto` / `make smoke` / `make bench` 单独跑；`make test-auto NO_SHOTS=1` 跳过截图并关渲染循环（45s → 11s），`make test-auto` 默认照旧带截图。
+或者用 Makefile：`make test` 跑全部门禁（无截图快速模式，~20s），`make test-camera` / `make test-suspension` / `make test-paint` / `make test-minimap` / `make test-dial` / `make test-audio` / `make test-tracks` / `make test-auto` / `make smoke` / `make bench` 单独跑；`make test-auto NO_SHOTS=1` 跳过截图并关渲染循环（45s → 11s），`make test-auto` 默认照旧带截图。
 
 Makefile 里的窗口类命令（`test-tracks` / `test-auto` / `smoke` / `screenshots`）都带了 `--position $(GUI_POS)`：那是窗口**创建时**的落点，默认的 `20000,20000` 故意取在所有屏幕之外，免得窗口先在屏幕中央闪一下再被挪走；最终位置由 `WindowHelper.hide_offscreen()` 在启动时按实际屏幕布局算出来。想看着它跑：`make test-auto GUI_POS=0,0`。
 
@@ -86,7 +89,7 @@ Makefile 里的窗口类命令（`test-tracks` / `test-auto` / `smoke` / `screen
 | `smoke_realtime.gd` | 不锁帧率跑一段驾驶，统计平均 FPS 与最差帧，截图存证（不是门禁，看性能用） |
 | `bench_perf.gd` | 动力基准：在平直路面全油门，量每台车的 0-100 / 0-200 / 0-300 与极速，用来核对 `car_specs.gd` 的扭矩 / 齿比 / 风阻（不是门禁，是调参工具） |
 
-每次 push 时 GitHub runner 会跑 `.github/workflows/gates.yml`：全部 6 个无头门禁 `test_camera` / `test_suspension` / `test_paint` / `test_minimap` / `test_dial` / `verify_tracks`（合计约 10s，外加 Godot 下载与资源导入）。`auto_test` 要开窗口，runner 上跑不了，只在本地跑 `make test-auto`。
+每次 push 时 GitHub runner 会跑 `.github/workflows/gates.yml`：全部 7 个无头门禁 `test_camera` / `test_suspension` / `test_paint` / `test_minimap` / `test_dial` / `test_audio` / `verify_tracks`（合计约 10s，外加 Godot 下载与资源导入）。`auto_test` 要开窗口，runner 上跑不了，只在本地跑 `make test-auto`。
 发版走 `.github/workflows/release.yml`（`release: published` / 手动触发）：只导入资源 + 打包 Windows 版 + 挂到 Release，**不跑门禁**。
 
 ## 注意事项

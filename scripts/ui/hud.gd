@@ -68,6 +68,7 @@ func _build() -> void:
 func show_toast(text: String) -> void:
 	if toast_label == null:
 		return
+	AudioManager.play_sfx("notify")
 	toast_label.text = text
 	if _toast_tween != null and _toast_tween.is_valid():
 		_toast_tween.kill()
