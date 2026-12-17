@@ -91,6 +91,53 @@ func _run() -> void:
 	_check(main.state == 0, "boots into menu state")
 	await _shot("test_menu.png")
 
+	# ---------- Options 覆盖层：分类能切、选项能改值、标签文字跟着变
+	var opt_btn := main.main_menu.find_child("Options", true, false) as Button
+	_check(opt_btn != null, "main menu has an Options entry")
+	if opt_btn != null:
+		_click_at(opt_btn.get_global_rect().get_center())
+	await _frames(10)
+	var opt_panel = main.main_menu._options
+	_check(opt_panel != null and opt_panel.visible, "Options opens the options page")
+	if opt_panel != null and opt_panel.visible:
+		# 切到 Video 页（第三张分类标签）
+		var opt_tabs: Array = opt_panel._tabs
+		if opt_tabs.size() >= 3:
+			_click_at((opt_tabs[2] as Control).get_global_rect().get_center())
+		await _frames(8)
+		_check(str(opt_panel._subtitle.text) == "Video Settings",
+			"clicking a category tab switches the settings page (%s)" % opt_panel._subtitle.text)
+		# 点第一行（Video 页第一行是 Glow）：值要变，行里的文字也要跟着变
+		var glow_before: int = RenderSettings.value_of(RenderSettings.Opt.GLOW)
+		var opt_rows: Array = opt_panel._rows
+		if opt_rows.size() > 0:
+			var row = opt_rows[0]
+			_click_at(row.get_global_rect().get_center())
+			await _frames(8)
+			_check(RenderSettings.value_of(RenderSettings.Opt.GLOW) != glow_before,
+				"clicking a setting row changes the value")
+			var want := "On" if RenderSettings.value_of(RenderSettings.Opt.GLOW) == 0 else "Off"
+			_check(str(row._value.text) == want,
+				"the setting row label follows the value (%s)" % str(row._value.text))
+			# 还原：门禁不该把用户的画质设置改了
+			RenderSettings.set_value(RenderSettings.Opt.GLOW, glow_before)
+			opt_panel._refresh_values()
+		# 点左下角的 BACK 按钮关掉设置页（走真实按钮，不直接 emit 信号）
+		_click_at(opt_panel._back_btn.get_global_rect().get_center())
+	await _frames(8)
+	_check(main.state == 0 and not main.main_menu._options.visible,
+		"the BACK button closes Options and returns to the main menu")
+
+	# ---------- 再开一次，点右下角的 APPLY 按钮
+	_click_at(opt_btn.get_global_rect().get_center())
+	await _frames(10)
+	var opt_panel2 = main.main_menu._options
+	if opt_panel2 != null and opt_panel2.visible:
+		_click_at(opt_panel2._apply_btn.get_global_rect().get_center())
+	await _frames(8)
+	_check(main.state == 0 and not main.main_menu._options.visible,
+		"the APPLY button closes Options and returns to the main menu")
+
 	# ---------- session 1: autobahn + gt1 (default selection)
 	main._on_start_requested("autobahn", "gt1")
 	var ok := await _wait_driving()
