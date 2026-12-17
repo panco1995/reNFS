@@ -31,7 +31,7 @@ GODOT_VERSION ?= 4.8.stable
 GUI_POS ?= 20000,20000
 
 .DEFAULT_GOAL := help
-.PHONY: help assets art gaps minimap-data import run test test-camera test-suspension test-paint test-minimap test-dial test-tracks test-auto smoke bench screenshots export clean
+.PHONY: help assets art gaps minimap-data import run test test-camera test-suspension test-paint test-minimap test-dial test-tracks test-auto smoke bench probe screenshots export clean
 
 help: ## 显示这份帮助
 	@echo reNFS 常用命令：
@@ -51,6 +51,7 @@ help: ## 显示这份帮助
 	@echo   make test-auto       只跑端到端测试
 	@echo   make smoke           只跑实时冒烟测试（统计 FPS）
 	@echo   make bench           跑动力基准（平直路面全油门，量 0-100 与极速）
+	@echo   make probe           跑操控手感探针（量化抖动 / 转向拖沓 / 轮胎模型）
 	@echo   make screenshots     重新生成 README 的交付截图
 	@echo   make export          导出 Windows 版到 build/
 	@echo   make clean           删掉构建产物
@@ -99,6 +100,9 @@ smoke: ## 实时冒烟测试（统计实际 FPS）
 
 bench: ## 动力基准（平直路面全油门，量 0-100 / 0-200 与极速）
 	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/bench_perf.gd
+
+probe: ## 操控手感探针（量化直行噪声 / 转向响应 / 定舵滑梯 / 落地振荡）
+	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/probe_handling.gd
 
 test: test-camera test-suspension test-paint test-minimap test-dial test-tracks test-auto ## 跑全部门禁
 
