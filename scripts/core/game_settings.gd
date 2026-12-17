@@ -33,6 +33,29 @@ static func save_config(cfg: ConfigFile) -> bool:
 	return ok
 
 
+# ---------------------------------------------------------------- 语言
+#
+# 支持哪些语言、系统地区怎么映射、回落规则都在 I18n 里；
+# 这里只管「玩家在设置页里选过的那个代码存哪」。
+
+## 存着的语言代码（en / zh_CN / ja）。没选过（从没写过这一段）返回 ""。
+##
+## 返回空串是有意的：I18n 看到空串才会去按系统地区检测 ——
+## 第一次打开跟着系统走；玩家一旦在设置里选过，就以他选的为准。
+static func get_language() -> String:
+	var cfg := load_config()
+	if cfg.has_section_key("language", "code"):
+		return str(cfg.get_value("language", "code", ""))
+	return ""
+
+
+## 存语言代码（玩家在 Options → Language 里切换时调）
+static func set_language(code: String) -> void:
+	var cfg := load_config()
+	cfg.set_value("language", "code", code)
+	save_config(cfg)
+
+
 # ---------------------------------------------------------------- 按键绑定
 #
 # 键位是谁的、长什么样（默认表 / 槽位 / 改键）由 KeyBindings 说了算，

@@ -18,6 +18,8 @@ var main: Node
 func _initialize() -> void:
 	# 门禁的窗口挪到所有屏幕之外：别在用户面前弹窗（见 window_helper.gd）
 	WindowHelper.hide_offscreen()
+	# README 的截图固定英文（跟截图新鲜时的界面一致），不随本机系统地区变
+	I18n.force("en")
 	_run()
 
 

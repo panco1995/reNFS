@@ -10,7 +10,7 @@
 | **NFS6 导出包**（Hot Pursuit 2） | M5 的 OBJ、贴图、`skins.json`、`lighting.json` | `assets/NFS6_export/`（入库） | 目前只有 M5 一辆车 |
 | **原版 NFS5 游戏数据** | 赛道起终点场景文件、车辆性能参数 `.sim`、车辆表 `nfs5.car` | 仓库外（玩家本地的游戏安装目录） | 只用来**取数**，不随仓库分发；取数脚本见下文 |
 | **第三方库** | 车辆物理 GEVP（MIT） | `addons/gevp/`（入库） | 含 1 处 reNFS 补丁，见[车辆物理与配色](vehicle-physics.md) |
-| **系统字体** | UI 字体 | 无（不依赖字体文件） | `ui_theme.gd` 按系统字体名列表回退 |
+| **字体** | UI 字体（英文 / 简体中文 / 日文） | `assets/fonts/`（入库） | 开源 **SIL OFL 1.1**：Anton（拉丁展示）+ Noto Sans SC / JP 可变字重（`wght` 轴）；许可全文随文件（`*-OFL.txt`） |
 
 导出包里**不含**原版游戏的可执行文件与原始美术资源，只有本项目自行导出的中间数据（OBJ / 贴图 / 元数据）。素材版权归原权利方所有，请勿再分发。
 

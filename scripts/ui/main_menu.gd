@@ -8,8 +8,10 @@ extends Control
 ## Career / Multiplayer 还没做，置灰标 SOON；Options 是独立一层上的设置页
 ## （scripts/ui/options_panel.gd，由 main.gd 持有 —— 主菜单和暂停菜单共用一个）。
 ##
-## 文案全英文：这一屏是照着 NFS 原版菜单复刻的，字面的味道也一起复刻。
-## （游戏内的 HUD 是中文，不在这一屏的范围内。）
+## 文案走 I18n（英文 / 简体中文 / 日文）：菜单项的节点名用**英文 id**
+## （QuickRace / Options …），不随语言变 —— 门禁按名字找节点，语言一变名字就
+## 找不到是静默失败。显示文字每次重建时从 I18n 取。
+## LOGO「reNFS」和红条「HOT PURSUIT」是品牌字，不翻译、固定拉丁展示字。
 
 signal quick_race_requested
 signal options_requested
@@ -47,6 +49,17 @@ func _build() -> void:
 	_add_logo()
 	_add_menu()
 	_add_footer()
+
+
+## 语言切换：整页重建（文案和字库都跟着换）。
+## 节点本身不动 —— main.gd 拿着这个实例，信号连接也还在。
+func retranslate() -> void:
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+	_items.clear()
+	_first_enabled = null
+	_build()
 
 
 ## 背景大图 + 左侧压暗 + 底部压暗 + 蓝色边框。
@@ -118,25 +131,28 @@ func _add_menu() -> void:
 	# 五项。Career / Multiplayer 还没做 —— 置灰标 SOON，键鼠都跳过它们，
 	# 避免玩家按了半天没反应。选车不再单列一项：快速游戏里走
 	# 「选地图 → 下一步 → 选车 → 开始游戏」。
-	_add_item(col, "Quick Race", true)
-	_add_item(col, "Career", false, "SOON")
-	_add_item(col, "Multiplayer", false, "SOON")
-	_add_item(col, "Options", true)
-	_add_item(col, "Quit", true)
+	_add_item(col, "QuickRace", "menu.quick_race", true)
+	_add_item(col, "Career", "menu.career", false, "menu.soon")
+	_add_item(col, "Multiplayer", "menu.multiplayer", false, "menu.soon")
+	_add_item(col, "Options", "menu.options", true)
+	_add_item(col, "Quit", "menu.quit", true)
 
 
-func _add_item(col: VBoxContainer, text: String, enabled: bool, tag: String = "") -> void:
+## id 是节点名（英文，稳定不随语言变）；key 是显示文案的翻译 key；
+## tag_key 非空时在文字后面挂个小标签（SOON）。
+func _add_item(col: VBoxContainer, id: String, key: String, enabled: bool, tag_key: String = "") -> void:
 	var item := MenuItem.new()
-	item.name = text.replace(" ", "")
+	item.name = id
 	# disabled 要在 setup 之前设：setup 结尾会按 disabled 重画一次外观。
 	item.disabled = not enabled
-	item.setup(text, Vector2(ITEM_W, ITEM_H), 22)
-	item.set_tag(tag)
+	item.setup(I18n.t(key), Vector2(ITEM_W, ITEM_H), 22)
+	if tag_key != "":
+		item.set_tag(I18n.t(tag_key))
 	if enabled:
 		if _first_enabled == null:
 			_first_enabled = item
-		match text:
-			"Quick Race":
+		match id:
+			"QuickRace":
 				item.pressed.connect(func(): quick_race_requested.emit())
 			"Options":
 				item.pressed.connect(func(): options_requested.emit())
@@ -153,7 +169,8 @@ func _add_footer() -> void:
 	# 底图上那块位置空着反而干净，键盘操作习惯大家都熟。
 	var ver := Label.new()
 	ver.text = app_version()
-	ver.add_theme_font_override("font", RenfsUI.display_font(700, -0.1))
+	# 版本号是数字 + v，固定拉丁展示字
+	ver.add_theme_font_override("font", RenfsUI.display_font(700, -0.1, 0.0, true))
 	ver.add_theme_font_size_override("font_size", 13)
 	ver.add_theme_color_override("font_color", Color(1, 1, 1, 0.35))
 	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -202,7 +219,8 @@ class Logo extends Control:
 	var font_size := 112
 
 	func _draw() -> void:
-		var f := RenfsUI.display_font(900, -0.30, 0.04)
+		# 品牌 LOGO：不随界面语言变，固定拉丁展示字（Anton）
+		var f := RenfsUI.display_font(900, -0.30, 0.04, true)
 		var base := Vector2(0, font_size * 0.84)
 		# 落在车身上的投影
 		draw_string(f, base + Vector2(5, 7), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(0, 0, 0, 0.5))
@@ -223,7 +241,8 @@ class Banner extends Control:
 		var h := size.y
 		draw_rect(Rect2(0, 0, w, h), Color("e01b24"))
 		draw_rect(Rect2(0, 0, w, 3), Color(1, 0.45, 0.45, 0.55))
-		var f := RenfsUI.display_font(800, -0.18)
+		# 红条上的 HOT PURSUIT 也是品牌字，不翻译，固定拉丁展示字
+		var f := RenfsUI.display_font(800, -0.18, 0.0, true)
 		draw_string(f, Vector2(14, h * 0.74), text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(h * 0.5), Color("ffffff"))
 
 

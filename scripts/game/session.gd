@@ -451,7 +451,7 @@ func _build_camera() -> void:
 func _on_camera_view_changed(index: int) -> void:
 	_apply_body_visibility()
 	if camera != null:
-		toast.emit("视角：" + camera.view_name())
+		toast.emit(I18n.t("toast.view", {"view": camera.view_name()}))
 
 ## 第一人称（引擎盖）要藏掉自己的车身和轮子，
 ## 否则会看到车壳内侧 —— NFS5 车身材质是双面渲染（见 renfs_mesh.make_car_material）。
@@ -540,7 +540,7 @@ func _physics_process(_delta: float) -> void:
 	if vehicle.global_position.y < spawn_point.y - 45.0:
 		if not _out_of_world:
 			_out_of_world = true
-			toast.emit("掉出世界了 —— 按 R 回到出发点")
+			toast.emit(I18n.t("toast.out_of_world", {"key": _reset_key_name()}))
 	else:
 		_out_of_world = false
 
@@ -604,7 +604,16 @@ func reset_car() -> void:
 	vehicle._spin_assist_active = false
 	vehicle.reset_physics_interpolation()
 	snap_camera()
-	toast.emit("已重置到出发点")
+	toast.emit(I18n.t("toast.reset"))
+
+## 「回到出发点」那个键当前叫什么 —— 键位可以改，提示里不能写死 R。
+## 取那个动作的第一个键；一个键都没绑就显示 <unbound> 里的占位。
+func _reset_key_name() -> String:
+	var codes: Array = KeyBindings.current("reset")
+	if codes.is_empty():
+		return "-"
+	return KeyBindings.key_name(int(codes[0]))
+
 
 func gear_text() -> String:
 	if vehicle == null:

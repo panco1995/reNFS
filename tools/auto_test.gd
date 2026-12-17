@@ -11,6 +11,9 @@ var failed := false
 func _initialize() -> void:
 	# 门禁的窗口挪到所有屏幕之外：别在用户面前弹窗（见 window_helper.gd）
 	WindowHelper.prepare_for_test()
+	# 界面语言固定英文：本机系统地区是 zh_Hans_CN，不固定的话启动就是中文界面，
+	# 下面按英文文案写的断言会全红。force() 只改内存，不碰玩家的 settings.cfg。
+	I18n.force("en")
 	_run()
 
 func _shot(name: String) -> void:
@@ -199,6 +202,89 @@ func _run() -> void:
 	await _frames(8)
 	_check(main.state == 0 and not main._options.visible,
 		"the APPLY button closes Options and returns to the main menu")
+
+	# ---------- i18n：翻译表完整性 / 系统地区映射 / 设置页切语言
+	# 三张表的 key 必须一一对齐、值不能空白（漏翻或空串在界面上要么空白要么露 key）
+	var en_tab: Dictionary = I18n.table("en")
+	_check(en_tab.size() > 0, "the English locale table loads (%d keys)" % en_tab.size())
+	for code in I18n.SUPPORTED:
+		var tab: Dictionary = I18n.table(code)
+		var missing: Array = []
+		var extra: Array = []
+		var blank: Array = []
+		for k in en_tab.keys():
+			if not tab.has(k):
+				missing.append(k)
+			elif str(tab[k]).strip_edges() == "":
+				blank.append(k)
+		for k in tab.keys():
+			if not en_tab.has(k):
+				extra.append(k)
+		_check(tab.size() > 0 and missing.is_empty() and extra.is_empty() and blank.is_empty(),
+			"locale %s matches en.json (missing=%s extra=%s blank=%s)" % [code, str(missing), str(extra), str(blank)])
+	_check(I18n.t("no.such.key.at.all") == "no.such.key.at.all",
+		"an unknown key falls back to the key name")
+	# 系统地区 → 语言（纯函数）：zh* → 简体中文，ja* → 日文，其余 → 英文
+	_check(I18n.detect("zh_Hans_CN") == "zh_CN" and I18n.detect("zh_TW") == "zh_CN",
+		"zh locales detect as Simplified Chinese")
+	_check(I18n.detect("ja_JP") == "ja" and I18n.detect("ja") == "ja",
+		"ja locales detect as Japanese")
+	_check(I18n.detect("en_US") == "en" and I18n.detect("de_DE") == "en",
+		"other locales detect as English")
+
+	# 设置页的 Language 分类：点行循环切语言 → 整页重挂 → 写盘
+	var saved_cfg: ConfigFile = GameSettings.load_config()
+	var saved_has_lang: bool = saved_cfg.has_section_key("language", "code")
+	var saved_lang: String = str(saved_cfg.get_value("language", "code", ""))
+	_click_at(opt_btn.get_global_rect().get_center())
+	await _frames(10)
+	var lp = main._options
+	_check(lp != null and lp.visible, "Options reopens for the language test")
+	if lp != null and lp.visible:
+		var lang_tabs: Array = lp._tabs
+		_check(lang_tabs.size() >= 6, "Options has a Language tab (%d tabs)" % lang_tabs.size())
+		if lang_tabs.size() >= 6:
+			_click_at((lang_tabs[5] as Control).get_global_rect().get_center())
+		await _frames(8)
+		_check(str(lp._subtitle.text) == "Language Settings",
+			"the Language tab shows the language page (%s)" % str(lp._subtitle.text))
+		_check(lp._rows.size() == 1 and str(lp._rows[0]._value.text) == "English",
+			"the language row starts on English")
+		# 点行（右半边）= 下一档：English → 简体中文
+		_click_at((lp._rows[0] as Control).get_global_rect().get_center())
+		await _frames(10)
+		_check(I18n.lang() == "zh_CN", "stepping the language row switches to zh_CN (%s)" % I18n.lang())
+		_check(str(lp._subtitle.text) == "语言设置" and str(lp._rows[0]._value.text) == "简体中文",
+			"the options page is rebuilt in Chinese (%s / %s)" % [str(lp._subtitle.text), str(lp._rows[0]._value.text)])
+		_check(GameSettings.get_language() == "zh_CN",
+			"the chosen language is written to settings.cfg (%s)" % GameSettings.get_language())
+		var zh_opt := main.main_menu.find_child("Options", true, false) as MenuItem
+		_check(zh_opt != null and str(zh_opt._label.text) == "选项",
+			"the main menu behind the panel follows the language (%s)" % (str(zh_opt._label.text) if zh_opt != null else "missing"))
+		_check(KeyBindings.key_name(KEY_SPACE) == "空格",
+			"key names are translated too (%s)" % KeyBindings.key_name(KEY_SPACE))
+		# 再点一下：简体中文 → 日本語
+		_click_at((lp._rows[0] as Control).get_global_rect().get_center())
+		await _frames(10)
+		_check(I18n.lang() == "ja" and str(lp._subtitle.text) == "言語設定",
+			"stepping again switches to Japanese (%s / %s)" % [I18n.lang(), str(lp._subtitle.text)])
+		# 再点一下：日本語 → 绕回 English
+		_click_at((lp._rows[0] as Control).get_global_rect().get_center())
+		await _frames(10)
+		_check(I18n.lang() == "en" and str(lp._subtitle.text) == "Language Settings",
+			"stepping once more wraps back to English (%s / %s)" % [I18n.lang(), str(lp._subtitle.text)])
+		_click_at(lp._back_btn.get_global_rect().get_center())
+	await _frames(8)
+	_check(main.state == 0 and not main._options.visible,
+		"the BACK button closes Options after the language test")
+	# 还原玩家的语言设置（门禁不该改用户选过的语言）
+	var restore_cfg: ConfigFile = GameSettings.load_config()
+	if saved_has_lang:
+		restore_cfg.set_value("language", "code", saved_lang)
+	elif restore_cfg.has_section("language"):
+		restore_cfg.erase_section("language")
+	GameSettings.save_config(restore_cfg)
+	I18n.force("en")
 
 	# ---------- session 1: autobahn + gt1 (default selection)
 	main._on_start_requested("autobahn", "gt1")

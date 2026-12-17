@@ -206,9 +206,14 @@ func view_id() -> String:
 	return str(VIEWS[view]["id"])
 
 
-## 当前视角的名字（中文，toast 与设置菜单里显示）
+## 当前视角的名字（按界面语言，toast 与设置菜单里显示）。
+## 视角表里的 "name" 是中文兜底，界面文案走 I18n 的 "camera.<id>"。
 func view_name() -> String:
-	return str(VIEWS[view]["name"])
+	var id := str(VIEWS[view]["id"])
+	var translated := I18n.t("camera." + id)
+	if translated == "camera." + id:
+		return str(VIEWS[view]["name"])
+	return translated
 
 
 ## 当前视角要不要藏掉自己的车身（第一人称视角）。

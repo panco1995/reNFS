@@ -41,7 +41,16 @@ var _car_label: Label
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	_build_chrome("SELECT RACE")
+	_build_chrome(I18n.t("map.title"))
+	_build()
+
+
+## 语言切换：整页重建（标题牌 / 统计标签 / 按钮文字都跟着换）。
+func retranslate() -> void:
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+	_build_chrome(I18n.t("map.title"))
 	_build()
 
 
@@ -85,7 +94,8 @@ func _build_art() -> void:
 
 func _build_stats() -> void:
 	_name = Label.new()
-	_name.add_theme_font_override("font", RenfsUI.display_font(900, -0.2))
+	# 赛道名是大写拉丁专名（AUTOBAHN…），不随界面语言翻译 → 固定拉丁展示字
+	_name.add_theme_font_override("font", RenfsUI.display_font(900, -0.2, 0.0, true))
 	_name.add_theme_font_size_override("font_size", 38)
 	_name.add_theme_color_override("font_color", Color("dfe7f0"))
 	_name.add_theme_color_override("font_outline_color", Color("0a1424"))
@@ -94,9 +104,9 @@ func _build_stats() -> void:
 	_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_name)
 
-	_length = _stat_row("LENGTH:", STAT_POS)
-	_laps = _stat_row("LAPS:", STAT_POS + Vector2(0, 30))
-	_best = _stat_row("BEST LAP:", STAT_POS + Vector2(0, 60))
+	_length = _stat_row(I18n.t("map.length"), STAT_POS)
+	_laps = _stat_row(I18n.t("map.laps"), STAT_POS + Vector2(0, 30))
+	_best = _stat_row(I18n.t("map.best"), STAT_POS + Vector2(0, 60))
 
 
 func _stat_row(label: String, pos: Vector2) -> Label:
@@ -124,14 +134,14 @@ func _build_route() -> void:
 ## （BACK 固定在 (36, 634)，NEXT 右边缘对齐到 1228，两页底部基线都是 680。）
 func _build_buttons() -> void:
 	_back_btn = MenuItem.new()
-	_back_btn.setup("BACK", Vector2(180, 46), 19)
+	_back_btn.setup(I18n.t("common.back"), Vector2(180, 46), 19)
 	_back_btn.set_variant(MenuItem.Variant.CANCEL)
 	_back_btn.position = Vector2(36, 634)
 	_back_btn.pressed.connect(func(): back_requested.emit())
 	add_child(_back_btn)
 
 	_next_btn = MenuItem.new()
-	_next_btn.setup("NEXT", Vector2(240, 50), 21)
+	_next_btn.setup(I18n.t("common.next"), Vector2(240, 50), 21)
 	_next_btn.set_variant(MenuItem.Variant.CONFIRM)
 	_next_btn.always_selected = true
 	_next_btn.position = Vector2(988, 630)
@@ -186,7 +196,7 @@ func refresh() -> void:
 		_best.text = "--:--:--"
 	if _car_label != null:
 		var car: Dictionary = CarSpecs.CARS.get(selected_car, {})
-		_car_label.text = "CAR  %s" % str(car.get("display", selected_car))
+		_car_label.text = I18n.t("map.car_label", {"car": str(car.get("display", selected_car))})
 
 
 func _load_tex(path: String) -> Texture2D:

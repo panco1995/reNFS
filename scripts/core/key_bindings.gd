@@ -27,17 +27,6 @@ const ACTIONS := {
 	"camera_cycle": [KEY_V],
 }
 
-## 动作的英文名（设置页 Keys 页显示）
-const LABELS := {
-	"throttle": "Throttle",
-	"brake": "Brake",
-	"steer_left": "Steer Left",
-	"steer_right": "Steer Right",
-	"handbrake": "Handbrake",
-	"reset": "Reset Car",
-	"camera_cycle": "Camera",
-}
-
 ## 不改键的系统动作：暂停键固定 Esc。
 ##
 ## 不开放改键是有意的：Esc 是「关界面 / 退出」的通用键，绑到别处（或者被
@@ -46,14 +35,16 @@ const SYSTEM := {
 	"pause": [KEY_ESCAPE],
 }
 
-## 常用键的显示名（逻辑键码 → 文案）。表里没有的走 OS.get_keycode_string。
+## 常用键的显示名（逻辑键码 → 文案或 i18n key）。
+## 以 "key." 开头的是 i18n key（空格 / 回车在中文日文里写法不一样）；
+## 符号和通用名（↑ ↓ Shift…）直接显示。表里没有的走 OS.get_keycode_string。
 const KEY_LABELS := {
 	KEY_UP: "↑",
 	KEY_DOWN: "↓",
 	KEY_LEFT: "←",
 	KEY_RIGHT: "→",
-	KEY_SPACE: "Space",
-	KEY_ENTER: "Enter",
+	KEY_SPACE: "key.space",
+	KEY_ENTER: "key.enter",
 	KEY_ESCAPE: "Esc",
 	KEY_SHIFT: "Shift",
 	KEY_CTRL: "Ctrl",
@@ -138,7 +129,10 @@ static func key_name(code: int) -> String:
 		if conv != 0:
 			logical = conv
 	if KEY_LABELS.has(logical):
-		return str(KEY_LABELS[logical])
+		var label := str(KEY_LABELS[logical])
+		if label.begins_with("key."):
+			return I18n.t(label)
+		return label
 	var s := OS.get_keycode_string(logical)
 	return s if not s.is_empty() else "Key%d" % code
 

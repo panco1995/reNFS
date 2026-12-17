@@ -44,7 +44,18 @@ func _ready() -> void:
 	# 不变形）。整张图右侧那辆静态红车正好压在展台后面 —— 展台是半透明的，
 	# 它会透出来跟 3D 车叠在一起，看着像两辆车重叠。
 	# region 右缘 1100 要留在红车车头起点（约 1188）之前，不然还是切到半个车头。
-	_build_chrome("CAR SELECT", "", Rect2(0, 430, 1100, 619))
+	_build_chrome(I18n.t("car.title"), "", Rect2(0, 430, 1100, 619))
+	_build()
+
+
+## 语言切换：整页重建（标题牌 / 属性条名字 / 按钮 / 色板提示都跟着换）。
+func retranslate() -> void:
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+	_stat_bars.clear()
+	_chips.clear()
+	_build_chrome(I18n.t("car.title"), "", Rect2(0, 430, 1100, 619))
 	_build()
 
 
@@ -99,7 +110,8 @@ func _build_preview() -> void:
 	add_child(_preview)
 
 	_brand = Label.new()
-	_brand.add_theme_font_override("font", RenfsUI.display_font(800, -0.16))
+	# 品牌 / 车型名是拉丁专名（PORSCHE / 911 GT1），不翻译 → 固定拉丁展示字
+	_brand.add_theme_font_override("font", RenfsUI.display_font(800, -0.16, 0.0, true))
 	_brand.add_theme_font_size_override("font_size", 22)
 	_brand.add_theme_color_override("font_color", Color("3d8bff"))
 	_brand.add_theme_color_override("font_outline_color", Color("0a1424"))
@@ -109,7 +121,7 @@ func _build_preview() -> void:
 	add_child(_brand)
 
 	_model = Label.new()
-	_model.add_theme_font_override("font", RenfsUI.display_font(900, -0.2))
+	_model.add_theme_font_override("font", RenfsUI.display_font(900, -0.2, 0.0, true))
 	_model.add_theme_font_size_override("font_size", 46)
 	_model.add_theme_color_override("font_color", Color("dfe7f0"))
 	_model.add_theme_color_override("font_outline_color", Color("0a1424"))
@@ -133,10 +145,10 @@ func _build_stats() -> void:
 	var col := RenfsUI.vbox(6)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(col)
-	for name in ["Top Speed", "Acceleration", "Handling", "Braking"]:
+	for key in ["car.speed", "car.accel", "car.handling", "car.braking"]:
 		var row := RenfsUI.hbox(10)
 		col.add_child(row)
-		var l := RenfsUI.make_label(name, 14, Color("dfe7f0"), 700)
+		var l := RenfsUI.make_label(I18n.t(key), 14, Color("dfe7f0"), 700)
 		l.custom_minimum_size = Vector2(96, 0)
 		row.add_child(l)
 		var bar := StatBar.new()
@@ -167,7 +179,7 @@ func _build_colors() -> void:
 ## （BACK 固定在 (36, 634)，主操作键右边缘对齐到 1228，两页底部基线都是 680。）
 func _build_buttons() -> void:
 	_back_btn = MenuItem.new()
-	_back_btn.setup("BACK", Vector2(180, 46), 19)
+	_back_btn.setup(I18n.t("common.back"), Vector2(180, 46), 19)
 	_back_btn.set_variant(MenuItem.Variant.CANCEL)
 	_back_btn.position = Vector2(36, 634)
 	_back_btn.pressed.connect(func(): back_requested.emit())
@@ -175,7 +187,7 @@ func _build_buttons() -> void:
 
 	# 开始游戏：车和地图都定下来了，这才开赛。
 	_start_btn = MenuItem.new()
-	_start_btn.setup("START", Vector2(150, 50), 20)
+	_start_btn.setup(I18n.t("common.start"), Vector2(150, 50), 20)
 	_start_btn.set_variant(MenuItem.Variant.CONFIRM)
 	_start_btn.always_selected = true
 	_start_btn.position = Vector2(1078, 630)
@@ -245,7 +257,7 @@ func _rebuild_chips() -> void:
 		c.queue_free()
 	_chips.clear()
 
-	var label := RenfsUI.make_label("Color:", 16, Color("dfe7f0"), 700)
+	var label := RenfsUI.make_label(I18n.t("car.color"), 16, Color("dfe7f0"), 700)
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_chip_row.add_child(label)
 
@@ -254,7 +266,11 @@ func _rebuild_chips() -> void:
 		var s: Dictionary = CarSpecs.PAINT_SCHEMES.get(sid, {})
 		var chip := ColorChip.new()
 		chip.setup(s.get("color", Color.WHITE), sid == cur)
-		chip.tooltip_text = str(s.get("label", sid))
+		# 颜色名走翻译表（"paint.<方案 id>"）；表里没有就退回车表里的中文名
+		var paint_name := I18n.t("paint." + str(sid))
+		if paint_name == "paint." + str(sid):
+			paint_name = str(s.get("label", sid))
+		chip.tooltip_text = paint_name
 		chip.pressed.connect(func(): _pick_paint(sid))
 		_chip_row.add_child(chip)
 		_chips[sid] = chip

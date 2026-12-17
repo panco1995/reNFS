@@ -90,6 +90,7 @@ func _build_ui() -> void:
 	_options.closed.connect(_on_options_closed)
 	_options.look_changed.connect(_on_look_changed)
 	_options.render_changed.connect(_on_render_changed)
+	_options.language_changed.connect(_on_language_changed)
 
 	loading = LoadingScript.new()
 	loading.name = "Loading"
@@ -199,6 +200,33 @@ func _on_options_closed() -> void:
 	else:
 		main_menu.set_items_focusable(true)
 		main_menu.focus_first.call_deferred()
+
+# ---------------------------------------------------------------- 语言
+
+## 设置页里切了界面语言：把所有页面的文案重挂一遍。
+##
+## 延迟一帧 —— 信号是从设置页里某一行的点击 / 按键回调里发出来的，
+## 当场把整个设置页（连同正在执行回调的那一行）拆了重建会踩到自己的脚。
+func _on_language_changed() -> void:
+	_apply_language.call_deferred()
+
+## 所有页面走 retranslate()：字库对象跟 I18n.lang() 绑定，换语言连字体一起换，
+## 所以每个页面都是整页重建（节点的名字 / 信号连接不变，状态在页面自己手里）。
+func _apply_language() -> void:
+	main_menu.retranslate()
+	map_select.retranslate()
+	car_select.retranslate()
+	pause_ui.retranslate()
+	loading.retranslate()
+	_options.retranslate()
+	# 设置页开着时底下那层是锁住焦点的（见 _open_options）；重建会造出新的
+	# 按钮，锁状态不会自动继承 —— 这里重申一遍，不然 Tab 能跳到面板背后去。
+	if _options != null and _options.visible:
+		if _options_origin == "pause":
+			pause_ui.set_focusable(false)
+		else:
+			main_menu.set_items_focusable(false)
+
 
 # ---------------------------------------------------------------- flow
 

@@ -2,8 +2,8 @@ class_name OptionsPanel
 extends Control
 ## 主菜单上的 OPTIONS 整页 —— 按 design/option.png 重做。
 ##
-## 版面：左边一列分类标签（Gameplay / Audio / Video / Controls，带剪影图标），
-## 右边是当前分类的设置面板：子标题牌 + 一行行「◀ 名字 值 ▶」，
+## 版面：左边一列分类标签（Gameplay / Audio / Video / Controls / Keys / Language，
+## 带剪影图标），右边是当前分类的设置面板：子标题牌 + 一行行「◀ 名字 值 ▶」，
 ## 底部一行当前项的说明，左下 BACK / 右下 APPLY 两个按钮。
 ##
 ## **没实现的项一律置灰**（点不动）：设计稿上有的项先摆出来，位置和节奏
@@ -13,17 +13,19 @@ extends Control
 ## - Video：Glow（画面辉光）、Camera View（镜头视角）
 ## - Controls：Mouse Look / Sensitivity / Auto Recenter
 ## - Keys：7 个动作 × 2 个键位格 + RESET KEYS（这一页是后加的，设计稿上只有
-##   四个分类 —— 键位塞不进 Controls 那 5 行里，索性单开一页）
+##   四个分类 —— 键位塞不进 Controls 那 4 行里，索性单开一页）
+## - Language：界面语言（英文 / 简体中文 / 日文，i18n 之后新加的一页）
 ## 没做的是：难度、驾驶风格、变速箱、小地图、路线线、损伤、分辨率、画质、
 ## 转向设置、音频（项目里根本没有音频系统）。
 ##
-## 文案是英文的，但设置项的文案在核心文件里是中文（暂停菜单在用）。
-## 所以这里**自己维护一份英文表**，不去改核心文件 —— 改了会把暂停菜单的中文
-## 也一起改掉，那是另一块界面，不该被主菜单的重构带着走。
+## 文案全部走 I18n（locales/<lang>.json）：分类 / 页标题 / 行名 / 值 / 底部说明都是 key。
+## 语言页（"i18n:lang"）被点时会发 language_changed，由 main.gd 去让所有页面 retranslate()。
 
 signal closed
 signal look_changed
 signal render_changed
+## 界面语言换了（语言页那一行被点了）。main.gd 收到后把所有页面重挂文案。
+signal language_changed
 
 # ---------------------------------------------------------------- 布局
 #
@@ -67,104 +69,101 @@ const C_ACCENT := Color("3d8bff")
 
 # ---------------------------------------------------------------- 文案
 
-## 灵敏度档位的英文（顺序跟 LookSettings.SENSITIVITY_DEG 一致：最慢 → 最快）。
-const EN_SENSITIVITY := ["Very Slow", "Slow", "Medium", "Fast", "Very Fast"]
-## 视角的英文名（按 CameraRig.VIEWS 的顺序，键是视角 id）。
-const EN_VIEWS := {"close": "Close Chase", "far": "Far Chase", "hood": "Hood"}
-
-## 分类标签（图标种类见 GlyphIcon）。
+## 分类标签（图标种类见 GlyphIcon；文字 key 见 locales）。
 ##
-## Keys 是**后加的第五个分类**（设计稿上只有前四个）：键位一共 7 个动作 ×
-## 2 个格子，塞不进 Controls 那几行里 —— 那一页已经有 4 行鼠标设置。
+## Keys / Language 是**后加的两个分类**（设计稿上只有前四个）：
+## 键位 7 个动作 × 2 个格子塞不进 Controls；语言是 i18n 之后新加的设置项，
+## 单独开一页最直观。
 const TABS := [
-	{"id": "gameplay", "label": "Gameplay", "icon": "gear"},
-	{"id": "audio", "label": "Audio", "icon": "speaker"},
-	{"id": "video", "label": "Video", "icon": "monitor"},
-	{"id": "controls", "label": "Controls", "icon": "pad"},
-	{"id": "keys", "label": "Keys", "icon": "keyboard"},
+	{"id": "gameplay", "key": "options.tab.gameplay", "icon": "gear"},
+	{"id": "audio", "key": "options.tab.audio", "icon": "speaker"},
+	{"id": "video", "key": "options.tab.video", "icon": "monitor"},
+	{"id": "controls", "key": "options.tab.controls", "icon": "pad"},
+	{"id": "keys", "key": "options.tab.keys", "icon": "keyboard"},
+	{"id": "language", "key": "options.tab.language", "icon": "globe"},
 ]
-
-## Keys 页每个动作的说明（底部那行提示文字）
-const KEY_HINTS := {
-	"throttle": "Accelerate.",
-	"brake": "Brake — or reverse when the car is rolling backwards.",
-	"steer_left": "Steer left.",
-	"steer_right": "Steer right.",
-	"handbrake": "Handbrake — locks the rear wheels and lets the car slide.",
-	"reset": "Put the car back on the track after a crash.",
-	"camera_cycle": "Switch between the camera views.",
-}
 
 ## 每个分类的选项。
 ##
 ## bind 为空 = 还没实现，置灰。bind 有值 = 真接上的设置：
-##   "look:<Opt>"  → LookSettings.Opt 的名字
+##   "look:<Opt>"   → LookSettings.Opt 的名字
 ##   "render:<Opt>" → RenderSettings.Opt 的名字
+##   "i18n:lang"    → 界面语言（OptionsPanel 自己处理）
+##
+## 文案全部走 key（locales/*.json）：name_key / value_key / hint_key / title_key。
+## value_key 是置灰项摆着的占位值（"common.on" 这些），纯字面量（如 "80%"）写 "value"。
 const PAGES := {
 	"gameplay": {
-		"title": "Gameplay Settings",
+		"title_key": "options.page.gameplay",
 		"rows": [
-			{"name": "Difficulty", "value": "Normal", "bind": "",
-				"hint": "Choose the game difficulty level."},
-			{"name": "Racing Style", "value": "Arcade", "bind": "",
-				"hint": "Choose how the cars handle: arcade, semi-real or simulation."},
-			{"name": "Transmission", "value": "Automatic", "bind": "",
-				"hint": "Switch between manual and automatic gearbox."},
+			{"name_key": "options.row.difficulty", "value_key": "value.normal", "bind": "",
+				"hint_key": "options.hint.difficulty"},
+			{"name_key": "options.row.racing_style", "value_key": "value.arcade", "bind": "",
+				"hint_key": "options.hint.racing_style"},
+			{"name_key": "options.row.transmission", "value_key": "value.automatic", "bind": "",
+				"hint_key": "options.hint.transmission"},
 			{"sep": true},
-			{"name": "Mini Map", "value": "On", "bind": "",
-				"hint": "Show the mini map while driving."},
-			{"name": "Raceline", "value": "On", "bind": "",
-				"hint": "Show the racing line on the track."},
-			{"name": "Damage", "value": "Off", "bind": "",
-				"hint": "Enable vehicle damage."},
+			{"name_key": "options.row.minimap", "value_key": "common.on", "bind": "",
+				"hint_key": "options.hint.minimap"},
+			{"name_key": "options.row.raceline", "value_key": "common.on", "bind": "",
+				"hint_key": "options.hint.raceline"},
+			{"name_key": "options.row.damage", "value_key": "common.off", "bind": "",
+				"hint_key": "options.hint.damage"},
 		],
 	},
 	"audio": {
-		"title": "Audio Settings",
+		"title_key": "options.page.audio",
 		"rows": [
-			{"name": "Music Volume", "value": "80%", "bind": "",
-				"hint": "Set the music volume."},
-			{"name": "Sound Effects", "value": "80%", "bind": "",
-				"hint": "Set the sound effects volume."},
-			{"name": "Engine Sound", "value": "On", "bind": "",
-				"hint": "Toggle the engine sound."},
-			{"name": "Voice", "value": "On", "bind": "",
-				"hint": "Toggle the announcer voice."},
+			{"name_key": "options.row.music", "value": "80%", "bind": "",
+				"hint_key": "options.hint.music"},
+			{"name_key": "options.row.sfx", "value": "80%", "bind": "",
+				"hint_key": "options.hint.sfx"},
+			{"name_key": "options.row.engine", "value_key": "common.on", "bind": "",
+				"hint_key": "options.hint.engine"},
+			{"name_key": "options.row.voice", "value_key": "common.on", "bind": "",
+				"hint_key": "options.hint.voice"},
 		],
 	},
 	"video": {
-		"title": "Video Settings",
+		"title_key": "options.page.video",
 		"rows": [
-			{"name": "Glow", "bind": "render:glow",
-				"hint": "Bloom on over-bright surfaces such as the sun and brake lights."},
-			{"name": "Camera View", "bind": "look:view",
-				"hint": "Choose the chase camera or the hood camera."},
-			{"name": "Resolution", "value": "1280 x 720", "bind": "",
-				"hint": "Choose the screen resolution."},
-			{"name": "Anti-Aliasing", "value": "On", "bind": "",
-				"hint": "Smooth the edges of the geometry."},
+			{"name_key": "options.row.glow", "bind": "render:glow",
+				"hint_key": "options.hint.glow"},
+			{"name_key": "options.row.camera_view", "bind": "look:view",
+				"hint_key": "options.hint.camera_view"},
+			{"name_key": "options.row.resolution", "value": "1280 x 720", "bind": "",
+				"hint_key": "options.hint.resolution"},
+			{"name_key": "options.row.antialiasing", "value_key": "common.on", "bind": "",
+				"hint_key": "options.hint.antialiasing"},
 		],
 	},
 	"controls": {
-		"title": "Controls Settings",
+		"title_key": "options.page.controls",
 		"rows": [
-			{"name": "Mouse Look", "bind": "look:enabled",
-				"hint": "Turn the camera with the mouse."},
-			{"name": "Sensitivity", "bind": "look:sensitivity",
-				"hint": "How fast the camera turns with the mouse."},
-			{"name": "Auto Recenter", "bind": "look:recenter",
-				"hint": "Bring the camera back on its own when you stop moving the mouse."},
-			{"name": "Steering", "value": "Keyboard", "bind": "",
-				"hint": "Choose the steering input."},
+			{"name_key": "options.row.mouse_look", "bind": "look:enabled",
+				"hint_key": "options.hint.mouse_look"},
+			{"name_key": "options.row.sensitivity", "bind": "look:sensitivity",
+				"hint_key": "options.hint.sensitivity"},
+			{"name_key": "options.row.auto_recenter", "bind": "look:recenter",
+				"hint_key": "options.hint.auto_recenter"},
+			{"name_key": "options.row.steering", "value_key": "value.keyboard", "bind": "",
+				"hint_key": "options.hint.steering"},
 		],
 	},
 	# 键位页的行不是写死的：每个动作一行（名字 + 两个键位格），
 	# 从 KeyBindings.ACTIONS 现算 —— 动作表加一项，这里就多一行。
 	# 原本这里摆着一行置灰的「Keyboard Layout」，现在真接上了，那一行删掉。
 	"keys": {
-		"title": "Key Bindings",
+		"title_key": "options.page.keys",
 		"rows": [],
-		"note": "Click a key cell, then press the key you want to bind it to.",
+		"note_key": "keys.note",
+	},
+	"language": {
+		"title_key": "options.page.language",
+		"rows": [
+			{"name_key": "options.row.language", "bind": "i18n:lang",
+				"hint_key": "options.hint.language"},
+		],
 	},
 }
 
@@ -224,7 +223,7 @@ func _build_background() -> void:
 
 func _build_title() -> void:
 	var head := SelectPage.TitleBlock.new()
-	head.setup("OPTIONS", "")
+	head.setup(I18n.t("options.title"), "")
 	head.position = TITLE_POS
 	head.size = TITLE_SIZE
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -235,7 +234,7 @@ func _build_tabs() -> void:
 	for i in TABS.size():
 		var t: Dictionary = TABS[i]
 		var tab := TabItem.new()
-		tab.setup(str(t["label"]), str(t["icon"]))
+		tab.setup(I18n.t(str(t["key"])), str(t["icon"]))
 		tab.set_meta("id", str(t["id"]))
 		tab.position = Vector2(TAB_X, TAB_TOP + float(i) * (TAB_H + TAB_GAP))
 		tab.size = Vector2(TAB_W, TAB_H)
@@ -292,14 +291,14 @@ func _build_panel() -> void:
 ## 玩家在哪儿都认得。
 func _build_buttons() -> void:
 	_back_btn = MenuItem.new()
-	_back_btn.setup("BACK", Vector2(180, 46), 19)
+	_back_btn.setup(I18n.t("common.back"), Vector2(180, 46), 19)
 	_back_btn.set_variant(MenuItem.Variant.CANCEL)
 	_back_btn.position = Vector2(36, 634)
 	_back_btn.pressed.connect(_close_panel)
 	add_child(_back_btn)
 
 	_apply_btn = MenuItem.new()
-	_apply_btn.setup("APPLY", Vector2(150, 50), 20)
+	_apply_btn.setup(I18n.t("common.apply"), Vector2(150, 50), 20)
 	_apply_btn.set_variant(MenuItem.Variant.CONFIRM)
 	_apply_btn.always_selected = true
 	# always_selected 是 setup() 之后才设的，得手动刷一次外观。
@@ -314,6 +313,45 @@ func _build_buttons() -> void:
 func _close_panel() -> void:
 	_end_capture()
 	closed.emit()
+
+
+## 界面语言换了：整页重建。
+##
+## 不逐 label 改文案是因为字库对象（RenfsUI.display_font / font 返回的 Font）
+## 是跟 I18n.lang() 绑定的 —— 换了语言连字体都得换，重建最省事。
+## 保留当前分类和焦点行：切换开关的语言页就在眼前，重建后别把人的位置弄丢。
+## 旧子节点当场 remove_child：queue_free 的节点这帧还在树上，会跟新按钮重叠抢输入。
+func retranslate() -> void:
+	var keep_page := _page_id
+	var keep_row := _row_index
+	_end_capture()
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+	_tabs.clear()
+	_rows.clear()
+	_subtitle = null
+	_hint_label = null
+	_first_tab = null
+	_back_btn = null
+	_apply_btn = null
+	_build()
+	if PAGES.has(keep_page):
+		_page_id = keep_page
+	else:
+		_page_id = "gameplay"
+	for t in _tabs:
+		t.set_picked(str(t.get_meta("id", "")) == _page_id)
+	_build_rows()
+	_refresh_values()
+	if not _rows.is_empty():
+		_row_index = clampi(keep_row, 0, _rows.size() - 1)
+	_update_hint()
+	if visible:
+		if not _rows.is_empty():
+			_focus_row(_row_index)
+		else:
+			focus_first()
 
 
 # ---------------------------------------------------------------- 切换分类
@@ -337,7 +375,7 @@ func _build_rows() -> void:
 	_end_capture()
 
 	var page: Dictionary = PAGES.get(_page_id, {})
-	_subtitle.text = str(page.get("title", ""))
+	_subtitle.text = I18n.t(str(page.get("title_key", "")))
 
 	var y := ROW_TOP
 	if _page_id == "keys":
@@ -354,7 +392,7 @@ func _build_key_rows(y: float) -> float:
 	for action in KeyBindings.ACTIONS.keys():
 		var act := str(action)
 		var row := KeyRow.new()
-		row.setup(act, str(KeyBindings.LABELS.get(act, act)))
+		row.setup(act, I18n.t("keys.action." + act))
 		row.position = Vector2(ROW_X, y)
 		row.size = Vector2(ROW_W, KEY_ROW_H)
 		row.set_codes(KeyBindings.current(act))
@@ -368,7 +406,7 @@ func _build_key_rows(y: float) -> float:
 		_rows.append(row)
 		y += KEY_ROW_STEP
 	var reset := ButtonRow.new()
-	reset.title = "RESET TO DEFAULTS"
+	reset.title = I18n.t("keys.reset")
 	reset.position = Vector2(ROW_X, y)
 	reset.size = Vector2(ROW_W, KEY_ROW_H)
 	var ridx := _rows.size()
@@ -396,7 +434,7 @@ func _build_setting_rows(page: Dictionary, y: float) -> float:
 			y += 20
 			continue
 		var row := SettingRow.new()
-		row.setup(str(entry["name"]), str(entry.get("bind", "")))
+		row.setup(I18n.t(str(entry["name_key"])), str(entry.get("bind", "")))
 		row.position = Vector2(ROW_X, y)
 		row.size = Vector2(ROW_W, ROW_H)
 		row.enabled = str(entry.get("bind", "")) != ""
@@ -432,6 +470,14 @@ func _step_row(entry: Dictionary, dir: int) -> void:
 		var n2: int = RenderSettings.option(opt2)["values"].size()
 		RenderSettings.set_value(opt2, posmod(RenderSettings.value_of(opt2) + dir, n2))
 		render_changed.emit()
+	elif bind.begins_with("i18n:"):
+		# 语言：在 SUPPORTED 里循环切。真正重挂界面文案由 main.gd 收到
+		# language_changed 之后做（它要把每个页面都重建一遍）。
+		var langs: Array = I18n.SUPPORTED
+		var cur: int = langs.find(I18n.lang())
+		var next := posmod(cur + dir, langs.size())
+		I18n.set_lang(str(langs[next]))
+		language_changed.emit()
 	_refresh_values()
 
 
@@ -463,13 +509,13 @@ func _update_hint() -> void:
 	if _page_id == "keys":
 		# 收键时提示改成操作说明 —— 这时候最该知道的是「怎么取消」
 		if not _capturing_action.is_empty():
-			_hint_label.text = "Press a key to bind it — Esc cancels. Press the same key again to clear."
+			_hint_label.text = I18n.t("keys.capturing")
 			return
 		if _row_index >= 0 and _row_index < _rows.size() and _rows[_row_index] is KeyRow:
 			var kr := _rows[_row_index] as KeyRow
-			_hint_label.text = str(KEY_HINTS.get(kr.action, ""))
+			_hint_label.text = I18n.t("keys.hint." + kr.action)
 			return
-		_hint_label.text = str(PAGES.get("keys", {}).get("note", ""))
+		_hint_label.text = I18n.t("keys.note")
 		return
 	var page: Dictionary = PAGES.get(_page_id, {})
 	var rows: Array = page.get("rows", [])
@@ -478,10 +524,10 @@ func _update_hint() -> void:
 		if bool(entry.get("sep", false)):
 			continue
 		if idx == _row_index:
-			_hint_label.text = str(entry.get("hint", ""))
+			_hint_label.text = I18n.t(str(entry.get("hint_key", "")))
 			return
 		idx += 1
-	_hint_label.text = str(page.get("note", ""))
+	_hint_label.text = I18n.t(str(page.get("note_key", "")))
 
 
 func _refresh_hint() -> void:
@@ -492,13 +538,17 @@ func _refresh_hint() -> void:
 
 func _value_of(entry: Dictionary) -> String:
 	var bind := str(entry.get("bind", ""))
-	if bind == "":
-		return str(entry.get("value", ""))
 	if bind.begins_with("look:"):
 		return _look_value_text(_look_opt(bind.substr(5)))
 	if bind.begins_with("render:"):
 		return _render_value_text(_render_opt(bind.substr(7)))
-	return ""
+	if bind.begins_with("i18n:"):
+		# 语言名用各自的母语写法（"English" / "简体中文" / "日本語"）
+		return I18n.t("lang." + I18n.lang())
+	var vk := str(entry.get("value_key", ""))
+	if vk != "":
+		return I18n.t(vk)
+	return str(entry.get("value", ""))
 
 
 func _look_opt(name: String) -> int:
@@ -525,24 +575,26 @@ func _look_value_text(opt: int) -> String:
 	match opt:
 		LookSettings.Opt.ENABLED, LookSettings.Opt.RECENTER:
 			# 设置里 0 = 开、1 = 关
-			return "On" if v == 0 else "Off"
+			return I18n.t("common.on") if v == 0 else I18n.t("common.off")
 		LookSettings.Opt.SENSITIVITY:
-			return EN_SENSITIVITY[clampi(v, 0, EN_SENSITIVITY.size() - 1)]
+			var n: int = LookSettings.option(opt)["values"].size()
+			return I18n.t("look.sensitivity.%d" % clampi(v, 0, n - 1))
 		LookSettings.Opt.VIEW:
-			var names := _view_names()
-			return str(names[clampi(v, 0, names.size() - 1)])
+			var ids: Array = _view_ids()
+			var id := str(ids[clampi(v, 0, ids.size() - 1)])
+			return I18n.t("camera." + id)
 	return str(v)
 
 
 func _render_value_text(opt: int) -> String:
-	return "On" if RenderSettings.value_of(opt) == 0 else "Off"
+	return I18n.t("common.on") if RenderSettings.value_of(opt) == 0 else I18n.t("common.off")
 
 
-## 视角的英文名表（按 CameraRig.VIEWS 的顺序）。
-func _view_names() -> Array:
+## 视角 id 表（按 CameraRig.VIEWS 的顺序）
+func _view_ids() -> Array:
 	var out: Array = []
 	for v: Dictionary in CameraRig.VIEWS:
-		out.append(str(EN_VIEWS.get(str(v["id"]), str(v["id"]))))
+		out.append(str(v["id"]))
 	return out
 
 
@@ -697,7 +749,7 @@ func _on_reset_keys() -> void:
 	KeyBindings.reset_all()
 	_end_capture()
 	_refresh_keys()
-	_hint_label.text = "All keys are back to their defaults."
+	_hint_label.text = I18n.t("keys.reset_done")
 
 
 func _focus_on_row() -> bool:

@@ -51,7 +51,7 @@ func _build() -> void:
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	center.add_child(col)
 
-	var tag := RenfsUI.make_label("LOADING  /  正在准备驾驶", 14, RenfsUI.C_ACCENT, 800)
+	var tag := RenfsUI.make_label(I18n.t("loading.tag"), 14, RenfsUI.C_ACCENT, 800)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(tag)
 
@@ -59,7 +59,7 @@ func _build() -> void:
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_title)
 
-	_sub = RenfsUI.make_label("载入赛道模型、贴图与碰撞体…", 14, RenfsUI.C_MUTED, 500)
+	_sub = RenfsUI.make_label(I18n.t("loading.detail"), 14, RenfsUI.C_MUTED, 500)
 	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_sub)
 
@@ -70,11 +70,20 @@ func _build() -> void:
 	_bar = SlidingBar.new()
 	bar_wrap.add_child(_bar)
 
+## 语言切换：整页重建（载入提示走 I18n）。
+func retranslate() -> void:
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+	_build()
+
+
 func show_for(map_id: String, car_id: String) -> void:
 	var t: Dictionary = CarSpecs.TRACKS.get(map_id, {})
 	var c: Dictionary = CarSpecs.CARS.get(car_id, {})
+	# 赛道 × 车辆：拉丁专名（数据里的 display），不翻译
 	_title.text = "%s × %s" % [str(t.get("display", map_id)), str(c.get("display", car_id))]
-	_sub.text = "%s · %s — 载入赛道模型、贴图与碰撞体…" % [str(t.get("cn", "")), str(c.get("cn", ""))]
+	_sub.text = I18n.t("loading.detail")
 	_bar.t = 0.0
 	_bar.queue_redraw()
 	visible = true

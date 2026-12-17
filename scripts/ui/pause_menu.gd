@@ -35,12 +35,13 @@ const BAR_GAP := 8.0
 const BAR_TOP := 230.0
 const TEXT_X := 160.0
 
-## [文字, 条宽]：设计稿量出来换算到 1280 的宽度。
+## [文案 key, 条宽]：宽度是设计稿量出来换算到 1280 的，各语言共用同一组宽度；
+## 文字由 I18n 按当前语言取。
 const BARS := [
-	["Resume Game", 545.0],
-	["Restart Race", 486.0],
-	["Options", 440.0],
-	["Quit to Main Menu", 417.0],
+	["pause.resume", 545.0],
+	["pause.restart", 486.0],
+	["pause.options", 440.0],
+	["pause.quit", 417.0],
 ]
 
 ## 当前赛道 · 车辆：摆在标题牌正下方，跟四条菜单的文字对齐。
@@ -55,6 +56,8 @@ var _btn_restart: MenuItem
 var _btn_options: MenuItem
 var _btn_exit: MenuItem
 var _info: Label
+## 最近一次 show_for 写的「赛道 · 车辆」那行 —— 语言切换重建之后要能写回去
+var _info_text := ""
 
 
 func _ready() -> void:
@@ -71,6 +74,21 @@ func _build() -> void:
 	_add_title()
 	_add_bars()
 	_add_footer()
+
+
+## 语言切换：整页重建（标题牌 / 四条菜单 / 按钮文字都跟着换）。
+func retranslate() -> void:
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+	_bars.clear()
+	_btn_resume = null
+	_btn_restart = null
+	_btn_options = null
+	_btn_exit = null
+	_build()
+	if _info != null:
+		_info.text = _info_text
 
 
 ## 背景：整层压黑。
@@ -90,7 +108,7 @@ func _add_background() -> void:
 ## PAUSED 标题牌。
 func _add_title() -> void:
 	var head := SelectPage.TitleBlock.new()
-	head.setup("PAUSED", "")
+	head.setup(I18n.t("pause.title"), "")
 	head.position = TITLE_POS
 	head.size = TITLE_SIZE
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -104,7 +122,7 @@ func _add_bars() -> void:
 		var entry: Array = BARS[i]
 		var w := float(entry[1])
 		var bar := MenuItem.new()
-		bar.setup(str(entry[0]), Vector2(w, BAR_H), 26)
+		bar.setup(I18n.t(str(entry[0])), Vector2(w, BAR_H), 26)
 		# 设计稿里选中那条是白字，不是主菜单那种黄字。
 		bar.selected_text_color = Color("ffffff")
 		bar.position = Vector2(TEXT_X - w * MenuItem.PAD_RATIO, y)
@@ -122,7 +140,8 @@ func _add_bars() -> void:
 ## 底部：赛道 / 车辆。
 func _add_footer() -> void:
 	_info = Label.new()
-	_info.add_theme_font_override("font", RenfsUI.display_font(700, -0.1))
+	# 「赛道 · 车辆」是拉丁专名（AUTOBAHN · 911 GT1），固定拉丁展示字
+	_info.add_theme_font_override("font", RenfsUI.display_font(700, -0.1, 0.0, true))
 	_info.add_theme_font_size_override("font_size", 17)
 	_info.add_theme_color_override("font_color", Color(1, 1, 1, 0.45))
 	_info.position = Vector2(INFO_X, INFO_Y)
@@ -147,8 +166,10 @@ func _on_bar_pressed(index: int) -> void:
 # ---------------------------------------------------------------- 开关
 
 func show_for(session) -> void:
-	if session != null and _info != null:
-		_info.text = "%s · %s" % [str(session.track.display), str(session.spec.display)]
+	if session != null:
+		_info_text = "%s · %s" % [str(session.track.display), str(session.spec.display)]
+		if _info != null:
+			_info.text = _info_text
 	visible = true
 	focus_first.call_deferred()
 

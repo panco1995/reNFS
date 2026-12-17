@@ -7,7 +7,7 @@ extends Control
 ##
 ## 设置页的分类标签和暂停菜单的按键提示都用它，所以抽成共用类。
 
-## 画哪种图标：gear / speaker / monitor / pad / keyboard。
+## 画哪种图标：gear / speaker / monitor / pad / keyboard / globe。
 var kind := "gear"
 var color := Color("8fa6bd")
 
@@ -29,6 +29,8 @@ func _draw() -> void:
 			_draw_pad(w, h)
 		"keyboard":
 			_draw_keyboard(w, h)
+		"globe":
+			_draw_globe(w, h)
 
 
 ## 齿轮：外圈圆环 + 八个齿。
@@ -87,3 +89,20 @@ func _draw_keyboard(w: float, h: float) -> void:
 			draw_rect(Rect2(w * (0.15 + float(c) * 0.145), h * (0.34 + float(r) * 0.15),
 				w * 0.095, h * 0.10), k)
 	draw_rect(Rect2(w * 0.30, h * 0.62, w * 0.40, h * 0.065), k)
+
+
+## 地球：外圈 + 赤道 + 两条经线。
+func _draw_globe(w: float, h: float) -> void:
+	var c := Vector2(w * 0.5, h * 0.5)
+	var r := minf(w, h) * 0.38
+	var lw := maxf(1.8, w * 0.09)
+	draw_arc(c, r, 0.0, TAU, 28, color, lw, true)
+	draw_line(Vector2(c.x - r, c.y), Vector2(c.x + r, c.y), color, lw, true)
+	# 经线：两条椭圆弧（用缩放矩阵画圆再压缩 x）。
+	for k in 2:
+		var rx := r * (0.5 if k == 0 else 0.95)
+		var pts := PackedVector2Array()
+		for i in 17:
+			var a := TAU * float(i) / 16.0
+			pts.append(Vector2(c.x + cos(a) * rx, c.y + sin(a) * r))
+		draw_polyline(pts, color, lw, true)

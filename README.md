@@ -17,8 +17,8 @@
 
 | | |
 | --- | --- |
-| **能玩** | 15 条赛道 × 5 辆车自由驾驶；选赛道 → 选车 → 配色三段流程；暂停菜单（继续 / 重开本局 / 设置 / 回主菜单）；设置页可调视角、辉光与键位（每个动作 2 个键） |
-| **没做** | Career / Multiplayer（菜单里置灰）；**比赛流程**（圈数固定 ∞，没有计时、名次、对手）；音频（整个项目没有音频系统）；设置页里除视角、辉光与键位外的选项（全部置灰） |
+| **能玩** | 15 条赛道 × 5 辆车自由驾驶；选赛道 → 选车 → 配色三段流程；暂停菜单（继续 / 重开本局 / 设置 / 回主菜单）；设置页可调视角、辉光、键位（每个动作 2 个键）与界面语言（英文 / 简体中文 / 日文，首次启动按系统地区自动选） |
+| **没做** | Career / Multiplayer（菜单里置灰）；**比赛流程**（圈数固定 ∞，没有计时、名次、对手）；音频（整个项目没有音频系统）；设置页里除视角、辉光、键位与语言外的选项（全部置灰） |
 
 设置页的选项按设计稿摆全了，没实现的先占位置（置灰、点不动），等实现了再接上 —— 详见下面的[设置页](#设置页options)。
 
@@ -93,7 +93,7 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 
 ### 设置页（Options）
 
-左边五个分类（Gameplay / Audio / Video / Controls / **Keys**，带自绘剪影图标），右边是当前分类的选项行（◀ 名称 值 ▶），底部是当前项说明 + 左下 `BACK`（红，退回上一层）/ 右下 `APPLY`（绿，应用并返回）。
+左边六个分类（Gameplay / Audio / Video / Controls / **Keys** / **Language**，带自绘剪影图标），右边是当前分类的选项行（◀ 名称 值 ▶），底部是当前项说明 + 左下 `BACK`（红，退回上一层）/ 右下 `APPLY`（绿，应用并返回）。
 
 **没实现的项一律置灰**（点不动）—— 设计稿上有的项先摆出来，位置和节奏才是真的，等实现了再接上：
 
@@ -104,8 +104,9 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 | Video | 4 | Glow、Camera View | 分辨率 / 抗锯齿 |
 | Controls | 4 | Mouse Look / Sensitivity / Auto Recenter | 转向设置 |
 | Keys | 7 动作 × 2 键位 | 除 Esc（暂停）外的全部驾驶动作 | — |
+| Language | 1 | 界面语言（English / 简体中文 / 日本語） | — |
 
-合计 18 项 + 7 组键位，接上 5 项 + 7 组键位。改动即时生效并写入 `user://settings.cfg`。
+合计 19 项 + 7 组键位，接上 6 项 + 7 组键位。改动即时生效并写入 `user://settings.cfg`。
 
 **Keys 页**是后加的第五个分类（设计稿上只有前四个）—— 7 个动作 × 2 个键位格塞不进 Controls 那 4 行里，索性单开一页。每个动作一行（名字 + 两个键位格），末尾一条 `RESET TO DEFAULTS`：
 
@@ -116,7 +117,24 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 - 暂停键 `Esc` 故意不开放改键 —— 免得把自己锁在菜单里
 - 键盘也能改：焦点落到行上用 ← → 选格子，Enter 开始收键
 
+**Language 页**是第六个分类：一行「◀ 语言 日本語 ▶」，点一下循环切（English → 简体中文 → 日本語），**切换当场生效**（所有页面整页重挂文案与字库），并写进 `user://settings.cfg` 的 `[language] code`。
+
 主菜单的 Options 和暂停菜单的 Options 进的是**同一个页面实例**，改完退回各自来的地方。
+
+### 多语言
+
+界面支持**英文 / 简体中文 / 日文**，全部文案在 `res://locales/<lang>.json`（三张表 126 个 key，键完全对齐）。
+
+| | |
+| --- | --- |
+| 第一次打开 | 按系统地区（`OS.get_locale()`）自动选：`zh*` → 简体中文、`ja*` → 日文、其余 → 英文 |
+| 切换 | **Options → Language** 里点那一行循环切（English / 简体中文 / 日本語），改动立即生效并写进 `user://settings.cfg` 的 `[language] code`；以后启动以玩家选过的为准 |
+| 缺 key | 当前语言没有 → 回退英文 → 再没有就把 key 本身显示出来（一眼看得出漏翻，不会空白） |
+| 不翻译的 | LOGO / `HOT PURSUIT` / 版本号 / 赛道名 / 品牌与车型名 —— 拉丁专名，固定用拉丁展示字 |
+
+实现：`scripts/core/i18n.gd`（静态类 `I18n`：`t(key, args)` / `lang()` / `set_lang()` / `detect()`；不用 autoload，无头门禁里的 `-s` 脚本也能解析）。切换语言时各页面走自己的 `retranslate()` **整页重建** —— 字库随语言选，连字体一起换；节点名保持英文 id（`QuickRace` / `Options` …），门禁按名字找节点不受语言影响。
+
+字库在 `assets/fonts/`（都是 **SIL OFL 1.1**，许可全文随文件放在旁边）：**Anton** 拉丁展示字 + **Noto Sans SC / JP** 可变字体（同一文件按 `wght` 轴取字重；`ui_theme.gd` 里缺字兜底链 Anton → SC → JP，单向避免 fallback 成环）。
 
 ---
 
@@ -183,4 +201,7 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 ## 许可与致谢
 
 - 车辆物理：[Godot Easy Vehicle Physics](https://github.com/DAShoe1/Godot-Easy-Vehicle-Physics)，MIT License，版权归 Baron Wittman 及 Dechode（Godot-Advanced-Vehicle）所有；许可全文见 `addons/gevp/LICENSE`。
+- 字体（均 **SIL Open Font License 1.1**，许可全文随文件放在 `assets/fonts/`）：
+  - [**Anton**](https://fonts.google.com/specimen/Anton) —— 拉丁展示字（英文界面、LOGO 旁的品牌字、版本号、赛道 / 车型名）
+  - [**Noto Sans SC**](https://fonts.google.com/noto/specimen/Noto+Sans+SC) / [**Noto Sans JP**](https://fonts.google.com/noto/specimen/Noto+Sans+JP) —— 简体中文 / 日文正文与标题，可变字重（`wght` 轴）
 - 地图与车辆素材：来自 NFS5 / NFS6 的导出文件（The Need for Speed 系列相关素材，版权归原权利方所有），仅用于本地技术演示与学习，**请勿再分发**。导出包内不含原版游戏的可执行文件与受版权保护的原始美术资源，仅包含本项目自行导出的中间数据。
