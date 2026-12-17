@@ -28,8 +28,8 @@ const TITLE_SIZE := Vector2(666, 95)
 ## 四条菜单条。
 ##
 ## 宽度按设计稿收窄（右端阶梯），但**文字起点统一** —— MenuItem 的文字从
-## 条宽的 7% 处起排，条子越宽字起得越靠右，不统一的话四条的字看着是散的。
-## 所以条子左缘 = 统一起点 - 0.07 × 宽。
+## 条宽的 3% 处起排（PAD_RATIO），条子越宽字起得越靠右，不统一的话四条
+## 的字看着是散的。所以条子左缘 = 统一起点 - 0.03 × 宽。
 const BAR_H := 46.0
 const BAR_GAP := 8.0
 const BAR_TOP := 230.0
@@ -107,7 +107,7 @@ func _add_bars() -> void:
 		bar.setup(str(entry[0]), Vector2(w, BAR_H), 26)
 		# 设计稿里选中那条是白字，不是主菜单那种黄字。
 		bar.selected_text_color = Color("ffffff")
-		bar.position = Vector2(TEXT_X - w * MenuItem.SLANT_RATIO, y)
+		bar.position = Vector2(TEXT_X - w * MenuItem.PAD_RATIO, y)
 		bar.pressed.connect(func(): _on_bar_pressed(i))
 		add_child(bar)
 		_bars.append(bar)

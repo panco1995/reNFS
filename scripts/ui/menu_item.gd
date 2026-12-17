@@ -1,13 +1,17 @@
 class_name MenuItem
 extends Button
-## 斜切风格的菜单条（设计稿里那种一条一条的斜按钮）。
+## 菜单条（直角矩形 + 右端方格旗）。
 ##
-## 底图用现成的两张 PNG（assets/image/Menu_Button_*.png）：普通态是灰黑渐变条，
+## 底图用现成的 PNG（assets/image/Menu_Bar_*.png）：普通态是灰黑渐变条，
 ## 右侧带方格旗；选中态是蓝色发光条。文字**不画进贴图**，单独摆在控件上 ——
 ## 一来要能换文案，二来选中时文字要变黄。
 ##
-## 左右留白按贴图实测算（见下面的 SLANT_RATIO / FLAG_RATIO）：左边让开斜切和
-## 装饰斜条纹，右边让开方格旗，文字摆在中间那段平的地方。
+## 条子原来是斜切的（照 design/main.png 画的），现在改成直角：斜角在密集
+## 菜单里看着发散，四条并排尤其明显，直角更利落。贴图由
+## tools/make_menu_bars.gd 生成，斜切量 SLANT = 0。
+##
+## 左右留白按贴图实测算（见下面的 PAD_RATIO / FLAG_RATIO）：左边留一点内边距，
+## 右边让开方格旗。
 
 const TEX_NORMAL := "res://assets/image/Menu_Bar_Normal.png"
 const TEX_SELECTED := "res://assets/image/Menu_Bar_Selected.png"
@@ -37,13 +41,11 @@ const MOD_IDLE := Color(1, 1, 1)
 const MOD_SELECTED := Color(1, 1, 1)
 const MOD_DISABLED := Color(0.42, 0.46, 0.52)
 
-## 贴图左斜切占的宽度比例。
+## 文字左边的内边距（占条宽的比例）。
 ##
-## 新贴图的斜切量是 42 px（940 px 宽的贴图），也就是 470 px 宽的菜单条里 21 px。
-## 文字所在高度那段的有效左边框在 14 px 左右，起点取 33 px（7%）留出余量 ——
-## 新贴图左边是干净的（设计稿里本来就没有装饰斜条纹），文字紧挨着斜边起排，
-## 跟设计稿一致。
-const SLANT_RATIO := 0.07
+## 斜切的时候这里要同时让开斜边（42 px / 940 ≈ 4.5%）再留点余量，所以是 7%。
+## 现在是直角，斜边没了，只留纯内边距 —— 3%（470 px 的条子上是 14 px）。
+const PAD_RATIO := 0.03
 ## 右侧方格旗占的宽度比例（贴图里方格旗从 78% 处开始）
 const FLAG_RATIO := 0.22
 ## 文字整体往上提的像素数。
@@ -170,26 +172,24 @@ func _layout_text() -> void:
 	if _label == null:
 		return
 	var w := size.x
-	var slant := w * SLANT_RATIO
+	var pad := w * PAD_RATIO
 	if variant == Variant.NORMAL:
-		# 普通菜单项：文字紧挨斜边起排，右边给方格旗让位。
+		# 普通菜单项：文字紧挨左内边距起排，右边给方格旗让位。
 		_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		_label.offset_left = slant
+		_label.offset_left = pad
 		_label.offset_right = -w * FLAG_RATIO
 		_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	else:
-		# 确认 / 取消键：文字在条子正中。条子是平行四边形（左边被斜切挖掉），
-		# 所以居中要对齐到 (slant + w) / 2，不是 w / 2 —— 差 slant / 2 才是
-		# 看着真正在中间。
+		# 确认 / 取消键：文字在条子正中。条子是直角矩形，中心就是 w / 2。
 		_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		_label.offset_left = slant
+		_label.offset_left = 0
 		_label.offset_right = 0
 		_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.offset_top = -TEXT_LIFT
 	_label.offset_bottom = -TEXT_LIFT
 	if _value != null:
 		_value.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		_value.offset_left = slant
+		_value.offset_left = pad
 		_value.offset_right = -w * FLAG_RATIO
 		_value.offset_top = -TEXT_LIFT
 		_value.offset_bottom = -TEXT_LIFT
@@ -200,7 +200,7 @@ func _layout_text() -> void:
 		if font != null:
 			tw = font.get_string_size(_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _font_size).x
 		_tag.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		_tag.offset_left = slant + tw + 14.0
+		_tag.offset_left = pad + tw + 14.0
 		_tag.offset_right = -w * FLAG_RATIO
 		_tag.offset_top = -TEXT_LIFT
 		_tag.offset_bottom = -TEXT_LIFT

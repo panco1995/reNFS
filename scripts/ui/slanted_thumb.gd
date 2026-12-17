@@ -5,9 +5,9 @@ extends Button
 ## 图片本身是斜着画进平行四边形里的（不是「正图 + 斜边框」），所以选中时
 ## 框和图是一块整体。选中态的框是电光蓝并发光，普通态是细银边。
 ##
-## 斜切量按高度给（SLANT_RATIO × 高），跟菜单条那条平行四边形同一套比例。
-
-const SLANT_RATIO := 0.30
+## 斜切量按高度给（SLANT_RATIO × 高）。菜单系统统一改成直角了，这里是 0 ——
+## 斜切量归零后整套绘制逻辑自动退化成矩形（skew 变换变成单位矩阵）。
+const SLANT_RATIO := 0.0
 
 const BORDER_IDLE := Color("9aa4b2")
 const BORDER_SELECTED := Color("63a8ff")

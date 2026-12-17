@@ -1,5 +1,5 @@
 extends SceneTree
-## 生成主菜单的菜单条底图 —— 按 design/main.png 那套 NFS 风格的斜切条重画。
+## 生成主菜单的菜单条底图 —— NFS 风格的横条（直角矩形 + 右端方格旗）。
 ##
 ## 用法：godot --path . --script res://tools/make_menu_bars.gd
 ##
@@ -30,8 +30,11 @@ const W := 940
 const H := 92
 
 ## 斜切量：条子从下往上往右歪这么多像素（贴图坐标）。
-## 设计稿里 70 px 高的条子歪 42 px 左右，取这个比例（≈0.46 倍条高）。
-const SLANT := 42.0
+##
+## 现在是 0 —— 菜单条改成直角矩形。原来的 42 px 是照着 design/main.png
+## 那套斜切条画的，但斜角在密集菜单里看着发散，四条并排尤其明显，
+## 直角更利落。
+const SLANT := 0.0
 ## 方格旗占的宽度比例
 const FLAG_RATIO := 0.22
 ## 描边宽度（贴图坐标）
@@ -150,10 +153,10 @@ func _draw_bar(kind: int, selected: bool) -> Image:
 
 	for y in H:
 		var t := float(y) / float(H - 1)
-		# 斜切：上边比下边往右偏 SLANT，右端同样偏（整条是个平行四边形）
+		# 条子的左右边界：SLANT = 0 时就是直角矩形（xl = 0，xr = W）
 		var xl := SLANT * (1.0 - t)
 		var xr := float(W) - SLANT * (1.0 - t)
-		# 斜切框里的横向坐标（方格旗的格子要跟着条子一起歪）
+		# 斜切框里的横向坐标（方格旗的格子要跟着条子一起歪；直角时 skew = 0）
 		var skew := SLANT * (1.0 - t)
 		for x in W:
 			var c := Color(0, 0, 0, 0)
@@ -173,7 +176,7 @@ func _draw_bar(kind: int, selected: bool) -> Image:
 					var fa := clampf((float(W) - float(x)) / (0.18 * (float(W) - flag_x)), 0.0, 1.0)
 					body = body.lerp(fcol, fa)
 				c = body
-				# 描边：上、下、左斜边各 1~2 px（右边不描，让方格旗自然散掉）
+				# 描边：上、下、左边各 1~2 px（右边不描，让方格旗自然散掉）
 				if y < int(BORDER) or y >= H - int(BORDER) or (x - xl) < BORDER:
 					c = c.lerp(border, 0.9)
 			else:

@@ -214,23 +214,21 @@ func _build_tabs() -> void:
 			_first_tab = tab
 
 
-## 右侧主面板：斜切蓝边板 + 子标题牌 + 选项行 + 底部说明文字。
+## 右侧主面板：蓝边板 + 子标题牌 + 选项行 + 底部说明文字。
 func _build_panel() -> void:
-	var frame := SkewBox.new()
+	var frame := RectBox.new()
 	frame.position = Vector2(PANEL_X, PANEL_TOP)
 	frame.size = Vector2(PANEL_W, PANEL_H)
 	frame.fill = Color(0.02, 0.05, 0.11, 0.86)
 	frame.border = Color(0.20, 0.45, 0.85, 0.75)
-	frame.skew = 30.0
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(frame)
 
-	var sub := SkewBox.new()
+	var sub := RectBox.new()
 	sub.position = Vector2(PANEL_X + 14, SUBTITLE_Y)
 	sub.size = Vector2(436, 34)
 	sub.fill = Color(0.06, 0.12, 0.24, 0.92)
 	sub.border = Color(0.28, 0.60, 1.0, 0.9)
-	sub.skew = 22.0
 	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(sub)
 
@@ -535,11 +533,10 @@ func _move_focus(step: int) -> void:
 
 # ---------------------------------------------------------------- 内部控件
 
-## 斜切边框板。Godot 的 StyleBoxFlat 做不了斜切，只能自己画多边形。
-class SkewBox extends Control:
+## 边框板（矩形）。Godot 的 StyleBoxFlat 画不出描边发光，只能自己画多边形。
+class RectBox extends Control:
 	var fill := Color(0.03, 0.06, 0.12, 0.9)
 	var border := Color(0.25, 0.55, 1.0, 0.7)
-	var skew := 26.0
 	var glow := false
 
 	func _draw() -> void:
@@ -548,8 +545,8 @@ class SkewBox extends Control:
 		if w <= 0.0 or h <= 0.0:
 			return
 		var pts := PackedVector2Array([
-			Vector2(skew, 0.0), Vector2(w, 0.0),
-			Vector2(w - skew, h), Vector2(0.0, h),
+			Vector2(0.0, 0.0), Vector2(w, 0.0),
+			Vector2(w, h), Vector2(0.0, h),
 		])
 		draw_colored_polygon(pts, fill)
 		var closed := PackedVector2Array(pts)
@@ -561,7 +558,7 @@ class SkewBox extends Control:
 		draw_polyline(closed, border, 2.0, true)
 
 
-## 左侧分类标签：斜切板 + 剪影图标 + 文字。
+## 左侧分类标签：板 + 剪影图标 + 文字。
 ##
 ## 自己处理点击（不是 Button）：Button 的 pressed 信号不带点击位置，
 ## 而这里要靠位置区分「点在标签上」和别的。
@@ -625,10 +622,9 @@ class TabItem extends Control:
 		var h := size.y
 		if w <= 0.0 or h <= 0.0:
 			return
-		var skew := 26.0
 		var pts := PackedVector2Array([
-			Vector2(skew, 0.0), Vector2(w, 0.0),
-			Vector2(w - skew, h), Vector2(0.0, h),
+			Vector2(0.0, 0.0), Vector2(w, 0.0),
+			Vector2(w, h), Vector2(0.0, h),
 		])
 		draw_colored_polygon(pts,
 			Color(0.05, 0.11, 0.22, 0.92) if picked else Color(0.03, 0.05, 0.10, 0.86))
@@ -724,10 +720,9 @@ class SettingRow extends Control:
 		var h := size.y
 		if w <= 0.0 or h <= 0.0:
 			return
-		var skew := 16.0
 		var pts := PackedVector2Array([
-			Vector2(skew, 0.0), Vector2(w, 0.0),
-			Vector2(w - skew, h), Vector2(0.0, h),
+			Vector2(0.0, 0.0), Vector2(w, 0.0),
+			Vector2(w, h), Vector2(0.0, h),
 		])
 		draw_colored_polygon(pts,
 			Color(0.07, 0.12, 0.22, 0.88) if enabled else Color(0.04, 0.05, 0.08, 0.72))

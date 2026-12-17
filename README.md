@@ -76,7 +76,7 @@ Godot 不在 PATH 时用 `make GODOT="/path/to/godot" <目标>`。
 
 ### 主菜单
 
-背景大图 + 文字 LOGO + 斜切菜单条（Quick Race / Career / Multiplayer / Options / Quit）。Career 与 Multiplayer 还没做，置灰标 SOON。
+背景大图 + 文字 LOGO + 直角菜单条（Quick Race / Career / Multiplayer / Options / Quit）。Career 与 Multiplayer 还没做，置灰标 SOON。
 
 Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `START` 开赛：
 
@@ -85,7 +85,7 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 
 ### 暂停菜单
 
-左上「PAUSED」标题牌 + 左侧四条斜切菜单条（**Resume Game / Restart Race / Options / Quit to Main Menu**，右端阶梯状收窄）。整页压黑、HUD 收起，屏幕上只剩菜单。
+左上「PAUSED」标题牌 + 左侧四条直角菜单条（**Resume Game / Restart Race / Options / Quit to Main Menu**，右端阶梯状收窄）。整页压黑、HUD 收起，屏幕上只剩菜单。
 
 **Restart Race** 重开本局：同赛道 + 同车，车回出发点。
 

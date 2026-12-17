@@ -62,9 +62,10 @@ func _scrim() -> TextureRect:
 	return tr
 
 
-## 标题牌：斜切的深蓝板 + 右侧方格旗 + 斜体标题。
+## 标题牌：深蓝板 + 右侧方格旗 + 斜体标题。
 class TitleBlock extends Control:
-	const PANEL_SKEW := 34.0
+	## 标题牌的斜切量。0 = 直角矩形（菜单系统统一改成直角了）。
+	const PANEL_SKEW := 0.0
 	const CHECKER_COLS := 6
 	const CHECKER_ROWS := 2
 
@@ -129,7 +130,7 @@ class TitleBlock extends Control:
 			for c in cols:
 				var x := ox + float(c) * cell
 				var y := oy + float(r) * row_h
-				# 板子的斜边：越靠下越往左偏
+				# 板子的斜边：越靠下越往左偏（直角时偏移为 0）
 				var sk_top := PANEL_SKEW * (1.0 - y / h)
 				var sk_bot := PANEL_SKEW * (1.0 - (y + row_h) / h)
 				var q := PackedVector2Array([

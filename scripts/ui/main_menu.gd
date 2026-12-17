@@ -214,22 +214,17 @@ class Logo extends Control:
 		draw_string(f, base + Vector2(-2, -3), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(1, 1, 1, 0.2))
 
 
-## LOGO 下面那条红色斜条（对应设计稿的 HOT PURSUIT 横幅）。
+## LOGO 下面那条红色横幅（对应设计稿的 HOT PURSUIT）。
 class Banner extends Control:
 	var text := "HOT PURSUIT"
 
 	func _draw() -> void:
 		var w := size.x
 		var h := size.y
-		var skew := h * 0.9
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(skew, 0), Vector2(w, 0), Vector2(w - skew, h), Vector2(0, h),
-		]), Color("e01b24"))
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(skew, 0), Vector2(w, 0), Vector2(w, 3), Vector2(skew + 3, 3),
-		]), Color(1, 0.45, 0.45, 0.55))
+		draw_rect(Rect2(0, 0, w, h), Color("e01b24"))
+		draw_rect(Rect2(0, 0, w, 3), Color(1, 0.45, 0.45, 0.55))
 		var f := RenfsUI.display_font(800, -0.18)
-		draw_string(f, Vector2(skew * 0.8, h * 0.74), text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(h * 0.5), Color("ffffff"))
+		draw_string(f, Vector2(14, h * 0.74), text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(h * 0.5), Color("ffffff"))
 
 
 ## 屏幕边框：设计稿四周有一圈蓝线。
