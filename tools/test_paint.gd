@@ -10,7 +10,8 @@ extends SceneTree
 ##    surface 拆错了。
 ## 3) NFS6：车身 surface 的 albedo_texture 换成对应的 skin 贴图，
 ##    轮子贴图不变。
-## 4) 持久化：写进去读得回来；不存在的方案 id 回落成第一个（不写坏数据）。
+## 4) 选色语义（PaintSettings）：全局一份、只改内存不落盘 —— 设得进读得回、
+##    非法方案 id 拒绝、不在某车色板里的方案回落该车第一个、不写 settings.cfg。
 ##
 ## 跑法：
 ## godot --headless --fixed-fps 60 --path . -s res://tools/test_paint.gd
@@ -34,19 +35,15 @@ func _fail(msg: String) -> void:
 
 
 func _run() -> void:
-	# 配色是写进设置文件的，测完必须还原 —— 不然门禁把玩家的车漆改了。
-	var saved: Dictionary = {}
-	for cid in CAR_ORDER:
-		saved[cid] = PaintSettings.current(cid)
-
+	# 选色只活在内存里（不落盘，见 PaintSettings）—— 开头结尾各清一次，
+	# 免得上一个测试留下的选择串进来。
+	PaintSettings.clear_all()
 	for cid in CAR_ORDER:
 		_test_car(cid)
 
-	_test_persistence()
+	_test_selection()
 
-	for cid in CAR_ORDER:
-		PaintSettings.set_current(cid, str(saved[cid]))
-
+	PaintSettings.clear_all()
 	print("[PAINT] RESULT: %s" % ("ALL PASSED" if _fails == 0 else "%d FAILURES" % _fails))
 	quit(0 if _fails == 0 else 1)
 
@@ -146,35 +143,66 @@ func _wheel_texture(car: Dictionary) -> String:
 	return ""
 
 
-func saved_scheme(cid: String, schemes: Array) -> String:
-	return str(schemes[0])
-
-
-
-## 持久化往返 + 非法值回落
-func _test_persistence() -> void:
-	var cid := "gt1"
-	var schemes: Array = PaintSettings.schemes_for(cid)
-	if schemes.size() < 2:
-		_fail("gt1: need at least 2 schemes to test persistence")
+## 选色语义：全局一份、只改内存、不落盘。
+##
+## 40c490c 把 PaintSettings 从「按车存盘」改成「全局一份 + clear_all」，
+## 这里原来那段按车存盘的断言没跟着改，门禁从那时起就一直红 —— 现在按现行语义验。
+func _test_selection() -> void:
+	var gt1_schemes: Array = PaintSettings.schemes_for("gt1")
+	if gt1_schemes.size() < 2:
+		_fail("selection: gt1 needs at least 2 schemes")
 		return
-	var target := str(schemes[schemes.size() - 1])
-	PaintSettings.set_current(cid, target)
-	if PaintSettings.current(cid) != target:
-		_fail("persistence: wrote %s but read %s" % [target, PaintSettings.current(cid)])
-		return
-	_ok("persistence: %s round-trips" % target)
+	var default_scheme := str(gt1_schemes[0])
+	var target := str(gt1_schemes[gt1_schemes.size() - 1])
+	var cfg_before := FileAccess.get_file_as_string(GameSettings.PATH)
 
-	# 不存在的方案：不该写进盘，也不该读出来
-	PaintSettings.set_current(cid, "no_such_scheme")
-	if PaintSettings.current(cid) != target:
-		_fail("persistence: illegal scheme id was written")
-		return
-	_ok("persistence: illegal scheme id rejected")
+	# 1) clear_all() 之后每辆车都是自己色板的第一个
+	PaintSettings.clear_all()
+	for cid in CAR_ORDER:
+		var want := str(PaintSettings.schemes_for(cid)[0])
+		if PaintSettings.current(cid) != want:
+			_fail("selection: %s should default to %s, got %s" % [cid, want, PaintSettings.current(cid)])
+			return
+	_ok("selection: clear_all() puts every car back on its first scheme")
 
-	# 换车：每辆车各存一份，不能串
-	PaintSettings.set_current("356_1", str(schemes[0]))
+	# 2) 合法方案设得进、读得回
+	PaintSettings.set_current("gt1", target)
 	if PaintSettings.current("gt1") != target:
-		_fail("persistence: setting 356_1 changed gt1")
+		_fail("selection: wrote %s but read %s" % [target, PaintSettings.current("gt1")])
 		return
-	_ok("persistence: per-car schemes stay separate")
+	_ok("selection: %s round-trips" % target)
+
+	# 3) 非法方案 id（不存在 / 不在该车色板里）：不覆盖当前选择
+	PaintSettings.set_current("gt1", "no_such_scheme")
+	if PaintSettings.current("gt1") != target:
+		_fail("selection: illegal scheme id overwrote the selection")
+		return
+	_ok("selection: illegal scheme id rejected")
+
+	# 4) 全局一份：356_1 设成两车共有的方案 → gt1 也跟着变
+	var shared := str(PaintSettings.schemes_for("356_1")[0])
+	if not gt1_schemes.has(shared):
+		_fail("selection: test assumes 356_1 first scheme %s is also in gt1's palette" % shared)
+		return
+	PaintSettings.set_current("356_1", shared)
+	if PaintSettings.current("gt1") != shared:
+		_fail("selection: one selection should be global (gt1 reads %s, set %s)" % [PaintSettings.current("gt1"), shared])
+		return
+	_ok("selection: one selection is shared by every car")
+
+	# 5) cop 只有 M5 有：设给 M5 后，其它车色板里没有它 → 回落自己的第一个
+	if PaintSettings.schemes_for("m5").has("cop"):
+		PaintSettings.set_current("m5", "cop")
+		if PaintSettings.current("m5") != "cop":
+			_fail("selection: m5 cop did not stick (%s)" % PaintSettings.current("m5"))
+			return
+		if PaintSettings.current("gt1") != default_scheme:
+			_fail("selection: gt1 should fall back to %s when the shared scheme is not in its palette (%s)" % [default_scheme, PaintSettings.current("gt1")])
+			return
+		_ok("selection: a scheme missing from a car's palette falls back to its default")
+
+	# 6) 不落盘：settings.cfg 一个字节都不该动
+	if FileAccess.get_file_as_string(GameSettings.PATH) != cfg_before:
+		_fail("selection: paint selection must not write settings.cfg")
+		return
+	_ok("selection: selection never touches settings.cfg")
