@@ -127,7 +127,7 @@ func _build() -> void:
 	head_right.add_child(hr2)
 
 	var back := MenuItem.new()
-	back.setup("BACK", Vector2(160, 34), 15)
+	back.setup("BACK", Vector2(190, 36), 16)
 	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	back.pressed.connect(func(): back_requested.emit())
 	header.add_child(back)

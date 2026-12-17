@@ -9,8 +9,8 @@ extends Button
 ## 左右留白按贴图实测算（见下面的 SLANT_RATIO / FLAG_RATIO）：左边让开斜切和
 ## 装饰斜条纹，右边让开方格旗，文字摆在中间那段平的地方。
 
-const TEX_NORMAL := "res://assets/image/Menu_Button_Normal_Gray.png"
-const TEX_SELECTED := "res://assets/image/Menu_Button_Selected_Blue.png"
+const TEX_NORMAL := "res://assets/image/Menu_Bar_Normal.png"
+const TEX_SELECTED := "res://assets/image/Menu_Bar_Selected.png"
 
 const TEXT_IDLE := Color("a9b7c3")
 const TEXT_SELECTED := Color("ffd83d")
@@ -18,28 +18,28 @@ const TEXT_DISABLED := Color("3d4a55")
 const VALUE_IDLE := Color("8fb6ff")
 const VALUE_SELECTED := Color("ffffff")
 
-## 普通态的贴图压暗。原图是亮银色的，直接铺上去整个菜单会白成一片 ——
-## 设计稿里没选中的项是暗灰的，只有选中的那条才亮。
-const MOD_IDLE := Color(0.62, 0.66, 0.73)
+## 普通态不再压暗：新贴图（tools/make_menu_bars.gd 画的）本身就是近黑的底 +
+## 细银边，跟设计稿一致。只有禁用项再压一档。
+const MOD_IDLE := Color(1, 1, 1)
 const MOD_SELECTED := Color(1, 1, 1)
-const MOD_DISABLED := Color(0.34, 0.38, 0.44)
+const MOD_DISABLED := Color(0.42, 0.46, 0.52)
 
-## 贴图左斜切 + 装饰条纹占的宽度比例。
+## 贴图左斜切占的宽度比例。
 ##
-## 不是拍脑袋的数，是量贴图量出来的：贴图 2151 px 宽，左侧三条装饰斜条纹在
-## 470 px 宽的菜单条里分别落在 37~41 / 51~66 / 78~94（条纹在条子越靠上
-## 越靠右）。所以文字起点必须落在 94 px 之后才不会压住条纹 —— 取 24%
-## （113 px），离条纹留出 19 px 余量，视觉上文字和条纹也彻底分开。
-## 右边方格旗从 315 px 开始，最长的 Multiplayer 也就 233 px 收尾，两头都不碰。
-const SLANT_RATIO := 0.24
-## 右侧方格旗占的宽度比例（贴图里方格旗从 315 px 处开始）
+## 新贴图的斜切量是 42 px（940 px 宽的贴图），也就是 470 px 宽的菜单条里 21 px。
+## 文字所在高度那段的有效左边框在 14 px 左右，起点取 33 px（7%）留出余量 ——
+## 新贴图左边是干净的（设计稿里本来就没有装饰斜条纹），文字紧挨着斜边起排，
+## 跟设计稿一致。
+const SLANT_RATIO := 0.07
+## 右侧方格旗占的宽度比例（贴图里方格旗从 78% 处开始）
 const FLAG_RATIO := 0.22
 ## 文字整体往上提的像素数。
 ##
 ## 显示字体的 ascent/descent 撑出的行盒比字形本身高，Label 按行盒居中时
-## 字形就偏下 —— 实测文字中线比条身中线低 5 px，底边几乎贴着条子的下沿。
-## 这里直接把标签矩形往上平移 5 px 找平。
-const TEXT_LIFT := 5.0
+## 字形就偏下 —— 这里把标签矩形往上平移找平。数值是量出来的：新贴图下条身
+## 中线在 272.5 px，文字中线 269.5 px，还差 3 px（之前那张贴图的条身更矮，
+## 同样的字要提 5 px）。
+const TEXT_LIFT := 2.0
 
 var _bg: TextureRect
 var _label: Label
@@ -76,6 +76,9 @@ func setup(text: String, item_size: Vector2, font_size: int = 28) -> void:
 	_bg.texture = load(TEX_NORMAL)
 	_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_bg.stretch_mode = TextureRect.STRETCH_SCALE
+	# 贴图是 2 倍分辨率（940×92 显示成 470×46），缩小时走 mipmap，
+	# 否则那根 1 px 的描边会闪。
+	_bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_bg)

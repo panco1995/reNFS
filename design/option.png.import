@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ca3nuhv7u1vfq"
-path="res://.godot/imported/Menu_Button_Selected_Blue.png-88adfa35cc78823743194f579b8426d1.ctex"
+uid="uid://cve761d4kay3r"
+path="res://.godot/imported/option.png-12534915396a77032ab225761d2f6c56.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/image/Menu_Button_Selected_Blue.png"
-dest_files=["res://.godot/imported/Menu_Button_Selected_Blue.png-88adfa35cc78823743194f579b8426d1.ctex"]
+source_file="res://design/option.png"
+dest_files=["res://.godot/imported/option.png-12534915396a77032ab225761d2f6c56.ctex"]
 
 [params]
 
