@@ -3,8 +3,9 @@ extends Node
 
 enum State { MENU, LOADING, DRIVING, PAUSED }
 
-const MenuScript := preload("res://scripts/ui/menu.gd")
 const MainMenuScript := preload("res://scripts/ui/main_menu.gd")
+const CarSelectScript := preload("res://scripts/ui/car_select.gd")
+const MapSelectScript := preload("res://scripts/ui/map_select.gd")
 const HudScript := preload("res://scripts/ui/hud.gd")
 const PauseScript := preload("res://scripts/ui/pause_menu.gd")
 const LoadingScript := preload("res://scripts/ui/loading.gd")
@@ -24,8 +25,13 @@ const KEY_BINDINGS := {
 var state: int = State.MENU
 ## 主菜单（第一屏）：NFS 风格的选项式菜单
 var main_menu: Control
-## 选赛道 + 选车（第二屏）：从主菜单的 Quick Race / Car Select 进来
-var menu: Control
+## 选车页（二级）：选车 + 配色
+var car_select: Control
+## 选赛道页（二级）：选地图 + 开赛
+var map_select: Control
+## 当前选中的车与赛道 —— 两个页面共用，开赛时用
+var selected_car := "gt1"
+var selected_track := "autobahn"
 var hud: CanvasLayer
 var pause_ui: CanvasLayer
 var loading: CanvasLayer
@@ -50,19 +56,27 @@ func _build_ui() -> void:
 	main_menu = MainMenuScript.new()
 	main_menu.name = "MainMenu"
 	add_child(main_menu)
-	main_menu.quick_race_requested.connect(_open_select_screen)
-	main_menu.car_select_requested.connect(_open_select_screen)
+	main_menu.quick_race_requested.connect(_open_map_select)
 	main_menu.options_requested.connect(func(): main_menu.show_options())
 	main_menu.quit_requested.connect(_quit_game)
 	main_menu.look_changed.connect(_on_look_changed)
 	main_menu.render_changed.connect(_on_render_changed)
 
-	menu = MenuScript.new()
-	menu.name = "SelectScreen"
-	menu.visible = false
-	add_child(menu)
-	menu.start_requested.connect(_on_start_requested)
-	menu.back_requested.connect(_back_to_main_menu)
+	car_select = CarSelectScript.new()
+	car_select.name = "CarSelect"
+	car_select.visible = false
+	add_child(car_select)
+	car_select.back_requested.connect(_back_to_map_select)
+	car_select.car_changed.connect(_on_car_changed)
+	car_select.race_requested.connect(_on_car_race_requested)
+
+	map_select = MapSelectScript.new()
+	map_select.name = "MapSelect"
+	map_select.visible = false
+	add_child(map_select)
+	map_select.back_requested.connect(_back_to_main_menu)
+	map_select.next_requested.connect(_open_car_select)
+	map_select.track_changed.connect(_on_track_changed)
 
 	hud = HudScript.new()
 	hud.name = "Hud"
@@ -85,18 +99,61 @@ func _build_ui() -> void:
 
 # ---------------------------------------------------------------- 菜单流转
 
-## 进选车页（二级页面）：Quick Race 和 Car Select 走同一条路。
-func _open_select_screen() -> void:
+## 进选地图页（主菜单 → 快速游戏）：先挑赛道。
+func _open_map_select() -> void:
 	main_menu.visible = false
-	menu.visible = true
-	menu.focus_start.call_deferred()
+	car_select.visible = false
+	map_select.visible = true
+	map_select.selected_track = selected_track
+	map_select.selected_car = selected_car
+	map_select.refresh()
+	map_select.focus_selected.call_deferred()
 
 
-## 从选车页退回主菜单。
+## 进选车页（选地图页 → 下一步）：再挑车。
+func _open_car_select() -> void:
+	main_menu.visible = false
+	map_select.visible = false
+	car_select.visible = true
+	car_select.selected_car = selected_car
+	car_select.refresh()
+	car_select.focus_selected.call_deferred()
+
+
+## 选车页退回选地图页（下一步的反方向）。
+func _back_to_map_select() -> void:
+	car_select.visible = false
+	map_select.visible = true
+	map_select.refresh()
+	map_select.focus_selected.call_deferred()
+
+
+## 选地图页退回主菜单。
 func _back_to_main_menu() -> void:
-	menu.visible = false
+	car_select.visible = false
+	map_select.visible = false
 	main_menu.visible = true
 	main_menu.focus_default.call_deferred()
+
+
+## 选车页换了车：记下来，下一局就用它。
+func _on_car_changed(car_id: String) -> void:
+	selected_car = car_id
+	# 选车页改了车，选赛道页上显示的那行也跟着改
+	if map_select != null:
+		map_select.selected_car = car_id
+		map_select.refresh()
+
+
+## 选赛道页换了赛道：主流程这边同步一份。
+func _on_track_changed(track_id: String) -> void:
+	selected_track = track_id
+
+
+## 选车页点了开始游戏：赛道用当前选中的，车用刚点的那台。
+func _on_car_race_requested(car_id: String) -> void:
+	selected_car = car_id
+	_on_start_requested(selected_track, selected_car)
 
 
 func _quit_game() -> void:
@@ -112,7 +169,8 @@ func _on_start_requested(map_id: String, car_id: String) -> void:
 func _start_session(map_id: String, car_id: String) -> void:
 	state = State.LOADING
 	main_menu.visible = false
-	menu.visible = false
+	car_select.visible = false
+	map_select.visible = false
 	hud.visible = false
 	pause_ui.visible = false
 	loading.show_for(map_id, car_id)
@@ -140,11 +198,11 @@ func _start_session(map_id: String, car_id: String) -> void:
 			session.queue_free()
 			session = null
 		loading.hide_loading()
-		# 加载失败：退回刚才那个选车页（用户是从那儿点的开始），别把人丢回主菜单。
-		menu.visible = true
+		# 加载失败：退回刚才那个选赛道页（用户是从那儿点的开赛），别把人丢回主菜单。
+		map_select.visible = true
 		main_menu.visible = false
 		state = State.MENU
-		menu.focus_start()
+		map_select.focus_selected.call_deferred()
 		return
 
 	session.toast.connect(hud.show_toast)
@@ -207,8 +265,9 @@ func _exit_to_menu() -> void:
 	await get_tree().process_frame
 	hud.visible = false
 	loading.hide_loading()
-	# 回主菜单了：显示的是第一屏（选项式主菜单），不是选车页。
-	menu.visible = false
+	# 回主菜单了：显示的是第一屏（选项式主菜单），不是二级页面。
+	car_select.visible = false
+	map_select.visible = false
 	main_menu.visible = true
 	state = State.MENU
 	main_menu.focus_default.call_deferred()

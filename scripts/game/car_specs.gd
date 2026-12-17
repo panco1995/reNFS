@@ -483,6 +483,7 @@ const CARS := {
 	"gt1": {
 		"id": "gt1",
 		"display": "911 GT1",
+		"brand": "PORSCHE",
 		"cn": "勒芒 GT1 街道版 · 四驱",
 		"tagline": "3.6 L 双涡轮水平对置六缸 · 1120 kg",
 		"bin": "res://generated/gt1.car.bin",
@@ -539,6 +540,7 @@ const CARS := {
 	"356_1": {
 		"id": "356_1",
 		"display": "356 1.5",
+		"brand": "PORSCHE",
 		"cn": "1952 经典轻量化 · 后驱",
 		"tagline": "1.5 L 风冷水平对置四缸 · 940 kg",
 		"bin": "res://generated/356_1.car.bin",
@@ -595,6 +597,7 @@ const CARS := {
 	"914": {
 		"id": "914",
 		"display": "914/4",
+		"brand": "PORSCHE",
 		"cn": "1974 经典 Targa · 后驱",
 		"tagline": "1.8 L 风冷水平对置四缸 · 1111 kg",
 		"bin": "res://generated/914.car.bin",
@@ -651,6 +654,7 @@ const CARS := {
 	"996": {
 		"id": "996",
 		"display": "911 Carrera",
+		"brand": "PORSCHE",
 		"cn": "996 第三代 · 后驱",
 		"tagline": "3.4 L 风冷水平对置六缸 · 1066 kg",
 		"bin": "res://generated/996.car.bin",
@@ -708,6 +712,7 @@ const CARS := {
 		# 2000 宝马 M5 (E39)：NFS6 导出模型；物理参数按实车数据（4.9 L V8 400 PS / 500 Nm / 1795 kg）。
 		"id": "m5",
 		"display": "M5",
+		"brand": "BMW",
 		"cn": "E39 高性能四门轿车 · 后驱",
 		"tagline": "4.9 L V8 自然吸气 · 1795 kg",
 		"bin": "res://generated/m5.car.bin",

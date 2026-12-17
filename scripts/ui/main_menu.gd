@@ -3,15 +3,15 @@ extends Control
 ##
 ## 版面：背景大图 + 左侧压暗渐变 + 文字 LOGO + 一列斜切菜单条 + 底部按键提示。
 ##
-## 层级关系：选赛道 / 选车是**二级页面**（scripts/ui/menu.gd），从 Quick Race 或
-## Car Select 进去；Career / Multiplayer 还没做，置灰标 SOON；Options 是本页上的
-## 覆盖层（scripts/ui/options_panel.gd）。
+## 层级关系：Quick Race 进**选地图页**（scripts/ui/map_select.gd），选完点下一步
+## 进**选车页**（scripts/ui/car_select.gd），选好点开始游戏才开赛；
+## Career / Multiplayer 还没做，置灰标 SOON；Options 是本页上的覆盖层
+## （scripts/ui/options_panel.gd）。
 ##
 ## 文案全英文：这一屏是照着 NFS 原版菜单复刻的，字面的味道也一起复刻。
 ## （游戏内的 HUD、暂停菜单仍是中文，不在这一屏的范围内。）
 
 signal quick_race_requested
-signal car_select_requested
 signal options_requested
 signal quit_requested
 ## 设置面板改了视角 / 画面设置（透传给 main.gd，让改动立刻生效）
@@ -119,12 +119,12 @@ func _add_menu() -> void:
 	col.size = Vector2(ITEM_W, 0)
 	add_child(col)
 
-	# 顺序跟设计稿一致。Career / Multiplayer 还没做 —— 置灰标 SOON，
-	# 键鼠都跳过它们，避免玩家按了半天没反应。
+	# 五项。Career / Multiplayer 还没做 —— 置灰标 SOON，键鼠都跳过它们，
+	# 避免玩家按了半天没反应。选车不再单列一项：快速游戏里走
+	# 「选地图 → 下一步 → 选车 → 开始游戏」。
 	_add_item(col, "Quick Race", true)
 	_add_item(col, "Career", false, "SOON")
 	_add_item(col, "Multiplayer", false, "SOON")
-	_add_item(col, "Car Select", true)
 	_add_item(col, "Options", true)
 	_add_item(col, "Quit", true)
 
@@ -142,8 +142,6 @@ func _add_item(col: VBoxContainer, text: String, enabled: bool, tag: String = ""
 		match text:
 			"Quick Race":
 				item.pressed.connect(func(): quick_race_requested.emit())
-			"Car Select":
-				item.pressed.connect(func(): car_select_requested.emit())
 			"Options":
 				item.pressed.connect(func(): options_requested.emit())
 			"Quit":

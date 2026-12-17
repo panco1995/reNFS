@@ -40,12 +40,6 @@ func _check(cond: bool, msg: String) -> void:
 	else:
 		_log("ok: " + msg)
 
-func _card_button(chip: Control) -> Button:
-	var p: Node = chip
-	while p != null and not (p is Button):
-		p = p.get_parent()
-	return p as Button
-
 func _click_at(global_pos: Vector2) -> void:
 	var press := InputEventMouseButton.new()
 	press.button_index = MOUSE_BUTTON_LEFT
@@ -224,25 +218,34 @@ func _run() -> void:
 	await _frames(30)
 	_check(main.state == 0 and main.session == null, "pause menu exit returns to menu and frees session")
 
-	# ---------- 主菜单 → 选车页：真实鼠标点主菜单项，再点卡片 + 开始按钮
+	# ---------- 主菜单 → 选地图页 → 下一步 → 选车页 → 开赛：真实鼠标点全程
 	var quick := main.main_menu.find_child("QuickRace", true, false) as Button
 	_check(quick != null, "main menu has a Quick Race entry")
 	if quick != null:
 		_click_at(quick.get_global_rect().get_center())
 	await _frames(8)
-	_check(main.menu.visible and not main.main_menu.visible, "Quick Race opens the track/car select screen")
-	await _shot("test_select_screen.png")
-	var alps_btn := _card_button(main.menu._track_chips["alps"])
-	_click_at(alps_btn.get_global_rect().get_center())
+	_check(main.map_select.visible and not main.main_menu.visible, "Quick Race opens the map select screen")
+	await _shot("test_map_select.png")
+	var alps_btn: SlantedThumb = main.map_select._list.thumb_of("alps")
+	_check(alps_btn != null, "map select has an ALPS entry")
+	if alps_btn != null:
+		_click_at(alps_btn.get_global_rect().get_center())
 	await _frames(4)
-	_check(main.menu.selected_track == "alps", "clicking the ALPS card selects it (selected=%s)" % main.menu.selected_track)
-	_check(alps_btn.button_pressed, "ALPS card shows the selected state")
-	var c356_btn := _card_button(main.menu._car_chips["356_1"])
-	_click_at(c356_btn.get_global_rect().get_center())
+	_check(main.selected_track == "alps", "clicking the ALPS entry selects it (selected=%s)" % main.selected_track)
+	await _shot("test_map_alps.png")
+	# 地图选完点下一步 → 选车页
+	_click_at(main.map_select._next_btn.get_global_rect().get_center())
+	await _frames(8)
+	_check(main.car_select.visible and not main.map_select.visible, "NEXT opens the car select screen")
+	await _shot("test_car_select.png")
+	var c356_btn: SlantedThumb = main.car_select._list.thumb_of("356_1")
+	_check(c356_btn != null, "car select has a 356 entry")
+	if c356_btn != null:
+		_click_at(c356_btn.get_global_rect().get_center())
 	await _frames(4)
-	_check(main.menu.selected_car == "356_1", "clicking the 356 card selects it (selected=%s)" % main.menu.selected_car)
-	await _shot("test_menu_alps_356.png")
-	_click_at(main.menu._start_btn.get_global_rect().get_center())
+	_check(main.selected_car == "356_1", "clicking the 356 entry selects it (selected=%s)" % main.selected_car)
+	# 车选完点开始游戏 → 开赛
+	_click_at(main.car_select._start_btn.get_global_rect().get_center())
 
 	ok = await _wait_driving()
 	_check(ok, "clicking start loads the clicked selection")

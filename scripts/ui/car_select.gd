@@ -1,0 +1,273 @@
+extends SelectPage
+## CAR SELECT 页 —— 按 design/car_select.png 重做。
+##
+## 版面：左边一列车辆缩略图（选中的框发蓝光），中间大预览 + 品牌/车型名，
+## 右上角四条属性条（Top Speed / Acceleration / Handling / Braking），
+## 底部一行配色色板。页面只留设计稿上有的文字，不加解释性文案。
+
+signal back_requested
+signal car_changed(car_id: String)
+## 车选好了，点开始游戏就开赛
+signal race_requested(car_id: String)
+
+const LIST_X := 36.0
+const LIST_TOP := 152.0
+const LIST_W := 212.0
+const PREVIEW_RECT := Rect2(296, 170, 926, 424)
+const STAT_POS := Vector2(984, 128)
+const STAT_SIZE := Vector2(268, 150)
+const COLOR_Y := 632.0
+
+var selected_car := "gt1"
+
+var _list: ThumbList
+var _preview: TextureRect
+var _brand: Label
+var _model: Label
+var _stat_bars: Array[Control] = []
+var _chips: Dictionary = {}
+var _chip_row: HBoxContainer
+var _back_btn: Button
+var _start_btn: Button
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_build_chrome("CAR SELECT")
+	_build()
+
+
+# ---------------------------------------------------------------- build
+
+func _build() -> void:
+	_build_list()
+	_build_preview()
+	_build_stats()
+	_build_colors()
+	_build_back()
+	refresh()
+
+
+func _build_list() -> void:
+	var items: Array = []
+	for cid in CarSpecs.CAR_ORDER:
+		var c: Dictionary = CarSpecs.CARS[cid]
+		items.append({
+			"id": cid,
+			"tex": _load_tex(str(c.get("thumb", ""))),
+			"tooltip": str(c.get("display", cid)),
+			"w": 190.0,
+			"h": 64.0,
+		})
+	_list = ThumbList.new()
+	_list.setup(items)
+	_list.position = Vector2(LIST_X, LIST_TOP)
+	_list.size = Vector2(LIST_W, 470)
+	_list.item_selected.connect(func(id): _pick_car(id))
+	add_child(_list)
+
+
+func _build_preview() -> void:
+	_preview = TextureRect.new()
+	_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_preview.position = PREVIEW_RECT.position
+	_preview.size = PREVIEW_RECT.size
+	_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_preview)
+
+	_brand = Label.new()
+	_brand.add_theme_font_override("font", RenfsUI.display_font(800, -0.16))
+	_brand.add_theme_font_size_override("font_size", 22)
+	_brand.add_theme_color_override("font_color", Color("3d8bff"))
+	_brand.add_theme_color_override("font_outline_color", Color("0a1424"))
+	_brand.add_theme_constant_override("outline_size", 6)
+	_brand.position = Vector2(320, 150)
+	_brand.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_brand)
+
+	_model = Label.new()
+	_model.add_theme_font_override("font", RenfsUI.display_font(900, -0.2))
+	_model.add_theme_font_size_override("font_size", 46)
+	_model.add_theme_color_override("font_color", Color("dfe7f0"))
+	_model.add_theme_color_override("font_outline_color", Color("0a1424"))
+	_model.add_theme_constant_override("outline_size", 10)
+	_model.position = Vector2(318, 172)
+	_model.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_model)
+
+
+func _build_stats() -> void:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", RenfsUI.flat_box(
+		Color(0.02, 0.06, 0.14, 0.82), Color(0.24, 0.55, 1.0, 0.45), 1, 6, Vector4(14, 10, 14, 10)))
+	panel.position = STAT_POS
+	panel.size = STAT_SIZE
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(panel)
+
+	var col := RenfsUI.vbox(6)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(col)
+	for name in ["Top Speed", "Acceleration", "Handling", "Braking"]:
+		var row := RenfsUI.hbox(10)
+		col.add_child(row)
+		var l := RenfsUI.make_label(name, 14, Color("dfe7f0"), 700)
+		l.custom_minimum_size = Vector2(96, 0)
+		row.add_child(l)
+		var bar := StatBar.new()
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(bar)
+		_stat_bars.append(bar)
+
+
+func _build_colors() -> void:
+	_chip_row = RenfsUI.hbox(8)
+	_chip_row.position = Vector2(300, COLOR_Y)
+	_chip_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_chip_row)
+
+
+func _build_back() -> void:
+	_back_btn = MenuItem.new()
+	_back_btn.setup("BACK", Vector2(180, 44), 19)
+	_back_btn.position = Vector2(1046, 630)
+	_back_btn.pressed.connect(func(): back_requested.emit())
+	add_child(_back_btn)
+
+	# 开始游戏：车和地图都定下来了，这才开赛。
+	_start_btn = MenuItem.new()
+	_start_btn.setup("START RACE", Vector2(210, 46), 20)
+	_start_btn.always_selected = true
+	_start_btn.position = Vector2(824, 630)
+	_start_btn.pressed.connect(func(): race_requested.emit(selected_car))
+	add_child(_start_btn)
+
+
+# ---------------------------------------------------------------- 选中
+
+func _pick_car(id: String) -> void:
+	if selected_car == id:
+		return
+	selected_car = id
+	refresh()
+	car_changed.emit(id)
+
+
+## 把页面刷新成当前选中车的状态。
+## 把键盘焦点落在当前选中的那一项上。
+func focus_selected() -> void:
+	if _list != null:
+		_list.focus_selected.call_deferred()
+
+
+func refresh() -> void:
+	var c: Dictionary = CarSpecs.CARS.get(selected_car, {})
+	if c.is_empty():
+		return
+	if _list != null:
+		_list.select(selected_car)
+	var tex := _load_tex(str(c.get("thumb", "")))
+	if _preview != null:
+		_preview.texture = tex
+	if _brand != null:
+		_brand.text = str(c.get("brand", ""))
+	if _model != null:
+		_model.text = str(c.get("display", selected_car))
+
+	# 属性条：三项来自车表里的 stats，刹车一项由 brake_decel 换算
+	var stats: Array = c.get("stats", [0.5, 0.5, 0.5])
+	var brake := float(c.get("brake_decel", 10.0))
+	var values := [
+		float(stats[2]), float(stats[0]), float(stats[1]),
+		clampf((brake - 10.0) / 5.0, 0.0, 1.0),
+	]
+	for i in _stat_bars.size():
+		if i < values.size():
+			(_stat_bars[i] as StatBar).value = float(values[i])
+
+	_rebuild_chips()
+
+
+## 配色色板：每辆车能选的方案不一样（NFS5 染色 / NFS6 原生涂装），跟车走。
+func _rebuild_chips() -> void:
+	for c in _chip_row.get_children():
+		_chip_row.remove_child(c)
+		c.queue_free()
+	_chips.clear()
+
+	var label := RenfsUI.make_label("Color:", 16, Color("dfe7f0"), 700)
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_chip_row.add_child(label)
+
+	var cur := PaintSettings.current(selected_car)
+	for sid in PaintSettings.schemes_for(selected_car):
+		var s: Dictionary = CarSpecs.PAINT_SCHEMES.get(sid, {})
+		var chip := ColorChip.new()
+		chip.setup(s.get("color", Color.WHITE), sid == cur)
+		chip.tooltip_text = str(s.get("label", sid))
+		chip.pressed.connect(func(): _pick_paint(sid))
+		_chip_row.add_child(chip)
+		_chips[sid] = chip
+
+
+func _pick_paint(scheme_id: String) -> void:
+	PaintSettings.set_current(selected_car, scheme_id)
+	_rebuild_chips()
+
+
+func _load_tex(path: String) -> Texture2D:
+	if path == "" or not ResourceLoader.exists(path):
+		return null
+	return load(path) as Texture2D
+
+
+# ---------------------------------------------------------------- 内部控件
+
+## 属性条：深色轨道 + 电光蓝填充。
+class StatBar extends Control:
+	var value := 0.5
+
+	func _ready() -> void:
+		custom_minimum_size = Vector2(80, 9)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.07, 0.11, 0.18, 0.95))
+		draw_rect(Rect2(Vector2.ZERO, Vector2(size.x * clampf(value, 0.0, 1.0), size.y)), Color("3d8bff"))
+
+
+## 配色色块：斜切的小方块，选中的加蓝框。
+class ColorChip extends Button:
+	var color := Color.WHITE
+	var picked := false
+
+	func setup(c: Color, on: bool) -> void:
+		color = c
+		picked = on
+		custom_minimum_size = Vector2(56, 30)
+		size = custom_minimum_size
+		focus_mode = Control.FOCUS_NONE
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		for sb in ["normal", "hover", "pressed", "focus", "disabled"]:
+			add_theme_stylebox_override(sb, StyleBoxEmpty.new())
+		queue_redraw()
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		var slant := h * 0.36
+		var pts := PackedVector2Array([
+			Vector2(slant, 0), Vector2(w, 0), Vector2(w - slant, h), Vector2(0, h),
+		])
+		draw_colored_polygon(pts, color)
+		var closed := PackedVector2Array(pts)
+		closed.append(pts[0])
+		if picked:
+			for i in 3:
+				var g := Color(0.24, 0.55, 1.0, 0.12 + 0.05 * float(i))
+				draw_polyline(closed, g, 5.0 + float(i) * 2.0, true)
+			draw_polyline(closed, Color(0.45, 0.75, 1.0, 0.95), 2.0, true)
+		else:
+			draw_polyline(closed, Color(0, 0, 0, 0.55), 1.5, true)
