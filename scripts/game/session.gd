@@ -22,6 +22,8 @@ var vehicle: Vehicle
 var camera: CameraRig
 ## 车灯系统：按 GLB 零件树里的灯组节点做发光材质 + 前照灯 SpotLight（见 car_lights.gd）。
 var lights: CarLights
+## 车内动态件（方向盘转动 / 仪表指针 / 驾驶位眼点），见 car_interior.gd。
+var interior: CarInterior
 var map_body: StaticBody3D
 var spawn_point := Vector3.ZERO
 var spawn_normal := Vector3.UP
@@ -448,6 +450,11 @@ func _build_vehicle() -> bool:
 	## 车灯要等车身挂在 vehicle 下、transform 生效之后再建：灯位 / 左右判定
 	## 都要用节点的全局变换换算到车辆局部坐标。
 	lights = CarLights.build(car_id, body_mi, vehicle)
+	## 车内动态件同理：方向盘要绕转向柱轴转、指针要绕表盘中心摆，
+	## 都要按车模的零件树算，所以也在车身挂好之后建。
+	interior = CarInterior.build(body_mi,
+		float(spec.get("max_rpm", 8000.0)),
+		float(spec.get("gauge_speed_full", 320.0)))
 	return true
 
 # ---------------------------------------------------------------- camera
@@ -464,6 +471,9 @@ func _build_camera() -> void:
 	camera.view_changed.connect(_on_camera_view_changed)
 	# 开赛用上次用的视角（存在设置里）。
 	camera.setup(vehicle, LookSettings.view_index())
+	## 车内视角的机位是**驾驶位眼点**，从车模算出来（座椅靠背 + 方向盘位置）。
+	if interior != null:
+		camera.set_cockpit_eye(interior.driver_eye())
 	_apply_body_visibility()
 	camera.snap()
 
@@ -691,6 +701,12 @@ func _process(delta: float) -> void:
 	if _crash_cd > 0.0:
 		_crash_cd = maxf(0.0, _crash_cd - delta)
 	_update_vehicle_audio(delta)
+	if interior != null and vehicle != null:
+		## 方向盘转角取前轮**实际**转角（含阿克曼修正），指针按车速 / 转速摆。
+		var steer := 0.0
+		if vehicle.front_left_wheel != null:
+			steer = vehicle.front_left_wheel.rotation.y
+		interior.update(steer, vehicle.speed * 3.6, vehicle.motor_rpm)
 	if lights != null:
 		## 刹车灯跟物理刹车踏板（倒挡时油门/刹车输入会互换，brake_input 仍是
 		## 真正踩刹车那一路）；倒车灯跟真实挡位。

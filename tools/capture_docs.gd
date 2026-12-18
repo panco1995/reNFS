@@ -1,7 +1,7 @@
 extends SceneTree
 ## 重新生成 README 用的交付截图（docs/screenshots/）。
 ##
-## 主菜单 + 一张游戏内画面（ALPS · 911 GT1），均为实机截取。
+## 主菜单 + 一张追尾视角的游戏内画面（ALPS · 911 GT1）+ 一张车内视角，均为实机截取。
 ## 改完 UI 或车模后跑一次即可让 README 的图跟上代码。
 ##
 ## 用法：godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_docs.gd
@@ -11,6 +11,7 @@ const OUT_DIR := "res://docs/screenshots/"
 const TRACK := "alps"
 const CAR := "gt1"
 const DRIVE_FRAMES := 150 # 开一段油门，让画面停在赛道上而不是起点
+const COCKPIT_CAR := "996"    # 车内视角用 996：仪表台层次最清楚
 
 var main: Node
 
@@ -67,9 +68,35 @@ func _run() -> void:
 		quit(1)
 		return
 	await _frames(30)
+	# 视角写死：截图不能跟着玩家上次用的视角变（设置里存的是「上次用的视角」）
+	var cam: CameraRig = main.session.camera
+	for i in CameraRig.VIEWS.size():
+		if str(CameraRig.VIEWS[i]["id"]) == "close":
+			cam.set_view(i)
+	await _frames(60)
 	Input.action_press("throttle")
 	await _frames(DRIVE_FRAMES)
 	Input.action_release("throttle")
 	await _frames(10)
 	await _shot("gameplay.png")
+
+	# --- 车内视角：单独开一局，切到 cockpit 视角再截一张 ---
+	main._exit_to_menu()
+	await _frames(30)
+	main._on_start_requested(TRACK, COCKPIT_CAR)
+	if not await _wait_driving():
+		print("[DOC] FAILED: cockpit session did not start")
+		quit(1)
+		return
+	# 注意：上一局的相机已经被释放，这里要重新取当前这局的
+	var cam2: CameraRig = main.session.camera
+	for i in CameraRig.VIEWS.size():
+		if str(CameraRig.VIEWS[i]["id"]) == "cockpit":
+			cam2.set_view(i)
+	await _frames(60)
+	Input.action_press("throttle")
+	await _frames(DRIVE_FRAMES)
+	Input.action_release("throttle")
+	await _frames(10)
+	await _shot("cockpit.png")
 	quit(0)

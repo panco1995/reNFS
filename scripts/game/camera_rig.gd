@@ -5,14 +5,15 @@ extends Camera3D
 ## 移植自上一级目录的 dirt-rally 工程（scripts/camera_rig.gd + scripts/look_settings.gd）：
 ## 视角表、三种鼠标行为、切视角过渡、停手回中、撞击震动全部按原版搬过来。
 ##
-## 四组机位：
+## 五组机位：
 ##   close    近身追尾：贴着车尾，追弯道用
 ##   far     远景追尾：拉远 + 抬高，高速时能提前看见下一个弯
 ##   hood    引擎盖：看不见自己的车，视角钉死在车头正前方
+##   cockpit 车内：坐在驾驶位上，能看到方向盘、仪表台与内饰
 ##
 ## 机位类型（kind）：
 ##   follow   跟在车后：平滑**方向**、用车的**当前位置**重建机位，镜头不跟车身侧倾
-##   attached 刚性挂在车上：引擎盖，连侧倾俯仰一起跟
+##   attached 刚性挂在车上：引擎盖 / 车内视角，连侧倾俯仰一起跟
 ##
 ## offset 是**车身局部坐标**（x = 右，y = 上，z = 后；车头朝 -Z）。
 ##
@@ -68,6 +69,26 @@ const VIEWS := [
 		# 给它自由视角反而让人找不到车头朝哪。
 		"look": "fixed",
 	},
+	{
+		# 车内视角：坐在驾驶位上。
+		#
+		# 机位不是写死的偏移，而是**从车模算出来的驾驶位眼点**
+		# （CarInterior 按座椅靠背 + 方向盘位置推的），五辆车座舱布局不一样，
+		# 写死一个偏移会让有的车眼睛插在座椅里、有的车贴在车顶。
+		#
+		# 车身**不藏**：藏了就看不到方向盘和仪表台了 —— 这个视角要看的就是内饰。
+		# 近平面压到 0.04 m：眼点离方向盘只有半米，不压近平面仪表台会被切掉。
+		"id": "cockpit", "name": "车内视角", "kind": "attached",
+		"offset": Vector3.ZERO, "fov": 74.0, "shake": true, "hide_body": false,
+		# 鼠标左右 = 扭头看侧后方（原地转，不绕车）；纵向仍然丢弃。
+		"look": "glance",
+		"near": 0.04,
+		# 视线往下压 5°：驾驶员本来就看路面前方一点，
+		# 稍微低头才能把仪表台和方向盘收进画面下缘。
+		"look_down": 5.0,
+		# 机位来自车模（驾驶位眼点），不取视角表里的固定偏移。
+		"interior": true,
+	},
 ]
 
 ## 切换视角时的过渡时长（秒）。硬切太生硬，从追尾甩到车头有个滑的过程。
@@ -87,6 +108,9 @@ const BLEND_TIME := 0.32
 ##   fixed   引擎盖：鼠标**完全不管用**，视角钉死在车头正前方。
 ##     引擎盖视角就是「透过车头看路」，一动不动的取景框；
 ##     给它自由视角反而会让人找不到车头在哪。
+##
+##   glance  车内：横向 = **原地扭头**（相机不动，只转视线），
+##     像驾驶员侧头看侧后方；机位不绕车，所以视线角度就是机位朝向。
 #
 ## ⚠️ **所有视角都不能上下转**（纵向鼠标位移一律丢弃）。
 ##   车外：抬头低头会把画面掀到天上或埋进地里，赛道上没法判断车头朝向。
@@ -102,6 +126,9 @@ const BLEND_TIME := 0.32
 ## 180° = 正好绕到车头正前方：镜头站到车前面回头看，能看到整个车头。
 ## 再大就转回车尾那侧了（同一根轴的两端），没意义。
 const LOOK_ORBIT_LIMIT := 180.0
+## 车内视角：扭头看侧后方的最大角度（度）。
+## 驾驶员能扭头看侧后视镜，但看不到正后方（要回头），60° 差不多是这个极限。
+const LOOK_GLANCE_LIMIT := 60.0
 ## 鼠标停手多久开始回中（秒）
 const LOOK_RECENTER_DELAY := 0.45
 ## 回中速度（越大回得越快）
@@ -125,6 +152,9 @@ var _focus_dist_h := 0.0       ## 镜头到车的水平距离（实测）
 # 鼠标视角的当前状态（弧度 / 秒）
 var _look_yaw := 0.0           ## 左右偏转（正 = 看左）
 var _look_idle := 99.0         ## 鼠标已经静止了多久（秒）
+## 车内视角的驾驶位眼点（车辆局部坐标），由 session 从车模算好后塞进来。
+var _cockpit_eye := Vector3.ZERO
+var _has_cockpit_eye := false
 
 
 ## 接管一台车。
@@ -138,6 +168,12 @@ func setup(p_target: Node3D, view_index: int = 0) -> void:
 	far = 9000.0
 	view = clampi(view_index, 0, VIEWS.size() - 1)
 	_apply_view(true)
+
+
+## 设置车内视角的驾驶位眼点（车辆局部坐标）。
+func set_cockpit_eye(eye: Vector3) -> void:
+	_cockpit_eye = eye
+	_has_cockpit_eye = true
 
 
 ## 鼠标移动 → 视角偏转
@@ -179,10 +215,13 @@ func _look_mode() -> String:
 
 ## 当前视角允许的最大左右偏转（度）
 ##
-## 车外 180°（正好绕到车头正前方），引擎盖 0°（不动）。
+## 车外 180°（正好绕到车头正前方），车内 60°（扭头看侧后方），引擎盖 0°（不动）。
 func _yaw_limit_deg() -> float:
-	if _look_mode() == "orbit":
-		return LOOK_ORBIT_LIMIT
+	match _look_mode():
+		"orbit":
+			return LOOK_ORBIT_LIMIT
+		"glance":
+			return LOOK_GLANCE_LIMIT
 	# fixed：鼠标不管用，限幅 0 —— 万一有残留偏转也立刻夹回 0
 	return 0.0
 
@@ -275,6 +314,8 @@ func wants_shake() -> bool:
 ## 看着像 bug。清零之后每个视角都从正前方开始，行为可预期。
 func _apply_view(instant: bool) -> void:
 	fov = float(VIEWS[view]["fov"])
+	# 近平面按视角走：车内视角眼点离仪表台很近，默认 0.12 m 会把表盘切掉。
+	near = float(VIEWS[view].get("near", 0.12))
 	_look_yaw = 0.0
 	if instant:
 		_blend = 0.0
@@ -360,8 +401,15 @@ func _update(delta: float) -> void:
 			want_look = tp + (ob * _fwd_dir) * ahead + Vector3.UP * 1.15
 		"attached":
 			# 刚性挂车上：位置和朝向都取车身的变换，侧倾俯仰一起跟
-			want_pos = target.global_transform * (spec["offset"] as Vector3)
-			want_look = want_pos + (-tb.z) * 40.0
+			var off: Vector3 = spec["offset"] as Vector3
+			if bool(spec.get("interior", false)) and _has_cockpit_eye:
+				# 车内视角：机位是车模算出来的驾驶位眼点
+				off = _cockpit_eye
+			want_pos = target.global_transform * off
+			# 视线：车头方向；车内视角再往下压一点（看得到仪表台）
+			var down := deg_to_rad(float(spec.get("look_down", 0.0)))
+			var dir := Vector3(0.0, -sin(down), -cos(down))
+			want_look = want_pos + (tb * dir) * 40.0
 		_:
 			# 相对车的固定偏移（侧视 / 俯视）
 			want_pos = tp + tb * (spec["offset"] as Vector3)
@@ -380,7 +428,15 @@ func _update(delta: float) -> void:
 	if kind == "attached":
 		# 车头：相机基向量直接用车身的，视线才会随车身侧倾。
 		# 引擎盖是 fixed 视角，鼠标不管用，所以 look_basis 恒为单位阵。
-		global_transform = Transform3D(tb, want_pos)
+		var basis := tb
+		if _look_mode() == "glance":
+			# 车内：鼠标左右 = 原地扭头（机位不动，只转视线）
+			basis = tb * Basis(Vector3.UP, _look_yaw)
+		var down_deg := float(spec.get("look_down", 0.0))
+		if absf(down_deg) > 0.001:
+			# 视线往下压：绕车身右轴俯（先俯后转，跟 want_look 的方向一致）
+			basis = basis * Basis(Vector3.RIGHT, -deg_to_rad(down_deg))
+		global_transform = Transform3D(basis, want_pos)
 	else:
 		global_position = want_pos
 		# 车外：横向的偏转已经用在「绕车身转」上了（机位绕车走），

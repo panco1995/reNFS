@@ -42,6 +42,7 @@
   "camera.close": "近距離追従",
   "camera.far": "遠距離追従",
   "camera.hood": "ボンネット",
+  "camera.cockpit": "コックピット",
 
   "key.space": "スペース",
   "key.enter": "エンター",

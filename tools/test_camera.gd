@@ -98,7 +98,7 @@ func _check_view_table() -> void:
 			continue
 		if not spec.has("fov"):
 			bad += "视角 %s 缺 fov；" % id
-		if look not in ["orbit", "fixed"]:
+		if look not in ["orbit", "fixed", "glance"]:
 			bad += "视角 %s 的 look 模式 %s 不是已知模式；" % [id, look]
 			continue
 		if kind == "attached" and look == "orbit":
@@ -108,11 +108,31 @@ func _check_view_table() -> void:
 				if not spec.has(key):
 					bad += "视角 %s 缺 %s；" % [id, key]
 	var hood := ""
+	var cockpit: Dictionary = {}
 	for i in CameraRig.VIEWS.size():
-		if str(CameraRig.VIEWS[i]["id"]) == "hood":
-			hood = str(CameraRig.VIEWS[i].get("look", ""))
+		var spec: Dictionary = CameraRig.VIEWS[i]
+		if str(spec["id"]) == "hood":
+			hood = str(spec.get("look", ""))
+		if str(spec["id"]) == "cockpit":
+			cockpit = spec
 	if hood != "fixed":
 		bad += "引擎盖的 look 模式是 %s，应为 fixed（视角钉死不动）；" % hood
+	# 车内视角的专项检查：它跟别的视角不一样，参数错了不会报错，只是「看着不对」
+	if cockpit.is_empty():
+		bad += "视角表里没有 cockpit（车内视角）；"
+	else:
+		if str(cockpit.get("kind", "")) != "attached":
+			bad += "车内视角的 kind 应为 attached（跟着车身侧倾俯仰）；"
+		if bool(cockpit.get("hide_body", true)):
+			bad += "车内视角不该藏车身（藏了就看不到方向盘和仪表台）；"
+		if str(cockpit.get("look", "")) != "glance":
+			bad += "车内视角的 look 模式应为 glance（原地扭头看侧后方）；"
+		if float(cockpit.get("near", 1.0)) > 0.1:
+			bad += "车内视角的近平面太大（%.3f m），仪表台会被切掉；" % float(cockpit.get("near", 1.0))
+		if float(cockpit.get("look_down", 0.0)) <= 0.0:
+			bad += "车内视角没有视线俯角，看不到仪表台；"
+		if not bool(cockpit.get("interior", false)):
+			bad += "车内视角的机位应来自车模（interior），不该用固定偏移；"
 	if bad != "":
 		_fail("[视角表] " + bad)
 	else:
@@ -220,6 +240,41 @@ func _run_mouse() -> void:
 	else:
 		_ok("[鼠标] 引擎盖视角鼠标完全不管用（机位与朝向一动不动）")
 
+	# --- 车内视角：横向 = 原地扭头（机位不动，只转视线） ---
+	rig.set_cockpit_eye(Vector3(0.3, 1.0, 0.0))
+	rig.set_view(_index_of("cockpit"))
+	await _frames(L_SETTLE)
+	var cp0 := rig.global_position
+	var cf0 := -rig.global_transform.basis.z
+	_feed_mouse(rig, Vector2(0, 200))  # 纵向位移
+	await _frames(L_MEASURE)
+	var cp1 := rig.global_position
+	if cp0.distance_to(cp1) > 0.001:
+		_fail("[鼠标] 车内视角的纵向位移不该动镜头（机位动了 %.4f m）" % cp0.distance_to(cp1))
+	else:
+		_ok("[鼠标] 车内视角的纵向位移完全无效（不能上下看）")
+	_feed_mouse(rig, Vector2(L_PIXELS, 0))
+	await _frames(L_MEASURE)
+	var cp2 := rig.global_position
+	var cf2 := -rig.global_transform.basis.z
+	var yaw_delta := rad_to_deg(cf0.angle_to(cf2))
+	if cp0.distance_to(cp2) > 0.001:
+		_fail("[鼠标] 车内视角是原地扭头，机位不该移动（动了 %.4f m）" % cp0.distance_to(cp2))
+	elif absf(yaw_delta - L_EXPECT_DEG) > L_TOL:
+		_fail("[鼠标] 车内视角横移 %.0f px，视线只转了 %.2f°，应为 %.0f°" % [
+			L_PIXELS, yaw_delta, L_EXPECT_DEG])
+	else:
+		_ok("[鼠标] 车内视角横移 %.0f px，原地扭头 %.2f°（机位不动）" % [L_PIXELS, yaw_delta])
+	# 限幅 60°：喂一个夸张的位移，视线不能超过上限
+	_feed_mouse(rig, Vector2(5000, 0))
+	await _frames(L_MEASURE)
+	var cf3 := -rig.global_transform.basis.z
+	var yaw_max := rad_to_deg(cf0.angle_to(cf3))
+	if absf(yaw_max - 60.0) > L_TOL:
+		_fail("[鼠标] 车内视角没顶到 60° 上限（转了 %.2f°）" % yaw_max)
+	else:
+		_ok("[鼠标] 车内视角顶在 60°（扭头看侧后方的极限）")
+
 	# --- 切回车外：偏转清零 ---
 	# 切视角前机位被鼠标转到了 180°（绕到车头正前方），带着走的话
 	# 切回来镜头会歪在一边，看着像 bug。
@@ -320,6 +375,35 @@ func _run_scene() -> void:
 		_fail("[视角] " + body_bad)
 	else:
 		_ok("[视角] 第一人称视角藏车身、其它视角露车身")
+
+	# --- 车内视角：机位落在驾驶位，方向盘跟着前轮转 ---
+	cam.set_view(_index_of("cockpit"))
+	await _frames(V_SETTLE)
+	var interior: CarInterior = session.interior
+	var eye: Vector3 = interior.driver_eye()
+	var eye_dist: float = cam.global_position.distance_to(car.global_transform * eye)
+	if eye_dist > 0.05:
+		_fail("[车内] 机位不在驾驶位眼点上（差 %.3f m，眼点 %s）" % [eye_dist, str(eye)])
+	else:
+		_ok("[车内] 机位落在驾驶位眼点 %s（偏差 %.3f m）" % [str(eye), eye_dist])
+	if session.body_mi == null or not session.body_mi.visible:
+		_fail("[车内] 车内视角不该把车身藏起来（看不到方向盘和仪表台）")
+	else:
+		_ok("[车内] 车内视角保留车身（内饰可见）")
+	# 方向盘转角 = 前轮转角 × 转向比
+	Input.action_press("steer_left")
+	await _frames(50)
+	var wheel_angle: float = interior.steering_angle()
+	var road_angle: float = car.front_left_wheel.rotation.y
+	Input.action_release("steer_left")
+	if absf(wheel_angle) < 0.05:
+		_fail("[车内] 打左舵时方向盘没转（转角 %.3f rad）" % wheel_angle)
+	elif signf(wheel_angle) != signf(road_angle):
+		_fail("[车内] 方向盘与前轮转向方向相反（方向盘 %.3f rad，前轮 %.3f rad）" % [
+			wheel_angle, road_angle])
+	else:
+		_ok("[车内] 方向盘跟着前轮转（方向盘 %.1f°，前轮 %.1f°）" % [
+			rad_to_deg(wheel_angle), rad_to_deg(road_angle)])
 
 	# --- 距离面：提速过程中距离恒定 ---
 	#

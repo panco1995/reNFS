@@ -48,6 +48,9 @@ godot --path . --resolution 1280x720 --fixed-fps 60 -s res://tools/preview_squas
 # 配色目视复核（每辆车每个方案渲一张特写，需开窗口）
 godot --path . --resolution 900x600 --fixed-fps 60 -s res://tools/preview_paint.gd
 
+# 车内视角目视复核（每辆车拍静止 / 左舵 / 右舵三张，需开窗口）
+godot --path . --resolution 1280x720 --fixed-fps 60 -s res://tools/preview_cockpit.gd
+
 # 车灯目视复核（夜色场景：前照灯 / 日行灯 / 刹车+双闪 / 前照灯光束；可加 -- <car|all> <view|all>，需开窗口）
 godot --path . --resolution 900x600 --fixed-fps 60 -s res://tools/preview_lights.gd
 
@@ -84,7 +87,7 @@ Makefile 里的窗口类命令（`test-tracks` / `test-auto` / `smoke` / `screen
 | --- | --- |
 | `auto_test.gd` | 主菜单 → **Options 覆盖层：点分类标签切页 → 点选项行改值（值变 + 行内文字跟着变）→ Keys 页：点键位格收键 → 按 Y 改键（InputMap + 格子文字跟上）→ 落盘（`settings.cfg` 的 bindings 段）→ 抹掉 InputMap 重跑 `register_all()` 读回 Y → 同键再按清空该格 → 收键期间 `Esc` 取消（绑定不动、面板不关）→ `RESET TO DEFAULTS` 回到出厂键位 → 还原玩家原键位 → 点 BACK 关闭回主菜单（还原用户设置）→ 再开一次点 APPLY 关闭** → **i18n：三张翻译表 key 对齐 / 值非空、未知 key 回退 key 名、`I18n.detect()` 地区映射（zh* → zh_CN、ja* → ja、其余 → en）→ Language 页点行循环切语言：English → 简体中文 → 日本語 → English，验证设置页 / 主菜单按钮 / 键名跟着变、语言落盘、还原玩家语言** → Quick Race 进选地图页（点 ALPS 缩略图选赛道）→ 点 NEXT 进选车页（点 996 缩略图选车）→ **点色板：新进选车页默认原厂配色 → 点配色色块切换 + 3D 车模当场换漆 → 点第一块原厂配色还原 GLB 原始车漆色（车色不落盘，验完清回默认原厂配色）** → 点 START 加载赛道与车辆 → 四轮着地、怠速不漂移 → 起步 → 转向改变航向 → 刹车到停 → 暂停 → **暂停菜单点「设置」进设置页 → BACK 关掉回暂停菜单 → 「继续游戏」回驾驶** → 物理 `R` 键重置 → **Restart Race 重开同一局（同赛道 + 同车 + 新 session）** → **掉出世界不自动复位（`R` 仍能救回）** → 停住后自动倒挡 → 倒挡中回 1 挡 → 返回主菜单释放会话 → 两页里真实点缩略图 + 点 NEXT + 点 START（ALPS + 996）→ 逐辆车体检（5 辆车：GT1 / 996 Turbo / F40 / Model Y / 桑塔纳 2003：着地 / 怠速 / 起步时间 / 加速） |
 | `verify_tracks.gd` | 每条赛道：地图加载成功 → 四轮着地 → 怠速停在出生点附近 → 油门能起步并驶离出生点 |
-| `test_camera.gd` | 视角表自洽（每个视角的参数齐全、鼠标模式标对）→ 车外横移时绕车转且机位距离恒定 → 引擎盖视角鼠标位移不动 → 切视角后偏转清零 → 每个视角的 FOV 等于视角表写死的值 → 第一人称藏车身其余露车身 → 高速时机位距离不变 |
+| `test_camera.gd` | 视角表自洽（每个视角的参数齐全、鼠标模式标对）→ 车外横移时绕车转且机位距离恒定 → 引擎盖视角鼠标位移不动 → **车内视角：纵向位移无效、横向原地扭头且限幅 60°** → 切视角后偏转清零 → 每个视角的 FOV 等于视角表写死的值 → 第一人称藏车身其余露车身 → **车内视角：机位落在驾驶位眼点、车身保留（内饰可见）、方向盘跟着前轮转（同向）** → 高速时机位距离不变 |
 | `test_suspension.gd` | 每辆车：落地（从高处落下）与急刹两种工况下 —— 胎顶有效上抬量 ≤ 轮拱余量、底盘碰撞盒不入地、**车壳最低点始终在地面之上**、轮胎最低点始终贴地 |
 | `test_paint.gd` | 每辆车：GLB 能建出 4 轮 + `Paint_` 车漆材质、卡钳在车身而不在轮组、轮组里没有车漆材质；色板第一项固定是原厂配色（`factory` 还原 GLB 原始车漆色），其它方案把 `Paint_` 材质设成方案色、`Body_Shell` 用到该材质、其它材质（玻璃 / 灯组 / 轮毂 / 轮胎）颜色不变；先套别的色再切回原厂配色能完全还原；选色语义：默认原厂配色、`clear_all()` 回落各自第一个、合法方案设得进读得回、非法方案 id 拒绝、全局一份（五车共有方案一起变，色板里没有的回落默认）、不写 `settings.cfg` |
 | `test_minimap.gd` | 小地图投影：车头永远映射到屏幕上方、车头右手边永远在右边、北向在四个朝向下都落在正确一侧、面板边缘对应 MAP_RANGE/2 米、视点中心在车前方 LOOK_AHEAD；外加每条赛道都有路网数据、出生点落在路网上 |
@@ -114,4 +117,5 @@ Makefile 里的窗口类命令（`test-tracks` / `test-auto` / `smoke` / `screen
 - `tools/preview_paint.gd` —— 每个配色方案的实际观感。
 - `tools/preview_built.gd` —— GLB 车模静态预览（可带 `rise_mm` 把轮组抬高，模拟悬挂压到底检查轮胎与翼子板）。
 - `tools/preview_lights.gd` —— 夜色下车灯观感：前照灯 / 日行灯 / 刹车 + 双闪 / 前照灯 SpotLight 光束（`-- <car|all> <view|all>`，输出 `tools/shots/lights_<car>_<view>.png`）。
+- `tools/preview_cockpit.gd` —— 车内视角观感：每辆车拍静止 / 打左舵 / 打右舵三张（输出 `tools/shots/cockpit_<car>_{idle,left,right}.png`）。
 - `tools/render_art.gd` —— 菜单缩略图。

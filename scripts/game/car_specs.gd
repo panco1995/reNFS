@@ -44,6 +44,10 @@ extends RefCounted
 ##
 ## 动力与极速（max_torque / max_rpm / gears / final_drive / drag）
 ##
+## `gauge_speed_full`：车内仪表的速度表满量程（km/h）——
+## 按各车实测极速给（`make bench`：GT1 328 / 996 304 / F40 322 / Model Y 217 / 桑塔纳 169），
+## 这样每辆车的速度表都是「跑到底刚好满格」，而不是所有车共用一个 320。
+##
 ## 三个参数各管一段，改之前先记住：
 ##
 ##   max_torque —— 峰值扭矩（N·m）。GEVP 的扭矩曲线是**所有车共用**的一条
@@ -364,6 +368,7 @@ const CARS := {
 		"inertia_mult": 1.25,
 		"max_torque": 560.0,
 		"max_rpm": 7600.0,
+		"gauge_speed_full": 330.0,
 		"idle_rpm": 1100.0,
 		"clutch_out_rpm": 3200.0,
 		"gears": [3.1, 2.05, 1.5, 1.16, 0.95, 0.8],
@@ -421,6 +426,7 @@ const CARS := {
 		"inertia_mult": 1.2,
 		"max_torque": 560.0,
 		"max_rpm": 7200.0,
+		"gauge_speed_full": 305.0,
 		"idle_rpm": 900.0,
 		"clutch_out_rpm": 2000.0,
 		"gears": [3.82, 2.2, 1.52, 1.14, 0.92, 0.815],
@@ -478,6 +484,7 @@ const CARS := {
 		"inertia_mult": 1.22,
 		"max_torque": 540.0,
 		"max_rpm": 7700.0,
+		"gauge_speed_full": 325.0,
 		"idle_rpm": 900.0,
 		"clutch_out_rpm": 2600.0,
 		"gears": [3.36, 2.19, 1.55, 1.18, 0.96, 0.75],
@@ -535,6 +542,7 @@ const CARS := {
 		"inertia_mult": 1.35,
 		"max_torque": 640.0,
 		"max_rpm": 16000.0,
+		"gauge_speed_full": 220.0,
 		"idle_rpm": 700.0,
 		"clutch_out_rpm": 1400.0,
 		"gears": [1.0],
@@ -592,6 +600,7 @@ const CARS := {
 		"inertia_mult": 1.35,
 		"max_torque": 152.0,
 		"max_rpm": 6200.0,
+		"gauge_speed_full": 170.0,
 		"idle_rpm": 850.0,
 		"clutch_out_rpm": 1600.0,
 		"gears": [3.455, 1.944, 1.286, 0.969, 0.8],

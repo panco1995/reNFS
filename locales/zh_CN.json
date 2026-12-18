@@ -42,6 +42,7 @@
   "camera.close": "近身追尾",
   "camera.far": "远景追尾",
   "camera.hood": "引擎盖",
+  "camera.cockpit": "车内视角",
 
   "key.space": "空格",
   "key.enter": "回车",
