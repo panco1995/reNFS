@@ -452,9 +452,11 @@ func _build_vehicle() -> bool:
 	lights = CarLights.build(car_id, body_mi, vehicle)
 	## 车内动态件同理：方向盘要绕转向柱轴转、指针要绕表盘中心摆，
 	## 都要按车模的零件树算，所以也在车身挂好之后建。
+	## 带上 car_id：眼点用 interior_camera.json 里资产作者量好的机位。
 	interior = CarInterior.build(body_mi,
 		float(spec.get("max_rpm", 8000.0)),
-		float(spec.get("gauge_speed_full", 320.0)))
+		float(spec.get("gauge_speed_full", 320.0)),
+		car_id)
 	return true
 
 # ---------------------------------------------------------------- camera
@@ -471,9 +473,10 @@ func _build_camera() -> void:
 	camera.view_changed.connect(_on_camera_view_changed)
 	# 开赛用上次用的视角（存在设置里）。
 	camera.setup(vehicle, LookSettings.view_index())
-	## 车内视角的机位是**驾驶位眼点**，从车模算出来（座椅靠背 + 方向盘位置）。
+	## 车内视角的机位是**驾驶位眼点**：优先用资产作者在 Blender 里量好的
+	## （assets/vehicles/interior_camera.json），没有才按座椅靠背 + 方向盘推。
 	if interior != null:
-		camera.set_cockpit_eye(interior.driver_eye())
+		camera.set_cockpit(interior.cockpit_spec())
 	_apply_body_visibility()
 	camera.snap()
 

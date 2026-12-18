@@ -88,6 +88,8 @@ make vehicles    # 等价于 Blender -b --python tools/export_vehicles.py
 - **卡钳**：`Wheel_xx_BrakeCaliper` 留在车身（`BodyModel` 下），不随轮子旋转。
 - **轮组左右**：资产里的 `Wheel_FL_Root` 等标签是给建模人看的，跟 Godot 车辆坐标（车头 -Z 时司机左侧是 -X）未必对得上 —— reNFS-assets 2026-12-18 之前五车是右舵，FL 标签落在司机右侧；之后统一成 L=车左才对上。所以 `CarModel` 一律按变换后的实际 x 坐标重新标记 L/R，与 GEVP 的 `front_left_wheel / front_right_wheel` 对齐，资产改左右约定也不用改代码。
 - **驾驶侧**：车内视角的驾驶位**从方向盘位置反推**（`scripts/game/car_interior.gd`）—— 车模里座椅叫 `Interior_Seat_L_*` / `Seat_R_*`，但 L / R 只是标签，资产把五车从右舵改成左舵时方向盘连同座椅搬了家、名字没变。写死 `Seat_L` 的话哪天资产再改一次方向盘方向，眼点就会坐到副驾去，而游戏里看得很正常。
+- **车内机位表**：驾驶位**眼点**取自 `assets/vehicles/interior_camera.json`（读它的类是 `scripts/game/interior_camera.gd`）—— 资产作者在 Blender 里逐车量好的机位，附参考渲染 `renders/05_interior_driver_view.png`。`make vehicles` 会把这份 JSON 从 `../reNFS-assets` **一并复制**过来，游戏侧不抄成常量：资产改了机位这边跟着变，不会像抄过去的常量那样悄悄过期。JSON 用的是 **Blender 车体系**（+X = 车左、−Y = 车头、+Z = 上），换算到车辆局部坐标是 `vehicle = (−x_b, z_b, y_b)`；车的对应关系按 JSON 的 `asset_dir` 与 `CarSpecs` 的 GLB 路径取同一段目录名对上，不维护第二张映射表。
+- **只取眼点，不照搬角度**：JSON 里的俯角 / 偏航 / FOV 是**给参考渲染用的取景**（垂直 FOV 43.78°、俯角 16~21°，算下来地平线压在画面最上沿、整屏几乎全是仪表台），照搬进游戏驾驶视野会窄到看不见路。所以游戏只用 JSON 的**眼点**，俯角 / 偏航 / FOV 仍走自己的（视角表里 `look_down 5°` / `fov 74°`）。想改成照搬，把 `InteriorCamera.USE_JSON_ANGLES` 翻成 `true` 即可（俯角、偏航、FOV 一起生效）。
 - **车漆**：`Paint_` 前缀材质每个实例复制一份，换色只改副本的 `albedo_color`；glTF 导入不带清漆层，复制时补上 `clearcoat_enabled / clearcoat 1.0 / clearcoat_roughness 0.02`。
 
 ### 菜单缩略图

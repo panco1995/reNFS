@@ -1,0 +1,318 @@
+{
+  "schema": "renfs.interior_camera",
+  "schema_version": 1,
+  "description": "Recommended driver eye-point cameras for the five reNFS-assets vehicles. Values come from the verified renders in each vehicle's renders/05_interior_driver_view.png (Blender Cycles, 1600x1000@16:10, 28 mm on a 36 mm sensor, 96 samples).",
+  "units": "meters",
+  "coordinate_system": {
+    "handedness": "right-handed",
+    "x_axis": "+X = vehicle left (driver side of LHD cars)",
+    "y_axis": "-Y = vehicle front (+Y = rearward)",
+    "z_axis": "+Z = up, ground plane at Z = 0",
+    "origin": "vehicle center, longitudinal mid-point, on the ground"
+  },
+  "derived_angle_definitions": {
+    "pitch_down_deg": "positive value = camera looks downward below the horizon",
+    "yaw_deg_about_z": "rotation about +Z applied to the -Y forward axis; positive = pans toward car left (+X), negative = pans toward car right (-X)"
+  },
+  "render_reference": {
+    "engine": "CYCLES",
+    "samples": 96,
+    "denoiser": "OpenImageDenoise",
+    "resolution": [
+      1600,
+      1000
+    ],
+    "aspect": "16:10",
+    "lens_mm": 28.0,
+    "sensor_width_mm": 36.0
+  },
+  "vehicles": {
+    "911_gt1": {
+      "display_name": "Porsche 911 GT1",
+      "asset_dir": "assets/vehicles/911_gt1",
+      "interior_render": "assets/vehicles/911_gt1/renders/05_interior_driver_view.png",
+      "camera": {
+        "eye": [
+          0.31,
+          -0.058,
+          0.95
+        ],
+        "target": [
+          0.31,
+          -0.868,
+          0.716
+        ],
+        "up": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "forward": [
+          0.0,
+          -0.9607,
+          -0.2775
+        ],
+        "lens_mm": 28.0,
+        "horizontal_fov_deg": 65.47,
+        "vertical_fov_deg": 43.78,
+        "near_clip_m": 0.02,
+        "far_clip_m": 100.0,
+        "target_distance_m": 0.843,
+        "pitch_down_deg": 16.1,
+        "yaw_deg_about_z": 0.0
+      },
+      "focus": {
+        "kind": "instrument_cluster",
+        "point": [
+          0.31,
+          -0.868,
+          0.716
+        ],
+        "objects": [
+          "Interior_Gauge_1_Face",
+          "Interior_Gauge_2_Face"
+        ]
+      },
+      "steering_wheel_hub": [
+        0.31,
+        -0.649,
+        0.655
+      ],
+      "eye_offset_from_hub": [
+        0.0,
+        0.591,
+        0.295
+      ]
+    },
+    "996_turbo": {
+      "display_name": "Porsche 996 Turbo",
+      "asset_dir": "assets/vehicles/996_turbo",
+      "interior_render": "assets/vehicles/996_turbo/renders/05_interior_driver_view.png",
+      "camera": {
+        "eye": [
+          0.365,
+          0.149,
+          0.95
+        ],
+        "target": [
+          0.365,
+          -0.491,
+          0.721
+        ],
+        "up": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "forward": [
+          0.0,
+          -0.9415,
+          -0.3369
+        ],
+        "lens_mm": 28.0,
+        "horizontal_fov_deg": 65.47,
+        "vertical_fov_deg": 43.78,
+        "near_clip_m": 0.02,
+        "far_clip_m": 100.0,
+        "target_distance_m": 0.68,
+        "pitch_down_deg": 19.7,
+        "yaw_deg_about_z": 0.0
+      },
+      "focus": {
+        "kind": "instrument_cluster",
+        "point": [
+          0.365,
+          -0.491,
+          0.721
+        ],
+        "objects": [
+          "Interior_Gauge_Tach_Face",
+          "Interior_Gauge_Speedo_Face",
+          "Interior_Gauge_OilPressure_Face",
+          "Interior_Gauge_Temp_Face",
+          "Interior_Gauge_Fuel_Face"
+        ]
+      },
+      "steering_wheel_hub": [
+        0.365,
+        -0.34,
+        0.653
+      ],
+      "eye_offset_from_hub": [
+        0.0,
+        0.489,
+        0.297
+      ]
+    },
+    "f40": {
+      "display_name": "Ferrari F40",
+      "asset_dir": "assets/vehicles/f40",
+      "interior_render": "assets/vehicles/f40/renders/05_interior_driver_view.png",
+      "camera": {
+        "eye": [
+          0.33,
+          0.139,
+          0.93
+        ],
+        "target": [
+          0.33,
+          -0.512,
+          0.712
+        ],
+        "up": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "forward": [
+          0.0,
+          -0.9482,
+          -0.3175
+        ],
+        "lens_mm": 28.0,
+        "horizontal_fov_deg": 65.47,
+        "vertical_fov_deg": 43.78,
+        "near_clip_m": 0.02,
+        "far_clip_m": 100.0,
+        "target_distance_m": 0.687,
+        "pitch_down_deg": 18.5,
+        "yaw_deg_about_z": 0.0
+      },
+      "focus": {
+        "kind": "instrument_cluster",
+        "point": [
+          0.33,
+          -0.512,
+          0.713
+        ],
+        "objects": [
+          "Interior_Gauge_Speedo_Face",
+          "Interior_Gauge_Tach_Face"
+        ]
+      },
+      "steering_wheel_hub": [
+        0.33,
+        -0.355,
+        0.648
+      ],
+      "eye_offset_from_hub": [
+        0.0,
+        0.494,
+        0.282
+      ]
+    },
+    "tesla_model_y": {
+      "display_name": "Tesla Model Y",
+      "asset_dir": "assets/vehicles/tesla_model_y",
+      "interior_render": "assets/vehicles/tesla_model_y/renders/05_interior_driver_view.png",
+      "camera": {
+        "eye": [
+          0.37,
+          0.144,
+          1.135
+        ],
+        "target": [
+          0.1,
+          -1.0,
+          1.03
+        ],
+        "up": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "forward": [
+          -0.2288,
+          -0.9694,
+          -0.089
+        ],
+        "lens_mm": 28.0,
+        "horizontal_fov_deg": 65.47,
+        "vertical_fov_deg": 43.78,
+        "near_clip_m": 0.02,
+        "far_clip_m": 100.0,
+        "target_distance_m": 1.18,
+        "pitch_down_deg": 5.1,
+        "yaw_deg_about_z": -13.3
+      },
+      "focus": {
+        "kind": "touchscreen",
+        "point": [
+          0.0,
+          -0.733,
+          1.012
+        ],
+        "objects": [
+          "Interior_Touchscreen_Glass"
+        ]
+      },
+      "steering_wheel_hub": [
+        0.37,
+        -0.555,
+        0.998
+      ],
+      "eye_offset_from_hub": [
+        0.0,
+        0.699,
+        0.137
+      ]
+    },
+    "santana_2003": {
+      "display_name": "Volkswagen Santana 2003",
+      "asset_dir": "assets/vehicles/santana_2003",
+      "interior_render": "assets/vehicles/santana_2003/renders/05_interior_driver_view.png",
+      "camera": {
+        "eye": [
+          0.37,
+          0.15,
+          1.115
+        ],
+        "target": [
+          0.37,
+          -0.338,
+          0.93
+        ],
+        "up": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "forward": [
+          0.0,
+          -0.9351,
+          -0.3545
+        ],
+        "lens_mm": 28.0,
+        "horizontal_fov_deg": 65.47,
+        "vertical_fov_deg": 43.78,
+        "near_clip_m": 0.02,
+        "far_clip_m": 100.0,
+        "target_distance_m": 0.522,
+        "pitch_down_deg": 20.8,
+        "yaw_deg_about_z": 0.0
+      },
+      "focus": {
+        "kind": "instrument_cluster",
+        "point": [
+          0.37,
+          -0.34,
+          0.93
+        ],
+        "objects": [
+          "Interior_Gauge_Speedo_Face",
+          "Interior_Gauge_Tacho_Face"
+        ]
+      },
+      "steering_wheel_hub": [
+        0.37,
+        -0.323,
+        0.883
+      ],
+      "eye_offset_from_hub": [
+        0.0,
+        0.473,
+        0.232
+      ]
+    }
+  }
+}

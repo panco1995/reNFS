@@ -179,10 +179,30 @@ func _check_interiors() -> void:
 		var body: Node3D = model["body"]
 		var interior := CarInterior.build(body,
 			float(spec.get("max_rpm", 8000.0)),
-			float(spec.get("gauge_speed_full", 320.0)))
+			float(spec.get("gauge_speed_full", 320.0)),
+			cid)
 		var wheel_x: float = interior.wheel_center().x
 		var seat_x: float = interior.driver_seat_x()
-		var eye_x: float = interior.driver_eye().x
+		var eye: Vector3 = interior.driver_eye()
+		var eye_x: float = eye.x
+		# 机位表（assets/vehicles/interior_camera.json）：五车都得有，
+		# 眼点必须是 JSON 里量好的那个。换算方向写反了这里就报。
+		var jspec := InteriorCamera.spec(cid)
+		if jspec.is_empty():
+			bad += "%s 在 interior_camera.json 里没有机位（跑一次 make vehicles）；" % cid
+		else:
+			# 独立换算一遍（vehicle = (−x_b, z_b, y_b)），验换算方向没写反
+			var raw: Vector3 = jspec["eye_blender"]
+			var want := Vector3(-raw.x, raw.z, raw.y)
+			var jeye: Vector3 = jspec["eye"]
+			if jeye.distance_to(want) > 0.0001:
+				bad += "%s 的眼点换算方向错了（%s，应为 %s）；" % [cid, str(jeye), str(want)]
+			if eye.distance_to(jeye) > 0.001:
+				bad += "%s 用的眼点不是 JSON 量好的那个（用了 %s，应为 %s）；" % [
+					cid, str(eye), str(jeye)]
+			# 离地高度：抓「y / z 搞混」这类换算错误（y 会变成 −0.06 之类）
+			if jeye.y < 0.8 or jeye.y > 1.3:
+				bad += "%s 的 JSON 眼点离地高度离谱（%.3f m）；" % [cid, jeye.y]
 		sides.append("%s:%s" % [cid, "左" if interior.driver_side() < 0.0 else "右"])
 		if absf(wheel_x) < 0.05:
 			bad += "%s 方向盘轮心在车辆中轴上（x=%.3f），左右没法判；" % [cid, wheel_x]
@@ -222,7 +242,7 @@ func _check_interiors() -> void:
 	if bad != "":
 		_fail("[车内] " + bad)
 	else:
-		_ok("[车内] 五辆车的驾驶位都跟方向盘同侧（%s）" % ", ".join(sides))
+		_ok("[车内] 五辆车的驾驶位都跟方向盘同侧，眼点取自 interior_camera.json（%s）" % ", ".join(sides))
 
 
 # ======================================================================
@@ -438,6 +458,13 @@ func _run_scene() -> void:
 		await _frames(4)
 		var spec: Dictionary = CameraRig.VIEWS[cam.view]
 		var want_fov := float(spec["fov"])
+		# 车内视角的 FOV：默认走视角表写死的 74°。JSON 里那组 FOV 是给资产
+		# 参考渲染用的（43.78°，整屏几乎全是仪表台），只有显式打开
+		# USE_JSON_ANGLES 才会换成 JSON 的值。
+		if str(spec["id"]) == "cockpit" and InteriorCamera.USE_JSON_ANGLES:
+			var jspec := InteriorCamera.spec(session.car_id)
+			if not jspec.is_empty():
+				want_fov = float(jspec["fov"])
 		if absf(cam.fov - want_fov) > 0.01:
 			fov_bad += "%s 的 FOV 是 %.1f，应为 %.1f；" % [str(spec["id"]), cam.fov, want_fov]
 		var want_hidden := bool(spec.get("hide_body", false))
