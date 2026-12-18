@@ -60,22 +60,26 @@ extends RefCounted
 ##
 ## 轮胎与刹车（cof / long_ratio / brake_decel）
 ##
-##   cof —— 路面摩擦系数。它是**手感的横向抓地上限**，不是「真胎 μ」：
-##     GEVP 的刷子胎在 0.4° 侧偏就贴到摩擦极限、峰后不回落，有效摩擦力
-##     约等于 cof（胎宽修正只占 ~9%），极限横向加速度 ≈ cof × g，而且
-##     高速时横摆角速度上限 = 横向 g ÷ 车速 —— 所以 cof 直接决定「快车
-##     转不转得动」。
-##     2026-12-18 两轮实测：按真胎 μ=1.05~1.35 给 → 0.75~1.1 g（gt1 1.07 g），
-##     中低速就推头；折中到 1.9~2.4（gt1 2.4 ≈ 1.9 g）→ 280 km/h 横摆只有
-##     0.27 rad/s，高速还是「转不动」。最终**恢复原来的 3.0/2.4/2.0**
-##     （gt1 ≈ 2.4 g、280 km/h 横摆 0.33 rad/s），别再按真胎 μ 往下调。
+##   胎模型 —— `addons/gevp/scripts/wheel.gd` 的 `process_tires()` 已换成简化
+##     Pacejka（`sin(C·atan(B·s))`，C = 1.5）：横向约 7°（0.12 rad）侧偏达峰、
+##     纵向约 11% 滑移率达峰，峰后回落到峰值的 ~71%；横向与纵向一起受摩擦圆
+##     |F| ≤ μ_eff·Fz 截断；μ_eff = cof × (Fz_ref / Fz)^0.08（载荷敏感性，
+##     外侧胎载荷翻倍 μ 降约 5%）。`stiffness` / `lateral_assist` 两个字段
+##     新模型不再使用（保留只为接口不变）。
 ##
-##   long_ratio —— 纵向力能用多少摩擦圆。1.0 = 纵向可用满整个摩擦圆
-##     （真胎就是这样）；原来的 0.5 是在补偿偏大的 cof。
+##   cof —— 峰值摩擦系数（μ_peak）。峰值横向加速度 ≈ cof × g（2.0 → 2.0 g），
+##     但满舵极限弯会被峰后回落 / 摩擦圆截在 ~1.35~1.40 g（实测定舵 37~73 km/h
+##     横向 13.0~13.7 m/s²）。旧刷子胎没有峰值-回落，0.4° 侧偏就贴满，当年用
+##     3.0/2.4/2.0 也不过是给「一有侧偏就给满力」封顶；换 Pacejka 后按真胎
+##     μ 量级给 **2.0/1.4/1.0** 就能咬住地面，同时保留 0.12 rad 的渐进段，
+##     极限侧偏角不再 30°~40° 犁地。试过 1.5/1.05/0.75：极限弯只有 ~1.06 g、
+##     键盘满舵发 sluggish，所以用 2.0。
+##
+##   long_ratio —— 纵向力相对摩擦圆的倍率。1.0 = 纵向可用满摩擦圆（真胎如此）。
 ##
 ##   brake_decel —— 刹车系统的目标减速度（m/s²），与轮胎摩擦系数无关。
 ##     刹车系统和胎摩擦是两回事：胎决定「最多能刹住多少」，刹车系统决定
-##     「想刹多狠」。实际减速度取两者小的那个，实测 0.92~1.08 g。
+##     「想刹多狠」。实际减速度取两者小的那个，实测 0.92~1.13 g。
 ##     （改之前刹车扭矩是从轮胎摩擦系数推出来的，改 cof 会连刹车一起改。）
 ##
 ## 改完这三项必须跑 `make probe` + `make bench` 复测 —— 手感和加速都会变。
@@ -83,8 +87,11 @@ extends RefCounted
 ## 各车目标值（tools/bench_perf.gd 实测，括号里是实车数据）：
 ##
 ##   车          0-100       极速         备注
-##   gt1         3.32 s     327.5 km/h  实车 3.9 s / 310 km/h（沿用原版 NFS5 调校）
-##   996         3.97 s     303.3 km/h  实车 4.2 s / 305 km/h（996 Turbo 3.6L 双涡轮）
+##   gt1         3.31 s     328.7 km/h  实车 3.9 s / 310 km/h（沿用原版 NFS5 调校）
+##   996         3.94 s     303.8 km/h  实车 4.2 s / 305 km/h（996 Turbo 3.6L 双涡轮）
+##
+## 换胎模型后动力基准会轻微变化（新胎纵向滑移刚度不同），`drag` 随胎模型
+## 微调过两轮：gt1 0.341、996 0.352，用来把极速拉回上面的目标值。
 ##
 ## 改完必须跑 `make bench` 复测 —— 光看参数看不出极速对不对。
 ## 调参工具：tools/bench_perf.gd（平直路面全油门，量 0-100 / 0-200 / 极速）。
@@ -481,7 +488,7 @@ const CARS := {
 		"reverse_ratio": 5.4,
 		"shift_time": 0.22,
 		"front_split": 0.35,
-		"drag": 0.33,
+		"drag": 0.341,
 		"frontal_area": 1.9,
 		"max_steer_deg": 31.0,
 		"steering_speed": 4.4,
@@ -507,7 +514,7 @@ const CARS := {
 		"front_wheel_mass": 16.0,
 		"rear_wheel_mass": 20.0,
 		"stiffness": {"Road": 10.0, "Dirt": 0.5, "Grass": 0.5},
-		"cof": {"Road": 3.0, "Dirt": 2.4, "Grass": 2.0},
+		"cof": {"Road": 2.0, "Dirt": 1.4, "Grass": 1.0},
 		"rolling": {"Road": 1.0, "Dirt": 2.0, "Grass": 4.0},
 		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
@@ -538,7 +545,7 @@ const CARS := {
 		"reverse_ratio": 3.55,
 		"shift_time": 0.22,
 		"front_split": 0.2,
-		"drag": 0.33,
+		"drag": 0.352,
 		"frontal_area": 1.95,
 		"max_steer_deg": 32.0,
 		"steering_speed": 4.5,
@@ -564,7 +571,7 @@ const CARS := {
 		"front_wheel_mass": 15.0,
 		"rear_wheel_mass": 18.0,
 		"stiffness": {"Road": 10.0, "Dirt": 0.5, "Grass": 0.5},
-		"cof": {"Road": 3.0, "Dirt": 2.4, "Grass": 2.0},
+		"cof": {"Road": 2.0, "Dirt": 1.4, "Grass": 1.0},
 		"rolling": {"Road": 1.0, "Dirt": 2.0, "Grass": 4.0},
 		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},

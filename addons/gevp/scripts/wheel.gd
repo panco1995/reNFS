@@ -53,10 +53,10 @@ var previous_velocity := Vector3.ZERO
 var previous_global_position := Vector3.ZERO
 var force_vector := Vector2.ZERO
 var slip_vector := Vector2.ZERO
-## 抓地利用率：横向轮胎力占可用摩擦力的比例。
-## 1.0 = 轮胎正好压在摩擦极限上，再往侧偏就是滑移。
-## 诊断用：轮胎力贴到摩擦极限的程度。注意 GEVP 的胎模刚度偏大，
-## 这个值长期贴着 1.0，当不了打滑信号用（详见 vehicle.gd 的说明）。
+## 抓地利用率：轮胎合力占可用摩擦力（μ_eff·Fz）的比例。
+## 1.0 = 轮胎正贴在摩擦圆上；峰值过后曲线回落，轮胎力也不会超过 1.0。
+## 诊断用（probe 里的「抓地利用率」）；它描述的是轮胎状态而不是车身旋转
+## 趋势，不当打滑阈值用（详见 vehicle.gd 里转向防滑介入的说明）。
 var grip_utilization := 0.0
 var previous_compression := 0.0
 ## Compression of the suspension right now (mm).
@@ -103,6 +103,25 @@ var opposite_wheel : Wheel
 var beam_axle := 0.0
 
 var vehicle : Vehicle
+
+## reNFS 轮胎模型参数（简化 Pacejka）。
+##
+## GEVP 原版的刷子胎删掉了过峰回落：侧偏 0.4° 就贴到摩擦极限，之后不再
+## 增加也不再减少，前轴一旦饱和就只能靠堆侧偏角（33°~40°「犁地」）来维持
+## 转弯。这里换成一条带峰值、带回落的曲线：横向在约 7° 侧偏达峰，纵向在
+## 约 11% 滑移率达峰，再往上回落到峰值的约 71%（sin(1.5·π/2) ≈ 0.707）。
+## 注意：新模型只用 `coefficient_of_friction` / `longitudinal_grip_ratio`，
+## 上游的 `tire_stiffnesses`（刷子胎刚度）和 `lateral_grip_assist` 不再参与
+## 胎力计算，字段和赋值保留只是为了接口不变。
+const TIRE_CURVE_C := 1.5
+## 峰值出现的侧偏角（弧度）≈ 6.9°
+const TIRE_PEAK_LAT_SLIP := 0.12
+## 峰值出现的纵向滑移率（11%）
+const TIRE_PEAK_LONG_SLIP := 0.11
+## 载荷敏感性：μ_eff = μ · (Fz_ref / Fz)^0.08，外侧胎载荷翻倍时 μ 降约 5%
+const TIRE_LOAD_SENS_EXP := 0.08
+## 滑移率分母的速度下限（m/s）：停车时避免除零，低速按同一条曲线算
+const TIRE_MIN_SLIP_SPEED := 2.0
 
 func _process(delta : float) -> void:
 	if wheel_node:
@@ -349,72 +368,89 @@ func process_suspension(opposite_compression : float, delta : float) -> float:
 	return compression
 
 func process_tires(braking : bool, delta : float):
-	## This is a modified version of the brush tire model that removes the friction falloff beyond
-	## the peak grip level.
+	## reNFS patch: 简化 Pacejka 轮胎模型（取代 GEVP 无峰值的刷子胎）。
+	##
+	## 横向力 = μ·Fz · sin(C·atan(B_lat·α))，纵向力 = μ·Fz · sin(C·atan(B_long·κ))：
+	##   - 两条曲线都在目标滑移（约 7° / 11%）达到峰值，之后回落到峰值的 ~71%；
+	##   - 两条力一起受摩擦圆 |F| ≤ μ·Fz 截断，刹车时横向抓地随之减少；
+	##   - μ 随单轮法向载荷轻微变化（载荷敏感性），左右载荷转移会真实改变抓地。
+	##
+	## 约定沿用 GEVP：
+	##   slip_vector.x = 侧偏角（rad），slip_vector.y = 纵向滑移率，正 = 轮子
+	##   比地面慢（刹车抱死）、负 = 空转（驱动打滑）；force_vector.x 沿轮轴
+	##   横向（basis.x），force_vector.y 沿 basis.z（车头反方向为正）。
 	var local_planar := Vector2(local_velocity.x, local_velocity.z).normalized() * clampf(local_velocity.length(), 0.0, 1.0)
 	slip_vector.x = asin(clampf(-local_planar.x, -1.0, 1.0))
-	slip_vector.y = 0.0
-	
+
 	var wheel_velocity := spin * tire_radius
 	spin_velocity_diff = wheel_velocity + local_velocity.z
 	var needed_rolling_force := ((spin_velocity_diff * wheel_moment) / tire_radius) / delta
 	var max_y_force := 0.0
-	
-	## Because the amount of force the tire applies is based on the amount of slip,
-	## a maximum force is calculated based on the applied engine torque to prevent
-	## the tire from creating too much force.
+
+	## 轮胎力不能超过这一帧发动机 / 刹车实际施加的扭矩能对应的力，
+	## 否则轮子转动惯量会让滑移率一步跨过平衡点而振荡（沿用 GEVP 的稳定性约束）。
 	if absf(applied_torque) > absf(needed_rolling_force):
 		max_y_force = absf(applied_torque / tire_radius)
 	else:
 		max_y_force = absf(needed_rolling_force / tire_radius)
-	
+
 	var max_x_force := 0.0
 	max_x_force = absf(mass_over_wheel * local_velocity.x) / delta
-	
+
 	var z_sign := signf(-local_velocity.z)
 	if local_velocity.z == 0.0:
 		z_sign = 1.0
-	
-	slip_vector.y = ((absf(local_velocity.z) - (wheel_velocity * z_sign)) / (1.0 + absf(local_velocity.z)))
-	
-	if slip_vector.is_zero_approx():
-		slip_vector = Vector2(0.0001, 0.0001)
-	
-	var cornering_stiffness := 0.5 * current_tire_stiffness * pow(contact_patch, 2.0)
-	var friction := current_cof * spring_force - (spring_force / (tire_width * contact_patch * 0.2))
-	var deflect := 1.0 / (sqrt(pow(cornering_stiffness * slip_vector.y, 2.0) + pow(cornering_stiffness * slip_vector.x, 2.0)))
-	
-	## Adds in additional longitudinal grip when braking
-	var braking_help := 1.0
-	if slip_vector.y > 0.3 and braking:
-		braking_help = (1 + (braking_grip_multiplier * clampf(absf(slip_vector.y), 0.0, 1.0)))
-	
-	var crit_length := friction * (1.0 - slip_vector.y) * contact_patch * (0.5 * deflect)
-	if crit_length >= contact_patch:
-		force_vector.y = cornering_stiffness * slip_vector.y / (1.0 - slip_vector.y)
-		force_vector.x = cornering_stiffness * slip_vector.x / (1.0 - slip_vector.y)
-	else:
-		var brushx := (1.0 - friction * (1.0 - slip_vector.y) * (0.25 * deflect)) * deflect
-		force_vector.y = friction * current_longitudinal_grip_ratio * cornering_stiffness * slip_vector.y * brushx * braking_help * z_sign
-		force_vector.x = friction * cornering_stiffness * slip_vector.x * brushx * (absf(slip_vector.x * current_lateral_grip_assist) + 1.0)
-	
+
+	var ground_speed := absf(local_velocity.z)
+	var wheel_ground_speed := wheel_velocity * z_sign
+	slip_vector.y = clampf(
+		(ground_speed - wheel_ground_speed) / maxf(ground_speed, TIRE_MIN_SLIP_SPEED),
+		-2.5, 2.5)
+
+	var fz := maxf(spring_force, 0.0)
+	if fz <= 0.0:
+		force_vector = Vector2.ZERO
+		grip_utilization = 0.0
+		limit_spin = true
+		return
+
+	var fz_ref := maxf(mass_over_wheel * 9.8, 1.0)
+	var load_factor := clampf(pow(fz_ref / fz, TIRE_LOAD_SENS_EXP), 0.82, 1.20)
+	var mu := current_cof * load_factor
+	var peak_limit := mu * fz
+
+	var alpha := slip_vector.x
+	var kappa := slip_vector.y
+	var b_lat := tan(PI / (2.0 * TIRE_CURVE_C)) / TIRE_PEAK_LAT_SLIP
+	var b_long := tan(PI / (2.0 * TIRE_CURVE_C)) / TIRE_PEAK_LONG_SLIP
+	var lat_curve := sin(TIRE_CURVE_C * atan(b_lat * absf(alpha)))
+	var long_curve := sin(TIRE_CURVE_C * atan(b_long * absf(kappa)))
+
+	var raw_x := signf(alpha) * peak_limit * lat_curve
+	var raw_y := signf(kappa) * peak_limit * long_curve * current_longitudinal_grip_ratio
+
+	## 摩擦圆（联合滑移）
+	var total := sqrt(raw_x * raw_x + raw_y * raw_y)
+	if total > peak_limit and total > 0.0:
+		var scale := peak_limit / total
+		raw_x *= scale
+		raw_y *= scale
+		total = peak_limit
+
+	force_vector.x = raw_x
+	force_vector.y = raw_y * z_sign
+
 	if absf(force_vector.y) > absf(max_y_force):
 		force_vector.y = max_y_force * signf(force_vector.y)
 		limit_spin = true
 	else:
 		limit_spin = false
-	
+
 	if absf(force_vector.x) > max_x_force:
 		force_vector.x = max_x_force * signf(force_vector.x)
 
-	## 抓地利用率：横向力占可用摩擦力的比例。
-	##
-	## reNFS patch：原来的转向防滑介入用的是侧偏角，可侧偏角在转弯初期
-	## 基本就等于转向角本身（轮子已经转过去、车还没跟上），所以只要打方向
-	## 超过 8.6° 就会触发介入，方向盘跟玩家抢方向 —— 实测满舵两秒只能转到
-	## 最大转角的 21%~64%。侧偏角不是打滑的信号，**轮胎力贴到摩擦极限**才是。
-	## 这里把「横向力 / 可用摩擦力」暴露出去，让 vehicle.gd 用它做判据。
-	grip_utilization = absf(force_vector.x) / maxf(friction, 1.0)
+	## 抓地利用率：轮胎合力占当前可用摩擦力（μ·Fz）的比例，1.0 = 正贴在摩擦圆上。
+	grip_utilization = total / maxf(peak_limit, 1.0)
 
 	force_vector.y -= process_rolling_resistance() * signf(local_velocity.z)
 
