@@ -7,7 +7,7 @@ extends Control
 ##
 ## 设置页的分类标签和暂停菜单的按键提示都用它，所以抽成共用类。
 
-## 画哪种图标：gear / speaker / monitor / pad / keyboard / globe。
+## 画哪种图标：gear / speaker / monitor / pad / keyboard / globe / factory。
 var kind := "gear"
 var color := Color("8fa6bd")
 
@@ -31,6 +31,8 @@ func _draw() -> void:
 			_draw_keyboard(w, h)
 		"globe":
 			_draw_globe(w, h)
+		"factory":
+			_draw_factory(w, h)
 
 
 ## 齿轮：外圈圆环 + 八个齿。
@@ -106,3 +108,17 @@ func _draw_globe(w: float, h: float) -> void:
 			var a := TAU * float(i) / 16.0
 			pts.append(Vector2(c.x + cos(a) * rx, c.y + sin(a) * r))
 		draw_polyline(pts, color, lw, true)
+
+
+## 工厂：锯齿形屋顶厂房 + 烟囱（「原厂配色」色块用的通用图标）。
+func _draw_factory(w: float, h: float) -> void:
+	var body := PackedVector2Array([
+		Vector2(w * 0.08, h * 0.86), Vector2(w * 0.08, h * 0.54),
+		Vector2(w * 0.24, h * 0.38), Vector2(w * 0.24, h * 0.54),
+		Vector2(w * 0.40, h * 0.38), Vector2(w * 0.40, h * 0.54),
+		Vector2(w * 0.56, h * 0.38), Vector2(w * 0.56, h * 0.86),
+	])
+	draw_colored_polygon(body, color)
+	# 烟囱（略偏右，顶上加一圈烟囱帽）
+	draw_rect(Rect2(w * 0.68, h * 0.26, w * 0.14, h * 0.60), color)
+	draw_rect(Rect2(w * 0.65, h * 0.19, w * 0.20, h * 0.08), color)

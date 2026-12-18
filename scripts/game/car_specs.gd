@@ -461,13 +461,24 @@ const CAR_ORDER := ["gt1", "996", "f40", "model_y", "santana"]
 ## Paint_MidnightSilver_Metallic，桑塔纳是 Paint_MagicBlack_Metallic），换色 = 改
 ## 这份材质的 albedo_color，金属度 / 粗糙度 / 清漆保持不变。尾灯、玻璃、轮毂、
 ## 碳纤维等其它材质不受影响。
+## 车漆色表：可换配色方案。每辆车色板的第一项「原厂配色」（factory）不在这里 ——
+## 它的颜色来自 GLB 车模 Paint_ 材质的原始 albedo_color（由 PaintSettings.FACTORY
+## 自动排在每车牌色第一位，CarModel.apply_paint({"factory": true}) 还原）。
+## 各车 paint 字段只列原厂之外的可换方案。
 const PAINT_SCHEMES := {
+	"factory": {"label": "原厂配色"},
 	"white": {"label": "珍珠白", "color": Color(1.0, 0.99, 0.97)},
-	"red": {"label": "烈焰红", "color": Color(0.80, 0.10, 0.11)},
-	"blue": {"label": "深海蓝", "color": Color(0.09, 0.22, 0.62)},
-	"green": {"label": "墨绿", "color": Color(0.10, 0.38, 0.26)},
-	"black": {"label": "曜石黑", "color": Color(0.06, 0.06, 0.08)},
 	"silver": {"label": "流银", "color": Color(0.72, 0.75, 0.80)},
+	"gray": {"label": "石墨灰", "color": Color(0.30, 0.32, 0.35)},
+	"black": {"label": "曜石黑", "color": Color(0.06, 0.06, 0.08)},
+	"red": {"label": "烈焰红", "color": Color(0.80, 0.10, 0.11)},
+	"orange": {"label": "熔岩橙", "color": Color(0.90, 0.36, 0.06)},
+	"yellow": {"label": "竞速黄", "color": Color(0.93, 0.74, 0.06)},
+	"green": {"label": "墨绿", "color": Color(0.10, 0.38, 0.26)},
+	"blue": {"label": "深海蓝", "color": Color(0.09, 0.22, 0.62)},
+	"purple": {"label": "午夜紫", "color": Color(0.36, 0.14, 0.48)},
+	"champagne": {"label": "香槟金", "color": Color(0.74, 0.63, 0.40)},
+	"brown": {"label": "摩卡棕", "color": Color(0.35, 0.21, 0.13)},
 }
 
 ## clutch_out_rpm 是离合器从滑磨过渡到完全锁止的发动机转速：GEVP 起步时离合
@@ -530,7 +541,7 @@ const CARS := {
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
 		"collision_size": Vector3(1.7, 0.6, 4.25),
 		"ride_height": 0.09,
-		"paint": ["red", "blue", "green", "black", "silver", "white"],
+		"paint": ["white", "silver", "gray", "black", "red", "orange", "yellow", "green", "blue", "purple", "champagne", "brown"],
 		"collision_pos": Vector3(0.0, 0.58, 0.03),
 		"stats": [0.92, 0.8, 0.9],
 	},
@@ -587,7 +598,7 @@ const CARS := {
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
 		"collision_size": Vector3(1.72, 0.62, 4.05),
 		"ride_height": 0.05,
-		"paint": ["red", "blue", "green", "black", "silver", "white"],
+		"paint": ["white", "silver", "gray", "black", "red", "orange", "yellow", "green", "blue", "purple", "champagne", "brown"],
 		"collision_pos": Vector3(0.0, 0.50, 0.03),
 		"stats": [0.95, 0.8, 0.93],
 	},
@@ -644,7 +655,7 @@ const CARS := {
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
 		"collision_size": Vector3(1.72, 0.58, 4.2),
 		"ride_height": 0.06,
-		"paint": ["red", "blue", "green", "black", "silver", "white"],
+		"paint": ["white", "silver", "gray", "black", "red", "orange", "yellow", "green", "blue", "purple", "champagne", "brown"],
 		"collision_pos": Vector3(0.0, 0.52, 0.03),
 		"stats": [0.94, 0.82, 0.96],
 	},
@@ -701,7 +712,7 @@ const CARS := {
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
 		"collision_size": Vector3(1.78, 0.72, 4.48),
 		"ride_height": 0.04,
-		"paint": ["red", "blue", "green", "black", "silver", "white"],
+		"paint": ["white", "silver", "gray", "black", "red", "orange", "yellow", "green", "blue", "purple", "champagne", "brown"],
 		"collision_pos": Vector3(0.0, 0.68, 0.03),
 		"stats": [0.82, 0.7, 0.68],
 	},
@@ -758,7 +769,7 @@ const CARS := {
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
 		"collision_size": Vector3(1.68, 0.62, 4.15),
 		"ride_height": 0.06,
-		"paint": ["red", "blue", "green", "black", "silver", "white"],
+		"paint": ["white", "silver", "gray", "black", "red", "orange", "yellow", "green", "blue", "purple", "champagne", "brown"],
 		"collision_pos": Vector3(0.0, 0.55, 0.03),
 		"stats": [0.22, 0.35, 0.28],
 	},

@@ -164,13 +164,15 @@ func _build_colors() -> void:
 	bar.add_theme_stylebox_override("panel", RenfsUI.flat_box(
 		Color(0.02, 0.035, 0.065, 0.78), Color(0.30, 0.44, 0.62, 0.35), 1, 4,
 		Vector4(12, 6, 12, 6)))
-	bar.position = Vector2(288, COLOR_Y - 15)
-	bar.size = Vector2(532, 60)
+	# 色块变多（原厂配色 + 12 个可换方案 = 13 块）后底条加宽、色块收窄，
+	# 仍然一行摆满在 BACK / START 两个按钮之间。
+	bar.position = Vector2(244, COLOR_Y - 15)
+	bar.size = Vector2(800, 60)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bar)
 
-	_chip_row = RenfsUI.hbox(8)
-	_chip_row.position = Vector2(300, COLOR_Y)
+	_chip_row = RenfsUI.hbox(6)
+	_chip_row.position = Vector2(256, COLOR_Y)
 	_chip_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_chip_row)
 
@@ -205,9 +207,9 @@ func _pick_car(id: String) -> void:
 	car_changed.emit(id)
 
 
-## 把车色重置回默认（色板第一个，红色）。
+## 把车色重置回默认（色板第一个，原厂配色）。
 ##
-## 车色不落盘 —— 每次进选车页都从默认色开始，不接着上次选的来。
+## 车色不落盘 —— 每次进选车页都从原厂配色开始，不接着上次选的来。
 func reset_paint() -> void:
 	PaintSettings.clear_all()
 	if _preview != null:
@@ -250,7 +252,8 @@ func refresh() -> void:
 	_rebuild_chips()
 
 
-## 配色色板：每辆车能选的方案写在 car_specs.gd 的 paint 字段，跟车走。
+## 配色色板：第一项固定是原厂配色（用 GLB 原始车漆色），后面是 car_specs.gd 的
+## paint 字段里的可换方案，跟车走。
 func _rebuild_chips() -> void:
 	for c in _chip_row.get_children():
 		_chip_row.remove_child(c)
@@ -265,7 +268,12 @@ func _rebuild_chips() -> void:
 	for sid in PaintSettings.schemes_for(selected_car):
 		var s: Dictionary = CarSpecs.PAINT_SCHEMES.get(sid, {})
 		var chip := ColorChip.new()
-		chip.setup(s.get("color", Color.WHITE), sid == cur)
+		if sid == PaintSettings.FACTORY:
+			# 原厂配色用通用工厂图标，不用车模本身的车漆色块（避免和各车相近配色撞脸）
+			chip.setup_icon("factory", sid == cur)
+		else:
+			var col: Color = s.get("color", Color.WHITE)
+			chip.setup(col, sid == cur)
 		# 颜色名走翻译表（"paint.<方案 id>"）；表里没有就退回车表里的中文名
 		var paint_name := I18n.t("paint." + str(sid))
 		if paint_name == "paint." + str(sid):
@@ -306,14 +314,31 @@ class StatBar extends Control:
 
 
 ## 配色色块：斜切的小方块，选中的加蓝框。
+## icon_kind 非空时（原厂配色）不填纯色，改成深底 + 通用图标。
 class ColorChip extends Button:
 	var color := Color.WHITE
 	var picked := false
+	var icon_kind := ""
 
 	func setup(c: Color, on: bool) -> void:
 		color = c
 		picked = on
-		custom_minimum_size = Vector2(56, 30)
+		_init_chip()
+
+	func setup_icon(kind: String, on: bool) -> void:
+		icon_kind = kind
+		picked = on
+		_init_chip()
+		var icon := GlyphIcon.new()
+		icon.kind = kind
+		icon.color = Color("d8e6f5")
+		icon.position = Vector2(13, 6)
+		icon.size = Vector2(20, 18)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(icon)
+
+	func _init_chip() -> void:
+		custom_minimum_size = Vector2(46, 30)
 		size = custom_minimum_size
 		focus_mode = Control.FOCUS_NONE
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -328,7 +353,10 @@ class ColorChip extends Button:
 		var pts := PackedVector2Array([
 			Vector2(slant, 0), Vector2(w, 0), Vector2(w - slant, h), Vector2(0, h),
 		])
-		draw_colored_polygon(pts, color)
+		if icon_kind != "":
+			draw_colored_polygon(pts, Color(0.10, 0.16, 0.26, 0.95))
+		else:
+			draw_colored_polygon(pts, color)
 		var closed := PackedVector2Array(pts)
 		closed.append(pts[0])
 		if picked:
@@ -337,4 +365,6 @@ class ColorChip extends Button:
 				draw_polyline(closed, g, 5.0 + float(i) * 2.0, true)
 			draw_polyline(closed, Color(0.45, 0.75, 1.0, 0.95), 2.0, true)
 		else:
-			draw_polyline(closed, Color(0, 0, 0, 0.55), 1.5, true)
+			draw_polyline(closed,
+				Color(0.34, 0.48, 0.66, 0.85) if icon_kind != "" else Color(0, 0, 0, 0.55),
+				1.5, true)

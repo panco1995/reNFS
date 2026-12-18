@@ -12,6 +12,7 @@ extends SubViewportContainer
 ##
 ## 车模是 reNFS-assets 导出的 GLB 场景（CarModel.build），换色改的是
 ## 名字以 Paint_ 开头的车漆材质的 albedo_color（见 CarSpecs.PAINT_SCHEMES）。
+## 第一项「原厂配色」不改色，还原 GLB 车漆材质自带颜色。
 
 const SPIN_SPEED := 0.55        ## 自动摆动速度（弧度 / 秒）
 const SWING_AMPLITUDE := 0.62   ## 自动摆动幅度（弧度，≈±35°）
@@ -215,6 +216,9 @@ func set_car(car_id: String) -> void:
 func set_paint(scheme_id: String) -> void:
 	if _body_root == null:
 		return
+	if scheme_id == PaintSettings.FACTORY:
+		CarModel.apply_paint(_car_model, {"factory": true})
+		return
 	var scheme: Dictionary = CarSpecs.PAINT_SCHEMES.get(scheme_id, {})
 	if scheme.is_empty():
 		return
@@ -233,6 +237,11 @@ func _clear_car() -> void:
 ## 车漆材质（门禁用）：换完色后看它的 albedo 就知道车到底上没上色。
 func paint_material() -> StandardMaterial3D:
 	return CarModel.paint_material(_car_model)
+
+
+## 原厂车漆色（选车页给「原厂配色」色块上色用）。
+func factory_color() -> Color:
+	return CarModel.paint_original_color(_car_model)
 
 
 # ---------------------------------------------------------------- 轮子 / 影子

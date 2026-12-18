@@ -467,18 +467,34 @@ func _run() -> void:
 	_check(main.selected_car == "996", "clicking the 996 entry selects it (selected=%s)" % main.selected_car)
 	# 点色板：3D 车模要当场换漆。车色不落盘，选完只存在内存里 ——
 	# 门禁验完把它清回默认色，别把后面开赛那段的颜色改了。
+	# 色板第一项固定是原厂配色（GLB 原始车漆色），后面才是可换方案。
 	var chip_row: HBoxContainer = main.car_select._chip_row
+	var preview: Car3DPreview = main.car_select._preview
+	var factory_mat := preview.paint_material()
+	var factory_col: Color = factory_mat.albedo_color if factory_mat != null else Color.WHITE
+	_check(PaintSettings.current("996") == PaintSettings.FACTORY,
+		"a freshly selected car starts on the factory paint")
+	_check(factory_mat != null and factory_mat.albedo_color.is_equal_approx(preview.factory_color()),
+		"factory paint shows the GLB original colour")
 	var target_paint := str(PaintSettings.schemes_for("996")[1])
 	if chip_row.get_child_count() >= 3:
 		_click_at(chip_row.get_child(2).get_global_rect().get_center())
 	await _frames(8)
 	_check(PaintSettings.current("996") == target_paint,
 		"clicking a colour chip switches the paint scheme (%s)" % target_paint)
-	var preview: Car3DPreview = main.car_select._preview
 	var paint_mat := preview.paint_material()
 	var want_col: Color = CarSpecs.PAINT_SCHEMES[target_paint].color
 	_check(paint_mat != null and paint_mat.albedo_color.is_equal_approx(want_col),
 		"the 3D preview repaints when a colour chip is clicked")
+	# 点第一块（原厂配色）：还原 GLB 原始车漆色
+	if chip_row.get_child_count() >= 2:
+		_click_at(chip_row.get_child(1).get_global_rect().get_center())
+	await _frames(8)
+	_check(PaintSettings.current("996") == PaintSettings.FACTORY,
+		"clicking the first chip switches back to the factory paint")
+	paint_mat = preview.paint_material()
+	_check(paint_mat != null and paint_mat.albedo_color.is_equal_approx(factory_col),
+		"the factory chip restores the original paint colour")
 	PaintSettings.clear_all()
 	preview.set_paint(PaintSettings.current("996"))
 	_check(PaintSettings.current("996") == str(PaintSettings.schemes_for("996")[0]),

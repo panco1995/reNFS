@@ -14,6 +14,8 @@ extends RefCounted
 ##    卡钳不动（模型文档里的「卡钳陷阱」）。
 ## 3. 车漆：名字以 `Paint_` 开头的材质给每个实例复制一份并记下来，换色只改这份
 ##    副本的 albedo_color —— 材质资源在实例之间是共享的，直接改会把别的车也染了。
+##    同时记下每份副本复制时的原始 albedo_color（"paint_originals"），供「原厂配色」
+##    方案还原 GLB 车模自带的车漆色（apply_paint 的 {"factory": true}）。
 
 const WHEEL_TAGS := ["FL", "FR", "RL", "RR"]
 ## 车头 +Z（glTF / Godot 导入后）→ 车头 -Z（Godot 车辆前进方向）
@@ -27,6 +29,7 @@ const PAINT_PREFIX := "Paint_"
 ##   "wheels": Array[{ name, axle, center, radius, width, node }],
 ##   "bounds": AABB,                 # 车体（不含轮组）包围盒，车身根节点局部坐标
 ##   "paint_materials": Array[StandardMaterial3D],
+##   "paint_originals": Array[Color],   # 与 paint_materials 一一对应的 GLB 原厂车漆色
 ##   "path": String,
 ## }
 ## 失败返回空字典。
@@ -60,13 +63,15 @@ static func build(glb_path: String) -> Dictionary:
 
 	var bounds := _body_bounds(scene_root)
 	var paint_materials: Array = []
-	_collect_paint_materials(body, paint_materials)
+	var paint_originals: Array = []
+	_collect_paint_materials(body, paint_materials, paint_originals)
 
 	return {
 		"body": body,
 		"wheels": wheels,
 		"bounds": bounds,
 		"paint_materials": paint_materials,
+		"paint_originals": paint_originals,
 		"path": glb_path,
 	}
 
@@ -158,9 +163,10 @@ static func _body_bounds(scene_root: Node3D) -> AABB:
 	return _subtree_aabb(scene_root, Transform3D.IDENTITY)
 
 
-## 车身里名字以 Paint_ 开头的材质：每个实例复制一份并收进 out。
+## 车身里名字以 Paint_ 开头的材质：每个实例复制一份并收进 out，
+## 同时把复制时的原始 albedo_color 按相同顺序收进 originals（GLB 原厂车漆色）。
 ## 只覆盖车身里的 mesh（轮组里没有车漆）。
-static func _collect_paint_materials(node: Node, out: Array) -> void:
+static func _collect_paint_materials(node: Node, out: Array, originals: Array) -> void:
 	for c in node.get_children():
 		if c is MeshInstance3D:
 			var mi := c as MeshInstance3D
@@ -182,8 +188,9 @@ static func _collect_paint_materials(node: Node, out: Array) -> void:
 					if dup == null:
 						continue
 					out.append(dup)
+					originals.append(dup.albedo_color)
 				mi.set_surface_override_material(s, dup)
-		_collect_paint_materials(c, out)
+		_collect_paint_materials(c, out, originals)
 
 
 static func _duplicate_paint_material(src: StandardMaterial3D) -> StandardMaterial3D:
@@ -201,11 +208,25 @@ static func _duplicate_paint_material(src: StandardMaterial3D) -> StandardMateri
 
 
 ## 换车漆：改所有涂装材质副本的 albedo_color，其它材质（尾灯、玻璃、轮毂）不动。
+##
+## params 两种写法：
+##   {"color": Color}     —— 套一个固定配色方案
+##   {"factory": true}    —— 还原 GLB 车模自带的原厂车漆色（每车不同，来自 paint_originals）
 static func apply_paint(model: Dictionary, params: Dictionary) -> void:
 	if model.is_empty():
 		return
+	var mats: Array = model.get("paint_materials", [])
+	if bool(params.get("factory", false)):
+		var originals: Array = model.get("paint_originals", [])
+		for i in mats.size():
+			var mat := mats[i] as StandardMaterial3D
+			if mat == null or i >= originals.size():
+				continue
+			var oc: Color = originals[i]
+			mat.albedo_color = Color(oc.r, oc.g, oc.b, 1.0)
+		return
 	var color: Color = params.get("color", Color(1, 1, 1, 1))
-	for m in model.get("paint_materials", []):
+	for m in mats:
 		var mat := m as StandardMaterial3D
 		if mat != null:
 			mat.albedo_color = Color(color.r, color.g, color.b, 1.0)
@@ -217,3 +238,15 @@ static func paint_material(model: Dictionary) -> StandardMaterial3D:
 		if mat != null:
 			return mat
 	return null
+
+
+## 原厂车漆色（取第一份 Paint_ 材质复制时记下的颜色）—— 选车页「原厂配色」色块用。
+static func paint_original_color(model: Dictionary) -> Color:
+	var originals: Array = model.get("paint_originals", [])
+	if not originals.is_empty():
+		var c: Color = originals[0]
+		return Color(c.r, c.g, c.b, 1.0)
+	var mat := paint_material(model)
+	if mat != null:
+		return mat.albedo_color
+	return Color(1.0, 1.0, 1.0, 1.0)

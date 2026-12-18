@@ -1,13 +1,15 @@
 extends SceneTree
 ## 门禁：车身配色（GLB 车模的 Paint_ 材质换色）
 ##
-## 查四件事：
+## 查五件事：
 ## 1) 每辆车都能从 GLB 建出完整模型：4 个轮组、车身有 Paint_ 车漆材质；
-## 2) 每个配色方案都把车漆材质（Paint_*）的 albedo_color 设成方案色，轮组里没有
-##    任何车漆材质（别把轮毂 / 轮胎染色）；
+## 2) 色板第一项固定是原厂配色（factory），它把 Paint_ 材质还原成 GLB 原始颜色，
+##    其它方案把 albedo_color 设成方案色；轮组里没有任何车漆材质（别把轮毂 /
+##    轮胎染色）；
 ## 3) 其它材质（玻璃 / 尾灯 / 轮胎等）半点不受影响；
-## 4) 选色语义（PaintSettings）：全局一份、只改内存不落盘 —— 设得进读得回、
-##    非法方案 id 拒绝、不写 settings.cfg。
+## 4) 先套别的配色再切回原厂配色，颜色能完全还原；
+## 5) 选色语义（PaintSettings）：默认是原厂配色、全局一份、只改内存不落盘 ——
+##    设得进读得回、非法方案 id 拒绝、不写 settings.cfg。
 ##
 ## 跑法：
 ## godot --headless --fixed-fps 60 --path . -s res://tools/test_paint.gd
@@ -66,6 +68,10 @@ func _test_car(cid: String) -> void:
 	if schemes.is_empty():
 		_fail("%s: no paint schemes" % cid)
 		return
+	if str(schemes[0]) != PaintSettings.FACTORY:
+		_fail("%s: first paint scheme should be %s, got %s" % [cid, PaintSettings.FACTORY, str(schemes[0])])
+	if schemes.size() < 2:
+		_fail("%s: needs factory + at least one colour scheme" % cid)
 
 	var base := CarModel.build(str(spec.glb))
 	if base.is_empty():
@@ -76,6 +82,12 @@ func _test_car(cid: String) -> void:
 		_fail("%s: GLB has no Paint_ material — 换色没有落点" % cid)
 		_free_model(base)
 		return
+	# GLB 原厂车漆色（按材质名记下来，后面校验 factory 方案还原得一模一样）
+	var base_originals: Dictionary = {}
+	for m in base_paint:
+		var bm := m as StandardMaterial3D
+		if bm != null:
+			base_originals[bm.resource_name] = bm.albedo_color
 	if base.wheels.size() != 4:
 		_fail("%s: expected 4 wheels, got %d" % [cid, base.wheels.size()])
 		_free_model(base)
@@ -96,6 +108,7 @@ func _test_car(cid: String) -> void:
 
 	for sid in schemes:
 		PaintSettings.set_current(cid, str(sid))
+		var is_factory := str(sid) == PaintSettings.FACTORY
 		var car := CarModel.build(str(spec.glb))
 		if car.is_empty():
 			_fail("%s/%s: CarModel.build failed" % [cid, sid])
@@ -110,8 +123,13 @@ func _test_car(cid: String) -> void:
 		var ok := true
 		for m in mats:
 			var mat := m as StandardMaterial3D
-			if mat == null or not mat.albedo_color.is_equal_approx(want):
-				_fail("%s/%s: paint material %s colour %s != %s" % [cid, sid, mat.resource_name if mat else "?", mat.albedo_color if mat else "null", want])
+			if mat == null:
+				_fail("%s/%s: null paint material" % [cid, sid])
+				ok = false
+				continue
+			var expect: Color = base_originals.get(mat.resource_name, Color.WHITE) if is_factory else want
+			if not mat.albedo_color.is_equal_approx(expect):
+				_fail("%s/%s: paint material %s colour %s != %s" % [cid, sid, mat.resource_name, mat.albedo_color, expect])
 				ok = false
 		# Body_Shell 必须真的用到车漆材质（材质改了，渲染面也得用上）
 		var shell := car.body.find_child("Body_Shell", true, false) as MeshInstance3D
@@ -120,7 +138,8 @@ func _test_car(cid: String) -> void:
 			ok = false
 		else:
 			var shell_mat := shell.get_active_material(0) as StandardMaterial3D
-			if shell_mat == null or not shell_mat.albedo_color.is_equal_approx(want):
+			var expect_shell: Color = base_originals.get(shell_mat.resource_name, Color.WHITE) if (is_factory and shell_mat != null) else want
+			if shell_mat == null or not shell_mat.albedo_color.is_equal_approx(expect_shell):
 				_fail("%s/%s: Body_Shell not using the painted material (%s)" % [cid, sid, shell_mat.albedo_color if shell_mat else "null"])
 				ok = false
 		# 非车漆材质保持原色
@@ -131,8 +150,28 @@ func _test_car(cid: String) -> void:
 				_fail("%s/%s: non-paint material %s changed (%s -> %s)" % [cid, sid, name, str(base_nonpaint[name]), str(cur_nonpaint.get(name))])
 				ok = false
 		if ok:
-			_ok("%s/%s: %d paint materials -> %s" % [cid, sid, mats.size(), want])
+			_ok("%s/%s: %d paint materials -> %s" % [cid, sid, mats.size(),
+				str(base_originals) if is_factory else str(want)])
 		_free_model(car)
+
+	# 先套别的颜色再切回原厂配色：颜色必须能完全还原
+	if schemes.size() >= 2:
+		var restore := CarModel.build(str(spec.glb))
+		if not restore.is_empty():
+			PaintSettings.set_current(cid, str(schemes[1]))
+			CarModel.apply_paint(restore, PaintSettings.build_params(cid))
+			PaintSettings.set_current(cid, PaintSettings.FACTORY)
+			CarModel.apply_paint(restore, PaintSettings.build_params(cid))
+			var restored_ok := true
+			for m in restore.paint_materials:
+				var rm := m as StandardMaterial3D
+				var orig: Color = base_originals.get(rm.resource_name, Color.WHITE)
+				if rm == null or not rm.albedo_color.is_equal_approx(orig):
+					_fail("%s: factory restore failed for %s" % [cid, rm.resource_name if rm else "?"])
+					restored_ok = false
+			if restored_ok:
+				_ok("%s: switching back to factory restores the GLB paint colour" % cid)
+			_free_model(restore)
 
 
 func _find_paint_material(node: Node) -> String:
@@ -159,10 +198,16 @@ func _test_selection() -> void:
 	PaintSettings.clear_all()
 	for cid in CarSpecs.CAR_ORDER:
 		var want := str(PaintSettings.schemes_for(cid)[0])
+		if want != PaintSettings.FACTORY:
+			_fail("selection: %s first scheme should be %s, got %s" % [cid, PaintSettings.FACTORY, want])
+			return
+		if PaintSettings.build_params(cid).get("factory", false) != true:
+			_fail("selection: %s default build_params should select factory paint" % cid)
+			return
 		if PaintSettings.current(cid) != want:
 			_fail("selection: %s should default to %s, got %s" % [cid, want, PaintSettings.current(cid)])
 			return
-	_ok("selection: clear_all() puts every car back on its first scheme")
+	_ok("selection: clear_all() puts every car back on its first scheme (factory paint)")
 
 	PaintSettings.set_current("gt1", target)
 	if PaintSettings.current("gt1") != target:

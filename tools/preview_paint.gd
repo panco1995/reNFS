@@ -114,9 +114,11 @@ func _run() -> void:
 		for i in schemes.size():
 			var sid := str(schemes[i])
 			var s: Dictionary = CarSpecs.PAINT_SCHEMES.get(sid, {})
-			var params := {
-				"color": s.get("color", Color(1, 1, 1, 1)),
-			}
+			var params := {}
+			if sid == PaintSettings.FACTORY:
+				params = {"factory": true}
+			else:
+				params = {"color": s.get("color", Color(1, 1, 1, 1))}
 			# 清掉上一张图的车
 			for c in rig.get_children():
 				rig.remove_child(c)

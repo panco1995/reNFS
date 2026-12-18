@@ -244,16 +244,16 @@ GEVP 的轮子只是射线，没有实体碰撞体，视觉轮子的位置由射
 
 ## 车身配色
 
-菜单里选车时可以选车身配色（色板在车卡片下面）。选择只存在内存里，**不落盘**：每次进选车页都从默认色（红）开始；换色只重建/修改 3D 预览与建车时的 `Paint_` 材质，不动其它材质。
+菜单里选车时可以选车身配色（色板在车卡片下面）。选择只存在内存里，**不落盘**：每次进选车页都从**原厂配色**开始；换色只重建/修改 3D 预览与建车时的 `Paint_` 材质，不动其它材质。
 
-统一色板在 `scripts/game/car_specs.gd` 的 `PAINT_SCHEMES`：红 / 蓝 / 绿 / 黑 / 银 / 白，五辆车通用（每辆车的色板顺序在 `CARS[car].paint`）。
+每辆车的色板第一项固定是**原厂配色**（`PaintSettings.FACTORY = "factory"`）：用 GLB 车模自带的车漆色（911 GT1 黄、996 Turbo 蓝、F40 红、Model Y 银、桑塔纳 2003 黑），色块上画通用工厂图标（`GlyphIcon` 的 `factory` 剪影）而不是纯色块，避免和各车相近配色撞脸；后面才是可换方案。可换配色统一放在 `scripts/game/car_specs.gd` 的 `PAINT_SCHEMES`：白 / 银 / 灰 / 黑 / 红 / 橙 / 黄 / 绿 / 蓝 / 紫 / 香槟金 / 摩卡棕，共 12 种常见车色（中性色、彩度色、金属大地色之间色相 / 明度均拉开），五辆车通用（每辆车的方案顺序在 `CARS[car].paint`，`PaintSettings.schemes_for()` 自动把 factory 排在最前；选车页色板因此是 13 块，底条加宽到 800 px、色块宽 46 px 仍一行放下）。
 
 **换色机制**：五辆车的车模都是程序化 PBR 材质，车漆材质名字以 `Paint_` 开头（911 GT1 `Paint_SpeedYellow`、996 Turbo `Paint_LapisBlue_Metallic`、F40 `Paint_RossoCorsa`、Model Y `Paint_MidnightSilver_Metallic`、桑塔纳 2003 `Paint_MagicBlack_Metallic`）。换色 = 改这份材质的 `albedo_color`，金属度 / 粗糙度 / 清漆保持不变；玻璃、灯组、轮毂、卡钳、碳纤维、内饰不受影响。
 
 实现要点：
 
-- `scripts/core/car_model.gd`：`CarModel.build()` 加载 GLB 时遍历车身的 MeshInstance3D，把 `Paint_` 材质**每个实例复制一份**（同名材质去重、整车共用一份副本），并通过 `set_surface_override_material` 挂上去 —— glTF 导入的材质资源是共享的，直接改会把另一辆车也染了。glTF 导入不带清漆层，复制时补上 `clearcoat_enabled = true / clearcoat = 1.0 / clearcoat_roughness = 0.02`。`apply_paint(model, params)` 只改副本的 `albedo_color`。
-- `scripts/core/paint_settings.gd` 是配色的唯一定义处：全局一份选择（不按车分），菜单写入、`RaceSession` 建车与 `Car3DPreview` 预览读取；存的是**方案 id** 而不是下标 —— 色板以后增删条目时，下标会错位。
-- `scripts/game/session.gd` 与 `scripts/ui/car_3d_preview.gd` 都走 `CarModel.build()` + `CarModel.apply_paint(PaintSettings.build_params(car_id))`，所以选车页预览和实际开赛的配色完全一致。
-- `tools/test_paint.gd` 门禁：每辆车 GLB 建出 4 轮 + `Paint_` 材质、卡钳留在车身而不在轮组、轮组无车漆材质；每个方案下 `Paint_` 材质颜色等于方案色且 `Body_Shell` 用到它、其它材质颜色不变；外加选色语义（`clear_all()` 回落默认、非法 id 拒绝、全局共享、不写 `settings.cfg`）。
+- `scripts/core/car_model.gd`：`CarModel.build()` 加载 GLB 时遍历车身的 MeshInstance3D，把 `Paint_` 材质**每个实例复制一份**（同名材质去重、整车共用一份副本），并通过 `set_surface_override_material` 挂上去 —— glTF 导入的材质资源是共享的，直接改会把另一辆车也染了。复制时的原始 `albedo_color` 按材质顺序记进 `paint_originals`（每份副本的原厂车漆色）。glTF 导入不带清漆层，复制时补上 `clearcoat_enabled = true / clearcoat = 1.0 / clearcoat_roughness = 0.02`。`apply_paint(model, params)` 支持两种参数：`{"color": Color}` 套方案色、`{"factory": true}` 还原 `paint_originals` 里的原厂色；`paint_original_color(model)` 取第一份原厂色（选车页色块用）。
+- `scripts/core/paint_settings.gd` 是配色的唯一定义处：`schemes_for()` 第一项固定 `factory`，后面接 `CARS[car].paint`；默认（没选过）就是原厂配色。全局一份选择（不按车分），菜单写入、`RaceSession` 建车与 `Car3DPreview` 预览读取；存的是**方案 id** 而不是下标 —— 色板以后增删条目时，下标会错位。
+- `scripts/game/session.gd` 与 `scripts/ui/car_3d_preview.gd` 都走 `CarModel.build()` + `CarModel.apply_paint(PaintSettings.build_params(car_id))`，所以选车页预览和实际开赛的配色完全一致；`Car3DPreview.set_paint()` 对 `factory` 走还原分支，`factory_color()` 给可选色块提供原厂颜色。
+- `tools/test_paint.gd` 门禁：每辆车 GLB 建出 4 轮 + `Paint_` 材质、卡钳留在车身而不在轮组、轮组无车漆材质；每车色板第一项必须是 `factory`；`factory` 方案把 `Paint_` 材质还原成 GLB 原厂色、其它方案设为方案色且 `Body_Shell` 用到它、其它材质颜色不变；先套其它色再切回 `factory` 颜色完全还原；外加选色语义（默认 factory、`clear_all()` 回落默认、非法 id 拒绝、全局共享、不写 `settings.cfg`）。
 - `tools/preview_paint.gd`：目视复核工具，把每辆车每个方案渲成一张特写（需开窗口）。

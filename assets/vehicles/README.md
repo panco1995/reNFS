@@ -69,5 +69,5 @@ RENFS_ASSETS_DIR=/path/to/reNFS-assets make vehicles
 | 车门 / 盖件 | `DoorSeam_*`、`DoorHandle_*`、`Hood_Seam`、`Trunk_Seam` / `Tailgate_Seam`、`FuelDoor_*` / 充电口盖 | 车门铰链开合 + 门把手联动（门把手是独立件）、引擎盖 / 后备箱 / 油箱盖 / 充电口开合、上下车动画 |
 | 内饰 / 仪表 | `Interior_SteeringWheel_*`、`Interior_Gauge_*_Face / Ticks / Needle / Hub`（速度表、转速表、油表、水温、增压等）、`Interior_GearKnob / GearLever`、`Interior_Handbrake`、`Interior_WindowCrank_*`（桑塔纳） | 方向盘随转向角转动、表针由 `speed / motor_rpm` 实时驱动（GEVP 已有数据）、挡杆随挡位移动、手刹 / 摇柄动画、第一人称完整座舱视角 |
 | 空气动力件 | `Front_Splitter_*` / `Front_Lip_Spoiler`、`RearWing_Blade / Endplate / Upright / Foot`、`Diffuser_*`、`Chassis_Undertray` | 独立部件换装 / 涂装、主动尾翼、碰撞损坏 / 脱落、下压力可视化 |
-| 车身与涂装 | `Body_Shell`、`Paint_<颜色名>` 材质、玻璃 / 轮毂 / 碳纤维等独立材质 | 已做整车换漆（`CarModel.apply_paint`）；可扩展轮毂 / 卡钳 / 饰条 / 尾翼独立配色、贴花与车牌、金属 / 粗糙度 / 清漆逐车预设 |
+| 车身与涂装 | `Body_Shell`、`Paint_<颜色名>` 材质、玻璃 / 轮毂 / 碳纤维等独立材质 | 已做整车换漆（`CarModel.apply_paint`）：色板第一项是原厂配色（GLB `Paint_` 材质原始色，见 `paint_originals` / `apply_paint({"factory": true})`），后面才是可换配色；可扩展轮毂 / 卡钳 / 饰条 / 尾翼独立配色、贴花与车牌、金属 / 粗糙度 / 清漆逐车预设 |
 | LOD / 性能 | 每个零件独立 `MeshInstance3D`，~140k~165k 三角面 | 按语义分组做多级 LOD 或运行时合并为少量 surface 的渲染网格，结构节点保留给玩法；损坏 / 隐藏零件只需按名查找 |
