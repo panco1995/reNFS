@@ -1,7 +1,7 @@
 // Measure how far a tyre can rise inside its wheel arch before it pokes
 // through the visible bodywork, for every vehicle GLB in assets/vehicles/.
 //
-// Compared to the old NFS5 OBJ pipeline this reads the game GLB directly:
+// It reads the game GLB directly:
 // wheel centres / tyre radius / width come from each `Wheel_xx_Root` node and
 // its `Tire` mesh; bodywork is the outward-facing skin of `Body_Shell` +
 // `Canopy_RoofAndPillars` (wheel-well liners, chassis rails, undertray,

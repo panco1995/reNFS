@@ -4,10 +4,10 @@
 
 | 来源 | 内容 | 位置 | 备注 |
 | --- | --- | --- | --- |
-| **NFS5 导出包** | 赛道的 OBJ、贴图、场景元数据 | `assets/NFS5_export/`（入库） | 15 条赛道全部在内；旧车模 `cars/` 已移除 |
-| **reNFS-assets 车模** | 两辆程序化 PBR 车辆的 GLB（保留完整零件树） | `assets/vehicles/`（入库） | 911 GT1 / 996 Turbo；源工程在上一级仓库 `../reNFS-assets`，详见 `assets/vehicles/README.md` |
+| **NFS5 导出包** | 赛道的 OBJ、贴图、场景元数据 | `assets/NFS5_export/`（入库） | 15 条赛道全部在内 |
+| **reNFS-assets 车模** | 两辆程序化 PBR 车辆的 GLB（保留完整零件树） | `assets/vehicles/`（入库） | 911 GT1 / 996 Turbo（车模唯一来源）；源工程在上一级仓库 `../reNFS-assets`，详见 `assets/vehicles/README.md` |
 | **原版 NFS5 游戏数据** | 赛道起终点场景文件 | 仓库外（玩家本地的游戏安装目录） | 只用来**取数**，不随仓库分发；取数脚本见下文 |
-| **第三方库** | 车辆物理 GEVP（MIT） | `addons/gevp/`（入库） | 含 1 处 reNFS 补丁，见[车辆物理与配色](vehicle-physics.md) |
+| **第三方库** | 车辆物理 GEVP（MIT） | `addons/gevp/`（入库） | 含多处 reNFS 补丁，见[车辆物理与配色](vehicle-physics.md) |
 | **字体** | UI 字体（英文 / 简体中文 / 日文） | `assets/fonts/`（入库） | 开源 **SIL OFL 1.1**：Anton（拉丁展示）+ Noto Sans SC / JP 可变字重（`wght` 轴）；许可全文随文件（`*-OFL.txt`） |
 
 导出包里**不含**原版游戏的可执行文件与原始美术资源，只有本项目自行导出的中间数据（OBJ / 贴图 / 元数据）。素材版权归原权利方所有，请勿再分发。
@@ -68,7 +68,7 @@ magic `"RENFSBIN"` + u32 header 长度 + u32 payload 偏移 + JSON header + 对�
 
 ### 车辆
 
-两辆车都来自上一级仓库 `../reNFS-assets` 的程序化 PBR 模型，以 GLB 形式入库（`assets/vehicles/<资产>/exports/*.glb`）：
+两辆车都来自上一级仓库 `../reNFS-assets` 的程序化 PBR 模型，以 GLB 形式入库（`assets/vehicles/<资产>/exports/*.glb`）。**车模唯一来源是 `reNFS-assets`** —— 以后新增或替换车模也从那里导出，不在本仓库直接建模：
 
 - 模型保留了**完整零件树**（~290 个带语义名字的 MeshInstance3D）：车身、玻璃、饰条、空气动力件、灯组、后视镜、轮组×4（每个 `Wheel_xx_Root` 下 14 个零件）、内饰、底盘、排气、尾翼、前唇、扩散器。后续做刹车灯 / 转向灯 / 卡钳 / 车门等细节时按节点名取用即可。
 - 材质是标准 glTF PBR：车漆材质名以 `Paint_` 开头（GT1 是 `Paint_White`，996 Turbo 是 `Paint_Silver_Metallic`），玻璃 / 灯罩带透明度，其余是橡胶、金属、碳纤维等。
@@ -137,14 +137,14 @@ node tools/extract_routes.mjs --json
 
 两辆车的性能参数在 `scripts/game/car_specs.gd` 的 `CARS` 里，可直接调整：
 
-- **911 GT1（游戏 id `gt1`）**：车型与主要性能参数沿用原版 NFS5 `.sim` 数据（`'98 911 GT1`，质量按 1 lb = 0.45359 kg 换算）。
-- **996 Turbo（游戏 id `996`）**：车辆模型换成 996 世代双涡轮宽体，性能参数按实车资料填写（3.6 L 双涡轮水平对置六缸、整备质量 1540 kg、560 N·m、7200 rpm、四驱），再用 `make bench` 校准到实车水平：0-100 **3.94 s**（实车约 4.2 s）、极速 **303.8 km/h**（实车约 305 km/h）。
+- **911 GT1（游戏 id `gt1`）**：性能参数沿用 `.sim` 调校数据（`'98 911 GT1`，质量按 1 lb = 0.45359 kg 换算）。
+- **996 Turbo（游戏 id `996`）**：996 世代双涡轮宽体，性能参数按实车资料填写（3.6 L 双涡轮水平对置六缸、整备质量 1540 kg、560 N·m、7200 rpm、四驱），再用 `make bench` 校准到实车水平：0-100 **3.94 s**（实车约 4.2 s）、极速 **303.8 km/h**（实车约 305 km/h）。
 
 仍然是我们自己估算的部分：**悬挂行程 / 阻尼 / 防倾杆 / 前后配重 / 重心高度 / 轮胎宽度与摩擦系数 / 碰撞盒**，按车型特征与模型包围盒估算；`ride_height` 按悬挂门禁实测的车壳余量取值（GT1 0.09 m、996 Turbo 0.05 m）。相机机位是全局的（`camera_rig.gd` 的 `VIEWS`），逐车不再单独调。
 
 ## Blender 源文件放在 `assets/blender_source/`
 
-NFS5 导出包里的 `body.blend`（仅剩地图的源工程）是原始 Blender 工程，**游戏与资产流水线都不用它**（地图几何走 `geometry.obj`，由 `tools/build_assets.mjs` 打包）。它们被单独挪到 `assets/blender_source/` 并放了一个 `.gdignore`，让 Godot 完全跳过这个目录。旧车模的 `body.blend` 已随车辆删改一起移除，新车的 `.blend` 只留在上一级仓库 `../reNFS-assets`。
+NFS5 导出包里的 `body.blend`（仅剩地图的源工程）是原始 Blender 工程，**游戏与资产流水线都不用它**（地图几何走 `geometry.obj`，由 `tools/build_assets.mjs` 打包）。它们被单独挪到 `assets/blender_source/` 并放了一个 `.gdignore`，让 Godot 完全跳过这个目录。车模的 `.blend` 源文件只留在上一级仓库 `../reNFS-assets`，不在本仓库。
 
 原因不是洁癖，是个会咬人的坑：Godot 见到 `.blend` 就会调用 Blender 导入器，而**没有 Blender 的环境（CI、新机器、容器）里这一步会失败，并且连带把整个资源导入队列中断** —— 结果是所有贴图一张都没导入，命令却照样返回 0，只能等到门禁报「贴图加载失败」才看得出问题。挪走之后，本项目在任何环境下都不需要装 Blender。
 

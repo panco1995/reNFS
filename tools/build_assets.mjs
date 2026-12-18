@@ -255,7 +255,7 @@ function buildMap(def) {
   let triCount = 0;
   for (const [mat, s] of surfaces) {
     const m = mtl[mat] || {};
-    // Skip alpha-blended decorative sheets which should not block the car.
+    // Skip alpha-blended decorative sheets which should not block driving.
     if ((m.alpha || 'opaque') === 'blend') continue;
     for (let i = 0; i < s.idx.length; i++) {
       const k = s.idx[i] * 3;

@@ -250,7 +250,7 @@ func refresh() -> void:
 	_rebuild_chips()
 
 
-## 配色色板：每辆车能选的方案不一样（NFS5 染色 / NFS6 原生涂装），跟车走。
+## 配色色板：每辆车能选的方案写在 car_specs.gd 的 paint 字段，跟车走。
 func _rebuild_chips() -> void:
 	for c in _chip_row.get_children():
 		_chip_row.remove_child(c)
