@@ -2,7 +2,7 @@
 #
 #   make help          看这份帮助
 #   make assets        由 OBJ 重新生成 generated/*.map.bin（地图）
-#   make vehicles      由 ../reNFS-assets 的 .blend 重新导出两辆车的 GLB
+#   make vehicles      由 ../reNFS-assets 的 .blend 重新导出五辆车的 GLB
 #   make test          跑全部门禁
 #   make screenshots   重新生成 README 的交付截图
 #   make export        导出 Windows 版到 build/
@@ -43,7 +43,7 @@ FAST_AUTO_FLAGS := $(if $(filter 1,$(NO_SHOTS)),--disable-render-loop,)
 help: ## 显示这份帮助
 	@echo reNFS 常用命令：
 	@echo   make assets          由 OBJ 重新生成 generated/*.map.bin（地图）
-	@echo   make vehicles        由 ../reNFS-assets 重新导出两辆车 GLB（需 Blender）
+	@echo   make vehicles        由 ../reNFS-assets 重新导出五辆车 GLB（需 Blender）
 	@echo   make art             重新渲染菜单缩略图与赛道缩略图
 	@echo   make menu-bars       重新生成主菜单的菜单条底图
 	@echo   make gaps            重新实测各车轮拱余量（写回 generated/arch_gaps.json）
@@ -69,7 +69,7 @@ help: ## 显示这份帮助
 assets: ## 由 OBJ 重新生成 generated/*.map.bin（地图）
 	$(NODE) tools/build_assets.mjs
 
-vehicles: ## 由 ../reNFS-assets 的 .blend 重新导出两辆车 GLB（需 Blender）
+vehicles: ## 由 ../reNFS-assets 的 .blend 重新导出五辆车 GLB（需 Blender）
 	$(BLENDER) -b --python tools/export_vehicles.py
 
 # Blender 不在 PATH 时用 make BLENDER="/Applications/Blender.app/Contents/MacOS/Blender" vehicles

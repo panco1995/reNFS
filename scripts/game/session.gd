@@ -354,9 +354,9 @@ func _build_vehicle() -> bool:
 		## 悬挂的静态长度、刚度、阻尼、CG 离地高度全都不变（操控零影响），
 		## 代价是胎顶相对翼子板下降 X —— 轮拱余量随之变大。
 		##
-		## 两辆新车的 GLB 车模前唇都很低：静止时车壳最低点离地约 66 mm，
-		## 落地压到硬限位时车头下沉近百毫米直接蹭地，所以两车都要抬
-		## （gt1 0.09 m、996 0.05 m，见 car_specs.gd）。
+		## 低前唇车模（gt1 / 996 / f40）静止时车壳最低点离地只有几十毫米，
+		## 落地压到硬限位时车头下沉近百毫米直接蹭地，所以要抬车高
+		## （gt1 0.09 m、996 0.05 m、f40 0.06 m …，见 car_specs.gd）。
 		var ride := float(spec.get("ride_height", 0.0))
 		wheel.position = Vector3(center.x, radius + spring * (1.0 - rest) - ride, center.z)
 		wheel.enabled = true

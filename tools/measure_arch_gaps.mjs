@@ -16,6 +16,9 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const DEFS = {
   gt1: { glb: 'assets/vehicles/911_gt1/exports/GT1_game.glb' },
   '996': { glb: 'assets/vehicles/996_turbo/exports/996_game.glb' },
+  f40: { glb: 'assets/vehicles/f40/exports/F40_game.glb' },
+  model_y: { glb: 'assets/vehicles/tesla_model_y/exports/ModelY_game.glb' },
+  santana: { glb: 'assets/vehicles/santana_2003/exports/Santana_game.glb' },
 };
 const SKIN_PARTS = new Set(['Body_Shell', 'Canopy_RoofAndPillars']);
 const WHEEL_TAGS = ['FL', 'FR', 'RL', 'RR'];

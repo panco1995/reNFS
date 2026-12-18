@@ -1,6 +1,6 @@
 # reNFS — 经典竞速游戏
 
-在 **Godot 4.8** 里搭的可驾驶原型：选赛道、选车、选车身配色，开车。赛道来自原版 NFS5 导出素材；车辆是 `reNFS-assets` 里的两辆程序化 PBR 车型（保留完整零件树的 GLB）。
+在 **Godot 4.8** 里搭的可驾驶原型：选赛道、选车、选车身配色，开车。赛道来自原版 NFS5 导出素材；车辆是 `reNFS-assets` 里的五辆程序化 PBR 车型（保留完整零件树的 GLB）。
 
 车辆物理接入开源库 **Godot Easy Vehicle Physics（GEVP，MIT）**，不是自写的简化运动学。
 赛道起跑线的位置与行车方向来自原版 NFS5 关卡数据，不是靠眼睛猜的（少数赛道例外，见[资源文档](docs/assets.md#赛道起终点数据)）。
@@ -17,7 +17,7 @@
 
 | | |
 | --- | --- |
-| **能玩** | 15 条赛道 × 2 辆车自由驾驶；选赛道 → 选车 → 配色三段流程；暂停菜单（继续 / 重开本局 / 设置 / 回主菜单）；设置页可调视角、辉光、键位（每个动作 2 个键）、界面语言（英文 / 简体中文 / 日文，首次启动按系统地区自动选）与音频（主音量 / 音乐音量 / 音效音量 / 界面音效 / 引擎声 / 轮胎与碰撞） |
+| **能玩** | 15 条赛道 × 5 辆车自由驾驶；选赛道 → 选车 → 配色三段流程；暂停菜单（继续 / 重开本局 / 设置 / 回主菜单）；设置页可调视角、辉光、键位（每个动作 2 个键）、界面语言（英文 / 简体中文 / 日文，首次启动按系统地区自动选）与音频（主音量 / 音乐音量 / 音效音量 / 界面音效 / 引擎声 / 轮胎与碰撞） |
 | **没做** | Career / Multiplayer（菜单里置灰）；**比赛流程**（圈数固定 ∞，没有计时、名次、对手）；设置页里尚未实现的选项（难度、驾驶风格、分辨率等，全部置灰） |
 
 设置页的选项按设计稿摆全了，没实现的先占位置（置灰、点不动），等实现了再接上 —— 详见下面的[设置页](#设置页options)。
@@ -45,7 +45,7 @@ make help          # 看所有目标
 make run           # 启动游戏
 make test          # 跑全部门禁
 make assets        # 由 OBJ 重新生成地图 generated/*.map.bin
-make vehicles      # 由 ../reNFS-assets 的 .blend 重新导出两辆车 GLB（需 Blender）
+make vehicles      # 由 ../reNFS-assets 的 .blend 重新导出五辆车 GLB（需 Blender）
 make screenshots   # 重新生成交付截图
 make export        # 导出 Windows 版到 build/
 ```
@@ -164,8 +164,11 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 
 | 车辆 | 模型 | 驱动 | 0-100 / 极速（`make bench`） |
 | --- | --- | --- | --- |
-| 911 GT1 | `assets/vehicles/911_gt1`（程序化 PBR，~290 节点） | 四驱 | 3.31 s / 328.7 km/h |
-| 996 Turbo | `assets/vehicles/996_turbo`（程序化 PBR，~298 节点） | 四驱 | 3.94 s / 303.8 km/h |
+| 911 GT1 | `assets/vehicles/911_gt1`（程序化 PBR，290 节点） | 四驱 | 3.31 s / 328.2 km/h |
+| 996 Turbo | `assets/vehicles/996_turbo`（程序化 PBR，298 节点） | 四驱 | 3.94 s / 303.8 km/h |
+| F40 | `assets/vehicles/f40`（程序化 PBR，301 节点） | 后驱 | 3.68 s / 322.3 km/h |
+| Model Y | `assets/vehicles/tesla_model_y`（程序化 PBR，224 节点） | 四驱 · 纯电单速 | 5.07 s / 217.0 km/h |
+| 桑塔纳 2003 | `assets/vehicles/santana_2003`（程序化 PBR，263 节点） | 前驱 | 12.60 s / 168.9 km/h |
 
 ### 驾驶
 

@@ -918,7 +918,11 @@ func process_transmission() -> void:
 		var ideal_wheel_spin := speed / average_drive_wheel_radius
 		var drivetrain_spin := get_drivetrain_spin()
 		var real_wheel_spin := drivetrain_spin * get_gear_ratio(current_gear)
-		var current_ideal_gear_rpm := gear_ratios[current_gear - 1] * final_drive * ideal_wheel_spin * ANGULAR_VELOCITY_TO_RPM
+		## 单速变速箱（纯电，gears 只有一项）在倒挡（current_gear = -1）时
+		## gear_ratios[-2] 会越界，且倒挡本来也用不到「理想挡位转速」。
+		var current_ideal_gear_rpm := 0.0
+		if current_gear > 0:
+			current_ideal_gear_rpm = gear_ratios[current_gear - 1] * final_drive * ideal_wheel_spin * ANGULAR_VELOCITY_TO_RPM
 		var current_real_gear_rpm := real_wheel_spin * ANGULAR_VELOCITY_TO_RPM
 		
 		if current_gear == -1:
@@ -1086,7 +1090,9 @@ func complete_shift() -> void:
 	## Called when it is time to complete a shift in progress
 	if current_gear == -1:
 		brake_amount = 0.0
-	if requested_gear < current_gear:
+	## requested_gear >= 1：降到倒挡（-1）时没有 gear_ratios[-2]，且倒挡不需要
+	## 同步转速（单速变速箱只有一项，越界会直接报错）。
+	if requested_gear < current_gear and requested_gear >= 1:
 		var wheel_spin := speed / average_drive_wheel_radius
 		var requested_gear_rpm := gear_ratios[requested_gear - 1] * final_drive * wheel_spin * ANGULAR_VELOCITY_TO_RPM
 		motor_rpm = lerpf(motor_rpm, requested_gear_rpm, 0.5)

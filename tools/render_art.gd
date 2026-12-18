@@ -13,6 +13,9 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
 	await _render_car("gt1", Vector2i(900, 520), Vector3(4.6, 1.75, -5.5), Vector3(0.0, 0.52, 0.0), 25.0)
 	await _render_car("996", Vector2i(900, 520), Vector3(4.7, 1.80, -5.6), Vector3(0.0, 0.55, 0.0), 25.0)
+	await _render_car("f40", Vector2i(900, 520), Vector3(4.5, 1.70, -5.4), Vector3(0.0, 0.50, 0.0), 25.0)
+	await _render_car("model_y", Vector2i(900, 520), Vector3(5.1, 2.00, -6.0), Vector3(0.0, 0.80, 0.0), 25.0)
+	await _render_car("santana", Vector2i(900, 520), Vector3(4.8, 1.90, -5.7), Vector3(0.0, 0.65, 0.0), 25.0)
 	if OS.get_cmdline_user_args().has("cars"):
 		quit()
 		return

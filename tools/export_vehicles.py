@@ -1,4 +1,4 @@
-"""Export the two reNFS-assets vehicle .blend files to game GLBs.
+"""Export the five reNFS-assets vehicle .blend files to game GLBs.
 
 Run with Blender:
     /Applications/Blender.app/Contents/MacOS/Blender -b --python tools/export_vehicles.py
@@ -8,6 +8,9 @@ Source repo defaults to ../reNFS-assets (override with RENFS_ASSETS_DIR).
 Outputs:
     assets/vehicles/911_gt1/exports/GT1_game.glb
     assets/vehicles/996_turbo/exports/996_game.glb
+    assets/vehicles/f40/exports/F40_game.glb
+    assets/vehicles/tesla_model_y/exports/ModelY_game.glb
+    assets/vehicles/santana_2003/exports/Santana_game.glb
 
 Steps mirror each asset's docs/README_GAME_ASSET.md §7.2:
 delete STUDIO, convert curves to mesh, apply rotation & scale (keep location so
@@ -29,6 +32,12 @@ VEHICLES = [
      "assets/vehicles/911_gt1/source/Porsche_911_GT1.blend"),
     ("assets/vehicles/996_turbo/exports/996_game.glb",
      "assets/vehicles/996_turbo/source/Porsche_996_Turbo.blend"),
+    ("assets/vehicles/f40/exports/F40_game.glb",
+     "assets/vehicles/f40/source/Ferrari_F40.blend"),
+    ("assets/vehicles/tesla_model_y/exports/ModelY_game.glb",
+     "assets/vehicles/tesla_model_y/source/Tesla_Model_Y.blend"),
+    ("assets/vehicles/santana_2003/exports/Santana_game.glb",
+     "assets/vehicles/santana_2003/source/Volkswagen_Santana_2003.blend"),
 ]
 
 # The GT1 procedural carbon-weave material used a checker base color; after

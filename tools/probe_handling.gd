@@ -14,8 +14,8 @@ extends SceneTree
 ##
 ## 这是分析工具，不是门禁：它只打印数据，不返回失败码。
 
-const CARS := ["gt1", "996"]
-## 环境变量筛选车（和 bench_perf 一样）：RENFS_PROBE_CARS=gt1,996
+const CARS := ["gt1", "996", "f40", "model_y", "santana"]
+## 环境变量筛选车（和 bench_perf 一样）：RENFS_PROBE_CARS=gt1,996,f40,model_y,santana
 var _car_filter: Array[String] = []
 ## 打开落地振荡与山路两项（较重，默认关闭）。
 var _extra := false
@@ -481,7 +481,7 @@ func _run() -> void:
 			await process_frame
 
 	## --- 起伏赛道：同一个测量跑在有坡有弯的路面上 ---
-	for car_id in (["gt1", "996"] if _extra else []):
+	for car_id in (CARS if _extra else []):
 		main._on_start_requested("alps", car_id)
 		if not await _wait_driving():
 			continue

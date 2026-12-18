@@ -5,7 +5,7 @@
 | 来源 | 内容 | 位置 | 备注 |
 | --- | --- | --- | --- |
 | **NFS5 导出包** | 赛道的 OBJ、贴图、场景元数据 | `assets/NFS5_export/`（入库） | 15 条赛道全部在内 |
-| **reNFS-assets 车模** | 两辆程序化 PBR 车辆的 GLB（保留完整零件树） | `assets/vehicles/`（入库） | 911 GT1 / 996 Turbo（车模唯一来源）；源工程在上一级仓库 `../reNFS-assets`，详见 `assets/vehicles/README.md` |
+| **reNFS-assets 车模** | 五辆程序化 PBR 车辆的 GLB（保留完整零件树） | `assets/vehicles/`（入库） | 911 GT1 / 996 Turbo / F40 / Model Y / 桑塔纳 2003（车模唯一来源）；源工程在上一级仓库 `../reNFS-assets`，详见 `assets/vehicles/README.md` |
 | **原版 NFS5 游戏数据** | 赛道起终点场景文件 | 仓库外（玩家本地的游戏安装目录） | 只用来**取数**，不随仓库分发；取数脚本见下文 |
 | **第三方库** | 车辆物理 GEVP（MIT） | `addons/gevp/`（入库） | 含多处 reNFS 补丁，见[车辆物理与配色](vehicle-physics.md) |
 | **字体** | UI 字体（英文 / 简体中文 / 日文） | `assets/fonts/`（入库） | 开源 **SIL OFL 1.1**：Anton（拉丁展示）+ Noto Sans SC / JP 可变字重（`wght` 轴）；许可全文随文件（`*-OFL.txt`） |
@@ -68,10 +68,10 @@ magic `"RENFSBIN"` + u32 header 长度 + u32 payload 偏移 + JSON header + 对�
 
 ### 车辆
 
-两辆车都来自上一级仓库 `../reNFS-assets` 的程序化 PBR 模型，以 GLB 形式入库（`assets/vehicles/<资产>/exports/*.glb`）。**车模唯一来源是 `reNFS-assets`** —— 以后新增或替换车模也从那里导出，不在本仓库直接建模：
+五辆车都来自上一级仓库 `../reNFS-assets` 的程序化 PBR 模型，以 GLB 形式入库（`assets/vehicles/<资产>/exports/*.glb`）。**车模唯一来源是 `reNFS-assets`** —— 以后新增或替换车模也从那里导出，不在本仓库直接建模：
 
-- 模型保留了**完整零件树**（~290 个带语义名字的 MeshInstance3D）：车身、玻璃、饰条、空气动力件、灯组、后视镜、轮组×4（每个 `Wheel_xx_Root` 下 14 个零件）、内饰、底盘、排气、尾翼、前唇、扩散器。后续做刹车灯 / 转向灯 / 卡钳 / 车门等细节时按节点名取用即可。
-- 材质是标准 glTF PBR：车漆材质名以 `Paint_` 开头（GT1 是 `Paint_White`，996 Turbo 是 `Paint_Silver_Metallic`），玻璃 / 灯罩带透明度，其余是橡胶、金属、碳纤维等。
+- 模型保留了**完整零件树**（224~301 个带语义名字的 MeshInstance3D）：车身、玻璃、饰条、空气动力件、灯组、后视镜、轮组×4（每个 `Wheel_xx_Root` 下 14 个零件）、内饰、底盘、排气、尾翼、前唇、扩散器。后续做刹车灯 / 转向灯 / 卡钳 / 车门等细节时按节点名取用即可。
+- 材质是标准 glTF PBR：车漆材质名以 `Paint_` 开头（GT1 `Paint_SpeedYellow`、996 Turbo `Paint_LapisBlue_Metallic`、F40 `Paint_RossoCorsa`、Model Y `Paint_MidnightSilver_Metallic`、桑塔纳 2003 `Paint_MagicBlack_Metallic`），玻璃 / 灯罩带透明度，其余是橡胶、金属、碳纤维等。
 - 源 `.blend` 不进本仓库（Godot 见到 `.blend` 会调用 Blender 导入器，在没有 Blender 的环境里会中断整条资源导入队列）。导出脚本 `tools/export_vehicles.py` 在 Blender 里删影棚、曲线转 Mesh、应用旋转缩放、Smart UV、压平程序化材质连线，再导出 GLB：
 
 ```bash
@@ -135,12 +135,15 @@ node tools/extract_routes.mjs --json
 
 ## 车辆数据来源
 
-两辆车的性能参数在 `scripts/game/car_specs.gd` 的 `CARS` 里，可直接调整：
+五辆车的性能参数在 `scripts/game/car_specs.gd` 的 `CARS` 里，可直接调整：
 
-- **911 GT1（游戏 id `gt1`）**：性能参数沿用 `.sim` 调校数据（`'98 911 GT1`，质量按 1 lb = 0.45359 kg 换算）。
+- **911 GT1（游戏 id `gt1`）**：性能参数沿用 `.sim` 调校数据（`'98 911 GT1`，质量按 1 lb = 0.45359 kg 换算）；`make bench` 实测 0-100 **3.31 s**、极速 **328.2 km/h**。
 - **996 Turbo（游戏 id `996`）**：996 世代双涡轮宽体，性能参数按实车资料填写（3.6 L 双涡轮水平对置六缸、整备质量 1540 kg、560 N·m、7200 rpm、四驱），再用 `make bench` 校准到实车水平：0-100 **3.94 s**（实车约 4.2 s）、极速 **303.8 km/h**（实车约 305 km/h）。
+- **F40（游戏 id `f40`）**：1987 中置 V8 双涡轮后驱（3.0 L 双涡轮 V8、1369 kg、577 N·m → 实测 `max_torque` 540、7700 rpm、6 速手动），`make bench` 校准到 0-100 **3.68 s**（实车约 4.1 s）、极速 **322.3 km/h**（实车约 324 km/h）。
+- **Model Y（游戏 id `model_y`）**：2020 长续航双电机纯电四驱（2000 kg、单速 `gears = [1.0]`、终传 10.78、640 N·m、16000 rpm），极速由红限转速卡死而非风阻平衡；`make bench` 校准到 0-100 **5.07 s**（实车约 5.1 s）、极速 **217.0 km/h**（实车 217 km/h）。GEVP 变速箱对单速车倒挡的数组越界已打补丁（`vehicle.gd`）。
+- **桑塔纳 2003（游戏 id `santana`）**：2003 普桑 1.8L 前驱（1040 kg、152 N·m、6200 rpm、5 速手动、前驱 `front_split = 1.0`），`make bench` 校准到 0-100 **12.60 s**（实车约 12.5 s）、极速 **168.9 km/h**（实车约 170 km/h）。
 
-仍然是我们自己估算的部分：**悬挂行程 / 阻尼 / 防倾杆 / 前后配重 / 重心高度 / 轮胎宽度与摩擦系数 / 碰撞盒**，按车型特征与模型包围盒估算；`ride_height` 按悬挂门禁实测的车壳余量取值（GT1 0.09 m、996 Turbo 0.05 m）。相机机位是全局的（`camera_rig.gd` 的 `VIEWS`），逐车不再单独调。
+仍然是我们自己估算的部分：**悬挂行程 / 阻尼 / 防倾杆 / 前后配重 / 重心高度 / 轮胎宽度与摩擦系数 / 碰撞盒**，按车型特征与模型包围盒估算；`ride_height` 按悬挂门禁实测的车壳余量取值（GT1 0.09 m、996 Turbo 0.05 m、F40 0.06 m、Model Y 0.04 m、桑塔纳 0.06 m）。相机机位是全局的（`camera_rig.gd` 的 `VIEWS`），逐车不再单独调。
 
 ## Blender 源文件放在 `assets/blender_source/`
 
@@ -150,12 +153,15 @@ NFS5 导出包里的 `body.blend`（仅剩地图的源工程）是原始 Blender
 
 ## 轮拱余量实测
 
-`tools/measure_arch_gaps.mjs` 直接解析两辆车的 GLB：从 `Wheel_xx_Root` 取轮心和 `Wheel_xx_Tire` 的半径 / 胎宽，用**轮胎圆柱**（不是球）与车身外覆件（`Body_Shell` + `Canopy_RoofAndPillars`，按有向体积判断翻转面）的三角形做求交，逐轴量出「胎顶还能抬多高才顶到翼子板」，结果写进 `generated/arch_gaps.json`：
+`tools/measure_arch_gaps.mjs` 直接解析五辆车的 GLB：从 `Wheel_xx_Root` 取轮心和 `Wheel_xx_Tire` 的半径 / 胎宽，用**轮胎圆柱**（不是球）与车身外覆件（`Body_Shell` + `Canopy_RoofAndPillars`，按有向体积判断翻转面）的三角形做求交，逐轴量出「胎顶还能抬多高才顶到翼子板」，结果写进 `generated/arch_gaps.json`：
 
 | 车 | 前轮余量 | 后轮余量 |
 | --- | --- | --- |
-| 911 GT1 | 47.5 mm | 52.5 mm |
+| 911 GT1 | 50.0 mm | 55.0 mm |
 | 996 Turbo | 30.0 mm | 32.5 mm |
+| F40 | 27.5 mm | 32.5 mm |
+| Model Y | 75.0 mm | 75.0 mm |
+| 桑塔纳 2003 | 55.0 mm | 55.0 mm |
 
 `scripts/game/session.gd` 读这份数据交给每个轮子，作为胎壁压缩的上限。重新导出或改动车模后需要重跑：
 

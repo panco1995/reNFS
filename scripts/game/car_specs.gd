@@ -12,7 +12,7 @@ extends RefCounted
 ## 两条必须记住的恒等式：
 ##   - **静态悬挂长度 = 行程 × (1 - rest)**，也就是车身能下沉多少才把悬挂压到底；
 ##   - **胎顶上抬量 ≡ 车身下沉量** —— 轮胎始终贴地，所以车身一沉，轮胎就相对
-##     车身上抬，抬过头就插进翼子板（两辆新车轮拱都不大：996 前轮只剩 30 mm）。
+##     车身上抬，抬过头就插进翼子板（轮拱都不大：996 前轮 30 mm、F40 前轮 27.5 mm）。
 ## 这两条还互相牵制：GEVP 的**触底支撑力 = 单轮重量 / rest**，行程砍一半、rest 抬到
 ## 0.93 以后，触底力只剩单轮重量的 1.07 倍，落地时刹不住剩余速度，车身会一路
 ## 扎进地面（实测下沉 190 mm）。把 rest 压回 0.5 触底力才回到 2 倍单轮重量。
@@ -25,10 +25,11 @@ extends RefCounted
 ##      写入 generated/arch_gaps.json，session.gd 读出来交给每个轮子）；
 ##   3. 门禁 tools/test_suspension.gd 同时核对「胎顶没超过余量」和「车身没沉进
 ##      地面」，两个方向都不许退。
-## 余量（单位 m，前/后）：gt1 0.0475/0.0525、996 0.030/0.0325。
+## 余量（单位 m，前/后）：gt1 0.050/0.055、996 0.030/0.0325、f40 0.0275/0.0325、
+## model_y 0.075/0.075、santana 0.055/0.055。
 ##
 ## 车身离地高度（ride_height）：
-## 两辆新车都是低前唇，静止时车壳最低点离地只有六十多毫米；落地压缩到
+## 低前唇车（gt1 / 996 / f40）静止时车壳最低点离地只有几十毫米；落地压缩到
 ## 硬限位时车头下沉近 100 mm，前唇会直接插进路面。抬车高是唯一的解：
 ## 急刹点头由弹簧刚度决定（改刚度就改手感），缩短行程也治不了。
 ##
@@ -38,7 +39,8 @@ extends RefCounted
 ## （generated/arch_gaps.json）与胎壁压缩上限都要加上 ride_height。
 ##
 ## 取值：gt1 0.09 m、996 0.05 m（两车都是低前唇，悬挂门禁实测抬这么多后，
-## 落地与急刹时车壳最低点都在地面之上：gt1 落地 +28.8 mm，996 落地 +17.1 mm）。
+## 落地与急刹时车壳最低点都在地面之上：gt1 落地 +28.8 mm，996 落地 +17.1 mm）；
+## f40 / model_y / santana 同样按悬挂门禁实测取值（见各车 ride_height）。
 ##
 ## 动力与极速（max_torque / max_rpm / gears / final_drive / drag）
 ##
@@ -87,8 +89,14 @@ extends RefCounted
 ## 各车目标值（tools/bench_perf.gd 实测，括号里是实车数据）：
 ##
 ##   车          0-100       极速         备注
-##   gt1         3.31 s     328.7 km/h  实车 3.9 s / 310 km/h（沿用 `.sim` 调校）
+##   gt1         3.31 s     328.2 km/h  实车 3.9 s / 310 km/h（沿用 `.sim` 调校）
 ##   996         3.94 s     303.8 km/h  实车 4.2 s / 305 km/h（996 Turbo 3.6L 双涡轮）
+##   f40         3.68 s     322.3 km/h  实车 4.1 s / 324 km/h（3.0L 双涡轮 V8）
+##   model_y     5.07 s     217.0 km/h  实车 5.1 s / 217 km/h（2020 长续航双电机纯电）
+##   santana    12.60 s     168.9 km/h  实车 12.5 s / 170 km/h（2003 普桑 1.8L）
+##
+## model_y 是纯电单速车：`gears` 只有一项（1.0），极速由 max_rpm 与 final_drive
+## 卡死，不是靠风阻平衡；GEVP 变速箱对单速 + 倒挡的越界已打补丁（vehicle.gd）。
 ##
 ## 换胎模型后动力基准会轻微变化（新胎纵向滑移刚度不同），`drag` 随胎模型
 ## 微调过两轮：gt1 0.341、996 0.352，用来把极速拉回上面的目标值。
@@ -444,13 +452,15 @@ const TRACKS := {
 	},
 }
 
-const CAR_ORDER := ["gt1", "996"]
+const CAR_ORDER := ["gt1", "996", "f40", "model_y", "santana"]
 
 ## 车身配色方案（统一色板）。
 ##
-## 车模车漆是名字以 `Paint_` 开头的 PBR 材质（911 GT1 是 Paint_White，996 Turbo
-## 是 Paint_Silver_Metallic），换色 = 改这份材质的 albedo_color，金属度 / 粗糙度 /
-## 清漆保持不变。尾灯、玻璃、轮毂、碳纤维等其它材质不受影响。
+## 车模车漆是名字以 `Paint_` 开头的 PBR 材质（911 GT1 是 Paint_SpeedYellow，
+## 996 Turbo 是 Paint_LapisBlue_Metallic，F40 是 Paint_RossoCorsa，Model Y 是
+## Paint_MidnightSilver_Metallic，桑塔纳是 Paint_MagicBlack_Metallic），换色 = 改
+## 这份材质的 albedo_color，金属度 / 粗糙度 / 清漆保持不变。尾灯、玻璃、轮毂、
+## 碳纤维等其它材质不受影响。
 const PAINT_SCHEMES := {
 	"white": {"label": "珍珠白", "color": Color(1.0, 0.99, 0.97)},
 	"red": {"label": "烈焰红", "color": Color(0.80, 0.10, 0.11)},
@@ -580,6 +590,177 @@ const CARS := {
 		"paint": ["red", "blue", "green", "black", "silver", "white"],
 		"collision_pos": Vector3(0.0, 0.50, 0.03),
 		"stats": [0.95, 0.8, 0.93],
+	},
+	"f40": {
+		"id": "f40",
+		"display": "F40",
+		"brand": "FERRARI",
+		"cn": "1987 中置 V8 双涡轮 · 后驱",
+		"tagline": "3.0 L 双涡轮 V8 · 1369 kg",
+		"glb": "res://assets/vehicles/f40/exports/F40_game.glb",
+		"thumb": "res://generated/ui/car_f40.png",
+		"mass": 1369.0,
+		"front_weight": 0.41,
+		"cog_offset": -0.24,
+		"inertia_mult": 1.22,
+		"max_torque": 540.0,
+		"max_rpm": 7700.0,
+		"idle_rpm": 900.0,
+		"clutch_out_rpm": 2600.0,
+		"gears": [3.36, 2.19, 1.55, 1.18, 0.96, 0.75],
+		"final_drive": 3.9,
+		"reverse_ratio": 3.5,
+		"shift_time": 0.22,
+		"front_split": 0.0,
+		"drag": 0.316,
+		"frontal_area": 1.85,
+		"max_steer_deg": 32.0,
+		"steering_speed": 4.4,
+		"countersteer_speed": 9.5,
+		"steer_decay": 0.14,
+		"countersteer_assist": 0.75,
+		"steer_exponent": 1.4,
+		"front_spring": 0.14,
+		"rear_spring": 0.16,
+		"front_damping": 0.62,
+		"rear_damping": 0.62,
+		"front_rest": 0.5,
+		"rear_rest": 0.5,
+		"front_arb": 0.3,
+		"rear_arb": 0.32,
+		"contact_patch": 0.22,
+		"braking_grip_mult": 1.4,
+		"brake_decel": 14.0,
+		"traction_control": 8.5,
+		"wheel_to_body_torque": 1.0,
+		"front_tire_width": 235.0,
+		"rear_tire_width": 335.0,
+		"front_wheel_mass": 15.0,
+		"rear_wheel_mass": 19.0,
+		"stiffness": {"Road": 10.0, "Dirt": 0.5, "Grass": 0.5},
+		"cof": {"Road": 2.0, "Dirt": 1.4, "Grass": 1.0},
+		"rolling": {"Road": 1.0, "Dirt": 2.0, "Grass": 4.0},
+		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
+		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
+		"collision_size": Vector3(1.72, 0.58, 4.2),
+		"ride_height": 0.06,
+		"paint": ["red", "blue", "green", "black", "silver", "white"],
+		"collision_pos": Vector3(0.0, 0.52, 0.03),
+		"stats": [0.94, 0.82, 0.96],
+	},
+	"model_y": {
+		"id": "model_y",
+		"display": "Model Y",
+		"brand": "TESLA",
+		"cn": "2020 长续航双电机 · 纯电四驱",
+		"tagline": "双电机纯电 · 单速 · 2000 kg",
+		"glb": "res://assets/vehicles/tesla_model_y/exports/ModelY_game.glb",
+		"thumb": "res://generated/ui/car_model_y.png",
+		"mass": 2000.0,
+		"front_weight": 0.47,
+		"cog_offset": -0.28,
+		"inertia_mult": 1.35,
+		"max_torque": 640.0,
+		"max_rpm": 16000.0,
+		"idle_rpm": 700.0,
+		"clutch_out_rpm": 1400.0,
+		"gears": [1.0],
+		"final_drive": 10.78,
+		"reverse_ratio": 8.0,
+		"shift_time": 0.15,
+		"front_split": 0.4,
+		"drag": 0.25,
+		"frontal_area": 2.55,
+		"max_steer_deg": 33.0,
+		"steering_speed": 4.5,
+		"countersteer_speed": 9.5,
+		"steer_decay": 0.15,
+		"countersteer_assist": 0.78,
+		"steer_exponent": 1.4,
+		"front_spring": 0.2,
+		"rear_spring": 0.22,
+		"front_damping": 0.6,
+		"rear_damping": 0.6,
+		"front_rest": 0.5,
+		"rear_rest": 0.5,
+		"front_arb": 0.3,
+		"rear_arb": 0.32,
+		"contact_patch": 0.22,
+		"braking_grip_mult": 1.4,
+		"brake_decel": 13.0,
+		"traction_control": 9.5,
+		"wheel_to_body_torque": 1.0,
+		"front_tire_width": 255.0,
+		"rear_tire_width": 255.0,
+		"front_wheel_mass": 20.0,
+		"rear_wheel_mass": 20.0,
+		"stiffness": {"Road": 10.0, "Dirt": 0.5, "Grass": 0.5},
+		"cof": {"Road": 2.0, "Dirt": 1.4, "Grass": 1.0},
+		"rolling": {"Road": 1.0, "Dirt": 2.0, "Grass": 4.0},
+		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
+		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
+		"collision_size": Vector3(1.78, 0.72, 4.48),
+		"ride_height": 0.04,
+		"paint": ["red", "blue", "green", "black", "silver", "white"],
+		"collision_pos": Vector3(0.0, 0.68, 0.03),
+		"stats": [0.82, 0.7, 0.68],
+	},
+	"santana": {
+		"id": "santana",
+		"display": "Santana 2003",
+		"brand": "VOLKSWAGEN",
+		"cn": "2003 普桑 1.8L · 前驱",
+		"tagline": "1.8 L 自然吸气四缸 · 1040 kg",
+		"glb": "res://assets/vehicles/santana_2003/exports/Santana_game.glb",
+		"thumb": "res://generated/ui/car_santana.png",
+		"mass": 1040.0,
+		"front_weight": 0.58,
+		"cog_offset": -0.2,
+		"inertia_mult": 1.35,
+		"max_torque": 152.0,
+		"max_rpm": 6200.0,
+		"idle_rpm": 850.0,
+		"clutch_out_rpm": 1600.0,
+		"gears": [3.455, 1.944, 1.286, 0.969, 0.8],
+		"final_drive": 4.11,
+		"reverse_ratio": 3.7,
+		"shift_time": 0.28,
+		"front_split": 1.0,
+		"drag": 0.45,
+		"frontal_area": 1.98,
+		"max_steer_deg": 35.0,
+		"steering_speed": 4.6,
+		"countersteer_speed": 9.5,
+		"steer_decay": 0.15,
+		"countersteer_assist": 0.8,
+		"steer_exponent": 1.4,
+		"front_spring": 0.18,
+		"rear_spring": 0.2,
+		"front_damping": 0.62,
+		"rear_damping": 0.62,
+		"front_rest": 0.5,
+		"rear_rest": 0.5,
+		"front_arb": 0.25,
+		"rear_arb": 0.25,
+		"contact_patch": 0.22,
+		"braking_grip_mult": 1.4,
+		"brake_decel": 10.0,
+		"traction_control": 8.0,
+		"wheel_to_body_torque": 1.0,
+		"front_tire_width": 195.0,
+		"rear_tire_width": 195.0,
+		"front_wheel_mass": 12.0,
+		"rear_wheel_mass": 12.0,
+		"stiffness": {"Road": 10.0, "Dirt": 0.5, "Grass": 0.5},
+		"cof": {"Road": 2.0, "Dirt": 1.4, "Grass": 1.0},
+		"rolling": {"Road": 1.0, "Dirt": 2.0, "Grass": 4.0},
+		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
+		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
+		"collision_size": Vector3(1.68, 0.62, 4.15),
+		"ride_height": 0.06,
+		"paint": ["red", "blue", "green", "black", "silver", "white"],
+		"collision_pos": Vector3(0.0, 0.55, 0.03),
+		"stats": [0.22, 0.35, 0.28],
 	},
 }
 

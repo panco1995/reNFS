@@ -1,32 +1,44 @@
 # vehicles — 车模资产（来自 reNFS-assets）
 
-本目录存放从上一级仓库 `../reNFS-assets` 导入的游戏车模。两辆车都是程序化建模的
+本目录存放从上一级仓库 `../reNFS-assets` 导入的游戏车模。五辆车都是程序化建模的
 可编辑 PBR 模型（无品牌标识），以 GLB 形式进项目，由 `scripts/core/car_model.gd`
 在运行时加载。**车模唯一来源是 `../reNFS-assets`**：以后新增或替换车模也按同一
 流程从那里导出 GLB，不在本仓库直接建模：
 
 | 车型 | 游戏 id | 文件 | 来源 |
 | --- | --- | --- | --- |
-| 911 GT1（白色赛车版） | `gt1` | `911_gt1/exports/GT1_game.glb` | `reNFS-assets/assets/vehicles/911_gt1` |
-| 996 Turbo（银色宽体版） | `996` | `996_turbo/exports/996_game.glb` | `reNFS-assets/assets/vehicles/996_turbo` |
+| 911 GT1（Speed Yellow） | `gt1` | `911_gt1/exports/GT1_game.glb` | `reNFS-assets/assets/vehicles/911_gt1` |
+| 996 Turbo（Lapis Blue） | `996` | `996_turbo/exports/996_game.glb` | `reNFS-assets/assets/vehicles/996_turbo` |
+| F40（Rosso Corsa） | `f40` | `f40/exports/F40_game.glb` | `reNFS-assets/assets/vehicles/f40` |
+| Model Y（Midnight Silver） | `model_y` | `tesla_model_y/exports/ModelY_game.glb` | `reNFS-assets/assets/vehicles/tesla_model_y` |
+| 桑塔纳 2003（Magic Black） | `santana` | `santana_2003/exports/Santana_game.glb` | `reNFS-assets/assets/vehicles/santana_2003` |
 
-GLB 保留了完整零件树（~290 个带名字的节点）：车身、玻璃、饰条、空气动力件、
-灯组、后视镜、轮组×4（每个 `Wheel_xx_Root` 下 14 个零件）、内饰、底盘、排气、
-尾翼、前唇、扩散器。后续做刹车灯 / 转向灯 / 卡钳 / 车门等细节时直接按节点名取用。
+GLB 保留了完整零件树（224~301 个带名字的节点）：车身（`Body_Shell` +
+`Canopy_RoofAndPillars`）、玻璃、饰条、空气动力件、灯组、后视镜、轮组×4（每个
+`Wheel_xx_Root` 下 14 个零件）、内饰、底盘、排气、尾翼、前唇、扩散器。后续做
+刹车灯 / 转向灯 / 卡钳 / 车门等细节时直接按节点名取用。
+
+| 车 | GLB 节点 | 网格 | 材质 | 三角面 | 车漆材质 |
+| --- | --- | --- | --- | --- | --- |
+| 911 GT1 | 290 | 286 | 35 | 146,396 | `Paint_SpeedYellow` |
+| 996 Turbo | 298 | 294 | 33 | 161,554 | `Paint_LapisBlue_Metallic` |
+| F40 | 301 | 297 | 32 | 164,934 | `Paint_RossoCorsa` |
+| Model Y | 224 | 220 | 28 | 140,180 | `Paint_MidnightSilver_Metallic` |
+| 桑塔纳 2003 | 263 | 259 | 34 | 141,330 | `Paint_MagicBlack_Metallic` |
 
 ## 重新导出
 
 源工程在隔壁仓库的 `source/*.blend`。改完模型后重新导出到本目录：
 
 ```bash
-make vehicles          # 调用 Blender 跑 tools/export_vehicles.py（约 2 s）
+make vehicles          # 调用 Blender 跑 tools/export_vehicles.py（约 10 s）
 # 源仓库不在 ../reNFS-assets 时可指定：
 RENFS_ASSETS_DIR=/path/to/reNFS-assets make vehicles
 ```
 
 导出脚本会删影棚、曲线转网格、应用旋转缩放、展 UV、压平程序化材质连线，然后
 导出 GLB；不会改源 `.blend`。导出后跑一次 `godot --headless --path . --import`
-让 Godot 重新导入 GLB。
+让 Godot 重新导入 GLB，再跑 `node tools/measure_arch_gaps.mjs` 重新量轮拱余量。
 
 ## 加载约定（`scripts/core/car_model.gd`）
 
@@ -36,7 +48,26 @@ RENFS_ASSETS_DIR=/path/to/reNFS-assets make vehicles
   转向）；`Wheel_xx_BrakeCaliper` 留在车身下（卡钳不随轮转）。
 - 轮组 L/R 按 Godot 车辆坐标重排（车头 −Z 时司机左侧为 −X），与 GEVP 的
   `front_left_wheel` / `front_right_wheel` 对齐。
-- 车漆是名字以 `Paint_` 开头的材质（GT1：`Paint_White`；996 Turbo：
-  `Paint_Silver_Metallic`）；换色改它们的 `albedo_color`，其它材质不动。
+- 车漆是名字以 `Paint_` 开头的材质；换色改它们的 `albedo_color`，其它材质不动。
 - 轮拱余量由 `tools/measure_arch_gaps.mjs` 直接读 GLB 量出，写进
   `generated/arch_gaps.json`（重建/改模型后要重跑）。
+
+## 统一零件树能做什么
+
+五辆车共用同一套语义命名约定（车身 `Body_*` / 车顶 `Canopy_*` / 底盘 `Chassis_*` /
+排气 `Exhaust_*` / 内饰 `Interior_*` / 灯组 `Headlight_*`、`TailLight_*`、`Indicator_*` /
+轮组 `Wheel_xx_*` / 后视镜 `Mirror_*` / 雨刷 `Wiper_*` / 空气动力 `Front_*`、`RearWing_*` …）。
+加载层只按固定节点名和前缀取件，以后新增车型只要遵守同一约定就能直接接入。
+
+| 零件组 | 现有节点 | 现在能做 / 后续扩展 |
+| --- | --- | --- |
+| 轮组 | 每轮 `Wheel_xx_Root` + 14 件（`Tire / SidewallBead_I/O / RimBarrel / RimBarrel_Back / RimLip / Spokes / Hub / CenterCap / LugBolts / BrakeDisc / BrakeDisc_Drilled / BrakeHat / BrakeCaliper`，GT1 为 `CenterLockNut / CenterLockCap`） | **已做**：随物理轮滚动 / 转向 / 外倾，卡钳留在车身不随转，胎壁压扁受轮拱余量限制。可加：刹车盘发热发光、卡钳夹紧动画 / 独立配色、轮毂样式与中心盖换装、轮速驱动轮辐模糊 |
+| 灯组 | `Headlight_L/R_*`（`Lens / Housing / Reflector / ProjectorBarrel / ProjectorCore / Low_High_Emitter / DRL / Indicator`）、`TailLight_L/R_*`（`RedLens / AmberLens / Reverse / LED / Lens`）、`Indicator_*`、`SideIndicator_*` | 前照灯（`SpotLight3D` + emissive 随灯光开关）、日行灯、刹车灯（随 `brake_input`）、倒车灯（随倒挡）、转向灯闪烁、双闪、示宽灯；HDR 辉光阈值 0.95 已为车灯发光准备好 |
+| 玻璃 / 透明件 | `Windshield_Glass`、`SideWindow_*_Glass`、`RearWindow_Glass`、`RoofGlass_Panel`（Model Y）、`Mirror_*_Glass`、灯罩材质（导出为 BLEND） | 透明 / 染色切换、雨滴污渍、车内视角（第一人称已藏车身）、车窗开合；按材质控制可见性做车内 / 车外 LOD |
+| 雨刷 | `Wiper_L/R_Pivot / Arm / Blade`（GT1 无） | 以 `Pivot` 为轴旋转摆动的雨刷动画（按雨量 / 车速控制频率） |
+| 后视镜 | `Mirror_L/R_Base / Stalk / Housing / Bezel / Glass` | 镜壳跟随车漆（已是 `Paint_`）、折叠动画、镜面小视口实时反射、盲区提示 |
+| 车门 / 盖件 | `DoorSeam_*`、`DoorHandle_*`、`Hood_Seam`、`Trunk_Seam` / `Tailgate_Seam`、`FuelDoor_*` / 充电口盖 | 车门铰链开合 + 门把手联动（门把手是独立件）、引擎盖 / 后备箱 / 油箱盖 / 充电口开合、上下车动画 |
+| 内饰 / 仪表 | `Interior_SteeringWheel_*`、`Interior_Gauge_*_Face / Ticks / Needle / Hub`（速度表、转速表、油表、水温、增压等）、`Interior_GearKnob / GearLever`、`Interior_Handbrake`、`Interior_WindowCrank_*`（桑塔纳） | 方向盘随转向角转动、表针由 `speed / motor_rpm` 实时驱动（GEVP 已有数据）、挡杆随挡位移动、手刹 / 摇柄动画、第一人称完整座舱视角 |
+| 空气动力件 | `Front_Splitter_*` / `Front_Lip_Spoiler`、`RearWing_Blade / Endplate / Upright / Foot`、`Diffuser_*`、`Chassis_Undertray` | 独立部件换装 / 涂装、主动尾翼、碰撞损坏 / 脱落、下压力可视化 |
+| 车身与涂装 | `Body_Shell`、`Paint_<颜色名>` 材质、玻璃 / 轮毂 / 碳纤维等独立材质 | 已做整车换漆（`CarModel.apply_paint`）；可扩展轮毂 / 卡钳 / 饰条 / 尾翼独立配色、贴花与车牌、金属 / 粗糙度 / 清漆逐车预设 |
+| LOD / 性能 | 每个零件独立 `MeshInstance3D`，~140k~165k 三角面 | 按语义分组做多级 LOD 或运行时合并为少量 surface 的渲染网格，结构节点保留给玩法；损坏 / 隐藏零件只需按名查找 |

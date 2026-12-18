@@ -509,9 +509,9 @@ func _run() -> void:
 		_check(alps_travelled > 15.0, "alps: car drives away from spawn under throttle (%.1f m, %.1f km/h)" % [alps_travelled, v.speed * 3.6])
 
 	# ---------- per-car sweep: every car loads, rests on its wheels and drives
-	# 3 s 全油门后的最低速度门槛（km/h）：按各车动力水平给（GT1 / 996 Turbo 都是
-	# 四驱涡轮增压，起步远超门槛，门槛只是兜底）。
-	const MIN_SPEED := {"gt1": 45.0, "996": 40.0}
+	# 3 s 全油门后的最低速度门槛（km/h）：按各车动力水平给（双涡轮 / 纯电都远超
+	# 门槛，1.8L 自吸普桑 ~30 km/h，门槛只是兜底）。
+	const MIN_SPEED := {"gt1": 45.0, "996": 40.0, "f40": 45.0, "model_y": 40.0, "santana": 18.0}
 	await _tap_key(KEY_ESCAPE)
 	await _frames(8)
 	_click_at(main.pause_ui._btn_exit.get_global_rect().get_center())

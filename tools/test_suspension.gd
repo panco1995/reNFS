@@ -25,7 +25,7 @@ extends SceneTree
 ##
 ## 用法：godot --headless --fixed-fps 60 --path . -s res://tools/test_suspension.gd
 
-const CARS := ["gt1", "996"]
+const CARS := ["gt1", "996", "f40", "model_y", "santana"]
 const TRACK := "skidpad"
 const DROP_HEIGHT := 2.5     # 落地测试的落差（米）
 const THROTTLE_FRAMES := 240 # 加速帧数（4 秒 @60fps）

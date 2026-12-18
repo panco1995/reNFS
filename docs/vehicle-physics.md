@@ -9,7 +9,7 @@
 
 ### 对上游的修正
 
-共六处，均带注释说明：
+共七处，均带注释说明：
 
 1. **轮子历史播种**（`scripts/game/session.gd`）：GEVP 的 `Wheel.previous_global_position` 初值为 `(0,0,0)`，首帧会算出极大的轮速并由轮胎模型把车弹飞。现在在车辆加入场景后以及每次重置时，为 `Vehicle` 与每个 `Wheel` 重新播种 `previous_global_position`、清零 `local_velocity / previous_velocity / spin / force_vector / slip_vector / previous_compression`，并把传动系（档位、转速、油门 / 刹车 / 离合量、换挡标志）一并复位 —— 否则倒挡高转速下重置会自行倒车。
 
@@ -22,6 +22,8 @@
 5. **马达阻力被扣了两次**（`addons/gevp/scripts/vehicle.gd` 的 `process_motor()`）：`torque_output` 里已经减过一次 `drag_torque`，转速积分那一行又减了一次，等于发动机内部阻力算了两遍。上游写法是 `motor_rpm += ... * (torque_output - drag_torque) / motor_moment`，改成只用一个 `torque_output`。影响很大：107 N·m 的低扭矩车在 5700 rpm 只有 18 N·m 真正传到离合器（而不是 46 N·m），车被按在 83 km/h 上不去。
 
 6. **轮胎模型换成简化 Pacejka**（`addons/gevp/scripts/wheel.gd` 的 `process_tires()`，标了 `# reNFS patch`）：上游刷子胎刻意删掉了过峰回落（0.4° 侧偏就贴满、饱和后靠 30°~40° 侧偏角犁地）。现在换成带峰值-回落的 `sin(C·atan(B·s))` 曲线 + 载荷敏感性 + 摩擦圆，详见[操控手感](#操控手感胎摩擦与转向介入)一节。
+
+7. **单速变速箱（纯电）数组越界**（`addons/gevp/scripts/vehicle.gd` 的 `process_transmission()` / `complete_shift()`）：`gears` 只有一项时（Model Y 单速纯电），倒挡 `current_gear = -1` 会去取 `gear_ratios[-2]` 直接越界。现在只有 `current_gear > 0` 才算「理想挡位转速」，降挡同步转速只在 `requested_gear >= 1` 时计算 —— 倒挡不需要同步转速。单速车倒挡实测正常（gear -1、11.7 km/h 倒车）。
 
 ## 加速与极速：三个致命问题
 
@@ -58,7 +60,7 @@ Godot 默认给每个 `RigidBody3D` `linear_damp = 0.1`（项目设置 `physics/
 
 ```bash
 make bench                                   # 全部车
-RENFS_PERF_CARS=gt1,996 make bench           # 只跑指定车
+RENFS_PERF_CARS=gt1,996,f40,model_y,santana make bench   # 只跑指定车
 RENFS_PERF_SECONDS=30 make bench             # 只跑 30 秒
 ```
 
@@ -199,15 +201,15 @@ make test-suspension                         # 悬挂门禁（刹车行为变了
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | gt1 | 0.19 s | 18.7°（60%） | 118/240 | 0.22 s | **0.32 s** | 36.0°（116%） | **0/240** |
 
-`steering_amount` 现在能到 1.00（改前只有 0.42~0.65），介入帧数 0/240。gt1 的 0-100 与极速保持不变（`make bench` 3.33 s）；现行两车基准见 `car_specs.gd` 文件头。
+`steering_amount` 现在能到 1.00（改前只有 0.42~0.65），介入帧数 0/240。gt1 的 0-100 与极速保持不变（`make bench` 3.33 s）；现行五车基准见 `car_specs.gd` 文件头。
 
 > 2026-12-18：`cof` 恢复到 3.0/2.4/2.0 之后（见上一节），这组转向响应仍然没有拖沓（gt1 到 50% 0.21 s、90% 0.32 s，反打 0/240、介入 0/240）。
 
 ### 探针的用法
 
 ```bash
-make probe                                        # 两辆车全套
-RENFS_PROBE_CARS=gt1,996 make probe               # 只跑指定车
+make probe                                        # 五辆车全套
+RENFS_PROBE_CARS=gt1,996,f40,model_y,santana make probe   # 只跑指定车
 RENFS_PROBE_EXTRA=1 make probe                    # 加上落地振荡与山路两项（较慢）
 ```
 
@@ -234,7 +236,7 @@ GEVP 的轮子只是射线，没有实体碰撞体，视觉轮子的位置由射
 
 - **硬限位**（`addons/gevp/scripts/wheel.gd` 的 `bump_stop_rate`）：原代码把车身压过行程的深度 clamp 掉，弹簧力被钉在上限，bump stop 既看不到下沉速度也没有深度项，于是车身继续下沉。现在保留超程深度，力随深度增长（刚度由 `addons/gevp/scripts/vehicle.gd` 的 `bump_stop_stiffness_multiplier` 控制）；bump stop 的重力分量也改用**地面法线**而不是车身 up 轴 —— 落地俯仰时 `basis.y` 会让这一项塌掉，恰好在最需要的时候失去支撑。
 
-- **抬车高**（`scripts/game/car_specs.gd` 的 `ride_height`）：两辆新车都是低前唇，悬架一压缩车头就是几十毫米下坠，前唇会插进路面（实测 996 Turbo 落地最低 −32.9 mm、急刹 −11.7 mm）。急刹点头由弹簧刚度决定（改刚度就改手感），缩短行程也治不了，只能抬车高。实现是**把轮子挂点往下挪同样的距离**：车身离地 X，轮胎照样贴地，悬挂静态长度、刚度、阻尼、CG 离地高度全都不变，**操控零影响**；代价是胎顶相对翼子板下降 X，轮拱余量随之变大（实测余量与胎壁压缩上限都要加上 `ride_height`）。
+- **抬车高**（`scripts/game/car_specs.gd` 的 `ride_height`）：低前唇车（gt1 / 996 / f40）悬架一压缩车头就是几十毫米下坠，前唇会插进路面（实测 996 Turbo 落地最低 −32.9 mm、急刹 −11.7 mm）。急刹点头由弹簧刚度决定（改刚度就改手感），缩短行程也治不了，只能抬车高。实现是**把轮子挂点往下挪同样的距离**：车身离地 X，轮胎照样贴地，悬挂静态长度、刚度、阻尼、CG 离地高度全都不变，**操控零影响**；代价是胎顶相对翼子板下降 X，轮拱余量随之变大（实测余量与胎壁压缩上限都要加上 `ride_height`）。
 
 - `scripts/game/car_specs.gd`：各车 `rest` 一律 0.5，触底力回到单轮重量的两倍。改 `rest` / 行程时**必须保持 `行程 × rest` 不变**，否则弹簧刚度与阻尼都会变（GEVP 的 `calculate_spring_rate` 用的就是这个乘积），操控手感会跟着变。
 
@@ -244,9 +246,9 @@ GEVP 的轮子只是射线，没有实体碰撞体，视觉轮子的位置由射
 
 菜单里选车时可以选车身配色（色板在车卡片下面）。选择只存在内存里，**不落盘**：每次进选车页都从默认色（红）开始；换色只重建/修改 3D 预览与建车时的 `Paint_` 材质，不动其它材质。
 
-统一色板在 `scripts/game/car_specs.gd` 的 `PAINT_SCHEMES`：红 / 蓝 / 绿 / 黑 / 银 / 白，两辆车通用（每辆车的色板顺序在 `CARS[car].paint`）。
+统一色板在 `scripts/game/car_specs.gd` 的 `PAINT_SCHEMES`：红 / 蓝 / 绿 / 黑 / 银 / 白，五辆车通用（每辆车的色板顺序在 `CARS[car].paint`）。
 
-**换色机制**：两辆新车的车模都是程序化 PBR 材质，车漆材质名字以 `Paint_` 开头（911 GT1 是 `Paint_White`，996 Turbo 是 `Paint_Silver_Metallic`）。换色 = 改这份材质的 `albedo_color`，金属度 / 粗糙度 / 清漆保持不变；玻璃、灯组、轮毂、卡钳、碳纤维、内饰不受影响。
+**换色机制**：五辆车的车模都是程序化 PBR 材质，车漆材质名字以 `Paint_` 开头（911 GT1 `Paint_SpeedYellow`、996 Turbo `Paint_LapisBlue_Metallic`、F40 `Paint_RossoCorsa`、Model Y `Paint_MidnightSilver_Metallic`、桑塔纳 2003 `Paint_MagicBlack_Metallic`）。换色 = 改这份材质的 `albedo_color`，金属度 / 粗糙度 / 清漆保持不变；玻璃、灯组、轮毂、卡钳、碳纤维、内饰不受影响。
 
 实现要点：
 
