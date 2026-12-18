@@ -70,7 +70,7 @@ magic `"RENFSBIN"` + u32 header 长度 + u32 payload 偏移 + JSON header + 对�
 
 五辆车都来自上一级仓库 `../reNFS-assets` 的程序化 PBR 模型，以 GLB 形式入库（`assets/vehicles/<资产>/exports/*.glb`）。**车模唯一来源是 `reNFS-assets`** —— 以后新增或替换车模也从那里导出，不在本仓库直接建模：
 
-- 模型保留了**完整零件树**（224~301 个带语义名字的 MeshInstance3D）：车身、玻璃、饰条、空气动力件、灯组、后视镜、轮组×4（每个 `Wheel_xx_Root` 下 14 个零件）、内饰、底盘、排气、尾翼、前唇、扩散器。后续做刹车灯 / 转向灯 / 卡钳 / 车门等细节时按节点名取用即可。
+- 模型保留了**完整零件树**（224~301 个带语义名字的 MeshInstance3D）：车身、玻璃、饰条、空气动力件、灯组、后视镜、轮组×4（每个 `Wheel_xx_Root` 下 14 个零件）、内饰、底盘、排气、尾翼、前唇、扩散器。灯组已接入灯光系统（`scripts/game/car_lights.gd`，按节点名通配映射成前照灯 / 日行灯 / 刹车示宽 / 倒车 / 转向双闪通道），卡钳、车门等细节后续按节点名取用即可。
 - 材质是标准 glTF PBR：车漆材质名以 `Paint_` 开头（GT1 `Paint_SpeedYellow`、996 Turbo `Paint_LapisBlue_Metallic`、F40 `Paint_RossoCorsa`、Model Y `Paint_MidnightSilver_Metallic`、桑塔纳 2003 `Paint_MagicBlack_Metallic`），玻璃 / 灯罩带透明度，其余是橡胶、金属、碳纤维等。
 - 源 `.blend` 不进本仓库（Godot 见到 `.blend` 会调用 Blender 导入器，在没有 Blender 的环境里会中断整条资源导入队列）。导出脚本 `tools/export_vehicles.py` 在 Blender 里删影棚、曲线转 Mesh、应用旋转缩放、Smart UV、压平程序化材质连线，再导出 GLB：
 

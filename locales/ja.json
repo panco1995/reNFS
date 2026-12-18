@@ -112,6 +112,10 @@
   "keys.action.steer_left": "左ステア",
   "keys.action.steer_right": "右ステア",
   "keys.action.handbrake": "ハンドブレーキ",
+  "keys.action.lights": "ヘッドライト",
+  "keys.action.indicator_left": "左ウインカー",
+  "keys.action.indicator_right": "右ウインカー",
+  "keys.action.hazard": "ハザードランプ",
   "keys.action.reset": "車をリセット",
   "keys.action.camera_cycle": "カメラ切替"
 }

@@ -14,7 +14,7 @@ extends Control
 ##   Tire & Crash（开关）
 ## - Video：Glow（画面辉光）、Camera View（镜头视角）
 ## - Controls：Mouse Look / Sensitivity / Auto Recenter
-## - Keys：7 个动作 × 2 个键位格 + RESET KEYS（这一页是后加的，设计稿上只有
+## - Keys：每个动作 × 2 个键位格 + RESET KEYS（这一页是后加的，设计稿上只有
 ##   四个分类 —— 键位塞不进 Controls 那 4 行里，索性单开一页）
 ## - Language：界面语言（英文 / 简体中文 / 日文，i18n 之后新加的一页）
 ## 没做的是：难度、驾驶风格、变速箱、小地图、路线线、损伤、分辨率、画质、
@@ -56,10 +56,12 @@ const ROW_W := 689.0
 const ROW_H := 38.0
 const ROW_STEP := 46.0
 
-## Keys 页的行高 / 行距：7 条动作行 + 一条 RESET 行，压紧一点才一屏放下
-## （214 + 7 × 38 + 36 = 516）。
+## Keys 页的行高 / 行距上限。动作数变多（> 8 行，含 RESET）时
+## `_build_key_rows` 会按面板可用高度自动压小行距与行高，保证一屏放下。
 const KEY_ROW_H := 36.0
 const KEY_ROW_STEP := 38.0
+## Keys 页能用到的最下沿（面板底 142 + 463 = 605，留一点余量）
+const KEYS_BOTTOM := 596.0
 
 
 # ---------------------------------------------------------------- 配色
@@ -75,7 +77,7 @@ const C_ACCENT := Color("3d8bff")
 ## 分类标签（图标种类见 GlyphIcon；文字 key 见 locales）。
 ##
 ## Keys / Language 是**后加的两个分类**（设计稿上只有前四个）：
-## 键位 7 个动作 × 2 个格子塞不进 Controls；语言是 i18n 之后新加的设置项，
+## 键位每个动作 × 2 个格子塞不进 Controls；语言是 i18n 之后新加的设置项，
 ## 单独开一页最直观。
 const TABS := [
 	{"id": "gameplay", "key": "options.tab.gameplay", "icon": "gear"},
@@ -368,13 +370,20 @@ func _build_rows() -> void:
 
 
 ## Keys 页的行：每个动作一行（名字 + 两个键位格），末尾一条 RESET TO DEFAULTS。
+##
+## 行数按动作表现算，所以行距 / 行高也是现算的：行少时用满 KEY_ROW_STEP /
+## KEY_ROW_H，多了（比如加上灯光 4 个动作 = 11 行 + RESET）就整列压紧到面板底
+## 之上，不把 RESET 行挤到下面的 BACK / APPLY 按钮里去。
 func _build_key_rows(y: float) -> float:
+	var n := KeyBindings.ACTIONS.size() + 1  # + RESET 行
+	var step := minf(KEY_ROW_STEP, (KEYS_BOTTOM - y) / float(n))
+	var row_h := minf(KEY_ROW_H, step - 1.5)
 	for action in KeyBindings.ACTIONS.keys():
 		var act := str(action)
 		var row := KeyRow.new()
-		row.setup(act, I18n.t("keys.action." + act))
+		row.setup(act, I18n.t("keys.action." + act), row_h)
 		row.position = Vector2(ROW_X, y)
-		row.size = Vector2(ROW_W, KEY_ROW_H)
+		row.size = Vector2(ROW_W, row_h)
 		row.set_codes(KeyBindings.current(act))
 		var idx := _rows.size()
 		row.cell_pressed.connect(func(slot: int): _on_cell_pressed(idx, slot))
@@ -382,9 +391,9 @@ func _build_key_rows(y: float) -> float:
 		row.focus_entered.connect(func(): _row_index = idx)
 		add_child(row)
 		_rows.append(row)
-		y += KEY_ROW_STEP
-	_build_reset_row(y, I18n.t("keys.reset"), _on_reset_keys)
-	return y + KEY_ROW_STEP
+		y += step
+	_build_reset_row(y, I18n.t("keys.reset"), _on_reset_keys, row_h)
+	return y + step
 
 
 ## 普通分类的行：◀ 名字 值 ▶，没接上的置灰。
@@ -417,11 +426,11 @@ func _build_setting_rows(page: Dictionary, y: float) -> float:
 
 
 ## 一整行的重置按钮（Keys 页的重置键位 / Audio 页的重置音频设置共用这套外观）。
-func _build_reset_row(y: float, title: String, callback: Callable) -> Control:
+func _build_reset_row(y: float, title: String, callback: Callable, row_h: float = KEY_ROW_H) -> Control:
 	var reset := ButtonRow.new()
 	reset.title = title
 	reset.position = Vector2(ROW_X, y)
-	reset.size = Vector2(ROW_W, KEY_ROW_H)
+	reset.size = Vector2(ROW_W, row_h)
 	var ridx := _rows.size()
 	reset.nav_requested.connect(func(step: int): _focus_row(posmod(ridx + step, maxi(_rows.size(), 1))))
 	reset.focus_entered.connect(func(): _row_index = ridx)
@@ -1014,7 +1023,8 @@ class KeyRow extends Control:
 	signal nav_requested(step: int)
 
 	## 格子几何（行内坐标）：两格各 140 宽，居中摆在右半区，
-	## 跟设置行的值区（318..538）大致对齐。
+	## 跟设置行的值区（318..538）大致对齐。cell_h / cell_y 按行高自适应
+	## （row_h = 36 时就是原来的 28 / 4；行被压紧时跟着收）。
 	const CELL_W := 140.0
 	const CELL_H := 28.0
 	const CELL_Y := 4.0
@@ -1027,37 +1037,43 @@ class KeyRow extends Control:
 	## 正在收键的格子（-1 = 没在收）
 	var capturing_slot := -1
 	var codes: Array = []
+	var cell_h := CELL_H
+	var cell_y := CELL_Y
 
 	var _name: Label
 	var _cells: Array = []
 
-	func setup(act: String, title: String) -> void:
+	func setup(act: String, title: String, row_h: float = 36.0) -> void:
 		action = act
 		focus_mode = Control.FOCUS_ALL
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		cell_h = clampf(row_h - 8.0, 16.0, CELL_H)
+		cell_y = (row_h - cell_h) * 0.5
+		var name_fs := 22 if row_h >= 34.0 else 18
+		var cell_fs := 19 if cell_h >= 26.0 else 17
 
 		_name = Label.new()
 		_name.text = title
 		_name.add_theme_font_override("font", RenfsUI.display_font(800, -0.2))
-		_name.add_theme_font_size_override("font_size", 22)
+		_name.add_theme_font_size_override("font_size", name_fs)
 		_name.add_theme_color_override("font_color", C_TEXT)
 		_name.add_theme_color_override("font_outline_color", Color("070d18"))
-		_name.add_theme_constant_override("outline_size", 6)
-		_name.position = Vector2(46, 3)
+		_name.add_theme_constant_override("outline_size", 6 if row_h >= 34.0 else 4)
+		_name.position = Vector2(46, (row_h - float(name_fs) * 1.32) * 0.5)
 		_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(_name)
 
 		for i in KeyBindings.SLOTS:
 			var lbl := Label.new()
 			lbl.add_theme_font_override("font", RenfsUI.display_font(800, -0.2))
-			lbl.add_theme_font_size_override("font_size", 19)
+			lbl.add_theme_font_size_override("font_size", cell_fs)
 			lbl.add_theme_color_override("font_color", C_VALUE)
 			lbl.add_theme_color_override("font_outline_color", Color("070d18"))
-			lbl.add_theme_constant_override("outline_size", 5)
+			lbl.add_theme_constant_override("outline_size", 5 if cell_h >= 26.0 else 4)
 			lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			lbl.position = Vector2(CELL1_X if i == 0 else CELL2_X, CELL_Y)
-			lbl.size = Vector2(CELL_W, CELL_H)
+			lbl.position = Vector2(CELL1_X if i == 0 else CELL2_X, cell_y)
+			lbl.size = Vector2(CELL_W, cell_h)
 			lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			add_child(lbl)
 			_cells.append(lbl)
@@ -1147,7 +1163,7 @@ class KeyRow extends Control:
 			_draw_cell(i)
 
 	func _draw_cell(i: int) -> void:
-		var r := Rect2(CELL1_X if i == 0 else CELL2_X, CELL_Y, CELL_W, CELL_H)
+		var r := Rect2(CELL1_X if i == 0 else CELL2_X, cell_y, CELL_W, cell_h)
 		var fill := Color(0.05, 0.09, 0.17, 0.92)
 		var border := Color(0.30, 0.52, 0.85, 0.55)
 		if capturing_slot == i:
@@ -1215,7 +1231,7 @@ class ButtonRow extends Control:
 			Color(0.45, 0.78, 1.0, 0.9) if has_focus() else Color(0.32, 0.46, 0.70, 0.55),
 			false, 2.0 if has_focus() else 1.5)
 		var font := RenfsUI.display_font(900, -0.2)
-		var fs := 20
+		var fs := 20 if h >= 33.0 else 17
 		var asc := font.get_ascent(fs)
 		var desc := font.get_descent(fs)
 		var baseline := (h - (asc + desc)) * 0.5 + asc

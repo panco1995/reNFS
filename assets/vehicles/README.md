@@ -62,7 +62,7 @@ RENFS_ASSETS_DIR=/path/to/reNFS-assets make vehicles
 | 零件组 | 现有节点 | 现在能做 / 后续扩展 |
 | --- | --- | --- |
 | 轮组 | 每轮 `Wheel_xx_Root` + 14 件（`Tire / SidewallBead_I/O / RimBarrel / RimBarrel_Back / RimLip / Spokes / Hub / CenterCap / LugBolts / BrakeDisc / BrakeDisc_Drilled / BrakeHat / BrakeCaliper`，GT1 为 `CenterLockNut / CenterLockCap`） | **已做**：随物理轮滚动 / 转向 / 外倾，卡钳留在车身不随转，胎壁压扁受轮拱余量限制。可加：刹车盘发热发光、卡钳夹紧动画 / 独立配色、轮毂样式与中心盖换装、轮速驱动轮辐模糊 |
-| 灯组 | `Headlight_L/R_*`（`Lens / Housing / Reflector / ProjectorBarrel / ProjectorCore / Low_High_Emitter / DRL / Indicator`）、`TailLight_L/R_*`（`RedLens / AmberLens / Reverse / LED / Lens`）、`Indicator_*`、`SideIndicator_*` | 前照灯（`SpotLight3D` + emissive 随灯光开关）、日行灯、刹车灯（随 `brake_input`）、倒车灯（随倒挡）、转向灯闪烁、双闪、示宽灯；HDR 辉光阈值 0.95 已为车灯发光准备好 |
+| 灯组 | `Headlight_L/R_*`（`Lens / Housing / Reflector / ProjectorBarrel / ProjectorCore / Low_High_Emitter / DRL / Indicator`）、`TailLight_L/R_*`（`RedLens / AmberLens / Reverse / LED / Lens`）、`Indicator_*`、`SideIndicator_*` | **已做**（`scripts/game/car_lights.gd`）：前照灯（`SpotLight3D` × 2 + 灯芯 / 灯罩 emission）、日行灯（大灯关时亮，仅 Model Y 有独立 DRL 零件）、刹车 / 示宽灯（`brake_input` + 大灯开关）、倒车灯（倒挡，GT1 无此零件）、转向灯（`Q` / `E`，1.5 Hz 闪烁）与双闪（`H`）；转向灯左右按节点几何位置判（资产 `*_L` 节点是镜像命名），无琥珀零件的车用现有灯组覆盖琥珀 emission 补位（Model Y：DRL / WrapLens；F40：SideMarker / Outer_Lens）；受控材质复制单独的 `StandardMaterial3D` 副本、关灯时 emission 归 0；目视复核 `tools/preview_lights.gd` |
 | 玻璃 / 透明件 | `Windshield_Glass`、`SideWindow_*_Glass`、`RearWindow_Glass`、`RoofGlass_Panel`（Model Y）、`Mirror_*_Glass`、灯罩材质（导出为 BLEND） | 透明 / 染色切换、雨滴污渍、车内视角（第一人称已藏车身）、车窗开合；按材质控制可见性做车内 / 车外 LOD |
 | 雨刷 | `Wiper_L/R_Pivot / Arm / Blade`（GT1 无） | 以 `Pivot` 为轴旋转摆动的雨刷动画（按雨量 / 车速控制频率） |
 | 后视镜 | `Mirror_L/R_Base / Stalk / Housing / Bezel / Glass` | 镜壳跟随车漆（已是 `Paint_`）、折叠动画、镜面小视口实时反射、盲区提示 |

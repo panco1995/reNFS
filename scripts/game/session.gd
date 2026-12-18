@@ -20,6 +20,8 @@ var spec: Dictionary = {}
 
 var vehicle: Vehicle
 var camera: CameraRig
+## 车灯系统：按 GLB 零件树里的灯组节点做发光材质 + 前照灯 SpotLight（见 car_lights.gd）。
+var lights: CarLights
 var map_body: StaticBody3D
 var spawn_point := Vector3.ZERO
 var spawn_normal := Vector3.UP
@@ -442,6 +444,10 @@ func _build_vehicle() -> bool:
 			wheel.previous_global_position = wheel.global_position
 			wheel.previous_velocity = Vector3.ZERO
 			wheel.local_velocity = Vector3.ZERO
+
+	## 车灯要等车身挂在 vehicle 下、transform 生效之后再建：灯位 / 左右判定
+	## 都要用节点的全局变换换算到车辆局部坐标。
+	lights = CarLights.build(car_id, body_mi, vehicle)
 	return true
 
 # ---------------------------------------------------------------- camera
@@ -629,6 +635,18 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("camera_cycle") and is_active:
 		cycle_camera()
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("lights") and is_active and lights != null:
+		lights.toggle_headlights()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("indicator_left") and is_active and lights != null:
+		lights.press_indicator(-1)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("indicator_right") and is_active and lights != null:
+		lights.press_indicator(1)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("hazard") and is_active and lights != null:
+		lights.toggle_hazard()
+		get_viewport().set_input_as_handled()
 
 func _physics_process(_delta: float) -> void:
 	if not is_active or vehicle == null or not vehicle.is_ready:
@@ -673,6 +691,10 @@ func _process(delta: float) -> void:
 	if _crash_cd > 0.0:
 		_crash_cd = maxf(0.0, _crash_cd - delta)
 	_update_vehicle_audio(delta)
+	if lights != null:
+		## 刹车灯跟物理刹车踏板（倒挡时油门/刹车输入会互换，brake_input 仍是
+		## 真正踩刹车那一路）；倒车灯跟真实挡位。
+		lights.update(delta, vehicle.brake_input > 0.05, vehicle.current_gear == -1)
 
 func reset_car() -> void:
 	if vehicle == null:
@@ -730,6 +752,8 @@ func reset_car() -> void:
 	_last_gear = vehicle.current_gear
 	_skid_level = 0.0
 	_crash_cd = 0.0
+	if lights != null:
+		lights.reset_indicators()
 	snap_camera()
 	toast.emit(I18n.t("toast.reset"))
 

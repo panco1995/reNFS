@@ -48,6 +48,9 @@ godot --path . --resolution 1280x720 --fixed-fps 60 -s res://tools/preview_squas
 # 配色目视复核（每辆车每个方案渲一张特写，需开窗口）
 godot --path . --resolution 900x600 --fixed-fps 60 -s res://tools/preview_paint.gd
 
+# 车灯目视复核（夜色场景：前照灯 / 日行灯 / 刹车+双闪 / 前照灯光束；可加 -- <car|all> <view|all>，需开窗口）
+godot --path . --resolution 900x600 --fixed-fps 60 -s res://tools/preview_lights.gd
+
 # 重新生成交付截图（docs/screenshots/，需开窗口）
 godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_docs.gd
 ```
@@ -110,4 +113,5 @@ Makefile 里的窗口类命令（`test-tracks` / `test-auto` / `smoke` / `screen
 - `tools/preview_squash.gd` —— 轮胎压扁、胎顶有没有插进翼子板。
 - `tools/preview_paint.gd` —— 每个配色方案的实际观感。
 - `tools/preview_built.gd` —— GLB 车模静态预览（可带 `rise_mm` 把轮组抬高，模拟悬挂压到底检查轮胎与翼子板）。
+- `tools/preview_lights.gd` —— 夜色下车灯观感：前照灯 / 日行灯 / 刹车 + 双闪 / 前照灯 SpotLight 光束（`-- <car|all> <view|all>`，输出 `tools/shots/lights_<car>_<view>.png`）。
 - `tools/render_art.gd` —— 菜单缩略图。

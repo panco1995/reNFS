@@ -23,6 +23,10 @@ const ACTIONS := {
 	"steer_left": [KEY_A, KEY_LEFT],
 	"steer_right": [KEY_D, KEY_RIGHT],
 	"handbrake": [KEY_SPACE],
+	"lights": [KEY_L],
+	"indicator_left": [KEY_Q],
+	"indicator_right": [KEY_E],
+	"hazard": [KEY_H],
 	"reset": [KEY_R],
 	"camera_cycle": [KEY_V],
 }

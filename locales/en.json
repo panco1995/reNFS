@@ -112,6 +112,10 @@
   "keys.action.steer_left": "Steer Left",
   "keys.action.steer_right": "Steer Right",
   "keys.action.handbrake": "Handbrake",
+  "keys.action.lights": "Headlights",
+  "keys.action.indicator_left": "Left Indicator",
+  "keys.action.indicator_right": "Right Indicator",
+  "keys.action.hazard": "Hazard Lights",
   "keys.action.reset": "Reset Car",
   "keys.action.camera_cycle": "Camera"
 }
