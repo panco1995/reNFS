@@ -12,8 +12,7 @@ extends RefCounted
 ## 两条必须记住的恒等式：
 ##   - **静态悬挂长度 = 行程 × (1 - rest)**，也就是车身能下沉多少才把悬挂压到底；
 ##   - **胎顶上抬量 ≡ 车身下沉量** —— 轮胎始终贴地，所以车身一沉，轮胎就相对
-##     车身上抬，抬过头就插进翼子板（NFS5 车模的轮拱余量差别很大，gt1 前轮只剩
-##     7.5 mm）。
+##     车身上抬，抬过头就插进翼子板（两辆新车轮拱都不大：996 前轮只剩 30 mm）。
 ## 这两条还互相牵制：GEVP 的**触底支撑力 = 单轮重量 / rest**，行程砍一半、rest 抬到
 ## 0.93 以后，触底力只剩单轮重量的 1.07 倍，落地时刹不住剩余速度，车身会一路
 ## 扎进地面（实测下沉 190 mm）。把 rest 压回 0.5 触底力才回到 2 倍单轮重量。
@@ -26,21 +25,20 @@ extends RefCounted
 ##      写入 generated/arch_gaps.json，session.gd 读出来交给每个轮子）；
 ##   3. 门禁 tools/test_suspension.gd 同时核对「胎顶没超过余量」和「车身没沉进
 ##      地面」，两个方向都不许退。
-## 余量（单位 m）：gt1 0.0075/0.0575、356_1 0.135/0.01、914 0.065/0.156、
-## 996 0.0725/0.045、m5 0.0575/0.035。
+## 余量（单位 m，前/后）：gt1 0.0475/0.0525、996 0.030/0.0325。
 ##
 ## 车身离地高度（ride_height）：
-## NFS5 车模的离地余量天差地别，gt1 的前扰流板静止时离地只有 31 mm，而车头在
-## 2.41 m 外 —— 急刹点头 0.9° 就是 38 mm 下坠，落地压缩更深时前唇会直接插进
-## 路面。抬车高是唯一的解：急刹点头由弹簧刚度决定（改刚度就改手感），缩短行程
-## 也治不了。
+## 两辆新车都是低前唇，静止时车壳最低点离地只有六十多毫米；落地压缩到
+## 硬限位时车头下沉近 100 mm，前唇会直接插进路面。抬车高是唯一的解：
+## 急刹点头由弹簧刚度决定（改刚度就改手感），缩短行程也治不了。
 ##
 ## 抬车高的实现是**把轮子挂点往下挪同样的距离**（session.gd）：车身离地 X，
 ## 轮胎照样贴地，悬挂的静态长度、弹簧刚度、阻尼、CG 离地高度全都不变，操控零
 ## 影响。代价是胎顶相对翼子板下降 X —— 轮拱余量随之变大，所以实测余量
 ## （generated/arch_gaps.json）与胎壁压缩上限都要加上 ride_height。
 ##
-## 取值：gt1 0.09 m（落地车壳余量 +8.6 mm、急刹 +61.9 mm），其余车 0。
+## 取值：gt1 0.09 m、996 0.05 m（两车都是低前唇，悬挂门禁实测抬这么多后，
+## 落地与急刹时车壳最低点都在地面之上：gt1 落地 +28.8 mm，996 落地 +17.1 mm）。
 ##
 ## 动力与极速（max_torque / max_rpm / gears / final_drive / drag）
 ##
@@ -85,11 +83,8 @@ extends RefCounted
 ## 各车目标值（tools/bench_perf.gd 实测，括号里是实车数据）：
 ##
 ##   车          0-100       极速         备注
-##   gt1         3.33 s     327 km/h    实车 3.9 s / 310 km/h
-##   356_1       7.30 s     199 km/h    1952 年老车，扭矩按实车 235 N·m
-##   914         9.11 s     210 km/h    实车 9.0 s / 220 km/h
-##   996         4.97 s     268 km/h    实车 5.3 s / 275 km/h
-##   m5          5.24 s     259 km/h    实车 5.2 s / 250 km/h
+##   gt1         3.32 s     327.5 km/h  实车 3.9 s / 310 km/h（沿用原版 NFS5 调校）
+##   996         3.97 s     303.3 km/h  实车 4.2 s / 305 km/h（996 Turbo 3.6L 双涡轮）
 ##
 ## 改完必须跑 `make bench` 复测 —— 光看参数看不出极速对不对。
 ## 调参工具：tools/bench_perf.gd（平直路面全油门，量 0-100 / 0-200 / 极速）。
@@ -442,48 +437,28 @@ const TRACKS := {
 	},
 }
 
-const CAR_ORDER := ["gt1", "356_1", "914", "996", "m5"]
-const TRACK_ORDER := [
-	"autobahn", "alps", "canyon", "castle", "coastal", "farmland", "foothills",
-	"forest", "industrial", "monaco1", "monaco2", "monaco3", "monaco4", "monaco5", "skidpad",
-]
+const CAR_ORDER := ["gt1", "996"]
 
-## 车身配色方案（**统一色板**，两代车模通用）。
+## 车身配色方案（统一色板）。
 ##
-## 两代车模的换色机制完全不同，这里把它们收敛到同一份色板：
-##
-## NFS5（gt1 / 356_1 / 914 / 996）
-##   颜色是烘焙在 assets/page_N.png 图集里的，每辆车独一份，没有多套配色资源。
-##   实测车漆区域是**中性白底**（gt1 214/232、356_1 214、914 216、996 210），
-##   所以换色 = 对「涂装面」做乘法染色（贴图白 × 目标色），AO 暗部跟着一起变暗。
-##   涂装面 = 资产里 paint: true 的 surface：构建时按 NFS5 article 的 flags & 1
-##   拆出来的（Body / Roof / DoorOut / BackWindow / DoorWindow…），正是 NFS5 原版
-##   「主涂装件」的集合 —— 尾翼、裙边、贴花这些副涂装件保持原色，与原版一致。
-##
-## NFS6（m5）
-##   车身所有零件（车漆 / 内饰 / 底盘 / 灯罩）共用一张 skin 图集，
-##   assets/NFS6_export/cars/m5/textures/skins/ 下有 9 套原生配色（skins.json 里
-##   有名字和高光参数）。换色 = 换整张 skin 贴图，一次换掉整车（含内饰），
-##   与原版一致。当前资产用的 skin.png 就等于 skin00（白）。
-##
-## color 是 NFS5 用的染色色，skin 是 NFS6 用的贴图名（NFS5 忽略）。
-## 每辆车能选哪些看 CARS[id].paint。
+## 车模车漆是名字以 `Paint_` 开头的 PBR 材质（911 GT1 是 Paint_White，996 Turbo
+## 是 Paint_Silver_Metallic），换色 = 改这份材质的 albedo_color，金属度 / 粗糙度 /
+## 清漆保持不变。尾灯、玻璃、轮毂、碳纤维等其它材质不受影响。
 const PAINT_SCHEMES := {
-	"white": {"label": "珍珠白", "color": Color(1.0, 0.99, 0.97), "skin": "skin00"},
-	"red": {"label": "烈焰红", "color": Color(0.80, 0.10, 0.11), "skin": "skin01"},
-	"blue": {"label": "深海蓝", "color": Color(0.09, 0.22, 0.62), "skin": "skin03"},
-	"green": {"label": "墨绿", "color": Color(0.10, 0.38, 0.26), "skin": "skin04"},
-	"black": {"label": "曜石黑", "color": Color(0.06, 0.06, 0.08), "skin": "skin02"},
-	"silver": {"label": "流银", "color": Color(0.72, 0.75, 0.80), "skin": "skin07"},
-	"cop": {"label": "警车涂装", "color": Color(0.05, 0.05, 0.07), "skin": "skincop"},
+	"white": {"label": "珍珠白", "color": Color(1.0, 0.99, 0.97)},
+	"red": {"label": "烈焰红", "color": Color(0.80, 0.10, 0.11)},
+	"blue": {"label": "深海蓝", "color": Color(0.09, 0.22, 0.62)},
+	"green": {"label": "墨绿", "color": Color(0.10, 0.38, 0.26)},
+	"black": {"label": "曜石黑", "color": Color(0.06, 0.06, 0.08)},
+	"silver": {"label": "流银", "color": Color(0.72, 0.75, 0.80)},
 }
-
-## NFS6 车模的 skin 贴图目录（换配色 = 换这里的一张图）
-const NFS6_SKIN_DIR := "res://assets/NFS6_export/cars/m5/textures/skins/"
 
 ## clutch_out_rpm 是离合器从滑磨过渡到完全锁止的发动机转速：GEVP 起步时离合
 ## 从怠速开始渐进接合，到这个转速完全锁止。低扭矩老车用较低值，起步响应更快；
 ## 扭矩大的车保持较高值，避免低转直接锁止把发动机拖低。
+##
+## 车模来自 reNFS-assets 导出的 GLB（`assets/vehicles/<资产>/exports/*.glb`），
+## 用 CarModel.build 加载、CarModel.apply_paint 换漆；轮组枢轴、零件命名都保留。
 const CARS := {
 	"gt1": {
 		"id": "gt1",
@@ -491,7 +466,7 @@ const CARS := {
 		"brand": "PORSCHE",
 		"cn": "勒芒 GT1 街道版 · 四驱",
 		"tagline": "3.6 L 双涡轮水平对置六缸 · 1120 kg",
-		"bin": "res://generated/gt1.car.bin",
+		"glb": "res://assets/vehicles/911_gt1/exports/GT1_game.glb",
 		"thumb": "res://generated/ui/car_gt1.png",
 		"mass": 1120.0,
 		"front_weight": 0.42,
@@ -542,151 +517,37 @@ const CARS := {
 		"collision_pos": Vector3(0.0, 0.58, 0.03),
 		"stats": [0.92, 0.8, 0.9],
 	},
-	"356_1": {
-		"id": "356_1",
-		"display": "356 1.5",
-		"brand": "PORSCHE",
-		"cn": "1952 经典轻量化 · 后驱",
-		"tagline": "1.5 L 风冷水平对置四缸 · 940 kg",
-		"bin": "res://generated/356_1.car.bin",
-		"thumb": "res://generated/ui/car_356_1.png",
-		"mass": 940.0,
-		"front_weight": 0.44,
-		"cog_offset": -0.22,
-		"inertia_mult": 1.2,
-		"max_torque": 230.0,
-		"max_rpm": 6200.0,
-		"idle_rpm": 900.0,
-		"clutch_out_rpm": 2600.0,
-		"gears": [3.6, 2.2, 1.5, 1.12, 0.88],
-		"final_drive": 3.95,
-		"reverse_ratio": 5.0,
-		"shift_time": 0.25,
-		"front_split": 0.0,
-		"drag": 0.46,
-		"frontal_area": 1.65,
-		"max_steer_deg": 35.0,
-		"steering_speed": 4.2,
-		"countersteer_speed": 10.0,
-		"steer_decay": 0.18,
-		"countersteer_assist": 0.85,
-		"steer_exponent": 1.5,
-		"front_spring": 0.17,
-		"rear_spring": 0.2,
-		"front_damping": 0.5,
-		"rear_damping": 0.5,
-		"front_rest": 0.5,
-		"rear_rest": 0.5,
-		"front_arb": 0.25,
-		"rear_arb": 0.25,
-		"contact_patch": 0.2,
-		"braking_grip_mult": 1.4,
-		"brake_decel": 11.0,
-		"traction_control": 8.0,
-		"wheel_to_body_torque": 1.0,
-		"front_tire_width": 176.0,
-		"rear_tire_width": 176.0,
-		"front_wheel_mass": 11.0,
-		"rear_wheel_mass": 11.0,
-		"stiffness": {"Road": 10.0, "Dirt": 0.5, "Grass": 0.5},
-		"cof": {"Road": 3.0, "Dirt": 2.4, "Grass": 2.0},
-		"rolling": {"Road": 1.0, "Dirt": 2.0, "Grass": 4.0},
-		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
-		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
-		"collision_size": Vector3(1.5, 0.56, 3.3),
-		"ride_height": 0.0,
-		"paint": ["red", "blue", "green", "black", "silver", "white"],
-		"collision_pos": Vector3(0.0, 0.62, 0.03),
-		"stats": [0.55, 0.72, 0.5],
-	},
-	"914": {
-		"id": "914",
-		"display": "914/4",
-		"brand": "PORSCHE",
-		"cn": "1974 经典 Targa · 后驱",
-		"tagline": "1.8 L 风冷水平对置四缸 · 1111 kg",
-		"bin": "res://generated/914.car.bin",
-		"thumb": "res://generated/ui/car_914.png",
-		"mass": 1111.0,
-		"front_weight": 0.48,
-		"cog_offset": -0.22,
-		"inertia_mult": 1.2,
-		"max_torque": 210.0,
-		"max_rpm": 6300.0,
-		"idle_rpm": 1000.0,
-		"clutch_out_rpm": 1500.0,
-		"gears": [3.091, 1.888, 1.318, 1.0, 0.758],
-		"final_drive": 4.30,
-		"reverse_ratio": 2.8,
-		"shift_time": 0.25,
-		"front_split": 0.0,
-		"drag": 0.37,
-		"frontal_area": 1.72,
-		"max_steer_deg": 34.0,
-		"steering_speed": 4.3,
-		"countersteer_speed": 9.8,
-		"steer_decay": 0.17,
-		"countersteer_assist": 0.82,
-		"steer_exponent": 1.45,
-		"front_spring": 0.16,
-		"rear_spring": 0.19,
-		"front_damping": 0.55,
-		"rear_damping": 0.55,
-		"front_rest": 0.5,
-		"rear_rest": 0.5,
-		"front_arb": 0.26,
-		"rear_arb": 0.26,
-		"contact_patch": 0.21,
-		"braking_grip_mult": 1.4,
-		"brake_decel": 12.0,
-		"traction_control": 7.0,
-		"wheel_to_body_torque": 1.0,
-		"front_tire_width": 185.0,
-		"rear_tire_width": 205.0,
-		"front_wheel_mass": 12.0,
-		"rear_wheel_mass": 13.0,
-		"stiffness": {"Road": 10.0, "Dirt": 0.5, "Grass": 0.5},
-		"cof": {"Road": 3.0, "Dirt": 2.4, "Grass": 2.0},
-		"rolling": {"Road": 1.0, "Dirt": 2.0, "Grass": 4.0},
-		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
-		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
-		"collision_size": Vector3(1.60, 0.56, 3.60),
-		"ride_height": 0.0,
-		"paint": ["red", "blue", "green", "black", "silver", "white"],
-		"collision_pos": Vector3(0.0, 0.52, 0.05),
-		"stats": [0.58, 0.76, 0.56],
-	},
 	"996": {
 		"id": "996",
-		"display": "911 Carrera",
+		"display": "996 Turbo",
 		"brand": "PORSCHE",
-		"cn": "996 第三代 · 后驱",
-		"tagline": "3.4 L 风冷水平对置六缸 · 1066 kg",
-		"bin": "res://generated/996.car.bin",
+		"cn": "996 世代双涡轮宽体 · 四驱",
+		"tagline": "3.6 L 双涡轮水平对置六缸 · 1540 kg",
+		"glb": "res://assets/vehicles/996_turbo/exports/996_game.glb",
 		"thumb": "res://generated/ui/car_996.png",
-		"mass": 1066.0,
-		"front_weight": 0.5,
+		"mass": 1540.0,
+		"front_weight": 0.42,
 		"cog_offset": -0.2,
 		"inertia_mult": 1.2,
-		"max_torque": 345.0,
-		"max_rpm": 7300.0,
-		"idle_rpm": 1000.0,
-		"clutch_out_rpm": 1800.0,
-		"gears": [3.82, 2.2, 1.52, 1.22, 1.02, 0.84],
-		"final_drive": 3.82,
+		"max_torque": 560.0,
+		"max_rpm": 7200.0,
+		"idle_rpm": 900.0,
+		"clutch_out_rpm": 2000.0,
+		"gears": [3.82, 2.2, 1.52, 1.14, 0.92, 0.815],
+		"final_drive": 3.44,
 		"reverse_ratio": 3.55,
 		"shift_time": 0.22,
-		"front_split": 0.0,
-		"drag": 0.285,
-		"frontal_area": 1.85,
-		"max_steer_deg": 33.0,
-		"steering_speed": 4.6,
+		"front_split": 0.2,
+		"drag": 0.33,
+		"frontal_area": 1.95,
+		"max_steer_deg": 32.0,
+		"steering_speed": 4.5,
 		"countersteer_speed": 9.5,
 		"steer_decay": 0.15,
 		"countersteer_assist": 0.78,
 		"steer_exponent": 1.4,
-		"front_spring": 0.15,
-		"rear_spring": 0.17,
+		"front_spring": 0.16,
+		"rear_spring": 0.18,
 		"front_damping": 0.6,
 		"rear_damping": 0.6,
 		"front_rest": 0.5,
@@ -695,83 +556,29 @@ const CARS := {
 		"rear_arb": 0.3,
 		"contact_patch": 0.22,
 		"braking_grip_mult": 1.4,
-		"brake_decel": 13.0,
+		"brake_decel": 14.5,
 		"traction_control": 8.0,
 		"wheel_to_body_torque": 1.0,
-		"front_tire_width": 240.0,
-		"rear_tire_width": 340.0,
-		"front_wheel_mass": 14.0,
+		"front_tire_width": 235.0,
+		"rear_tire_width": 305.0,
+		"front_wheel_mass": 15.0,
 		"rear_wheel_mass": 18.0,
 		"stiffness": {"Road": 10.0, "Dirt": 0.5, "Grass": 0.5},
 		"cof": {"Road": 3.0, "Dirt": 2.4, "Grass": 2.0},
 		"rolling": {"Road": 1.0, "Dirt": 2.0, "Grass": 4.0},
 		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
-		"collision_size": Vector3(1.66, 0.60, 3.95),
-		"ride_height": 0.0,
+		"collision_size": Vector3(1.72, 0.62, 4.05),
+		"ride_height": 0.05,
 		"paint": ["red", "blue", "green", "black", "silver", "white"],
-		"collision_pos": Vector3(0.0, 0.48, 0.03),
-		"stats": [0.82, 0.84, 0.8],
-	},
-	"m5": {
-		# 2000 宝马 M5 (E39)：NFS6 导出模型；物理参数按实车数据（4.9 L V8 400 PS / 500 Nm / 1795 kg）。
-		"id": "m5",
-		"display": "M5",
-		"brand": "BMW",
-		"cn": "E39 高性能四门轿车 · 后驱",
-		"tagline": "4.9 L V8 自然吸气 · 1795 kg",
-		"bin": "res://generated/m5.car.bin",
-		"thumb": "res://generated/ui/car_m5.png",
-		"mass": 1795.0,
-		"front_weight": 0.51,
-		"cog_offset": -0.18,
-		"inertia_mult": 1.18,
-		"max_torque": 500.0,
-		"max_rpm": 6600.0,
-		"idle_rpm": 900.0,
-		"clutch_out_rpm": 2200.0,
-		"gears": [4.23, 2.52, 1.66, 1.22, 1.0, 0.83],
-		"final_drive": 3.62,
-		"reverse_ratio": 3.75,
-		"shift_time": 0.22,
-		"front_split": 0.0,
-		"drag": 0.40,
-		"frontal_area": 2.05,
-		"max_steer_deg": 32.0,
-		"steering_speed": 4.5,
-		"countersteer_speed": 9.5,
-		"steer_decay": 0.15,
-		"countersteer_assist": 0.78,
-		"steer_exponent": 1.4,
-		"front_spring": 0.15,
-		"rear_spring": 0.17,
-		"front_damping": 0.58,
-		"rear_damping": 0.58,
-		"front_rest": 0.5,
-		"rear_rest": 0.5,
-		"front_arb": 0.28,
-		"rear_arb": 0.3,
-		"contact_patch": 0.22,
-		"braking_grip_mult": 1.4,
-		"brake_decel": 12.5,
-		"traction_control": 8.0,
-		"wheel_to_body_torque": 1.0,
-		"front_tire_width": 245.0,
-		"rear_tire_width": 275.0,
-		"front_wheel_mass": 15.0,
-		"rear_wheel_mass": 17.0,
-		"stiffness": {"Road": 10.0, "Dirt": 0.5, "Grass": 0.5},
-		"cof": {"Road": 3.0, "Dirt": 2.4, "Grass": 2.0},
-		"rolling": {"Road": 1.0, "Dirt": 2.0, "Grass": 4.0},
-		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
-		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
-		"collision_size": Vector3(1.78, 0.64, 4.25),
-		"ride_height": 0.0,
-		"nfs6": true,
-		"paint": ["red", "blue", "green", "black", "silver", "cop", "white"],
 		"collision_pos": Vector3(0.0, 0.50, 0.03),
-		"stats": [0.85, 0.74, 0.74],
+		"stats": [0.95, 0.8, 0.93],
 	},
 }
+
+const TRACK_ORDER := [
+	"autobahn", "alps", "canyon", "castle", "coastal", "farmland", "foothills",
+	"forest", "industrial", "monaco1", "monaco2", "monaco3", "monaco4", "monaco5", "skidpad",
+]
 
 const STAT_NAMES := ["动力", "操控", "极速"]

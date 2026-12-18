@@ -3,7 +3,7 @@
 ## GEVP 接入
 
 - 来源：[DAShoe1/Godot-Easy-Vehicle-Physics](https://github.com/DAShoe1/Godot-Easy-Vehicle-Physics)（MIT，含 Dechode/Godot-Advanced-Vehicle 部分），插件代码位于 `addons/gevp/`（随附 LICENSE 与上游 README）。
-- 接入方式：`scripts/game/session.gd` 在运行时组装 GEVP `Vehicle`（`RigidBody3D`）与 4 个 `Wheel`（`RayCast3D`，直接子节点，各带 `wheel_node` 显示网格）。全部调校参数在 `scripts/game/car_specs.gd` 中按车配置：质量、前后配重、重心偏移、扭矩曲线、挡位齿比、倒挡比、悬挂行程 / 阻尼 / 防倾杆、轮胎宽度与刚度、碰撞盒。车身与轮子几何来自 `generated/*.car.bin`。
+- 接入方式：`scripts/game/session.gd` 在运行时组装 GEVP `Vehicle`（`RigidBody3D`）与 4 个 `Wheel`（`RayCast3D`，直接子节点，各带 `wheel_node` 显示网格）。全部调校参数在 `scripts/game/car_specs.gd` 中按车配置：质量、前后配重、重心偏移、扭矩曲线、挡位齿比、倒挡比、悬挂行程 / 阻尼 / 防倾杆、轮胎宽度与刚度、碰撞盒。车身与轮子的几何来自 `assets/vehicles/*/exports/*.glb`（由 `scripts/core/car_model.gd` 加载并拆出轮组）。
 - 相机不用 GEVP 自带的 `camera.gd`，改用移植自 dirt-rally 的 `scripts/game/camera_rig.gd`（三组机位 + 鼠标视角）。
 - 输入层没有使用 GEVP 自带的 `VehicleController`，而是由 `session.gd` 自行读取 InputMap 并写入 `throttle_input / brake_input / steering_input / handbrake_input / clutch_input`，以便处理倒挡油门刹车对调、手刹联动离合、中文提示和暂停状态控制。
 
@@ -31,8 +31,8 @@ Godot 默认给每个 `RigidBody3D` `linear_damp = 0.1`（项目设置 `physics/
 
 | 车 | 速度 | 线性阻尼的阻力 | 真正的空气阻力 |
 | --- | --- | --- | --- |
-| 996（1066 kg） | 100 km/h | **2.8 kN** | 0.28 kN |
-| m5（1795 kg） | 100 km/h | **4.9 kN** | 0.36 kN |
+| 旧 996 车模（1066 kg） | 100 km/h | **2.8 kN** | 0.28 kN |
+| 旧 M5 车模（1795 kg） | 100 km/h | **4.9 kN** | 0.36 kN |
 
 阻尼比风阻大一个数量级，车会被死死按在终端速度上：实测 **996 永远卡在 100 km/h、914 卡在 44 km/h**，而且都卡在某个挡位里升不上去。
 
@@ -56,7 +56,7 @@ Godot 默认给每个 `RigidBody3D` `linear_damp = 0.1`（项目设置 `physics/
 
 ```bash
 make bench                                   # 全部车
-RENFS_PERF_CARS=996,m5 make bench            # 只跑指定车
+RENFS_PERF_CARS=gt1,996 make bench           # 只跑指定车
 RENFS_PERF_SECONDS=30 make bench             # 只跑 30 秒
 ```
 
@@ -139,7 +139,7 @@ RENFS_PERF_SECONDS=30 make bench             # 只跑 30 秒
 | 0.2 | 41.3° | 0.96 | 0.58° | −1.66° | — |
 | 0.05 | 46.6° | 1.05 | 0.67° | −2.64° | — |
 
-纵向基本不受影响（`make bench` 只跑了 10.0 与 0.5 两档：gt1 3.33 → 3.34 s，356_1 7.33 → 7.34，914 8.91 → 8.92，996 5.01 → 5.03，m5 5.49 → 5.59，差 ≤ 0.1 s），但**横向单调变差**：极限侧偏角变大（更犁地）、弯道里前侧偏角变大（更滑）、舵角波动变大（更晃）。
+纵向基本不受影响（`make bench` 只跑了 10.0 与 0.5 两档：gt1 3.33 → 3.34 s，差 ≤ 0.1 s），但**横向单调变差**：极限侧偏角变大（更犁地）、弯道里前侧偏角变大（更滑）、舵角波动变大（更晃）。
 
 **为什么**：brush 分支里横向力是
 
@@ -169,19 +169,17 @@ make test-suspension                         # 悬挂门禁（刹车行为变了
 | 车 | 改前到 50% 转角 | 改前终态转角 | 改前反打帧数 | 改后到 50% | 改后到 90% | 改后终态转角 | 改后反打 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | gt1 | 0.19 s | 18.7°（60%） | 118/240 | 0.22 s | **0.32 s** | 36.0°（116%） | **0/240** |
-| 356_1 | 从没到 | 15.7°（45%） | 118/240 | 0.33 s | **0.48 s** | 41.7°（119%） | **0/240** |
-| 914 | 1.57 s | 10.9°（32%） | 119/240 | 0.30 s | **0.43 s** | 39.6°（116%） | **0/240** |
-| 996 | 从没到 | 6.8°（21%） | 121/240 | 0.23 s | **0.34 s** | 38.5°（117%） | **0/240** |
-| m5 | 0.17 s | 20.5°（64%） | 117/240 | 0.23 s | **0.35 s** | 36.3°（113%） | **0/240** |
 
-`steering_amount` 现在能到 1.00（改前只有 0.42~0.65），介入帧数 0/240。0-100 与极速保持不变（`make bench`：gt1 3.33 s、356_1 7.33、914 8.91、996 5.01、m5 5.49）。
+（已移除的旧车 gt1 / 356_1 / 914 / 996 / m5 在同一组测试里也都从 117~121 帧反打降到 0/240。）
+
+`steering_amount` 现在能到 1.00（改前只有 0.42~0.65），介入帧数 0/240。gt1 的 0-100 与极速保持不变（`make bench` 3.33 s）；现行两车基准见 `car_specs.gd` 文件头。
 
 > 2026-12-18：`cof` 恢复到 3.0/2.4/2.0 之后（见上一节），这组转向响应仍然没有拖沓（gt1 到 50% 0.21 s、90% 0.32 s，反打 0/240、介入 0/240）。
 
 ### 探针的用法
 
 ```bash
-make probe                                        # 五台车全套
+make probe                                        # 两辆车全套
 RENFS_PROBE_CARS=gt1,996 make probe               # 只跑指定车
 RENFS_PROBE_EXTRA=1 make probe                    # 加上落地振荡与山路两项（较慢）
 ```
@@ -209,7 +207,7 @@ GEVP 的轮子只是射线，没有实体碰撞体，视觉轮子的位置由射
 
 - **硬限位**（`addons/gevp/scripts/wheel.gd` 的 `bump_stop_rate`）：原代码把车身压过行程的深度 clamp 掉，弹簧力被钉在上限，bump stop 既看不到下沉速度也没有深度项，于是车身继续下沉。现在保留超程深度，力随深度增长（刚度由 `addons/gevp/scripts/vehicle.gd` 的 `bump_stop_stiffness_multiplier` 控制）；bump stop 的重力分量也改用**地面法线**而不是车身 up 轴 —— 落地俯仰时 `basis.y` 会让这一项塌掉，恰好在最需要的时候失去支撑。
 
-- **抬车高**（`scripts/game/car_specs.gd` 的 `ride_height`）：NFS5 车模的离地余量天差地别，gt1 的前扰流板静止时离地很浅，而车头又在两米开外 —— 急刹点头一点就是几十毫米下坠，前唇直接插进路面。急刹点头由弹簧刚度决定（改刚度就改手感），缩短行程也治不了，只能抬车高。实现是**把轮子挂点往下挪同样的距离**：车身离地 X，轮胎照样贴地，悬挂静态长度、刚度、阻尼、CG 离地高度全都不变，**操控零影响**；代价是胎顶相对翼子板下降 X，轮拱余量随之变大（实测余量与胎壁压缩上限都要加上 `ride_height`）。
+- **抬车高**（`scripts/game/car_specs.gd` 的 `ride_height`）：两辆新车都是低前唇，悬架一压缩车头就是几十毫米下坠，前唇会插进路面（实测 996 Turbo 落地最低 −32.9 mm、急刹 −11.7 mm）。急刹点头由弹簧刚度决定（改刚度就改手感），缩短行程也治不了，只能抬车高。实现是**把轮子挂点往下挪同样的距离**：车身离地 X，轮胎照样贴地，悬挂静态长度、刚度、阻尼、CG 离地高度全都不变，**操控零影响**；代价是胎顶相对翼子板下降 X，轮拱余量随之变大（实测余量与胎壁压缩上限都要加上 `ride_height`）。
 
 - `scripts/game/car_specs.gd`：各车 `rest` 一律 0.5，触底力回到单轮重量的两倍。改 `rest` / 行程时**必须保持 `行程 × rest` 不变**，否则弹簧刚度与阻尼都会变（GEVP 的 `calculate_spring_rate` 用的就是这个乘积），操控手感会跟着变。
 
@@ -217,21 +215,16 @@ GEVP 的轮子只是射线，没有实体碰撞体，视觉轮子的位置由射
 
 ## 车身配色
 
-菜单里选车时可以选车身配色（色板在车卡片下面），每辆车各存一份，存进 `user://settings.cfg` 的 paint 段。
+菜单里选车时可以选车身配色（色板在车卡片下面）。选择只存在内存里，**不落盘**：每次进选车页都从默认色（红）开始；换色只重建/修改 3D 预览与建车时的 `Paint_` 材质，不动其它材质。
 
-**两代车模的换色机制完全不同**，但对外是同一份色板（`scripts/game/car_specs.gd` 的 `PAINT_SCHEMES`：白 / 红 / 蓝 / 绿 / 黑 / 银，m5 另有原生的「警车涂装」）：
+统一色板在 `scripts/game/car_specs.gd` 的 `PAINT_SCHEMES`：红 / 蓝 / 绿 / 黑 / 银 / 白，两辆车通用（每辆车的色板顺序在 `CARS[car].paint`）。
 
-| | NFS5（gt1 / 356_1 / 914 / 996） | NFS6（m5） |
-|---|---|---|
-| 颜色存在哪 | 烘焙在 `page_N.png` 图集里，每辆车独一份，**没有多套配色资源** | `textures/skins/skin00..07-skin.png` 多套原生配色（`skins.json` 里有名字和高光参数） |
-| 怎么换 | 只能对「涂装面」做**乘法染色**（贴图白 × 目标色，AO 暗部跟着变暗） | **换整张 skin 贴图**，一次换掉整车（连内饰、底盘一起换） |
-| 精度 | 只染涂装面；贴花（`Decal`）、副涂装件保持原色，和 NFS5 原版行为一致 | 100% 原生，还原度最高 |
-
-NFS5 能换色的前提是**实测确认车漆是中性白底**（不是每个零件都白，所以不能用球体判定）。这一点可以用 `node tools/build_assets.mjs --diag-paint` 验证 —— 它逐零件打印贴图主色与涂装归属。
+**换色机制**：两辆新车的车模都是程序化 PBR 材质，车漆材质名字以 `Paint_` 开头（911 GT1 是 `Paint_White`，996 Turbo 是 `Paint_Silver_Metallic`）。换色 = 改这份材质的 `albedo_color`，金属度 / 粗糙度 / 清漆保持不变；玻璃、灯组、轮毂、卡钳、碳纤维、内饰不受影响。
 
 实现要点：
 
-- **NFS5 的涂装面**在构建时单独拆成 `paint: true` 的 surface（`tools/build_assets.mjs` 的 `PAINT_PARTS`）：`article.flags & 1`（NFS5 原版标记的「随车身涂装」零件）**并上**一份语义名单（Body / Roof / HoodOut / DoorOut / 裙边 / 尾翼…）。两个来源都要 —— flags 在各车之间不一致（有的车的门板在里面、有的不在），光靠 flags 会出现「红车身 + 白尾翼」的半成品配色。乘法染色对深色像素天然无影响（黑 × 任何颜色还是黑），所以原本就是黑色的排气 / 扩散器不会被染坏。
-- `scripts/core/paint_settings.gd` 是配色的唯一定义处：菜单写入、RaceSession 建车时读取。存的是**方案 id** 而不是下标 —— 色板以后增删条目时，下标会错位（选好的红车突然变蓝）。
-- `tools/test_paint.gd` 门禁：每辆车每个方案都建一次车，逐 surface 检查涂装面上了色、副涂装面和轮子没被染、surface 数量没变，外加持久化往返（写进去读得回来、非法 id 不写盘、每辆车互不串）。
+- `scripts/core/car_model.gd`：`CarModel.build()` 加载 GLB 时遍历车身的 MeshInstance3D，把 `Paint_` 材质**每个实例复制一份**（同名材质去重、整车共用一份副本），并通过 `set_surface_override_material` 挂上去 —— glTF 导入的材质资源是共享的，直接改会把另一辆车也染了。glTF 导入不带清漆层，复制时补上 `clearcoat_enabled = true / clearcoat = 1.0 / clearcoat_roughness = 0.02`。`apply_paint(model, params)` 只改副本的 `albedo_color`。
+- `scripts/core/paint_settings.gd` 是配色的唯一定义处：全局一份选择（不按车分），菜单写入、`RaceSession` 建车与 `Car3DPreview` 预览读取；存的是**方案 id** 而不是下标 —— 色板以后增删条目时，下标会错位。
+- `scripts/game/session.gd` 与 `scripts/ui/car_3d_preview.gd` 都走 `CarModel.build()` + `CarModel.apply_paint(PaintSettings.build_params(car_id))`，所以选车页预览和实际开赛的配色完全一致。
+- `tools/test_paint.gd` 门禁：每辆车 GLB 建出 4 轮 + `Paint_` 材质、卡钳留在车身而不在轮组、轮组无车漆材质；每个方案下 `Paint_` 材质颜色等于方案色且 `Body_Shell` 用到它、其它材质颜色不变；外加选色语义（`clear_all()` 回落默认、非法 id 拒绝、全局共享、不写 `settings.cfg`）。
 - `tools/preview_paint.gd`：目视复核工具，把每辆车每个方案渲成一张特写（需开窗口）。

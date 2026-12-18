@@ -34,8 +34,8 @@ var max_steer_rad := 0.6
 var _out_of_world := false
 
 # camera state
-var body_mi: MeshInstance3D
-var wheel_meshes: Array[MeshInstance3D] = []
+var body_mi: Node3D
+var wheel_meshes: Array[Node3D] = []
 var _shake_cd := 0.0
 
 # --- vehicle audio state
@@ -247,12 +247,13 @@ func _load_arch_gaps() -> Dictionary:
 # ---------------------------------------------------------------- vehicle
 
 func _build_vehicle() -> bool:
-	## paint：车模的配色方案。两代车模的实现不同，参数由 PaintSettings 统一给出
-	## （NFS5 用 tint 涂装面，NFS6 用 skin 贴图换整车，见 CarSpecs.PAINT_SCHEMES）。
-	var car: Dictionary = RenfsMesh.build_car(str(spec.bin), PaintSettings.build_params(car_id))
+	## 车模：reNFS-assets 导出的 GLB 场景（保留完整零件树），加载后按
+	## PaintSettings 的当前方案给 Paint_ 材质上色。
+	var car: Dictionary = CarModel.build(str(spec.glb))
 	if car.is_empty():
 		push_error("RaceSession: failed to load car %s" % car_id)
 		return false
+	CarModel.apply_paint(car, PaintSettings.build_params(car_id))
 
 	vehicle = Vehicle.new()
 	vehicle.name = "PlayerCar"
@@ -313,9 +314,8 @@ func _build_vehicle() -> bool:
 	vehicle.torque_curve = curve
 
 	# --- Body visuals & collision
-	body_mi = MeshInstance3D.new()
-	body_mi.name = "BodyMesh"
-	body_mi.mesh = car.body_mesh
+	body_mi = car.body as Node3D
+	body_mi.name = "BodyModel"
 	vehicle.add_child(body_mi)
 
 	var box := BoxShape3D.new()
@@ -354,9 +354,9 @@ func _build_vehicle() -> bool:
 		## 悬挂的静态长度、刚度、阻尼、CG 离地高度全都不变（操控零影响），
 		## 代价是胎顶相对翼子板下降 X —— 轮拱余量随之变大。
 		##
-		## NFS5 车模的离地余量天差地别：gt1 的前扰流板静止时离地只有 31 mm，
-		## 急刹点头 0.9° 就会让它蹭到路面（车头在 2.41 m 外，点头 0.9° 就是
-		## 38 mm 下坠）。这种车必须抬。
+		## 两辆新车的 GLB 车模前唇都很低：静止时车壳最低点离地约 66 mm，
+		## 落地压到硬限位时车头下沉近百毫米直接蹭地，所以两车都要抬
+		## （gt1 0.09 m、996 0.05 m，见 car_specs.gd）。
 		var ride := float(spec.get("ride_height", 0.0))
 		wheel.position = Vector3(center.x, radius + spring * (1.0 - rest) - ride, center.z)
 		wheel.enabled = true
@@ -380,11 +380,11 @@ func _build_vehicle() -> bool:
 		wn.position = Vector3(0.0, -spring * (1.0 - rest), 0.0)
 		wheel.add_child(wn)
 
-		var wm := MeshInstance3D.new()
-		wm.name = "WheelMesh"
-		wm.mesh = wd.mesh
-		wn.add_child(wm)
-		wheel_meshes.append(wm)
+		## CarModel 拆出来的轮组子树（Wheel_xx_Root 及其 14 个零件，已居中、
+		## 朝向与车身一致）；GEVP 会旋转 wheel_node 做滚动 / 外倾，轮子跟着转。
+		var wheel_node := wd.node as Node3D
+		wn.add_child(wheel_node)
+		wheel_meshes.append(wheel_node)
 		wheel.wheel_node = wn
 
 		vehicle.add_child(wheel)
@@ -408,9 +408,9 @@ func _build_vehicle() -> bool:
 	## `physics/3d/default_linear_damp`）。
 	##
 	## 线性阻尼是「速度每过一秒衰减 10%」的额外阻力，对车来说等于凭空多出
-	## 一份 F = 0.1 × 质量 × v 的阻力：1066 kg 的 996 在 100 km/h 时就是
+	## 一份 F = 0.1 × 质量 × v 的阻力：1066 kg 的车在 100 km/h 时就是
 	## 2.8 kN，比空气阻力（280 N）大十倍，车会被死死按在终端速度上 ——
-	## 实测 996 永远卡在 100 km/h、914 卡在 44 km/h，都是这个原因。
+	## 实测旧车模卡在 100 km/h / 44 km/h 上不去，都是这个原因。
 	##
 	## 真正的空气阻力由 spec.drag / spec.frontal_area 单独算（GEVP 的
 	## process_drag），这里不该再叠一层。
@@ -470,8 +470,8 @@ func _on_camera_view_changed(index: int) -> void:
 	if camera != null:
 		toast.emit(I18n.t("toast.view", {"view": camera.view_name()}))
 
-## 第一人称（引擎盖）要藏掉自己的车身和轮子，
-## 否则会看到车壳内侧 —— NFS5 车身材质是双面渲染（见 renfs_mesh.make_car_material）。
+## 第一人称（引擎盖）要藏掉自己的车身和轮子，否则会看到车壳内侧
+## （GLB 车模是薄壳，没有从内部看也完整的座舱外壳）。
 func _apply_body_visibility() -> void:
 	var hide := camera != null and camera.hides_body()
 	if body_mi != null:

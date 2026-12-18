@@ -459,20 +459,20 @@ func _run() -> void:
 	await _frames(8)
 	_check(main.car_select.visible and not main.map_select.visible, "NEXT opens the car select screen")
 	await _shot("test_car_select.png")
-	var c356_btn: SlantedThumb = main.car_select._list.thumb_of("356_1")
-	_check(c356_btn != null, "car select has a 356 entry")
-	if c356_btn != null:
-		_click_at(c356_btn.get_global_rect().get_center())
+	var c996_btn: SlantedThumb = main.car_select._list.thumb_of("996")
+	_check(c996_btn != null, "car select has a 996 entry")
+	if c996_btn != null:
+		_click_at(c996_btn.get_global_rect().get_center())
 	await _frames(4)
-	_check(main.selected_car == "356_1", "clicking the 356 entry selects it (selected=%s)" % main.selected_car)
+	_check(main.selected_car == "996", "clicking the 996 entry selects it (selected=%s)" % main.selected_car)
 	# 点色板：3D 车模要当场换漆。车色不落盘，选完只存在内存里 ——
 	# 门禁验完把它清回默认色，别把后面开赛那段的颜色改了。
 	var chip_row: HBoxContainer = main.car_select._chip_row
-	var target_paint := str(PaintSettings.schemes_for("356_1")[1])
+	var target_paint := str(PaintSettings.schemes_for("996")[1])
 	if chip_row.get_child_count() >= 3:
 		_click_at(chip_row.get_child(2).get_global_rect().get_center())
 	await _frames(8)
-	_check(PaintSettings.current("356_1") == target_paint,
+	_check(PaintSettings.current("996") == target_paint,
 		"clicking a colour chip switches the paint scheme (%s)" % target_paint)
 	var preview: Car3DPreview = main.car_select._preview
 	var paint_mat := preview.paint_material()
@@ -480,8 +480,8 @@ func _run() -> void:
 	_check(paint_mat != null and paint_mat.albedo_color.is_equal_approx(want_col),
 		"the 3D preview repaints when a colour chip is clicked")
 	PaintSettings.clear_all()
-	preview.set_paint(PaintSettings.current("356_1"))
-	_check(PaintSettings.current("356_1") == str(PaintSettings.schemes_for("356_1")[0]),
+	preview.set_paint(PaintSettings.current("996"))
+	_check(PaintSettings.current("996") == str(PaintSettings.schemes_for("996")[0]),
 		"clearing the paint selection falls back to the default colour")
 	# 车选完点开始游戏 → 开赛
 	_click_at(main.car_select._start_btn.get_global_rect().get_center())
@@ -491,7 +491,7 @@ func _run() -> void:
 	if ok:
 		s = main.session
 		v = s.vehicle
-		_check(s.map_id == "alps" and s.car_id == "356_1", "session uses ALPS + 356 1.5 (%s/%s)" % [s.map_id, s.car_id])
+		_check(s.map_id == "alps" and s.car_id == "996", "session uses ALPS + 996 Turbo (%s/%s)" % [s.map_id, s.car_id])
 		await _frames(150)
 		_log("alps settle: pos=%s contact=%d spawn=%s" % [str(v.global_position), v.get_wheel_contact_count(), str(s.spawn_point)])
 		_check(v.get_wheel_contact_count() >= 3, "alps: wheels rest on the ground (contacts=%d)" % v.get_wheel_contact_count())
@@ -509,8 +509,9 @@ func _run() -> void:
 		_check(alps_travelled > 15.0, "alps: car drives away from spawn under throttle (%.1f m, %.1f km/h)" % [alps_travelled, v.speed * 3.6])
 
 	# ---------- per-car sweep: every car loads, rests on its wheels and drives
-	# 3 s 全油门后的最低速度门槛（km/h）：按各车原版动力水平给，356_1 / 914 最慢。
-	const MIN_SPEED := {"gt1": 45.0, "356_1": 28.0, "914": 10.0, "996": 15.0, "m5": 30.0}
+	# 3 s 全油门后的最低速度门槛（km/h）：按各车动力水平给（GT1 / 996 Turbo 都是
+	# 四驱涡轮增压，起步远超门槛，门槛只是兜底）。
+	const MIN_SPEED := {"gt1": 45.0, "996": 40.0}
 	await _tap_key(KEY_ESCAPE)
 	await _frames(8)
 	_click_at(main.pause_ui._btn_exit.get_global_rect().get_center())
@@ -543,9 +544,8 @@ func _run() -> void:
 		var travelled: float = vc.global_position.distance_to(sc.spawn_point)
 		_log("%s: launch %.2fs, after 3s throttle speed=%.1f km/h gear=%d rpm=%.0f travelled=%.1f m" % [cid, launch_frames / 60.0, vc.speed * 3.6, vc.current_gear, vc.motor_rpm, travelled])
 		# 起步响应：离合器从怠速渐进接合，踩下油门后 0.7s 内车必须已经动起来
-		# （旧逻辑要等发动机空转到 clutch_out_rpm 才接合，914 要等 1.2s 以上）。
+		# （旧逻辑要等发动机空转到 clutch_out_rpm 才接合）。
 		_check(launch_frames > 0 and launch_frames <= 42, "%s: starts moving within 0.7s of throttle (%.2fs)" % [cid, launch_frames / 60.0])
-		# 1950s 的两台老车 3 秒只跑 7 m 左右，所以门槛定 5 m
 		_check(travelled > 5.0, "%s: drives away from spawn under throttle (%.1f m)" % [cid, travelled])
 		_check(vc.speed * 3.6 > floor_speed, "%s: accelerates under throttle (%.1f km/h, floor %.0f)" % [cid, vc.speed * 3.6, floor_speed])
 		await _shot("test_car_%s.png" % cid)

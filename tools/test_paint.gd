@@ -1,22 +1,16 @@
 extends SceneTree
-## 门禁：车身配色
+## 门禁：车身配色（GLB 车模的 Paint_ 材质换色）
 ##
-## 查四件事（配色这块最容易「菜单上能选、车上没变」，全是静默失效）：
-##
-## 1) 每辆车每个方案都能建出车，车身/轮子 surface 数量与不选色时一致
-##    （选色只该改材质参数，不该改几何）。
-## 2) NFS5：涂装面（资产里 paint: true）的材质 albedo_color 等于方案色；
-##    非涂装面（尾翼、裙边、贴花）和轮子保持白色 —— 副涂装件被染了就说明
-##    surface 拆错了。
-## 3) NFS6：车身 surface 的 albedo_texture 换成对应的 skin 贴图，
-##    轮子贴图不变。
+## 查四件事：
+## 1) 每辆车都能从 GLB 建出完整模型：4 个轮组、车身有 Paint_ 车漆材质；
+## 2) 每个配色方案都把车漆材质（Paint_*）的 albedo_color 设成方案色，轮组里没有
+##    任何车漆材质（别把轮毂 / 轮胎染色）；
+## 3) 其它材质（玻璃 / 尾灯 / 轮胎等）半点不受影响；
 ## 4) 选色语义（PaintSettings）：全局一份、只改内存不落盘 —— 设得进读得回、
-##    非法方案 id 拒绝、不在某车色板里的方案回落该车第一个、不写 settings.cfg。
+##    非法方案 id 拒绝、不写 settings.cfg。
 ##
 ## 跑法：
 ## godot --headless --fixed-fps 60 --path . -s res://tools/test_paint.gd
-
-const CAR_ORDER := ["gt1", "356_1", "914", "996", "m5"]
 
 var _fails := 0
 
@@ -34,174 +28,162 @@ func _fail(msg: String) -> void:
 	print("[PAINT] FAIL: %s" % msg)
 
 
+func _free_model(model: Dictionary) -> void:
+	for wi in model.get("wheels", []):
+		var n = wi.get("node")
+		if n != null and is_instance_valid(n):
+			n.free()
+	var body = model.get("body")
+	if body != null and is_instance_valid(body):
+		body.free()
+
+
+func _collect_material_colors(node: Node, out: Dictionary) -> void:
+	if node is MeshInstance3D and node.mesh != null:
+		for s in node.mesh.get_surface_count():
+			var mat = node.get_active_material(s)
+			if mat is StandardMaterial3D:
+				var name := (mat as StandardMaterial3D).resource_name
+				if name != "" and not name.begins_with(CarModel.PAINT_PREFIX):
+					out[name] = (mat as StandardMaterial3D).albedo_color
+	for c in node.get_children():
+		_collect_material_colors(c, out)
+
+
 func _run() -> void:
-	# 选色只活在内存里（不落盘，见 PaintSettings）—— 开头结尾各清一次，
-	# 免得上一个测试留下的选择串进来。
 	PaintSettings.clear_all()
-	for cid in CAR_ORDER:
+	for cid in CarSpecs.CAR_ORDER:
 		_test_car(cid)
-
 	_test_selection()
-
 	PaintSettings.clear_all()
 	print("[PAINT] RESULT: %s" % ("ALL PASSED" if _fails == 0 else "%d FAILURES" % _fails))
 	quit(0 if _fails == 0 else 1)
 
 
-## 一辆车：每个方案都建一次，逐面检查材质。
 func _test_car(cid: String) -> void:
 	var spec: Dictionary = CarSpecs.CARS[cid]
 	var schemes: Array = PaintSettings.schemes_for(cid)
 	if schemes.is_empty():
 		_fail("%s: no paint schemes" % cid)
 		return
-	var is_nfs6: bool = bool(spec.get("nfs6", false))
 
-	# 基准：不选色（白）时的 surface 数量
-	var base := RenfsMesh.build_car(str(spec.bin))
+	var base := CarModel.build(str(spec.glb))
 	if base.is_empty():
-		_fail("%s: build_car failed" % cid)
+		_fail("%s: CarModel.build failed" % cid)
 		return
-	var base_count := (base.body_materials as Array).size()
-	var base_wheel_tex := _wheel_texture(base)
+	var base_paint: Array = base.paint_materials
+	if base_paint.is_empty():
+		_fail("%s: GLB has no Paint_ material — 换色没有落点" % cid)
+		_free_model(base)
+		return
+	if base.wheels.size() != 4:
+		_fail("%s: expected 4 wheels, got %d" % [cid, base.wheels.size()])
+		_free_model(base)
+		return
+	for w in base.wheels:
+		var wheel: Node3D = w.node
+		var caliper := wheel.find_child("*_BrakeCaliper", true, false)
+		if caliper != null:
+			_fail("%s: brake caliper should stay on the body, found under %s" % [cid, wheel.name])
+		# 轮组里不该有 Paint_ 材质
+		for c in wheel.get_children():
+			var bad := _find_paint_material(c)
+			if bad != "":
+				_fail("%s: wheel %s contains paint material %s" % [cid, wheel.name, bad])
+	var base_nonpaint := {}
+	_collect_material_colors(base.body, base_nonpaint)
+	_free_model(base)
 
 	for sid in schemes:
 		PaintSettings.set_current(cid, str(sid))
-		var params := PaintSettings.build_params(cid)
-		var car := RenfsMesh.build_car(str(spec.bin), params)
+		var car := CarModel.build(str(spec.glb))
 		if car.is_empty():
-			_fail("%s/%s: build_car failed" % [cid, sid])
+			_fail("%s/%s: CarModel.build failed" % [cid, sid])
 			continue
-
-		var mats: Array = car.body_materials
-		if mats.size() != base_count:
-			_fail("%s/%s: surface count changed %d -> %d" % [cid, sid, base_count, mats.size()])
+		CarModel.apply_paint(car, PaintSettings.build_params(cid))
+		var want: Color = PaintSettings.tint_for(cid)
+		var mats: Array = car.paint_materials
+		if mats.size() != base_paint.size():
+			_fail("%s/%s: paint material count changed %d -> %d" % [cid, sid, base_paint.size(), mats.size()])
+			_free_model(car)
 			continue
-
-		var surfaces: Array = car.header.surfaces
-		var body_ids: Array = car.header.body.surfaces
-		var paint_seen := false
 		var ok := true
-		for i in mats.size():
-			var sid_idx := int(body_ids[i])
-			var rec: Dictionary = surfaces[sid_idx]
-			var mat: StandardMaterial3D = mats[i]
-			if mat == null:
-				_fail("%s/%s: surface %d has no material" % [cid, sid, i])
+		for m in mats:
+			var mat := m as StandardMaterial3D
+			if mat == null or not mat.albedo_color.is_equal_approx(want):
+				_fail("%s/%s: paint material %s colour %s != %s" % [cid, sid, mat.resource_name if mat else "?", mat.albedo_color if mat else "null", want])
 				ok = false
-				continue
-			if is_nfs6:
-				if bool(rec.get("skin", false)):
-					paint_seen = true
-					var want := str(params.get("skin_texture", ""))
-					var got := ""
-					if mat.albedo_texture != null:
-						got = mat.albedo_texture.resource_path
-					if got != want:
-						_fail("%s/%s: skin texture %s != %s" % [cid, sid, got, want])
-						ok = false
-				elif mat.albedo_color != Color(1, 1, 1, 1):
-					_fail("%s/%s: non-skin surface %s got tinted %s" % [cid, sid, rec.get("name", "?"), mat.albedo_color])
-					ok = false
-			else:
-				if bool(rec.get("paint", false)):
-					paint_seen = true
-					var want: Color = params.get("tint", Color(1, 1, 1, 1))
-					if not mat.albedo_color.is_equal_approx(want):
-						_fail("%s/%s: paint surface %s colour %s != %s" % [cid, sid, rec.get("name", "?"), mat.albedo_color, want])
-						ok = false
-				elif not mat.albedo_color.is_equal_approx(Color(1, 1, 1, 1)):
-					# 副涂装件（尾翼 / 裙边 / 贴花）不该被染
-					_fail("%s/%s: secondary surface %s got tinted %s" % [cid, sid, rec.get("name", "?"), mat.albedo_color])
-					ok = false
-
-		# 轮子永远不该被染：NFS5 轮子贴图里是黑胎 + 轮毂，不属于涂装面
-		var wheel_tex := _wheel_texture(car)
-		if wheel_tex != base_wheel_tex:
-			_fail("%s/%s: wheel texture changed %s -> %s" % [cid, sid, base_wheel_tex, wheel_tex])
+		# Body_Shell 必须真的用到车漆材质（材质改了，渲染面也得用上）
+		var shell := car.body.find_child("Body_Shell", true, false) as MeshInstance3D
+		if shell == null:
+			_fail("%s/%s: Body_Shell node missing" % [cid, sid])
 			ok = false
-
-		if not paint_seen:
-			_fail("%s/%s: no paint surface found — 选色没有落点" % [cid, sid])
-			ok = false
-
+		else:
+			var shell_mat := shell.get_active_material(0) as StandardMaterial3D
+			if shell_mat == null or not shell_mat.albedo_color.is_equal_approx(want):
+				_fail("%s/%s: Body_Shell not using the painted material (%s)" % [cid, sid, shell_mat.albedo_color if shell_mat else "null"])
+				ok = false
+		# 非车漆材质保持原色
+		var cur_nonpaint := {}
+		_collect_material_colors(car.body, cur_nonpaint)
+		for name in base_nonpaint:
+			if not cur_nonpaint.has(name) or not (cur_nonpaint[name] as Color).is_equal_approx(base_nonpaint[name] as Color):
+				_fail("%s/%s: non-paint material %s changed (%s -> %s)" % [cid, sid, name, str(base_nonpaint[name]), str(cur_nonpaint.get(name))])
+				ok = false
 		if ok:
-			_ok("%s/%s: %d surfaces, paint applied" % [cid, sid, mats.size()])
+			_ok("%s/%s: %d paint materials -> %s" % [cid, sid, mats.size(), want])
+		_free_model(car)
 
-	# 不在这里还原：_run 结束统一还原（每辆车各存一份）
 
-
-## 轮子用的贴图（轮子材质不在 body_materials 里，从 header 的 wheel surface 取）
-func _wheel_texture(car: Dictionary) -> String:
-	var header: Dictionary = car.header
-	var surfaces: Array = header.surfaces
-	for wi in header.wheels:
-		var wd: Dictionary = wi
-		for sid in wd.surfaces:
-			var rec: Dictionary = surfaces[int(sid)]
-			return str(rec.get("texture", ""))
+func _find_paint_material(node: Node) -> String:
+	if node is MeshInstance3D and node.mesh != null:
+		for s in node.mesh.get_surface_count():
+			var mat = node.get_active_material(s)
+			if mat is StandardMaterial3D and (mat as StandardMaterial3D).resource_name.begins_with(CarModel.PAINT_PREFIX):
+				return (mat as StandardMaterial3D).resource_name
+	for c in node.get_children():
+		var found := _find_paint_material(c)
+		if found != "":
+			return found
 	return ""
 
 
-## 选色语义：全局一份、只改内存、不落盘。
-##
-## 40c490c 把 PaintSettings 从「按车存盘」改成「全局一份 + clear_all」，
-## 这里原来那段按车存盘的断言没跟着改，门禁从那时起就一直红 —— 现在按现行语义验。
 func _test_selection() -> void:
 	var gt1_schemes: Array = PaintSettings.schemes_for("gt1")
 	if gt1_schemes.size() < 2:
 		_fail("selection: gt1 needs at least 2 schemes")
 		return
-	var default_scheme := str(gt1_schemes[0])
 	var target := str(gt1_schemes[gt1_schemes.size() - 1])
 	var cfg_before := FileAccess.get_file_as_string(GameSettings.PATH)
 
-	# 1) clear_all() 之后每辆车都是自己色板的第一个
 	PaintSettings.clear_all()
-	for cid in CAR_ORDER:
+	for cid in CarSpecs.CAR_ORDER:
 		var want := str(PaintSettings.schemes_for(cid)[0])
 		if PaintSettings.current(cid) != want:
 			_fail("selection: %s should default to %s, got %s" % [cid, want, PaintSettings.current(cid)])
 			return
 	_ok("selection: clear_all() puts every car back on its first scheme")
 
-	# 2) 合法方案设得进、读得回
 	PaintSettings.set_current("gt1", target)
 	if PaintSettings.current("gt1") != target:
 		_fail("selection: wrote %s but read %s" % [target, PaintSettings.current("gt1")])
 		return
 	_ok("selection: %s round-trips" % target)
 
-	# 3) 非法方案 id（不存在 / 不在该车色板里）：不覆盖当前选择
 	PaintSettings.set_current("gt1", "no_such_scheme")
 	if PaintSettings.current("gt1") != target:
 		_fail("selection: illegal scheme id overwrote the selection")
 		return
 	_ok("selection: illegal scheme id rejected")
 
-	# 4) 全局一份：356_1 设成两车共有的方案 → gt1 也跟着变
-	var shared := str(PaintSettings.schemes_for("356_1")[0])
-	if not gt1_schemes.has(shared):
-		_fail("selection: test assumes 356_1 first scheme %s is also in gt1's palette" % shared)
-		return
-	PaintSettings.set_current("356_1", shared)
-	if PaintSettings.current("gt1") != shared:
-		_fail("selection: one selection should be global (gt1 reads %s, set %s)" % [PaintSettings.current("gt1"), shared])
-		return
+	# 全局一份：选色不按车分，另一辆车读到同一个方案
+	for cid in CarSpecs.CAR_ORDER:
+		if cid != "gt1" and gt1_schemes.has(target):
+			if PaintSettings.current(cid) != target:
+				_fail("selection: one selection should be shared by every car (%s reads %s)" % [cid, PaintSettings.current(cid)])
+				return
 	_ok("selection: one selection is shared by every car")
 
-	# 5) cop 只有 M5 有：设给 M5 后，其它车色板里没有它 → 回落自己的第一个
-	if PaintSettings.schemes_for("m5").has("cop"):
-		PaintSettings.set_current("m5", "cop")
-		if PaintSettings.current("m5") != "cop":
-			_fail("selection: m5 cop did not stick (%s)" % PaintSettings.current("m5"))
-			return
-		if PaintSettings.current("gt1") != default_scheme:
-			_fail("selection: gt1 should fall back to %s when the shared scheme is not in its palette (%s)" % [default_scheme, PaintSettings.current("gt1")])
-			return
-		_ok("selection: a scheme missing from a car's palette falls back to its default")
-
-	# 6) 不落盘：settings.cfg 一个字节都不该动
 	if FileAccess.get_file_as_string(GameSettings.PATH) != cfg_before:
 		_fail("selection: paint selection must not write settings.cfg")
 		return

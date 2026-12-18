@@ -9,6 +9,7 @@ func _initialize() -> void:
 	_run()
 
 func _run() -> void:
+	WindowHelper.hide_offscreen()
 	await process_frame
 	var args := OS.get_cmdline_user_args()
 	var mode := "map" if args.size() < 1 else args[0]
@@ -93,17 +94,21 @@ func _run() -> void:
 		# extra exposure control: map textures are pre-lit; use a soft neutral ambient
 	else:
 		# car studio preview
-		var built := RenfsMesh.build_car("res://generated/%s.car.bin" % id)
+		var spec: Dictionary = CarSpecs.CARS.get(id, {})
+		if not spec.has("glb"):
+			print("unknown car ", id)
+			quit(1)
+			return
+		var model := CarModel.build(str(spec.glb))
 		var car := Node3D.new()
 		world.add_child(car)
-		var body := MeshInstance3D.new()
-		body.mesh = built.body_mesh
-		car.add_child(body)
-		for w in built.wheels:
-			var wn := MeshInstance3D.new()
-			wn.mesh = w.mesh
-			wn.position = w.center + Vector3(0.0, rise, 0.0)
-			car.add_child(wn)
+		car.add_child(model.body)
+		for w in model.wheels:
+			var holder := Node3D.new()
+			var center: Vector3 = w.center
+			holder.position = Vector3(center.x, float(w.radius) + rise, center.z)
+			holder.add_child(w.node)
+			car.add_child(holder)
 		# ground
 		var ground := MeshInstance3D.new()
 		var plane := PlaneMesh.new()
@@ -114,7 +119,7 @@ func _run() -> void:
 		gm.roughness = 0.85
 		ground.material_override = gm
 		world.add_child(ground)
-		print("car %s wheels=%d" % [id, built.wheels.size()])
+		print("car %s wheels=%d" % [id, model.wheels.size()])
 		cam.fov = 32.0
 		cam.near = 0.05
 		cam.far = 100.0
@@ -133,9 +138,9 @@ func _run() -> void:
 		else:
 			cam.look_at_from_position(Vector3(3.8, 1.7, -5.0), Vector3(0, 0.55, 0), Vector3.UP)
 
+	# 别死等 frame_post_draw：窗口被遮挡时它可能永远不触发（其余截图工具同理）
 	for i in 8:
 		await process_frame
-	await RenderingServer.frame_post_draw
 	var img := get_root().get_texture().get_image()
 	img.save_png(out)
 	print("saved ", out)

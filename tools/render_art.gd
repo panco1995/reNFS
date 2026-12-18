@@ -12,10 +12,7 @@ func _run() -> void:
 	await process_frame
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
 	await _render_car("gt1", Vector2i(900, 520), Vector3(4.6, 1.75, -5.5), Vector3(0.0, 0.52, 0.0), 25.0)
-	await _render_car("356_1", Vector2i(900, 520), Vector3(4.0, 1.55, -4.9), Vector3(0.0, 0.55, 0.0), 25.0)
-	await _render_car("914", Vector2i(900, 520), Vector3(4.1, 1.60, -5.0), Vector3(0.0, 0.52, 0.0), 25.0)
 	await _render_car("996", Vector2i(900, 520), Vector3(4.7, 1.80, -5.6), Vector3(0.0, 0.55, 0.0), 25.0)
-	await _render_car("m5", Vector2i(900, 520), Vector3(5.1, 1.95, -6.1), Vector3(0.0, 0.68, 0.0), 25.0)
 	if OS.get_cmdline_user_args().has("cars"):
 		quit()
 		return
@@ -64,15 +61,15 @@ func _render_car(id: String, size_px: Vector2i, cam_pos: Vector3, cam_target: Ve
 	fill.light_energy = 0.35
 	world.add_child(fill)
 
-	var built: Dictionary = RenfsMesh.build_car("res://generated/%s.car.bin" % id)
-	var body := MeshInstance3D.new()
-	body.mesh = built.body_mesh
-	world.add_child(body)
-	for w in built.wheels:
-		var wn := MeshInstance3D.new()
-		wn.mesh = w.mesh
-		wn.position = w.center
-		world.add_child(wn)
+	var spec: Dictionary = CarSpecs.CARS[id]
+	var car: Dictionary = CarModel.build(str(spec.glb))
+	world.add_child(car.body)
+	for w in car.wheels:
+		var holder := Node3D.new()
+		var center: Vector3 = w.center
+		holder.position = Vector3(center.x, float(w.radius), center.z)
+		holder.add_child(w.node)
+		world.add_child(holder)
 
 	var cam := Camera3D.new()
 	cam.fov = fov

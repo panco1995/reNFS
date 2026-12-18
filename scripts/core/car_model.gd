@@ -1,0 +1,219 @@
+class_name CarModel
+extends RefCounted
+## 车模加载：直接把 reNFS-assets 导出的 GLB 场景装进游戏。
+##
+## GLB 里保留了完整的零件树（车身 / 玻璃 / 灯组 / 内饰 / 轮组×4 …，每个零件
+## 都是带语义名字的 MeshInstance3D），不再像以前那样把整车压平成一颗 mesh。
+## 后续做转向灯、刹车灯、卡钳、车门这些细节时，直接按节点名 get_node 即可。
+##
+## 加载时只做三件事，不改模型本身：
+## 1. 朝向：glTF 是 +Z 车头、+Y 向上；Godot 车辆前进方向是 -Z，给模型套一层
+##    Y 轴 180° 的 wrapper（车体几何、零件名、层级都不动）。
+## 2. 轮组：把 4 个 `Wheel_xx_Root` 子树从车身里拆出来，各自包一层居中节点交给
+##    物理轮 / 预览摆位；`Wheel_xx_BrakeCaliper` 移到车身下，跟着轮子转的时候
+##    卡钳不动（模型文档里的「卡钳陷阱」）。
+## 3. 车漆：名字以 `Paint_` 开头的材质给每个实例复制一份并记下来，换色只改这份
+##    副本的 albedo_color —— 材质资源在实例之间是共享的，直接改会把别的车也染了。
+
+const WHEEL_TAGS := ["FL", "FR", "RL", "RR"]
+## 车头 +Z（glTF / Godot 导入后）→ 车头 -Z（Godot 车辆前进方向）
+const FACING := Basis(Vector3.UP, PI)
+const PAINT_PREFIX := "Paint_"
+
+
+## 读一份车模。返回：
+## {
+##   "body": Node3D,                 # 车身根节点（已套 180° 朝向，原点在地面中心，不含轮组）
+##   "wheels": Array[{ name, axle, center, radius, width, node }],
+##   "bounds": AABB,                 # 车体（不含轮组）包围盒，车身根节点局部坐标
+##   "paint_materials": Array[StandardMaterial3D],
+##   "path": String,
+## }
+## 失败返回空字典。
+static func build(glb_path: String) -> Dictionary:
+	if not ResourceLoader.exists(glb_path):
+		push_error("CarModel: missing %s" % glb_path)
+		return {}
+	var packed := load(glb_path) as PackedScene
+	if packed == null:
+		push_error("CarModel: cannot load %s" % glb_path)
+		return {}
+	var scene_root := packed.instantiate() as Node3D
+	if scene_root == null:
+		push_error("CarModel: %s root is not Node3D" % glb_path)
+		return {}
+
+	var body := Node3D.new()
+	body.name = "BodyModel"
+	body.rotation.y = PI
+	body.add_child(scene_root)
+
+	var wheels: Array = []
+	for tag in WHEEL_TAGS:
+		var wroot := scene_root.get_node_or_null("Wheel_%s_Root" % tag) as Node3D
+		if wroot == null:
+			push_error("CarModel: %s missing Wheel_%s_Root" % [glb_path, tag])
+			body.free()
+			return {}
+		var info := _extract_wheel(scene_root, wroot, tag)
+		wheels.append(info)
+
+	var bounds := _body_bounds(scene_root)
+	var paint_materials: Array = []
+	_collect_paint_materials(body, paint_materials)
+
+	return {
+		"body": body,
+		"wheels": wheels,
+		"bounds": bounds,
+		"paint_materials": paint_materials,
+		"path": glb_path,
+	}
+
+
+static func _clear_owner(node: Node) -> void:
+	node.owner = null
+	for c in node.get_children():
+		_clear_owner(c)
+
+
+## 从车身上拆一个轮组：卡钳留在车身，其余挂到居中的轮组节点。
+static func _extract_wheel(scene_root: Node3D, wroot: Node3D, tag: String) -> Dictionary:
+	# 轮组轴心在 glTF 坐标系里的位置 → 车体朝向修正后在车辆局部坐标里的位置。
+	var center: Vector3 = FACING * wroot.position
+
+	# 卡钳不随轮子转：把它按原世界位姿挪到车身（scene_root）下。
+	var caliper := wroot.get_node_or_null("Wheel_%s_BrakeCaliper" % tag) as Node3D
+	if caliper != null:
+		var keep_xf: Transform3D = wroot.transform * caliper.transform
+		wroot.remove_child(caliper)
+		_clear_owner(caliper)
+		caliper.transform = keep_xf
+		scene_root.add_child(caliper)
+
+	# 半径 / 胎宽取轮胎网格（轮组局部坐标：轴 = X，上 = Y）。
+	var radius := 0.33
+	var width := 0.25
+	var tire := wroot.get_node_or_null("Wheel_%s_Tire" % tag) as MeshInstance3D
+	if tire != null and tire.mesh != null:
+		var tb: AABB = tire.transform * tire.mesh.get_aabb()
+		radius = maxf(tb.size.y, tb.size.z) * 0.5
+		width = tb.size.x
+	else:
+		var merged := _subtree_aabb(wroot, Transform3D.IDENTITY)
+		radius = maxf(merged.size.y, merged.size.z) * 0.5
+		width = merged.size.x
+
+	# 轮组名的 L/R 按 Godot 车辆坐标系重排（车头 -Z 时司机左侧是 -X）：
+	# 资产里的 Wheel_FL_Root 在旋转后落在 +X（司机右侧），直接拿标签喂给
+	# GEVP 会让 front_track_width 变成负数、阿克曼符号反掉。
+	var is_front := tag.begins_with("F")
+	var side := "L" if center.x < 0.0 else "R"
+
+	scene_root.remove_child(wroot)
+	_clear_owner(wroot)
+	# 轮组子件的局部变换里带着 -center 的平移（网格顶点是整车绝对坐标），
+	# 把轮组套上 Y 轴 180°、位置归零后，轮子正好以轮心为原点、朝向与车身一致。
+	wroot.transform = Transform3D(FACING, Vector3.ZERO)
+	var holder := Node3D.new()
+	holder.name = "Wheel_" + ("F" if is_front else "R") + side
+	holder.add_child(wroot)
+
+	return {
+		"name": ("F" if is_front else "R") + side,
+		"axle": "front" if is_front else "rear",
+		"center": center,
+		"radius": radius,
+		"width": width,
+		"node": holder,
+	}
+
+
+## 子树的包围盒（相对 parent 坐标系）。
+static func _subtree_aabb(node: Node, xf: Transform3D) -> AABB:
+	var out := AABB()
+	var first := true
+	for c in node.get_children():
+		if not (c is Node3D):
+			continue
+		var child_xf: Transform3D = xf * (c as Node3D).transform
+		if c is MeshInstance3D and (c as MeshInstance3D).mesh != null:
+			var bb: AABB = child_xf * (c as MeshInstance3D).mesh.get_aabb()
+			if first:
+				out = bb
+				first = false
+			else:
+				out = out.merge(bb)
+		var sub := _subtree_aabb(c, child_xf)
+		if sub.size != Vector3.ZERO:
+			if first:
+				out = sub
+				first = false
+			else:
+				out = out.merge(sub)
+	return out
+
+
+static func _body_bounds(scene_root: Node3D) -> AABB:
+	return _subtree_aabb(scene_root, Transform3D.IDENTITY)
+
+
+## 车身里名字以 Paint_ 开头的材质：每个实例复制一份并收进 out。
+## 只覆盖车身里的 mesh（轮组里没有车漆）。
+static func _collect_paint_materials(node: Node, out: Array) -> void:
+	for c in node.get_children():
+		if c is MeshInstance3D:
+			var mi := c as MeshInstance3D
+			if mi.mesh == null:
+				continue
+			for s in mi.mesh.get_surface_count():
+				var mat := mi.mesh.surface_get_material(s)
+				if mat == null or not mat.resource_name.begins_with(PAINT_PREFIX):
+					continue
+				# 同名车漆可能被多个零件共用（车身 / 车顶 / 后视镜 / 尾翼），
+				# 用 resource_name 去重，整辆车共用一份副本。
+				var dup: StandardMaterial3D = null
+				for m in out:
+					if (m as StandardMaterial3D).resource_name == mat.resource_name:
+						dup = m as StandardMaterial3D
+						break
+				if dup == null:
+					dup = _duplicate_paint_material(mat as StandardMaterial3D)
+					if dup == null:
+						continue
+					out.append(dup)
+				mi.set_surface_override_material(s, dup)
+		_collect_paint_materials(c, out)
+
+
+static func _duplicate_paint_material(src: StandardMaterial3D) -> StandardMaterial3D:
+	if src == null:
+		return null
+	var dup := src.duplicate() as StandardMaterial3D
+	if dup == null:
+		return null
+	# glTF 导入时清漆层没带进来；按资产文档给车漆补上清漆（Coat 1.0 / 0.02）。
+	if not dup.clearcoat_enabled:
+		dup.clearcoat_enabled = true
+		dup.clearcoat = 1.0
+		dup.clearcoat_roughness = 0.02
+	return dup
+
+
+## 换车漆：改所有涂装材质副本的 albedo_color，其它材质（尾灯、玻璃、轮毂）不动。
+static func apply_paint(model: Dictionary, params: Dictionary) -> void:
+	if model.is_empty():
+		return
+	var color: Color = params.get("color", Color(1, 1, 1, 1))
+	for m in model.get("paint_materials", []):
+		var mat := m as StandardMaterial3D
+		if mat != null:
+			mat.albedo_color = Color(color.r, color.g, color.b, 1.0)
+
+
+static func paint_material(model: Dictionary) -> StandardMaterial3D:
+	for m in model.get("paint_materials", []):
+		var mat := m as StandardMaterial3D
+		if mat != null:
+			return mat
+	return null

@@ -2,11 +2,10 @@ extends SceneTree
 ## 目视复核：车身配色
 ##
 ## 门禁（tools/test_paint.gd）查的是材质参数，这个工具出的是眼睛能看的图：
-## 每辆车把色板上的所有方案并排渲成一张，一眼就能看出
-##   - 涂装面（车身 / 车顶 / 门板）确实上了色
-##   - 副涂装件（尾翼 / 裙边 / 贴花）保持原色（NFS5 原版行为）
-##   - 轮子、玻璃没被染
-##   - NFS6 是整张 skin 贴图换掉，连内饰 / 底盘一起变
+## 每辆车把色板上的所有方案各出一张，一眼就能看出
+##   - 涂装面（车身 / 车顶 / 后视镜 / 尾翼）确实上了色
+##   - 玻璃 / 灯组 / 轮毂 / 碳纤维保持原色，没有被染
+##   - 清漆层（glTF 导入后补的）反光正常
 ##
 ## 用法：godot --path . --resolution 1600x600 --fixed-fps 60 -s res://tools/preview_paint.gd
 ## （必须开窗口：headless 模式下没有渲染帧，截不到图。）
@@ -82,26 +81,24 @@ func _build_environment() -> void:
 
 
 ## 把一辆车摆到 rig 下的某个位置（静态姿态：轮心离地 = 轮半径）。
-func _add_car(spec: Dictionary, params: Dictionary, x: float) -> MeshInstance3D:
-	var car := RenfsMesh.build_car(str(spec.bin), params)
+func _add_car(spec: Dictionary, params: Dictionary, x: float) -> Node3D:
+	var car := CarModel.build(str(spec.glb))
 	if car.is_empty():
 		return null
+	CarModel.apply_paint(car, params)
 	var root := Node3D.new()
 	root.position = Vector3(x, 0.0, 0.0)
 	rig.add_child(root)
 
-	var body := MeshInstance3D.new()
-	body.mesh = car.body_mesh
-	root.add_child(body)
-
+	root.add_child(car.body)
 	for wi in car.wheels:
 		var wd: Dictionary = wi
-		var wm := MeshInstance3D.new()
-		wm.mesh = wd.mesh
+		var holder := Node3D.new()
 		var center: Vector3 = wd.center
-		wm.position = Vector3(center.x, float(wd.radius), center.z)
-		root.add_child(wm)
-	return body
+		holder.position = Vector3(center.x, float(wd.radius), center.z)
+		holder.add_child(wd.node)
+		root.add_child(holder)
+	return root
 
 
 func _run() -> void:
@@ -113,14 +110,12 @@ func _run() -> void:
 
 	for cid in CarSpecs.CAR_ORDER:
 		var spec: Dictionary = CarSpecs.CARS[cid]
-		var is_nfs6: bool = bool(spec.get("nfs6", false))
 		var schemes: Array = PaintSettings.schemes_for(cid)
 		for i in schemes.size():
 			var sid := str(schemes[i])
 			var s: Dictionary = CarSpecs.PAINT_SCHEMES.get(sid, {})
 			var params := {
-				"tint": s.get("color", Color(1, 1, 1, 1)),
-				"skin_texture": "" if not is_nfs6 else CarSpecs.NFS6_SKIN_DIR + str(s.get("skin", "")) + "-skin.png",
+				"color": s.get("color", Color(1, 1, 1, 1)),
 			}
 			# 清掉上一张图的车
 			for c in rig.get_children():

@@ -1,6 +1,6 @@
 # reNFS — 经典竞速游戏
 
-在 **Godot 4.8** 里用原版 NFS 导出素材搭的可驾驶原型：选赛道、选车、选车身配色，开车。
+在 **Godot 4.8** 里搭的可驾驶原型：选赛道、选车、选车身配色，开车。赛道来自原版 NFS5 导出素材；车辆是 `reNFS-assets` 里的两辆程序化 PBR 车型（保留完整零件树的 GLB）。
 
 车辆物理接入开源库 **Godot Easy Vehicle Physics（GEVP，MIT）**，不是自写的简化运动学。
 赛道起跑线的位置与行车方向来自原版 NFS5 关卡数据，不是靠眼睛猜的（少数赛道例外，见[资源文档](docs/assets.md#赛道起终点数据)）。
@@ -17,7 +17,7 @@
 
 | | |
 | --- | --- |
-| **能玩** | 15 条赛道 × 5 辆车自由驾驶；选赛道 → 选车 → 配色三段流程；暂停菜单（继续 / 重开本局 / 设置 / 回主菜单）；设置页可调视角、辉光、键位（每个动作 2 个键）、界面语言（英文 / 简体中文 / 日文，首次启动按系统地区自动选）与音频（主音量 / 音乐音量 / 音效音量 / 界面音效 / 引擎声 / 轮胎与碰撞） |
+| **能玩** | 15 条赛道 × 2 辆车自由驾驶；选赛道 → 选车 → 配色三段流程；暂停菜单（继续 / 重开本局 / 设置 / 回主菜单）；设置页可调视角、辉光、键位（每个动作 2 个键）、界面语言（英文 / 简体中文 / 日文，首次启动按系统地区自动选）与音频（主音量 / 音乐音量 / 音效音量 / 界面音效 / 引擎声 / 轮胎与碰撞） |
 | **没做** | Career / Multiplayer（菜单里置灰）；**比赛流程**（圈数固定 ∞，没有计时、名次、对手）；设置页里尚未实现的选项（难度、驾驶风格、分辨率等，全部置灰） |
 
 设置页的选项按设计稿摆全了，没实现的先占位置（置灰、点不动），等实现了再接上 —— 详见下面的[设置页](#设置页options)。
@@ -44,7 +44,8 @@ godot --headless --path . --import
 make help          # 看所有目标
 make run           # 启动游戏
 make test          # 跑全部门禁
-make assets        # 由 OBJ 重新生成 generated/*.bin
+make assets        # 由 OBJ 重新生成地图 generated/*.map.bin
+make vehicles      # 由 ../reNFS-assets 的 .blend 重新导出两辆车 GLB（需 Blender）
 make screenshots   # 重新生成交付截图
 make export        # 导出 Windows 版到 build/
 ```
@@ -159,15 +160,12 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 
 ### 车辆
 
-**车辆**（车型与性能参数取自原版数据，不是凭空编的）：
+**车辆**（模型来自 `reNFS-assets`，性能参数按实车资料调校，详见[资源文档](docs/assets.md#车辆数据来源)）：
 
-| 车辆 | 来源 | 驱动 |
-| --- | --- | --- |
-| 911 GT1 | NFS5 | 四驱 |
-| 356 1.5 | NFS5 | 后驱 |
-| 914/4 | NFS5 | 后驱 |
-| 911 Carrera | NFS5 | 后驱 |
-| M5 (E39) | NFS6（Hot Pursuit 2） | 后驱 |
+| 车辆 | 模型 | 驱动 | 0-100 / 极速（`make bench`） |
+| --- | --- | --- | --- |
+| 911 GT1 | `assets/vehicles/911_gt1`（程序化 PBR，~290 节点） | 四驱 | 3.32 s / 327.5 km/h |
+| 996 Turbo | `assets/vehicles/996_turbo`（程序化 PBR，~298 节点） | 四驱 | 3.97 s / 303.3 km/h |
 
 ### 驾驶
 
@@ -177,7 +175,7 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 
 ### 车身配色
 
-选车时点色板当场换漆。两代车模的换色机制不同（NFS5 改涂装面材质色、NFS6 换 skin 贴图）但对外统一（详见 [车辆物理与配色](docs/vehicle-physics.md#车身配色)）。
+选车时点色板当场换漆：车模里名字以 `Paint_` 开头的 PBR 车漆材质会被复制一份，换色只改它的 `albedo_color`（金属度 / 粗糙度 / 清漆保持不变），玻璃、灯组、轮毂、碳纤维不受影响（详见 [车辆物理与配色](docs/vehicle-physics.md#车身配色)）。
 
 车色**不保存**：每次进选车页都从默认色（红）重新开始，不接着上次选的来。
 
@@ -191,7 +189,7 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 
 ## 下载与发版
 
-- 每次 push，`.github/workflows/gates.yml` 会在 `ubuntu-latest` 上跑全部 6 个无头门禁（相机 / 悬挂 / 配色 / 小地图 / 表盘 / 全赛道；`auto_test` 要开窗口，只在本地跑）。
+- 每次 push，`.github/workflows/gates.yml` 会在 `ubuntu-latest` 上跑全部 7 个无头门禁（相机 / 悬挂 / 配色 / 小地图 / 表盘 / 音频 / 全赛道；`auto_test` 要开窗口，只在本地跑）。
 - 发布 Release 后，`.github/workflows/release.yml` 会在 `ubuntu-latest` 上自动：下载 Godot 与官方导出模板 → 导入资源 → 按 `export_presets.cfg` 导出 Windows 版 → 打成 zip → 挂到该 Release 的附件（`GITHUB_TOKEN` 即可，不需要额外密钥）。发版流程**不跑门禁**（门禁在 push 时已经跑过）。
 - 也可以在 Actions 里手动触发该工作流（tag 留空则用当前分支名）。
 - 本地出包：`make export`，产物在 `build/`。导出预设已入库，CI 与本地共用同一份。
@@ -202,8 +200,8 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 
 | 文档 | 内容 |
 | --- | --- |
-| [资源与资产流水线](docs/assets.md) | 素材来源清单（NFS5 / NFS6 / 原版游戏数据）、离线资产打包流程、赛道起终点与车辆参数的出处 |
-| [车辆物理与车身配色](docs/vehicle-physics.md) | GEVP 接入方式与对上游的修正、悬挂行程与穿模的解耦、两代车模的换色机制 |
+| [资源与资产流水线](docs/assets.md) | 素材来源清单（NFS5 地图 / reNFS-assets 车模 / 原版游戏数据）、地图打包流程、车辆 GLB 导出与赛道起终点出处 |
+| [车辆物理与车身配色](docs/vehicle-physics.md) | GEVP 接入方式与对上游的修正、悬挂行程与穿模的解耦、Paint_ 车漆换色机制 |
 | [测试与验证](docs/testing.md) | 门禁清单：每条查什么、怎么跑、哪些必须开窗口 |
 | [已解决的问题](docs/solved.md) | 历史上踩过的坑：现象、根因、怎么修的 |
 | [遗留问题](docs/known-issues.md) | 已知限制与还没做的部分 |
@@ -216,4 +214,5 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 - 字体（均 **SIL Open Font License 1.1**，许可全文随文件放在 `assets/fonts/`）：
   - [**Anton**](https://fonts.google.com/specimen/Anton) —— 拉丁展示字（英文界面、LOGO 旁的品牌字、版本号、赛道 / 车型名）
   - [**Noto Sans SC**](https://fonts.google.com/noto/specimen/Noto+Sans+SC) / [**Noto Sans JP**](https://fonts.google.com/noto/specimen/Noto+Sans+JP) —— 简体中文 / 日文正文与标题，可变字重（`wght` 轴）
-- 地图与车辆素材：来自 NFS5 / NFS6 的导出文件（The Need for Speed 系列相关素材，版权归原权利方所有），仅用于本地技术演示与学习，**请勿再分发**。导出包内不含原版游戏的可执行文件与受版权保护的原始美术资源，仅包含本项目自行导出的中间数据。
+- 地图素材：来自 NFS5 的导出文件（The Need for Speed 系列相关素材，版权归原权利方所有），仅用于本地技术演示与学习，**请勿再分发**。导出包内不含原版游戏的可执行文件与受版权保护的原始美术资源，仅包含本项目自行导出的中间数据。
+- 车辆模型：由上一级仓库 `../reNFS-assets` 程序化建模导出的 GLB（无品牌标识）。

@@ -10,10 +10,8 @@ extends SubViewportContainer
 ## 这里）+ 转盘 Node3D（车模挂在它下面）+ Camera3D + 两盏灯。
 ## 背景透明 —— 车浮在页面背景上，不挡后面的贴图。
 ##
-## 换色按两代车模各自的机制来（见 CarSpecs.PAINT_SCHEMES）：
-## - NFS5（gt1 / 356_1 / 914 / 996）：涂装面的贴图是中性白底，改材质
-##   albedo_color 就是乘法染色，白 → 目标色。
-## - NFS6（m5）：整车共用一张 skin 图集，改 albedo_texture 换贴图。
+## 车模是 reNFS-assets 导出的 GLB 场景（CarModel.build），换色改的是
+## 名字以 Paint_ 开头的车漆材质的 albedo_color（见 CarSpecs.PAINT_SCHEMES）。
 
 const SPIN_SPEED := 0.55        ## 自动摆动速度（弧度 / 秒）
 const SWING_AMPLITUDE := 0.62   ## 自动摆动幅度（弧度，≈±35°）
@@ -35,11 +33,11 @@ var _viewport: SubViewport
 var _turntable: Node3D
 var _camera: Camera3D
 var _car_root: Node3D
-var _body_mi: MeshInstance3D
-## 车身材质，按 body surface 顺序；改色时按 surface 记录里的 paint / skin
-## 标志挑出该改的那些（别把尾灯、裙边一起染了）。
-var _body_materials: Array = []
-var _body_recs: Array = []
+var _body_root: Node3D
+## 车身（不含轮组）包围盒，车身局部坐标 —— 取景与假阴影用它。
+var _body_bounds := AABB()
+## CarModel.build 的返回值（body / wheels / paint_materials …）
+var _car_model: Dictionary = {}
 var _car_id := ""
 
 var _spin_time := 0.0
@@ -184,7 +182,7 @@ func _gui_input(event: InputEvent) -> void:
 
 ## 换一台车（重建车模 + 按当前配色上漆）。
 func set_car(car_id: String) -> void:
-	if car_id == _car_id and _body_mi != null:
+	if car_id == _car_id and _body_root != null:
 		return
 	_car_id = car_id
 	_clear_car()
@@ -192,122 +190,75 @@ func set_car(car_id: String) -> void:
 	var spec: Dictionary = CarSpecs.CARS.get(car_id, {})
 	if spec.is_empty():
 		return
-	var car: Dictionary = RenfsMesh.build_car(str(spec.bin), PaintSettings.build_params(car_id))
+	var car: Dictionary = CarModel.build(str(spec.glb))
 	if car.is_empty():
 		push_error("Car3DPreview: failed to load car %s" % car_id)
 		return
+	CarModel.apply_paint(car, PaintSettings.build_params(car_id))
+	_car_model = car
 
 	_car_root = Node3D.new()
 	_car_root.name = "CarRoot"
 	_turntable.add_child(_car_root)
 
-	_body_mi = MeshInstance3D.new()
-	_body_mi.name = "BodyMesh"
-	_body_mi.mesh = car.body_mesh
-	_car_root.add_child(_body_mi)
-
-	# 车身面 → 材质 → surface 记录，三份对齐：改色时才知道该动哪个材质。
-	_body_materials = car.get("body_materials", [])
-	_body_recs = []
-	var header: Dictionary = car.get("header", {})
-	var surfaces: Array = header.get("surfaces", [])
-	for sid in header.get("body", {}).get("surfaces", []):
-		_body_recs.append(surfaces[int(sid)] if int(sid) < surfaces.size() else {})
+	_body_root = car.body as Node3D
+	_body_root.name = "BodyModel"
+	_car_root.add_child(_body_root)
+	_body_bounds = car.bounds
 
 	_add_wheels(car, spec)
-	_add_shadow(car)
+	_add_shadow()
 	_place_camera()
 
 
-## 换漆。直接改材质属性，不重建车模 —— 点了就变，没有等待。
+## 换漆。直接改车漆材质的 albedo_color，不重建车模 —— 点了就变，没有等待。
 func set_paint(scheme_id: String) -> void:
-	if _body_mi == null:
+	if _body_root == null:
 		return
 	var scheme: Dictionary = CarSpecs.PAINT_SCHEMES.get(scheme_id, {})
 	if scheme.is_empty():
 		return
-	var spec: Dictionary = CarSpecs.CARS.get(_car_id, {})
-	# NFS6：整车配色 = 换 skin 贴图。
-	if bool(spec.get("nfs6", false)):
-		var skin := str(scheme.get("skin", ""))
-		if skin == "":
-			return
-		var tex := load(CarSpecs.NFS6_SKIN_DIR + skin + "-skin.png") as Texture2D
-		if tex == null:
-			return
-		for i in _body_materials.size():
-			var rec: Dictionary = _body_recs[i] if i < _body_recs.size() else {}
-			if not bool(rec.get("skin", false)):
-				continue
-			var mat := _body_materials[i] as StandardMaterial3D
-			if mat != null:
-				mat.albedo_texture = tex
-	else:
-		# NFS5：涂装面是中性白底贴图，改 albedo_color 就是乘法染色。
-		var tint: Color = scheme.get("color", Color(1, 1, 1, 1))
-		for i in _body_materials.size():
-			var rec: Dictionary = _body_recs[i] if i < _body_recs.size() else {}
-			if not bool(rec.get("paint", false)):
-				continue
-			var mat := _body_materials[i] as StandardMaterial3D
-			if mat != null:
-				mat.albedo_color = tint
+	CarModel.apply_paint(_car_model, {"color": scheme.get("color", Color(1, 1, 1, 1))})
 
 
 func _clear_car() -> void:
-	_body_materials = []
-	_body_recs = []
-	_body_mi = null
+	_car_model = {}
+	_body_root = null
+	_body_bounds = AABB()
 	if _car_root != null:
 		_car_root.queue_free()
 		_car_root = null
 
 
 ## 车漆材质（门禁用）：换完色后看它的 albedo 就知道车到底上没上色。
-## NFS5 车返回涂装面材质（albedo_color 是染色色），NFS6 车返回第一张 skin 材质。
 func paint_material() -> StandardMaterial3D:
-	for i in _body_materials.size():
-		var rec: Dictionary = _body_recs[i] if i < _body_recs.size() else {}
-		var mat := _body_materials[i] as StandardMaterial3D
-		if mat == null:
-			continue
-		if bool(rec.get("paint", false)) or bool(rec.get("skin", false)):
-			return mat
-	return null
+	return CarModel.paint_material(_car_model)
 
 
 # ---------------------------------------------------------------- 轮子 / 影子
 
-## 轮子：位置跟 RaceSession 建车时一致（session.gd 的 _build_vehicle），
-## 这样预览里的姿态跟真正开赛时是同一辆车的姿态。
+## 轮子：CarModel 拆出来的轮组子树直接摆到轮心（轮心高度 = 轮半径则轮胎贴地）。
+## 预览是静止姿态（没有悬挂压缩），按模型原厂落地高度摆即可。
 func _add_wheels(car: Dictionary, spec: Dictionary) -> void:
 	for wi in car.get("wheels", []):
 		var wd: Dictionary = wi
-		var radius := float(wd.radius)
-		var is_front := str(wd.axle) == "front"
-		var spring := float(spec.front_spring if is_front else spec.rear_spring)
-		var rest := float(spec.front_rest if is_front else spec.rear_rest)
-		var ride := float(spec.get("ride_height", 0.0))
 		var center: Vector3 = wd.center
+		var radius := float(wd.radius)
 		var holder := Node3D.new()
 		holder.name = "Wheel" + str(wd.name)
-		holder.position = Vector3(center.x, radius + spring * (1.0 - rest) - ride, center.z)
+		holder.position = Vector3(center.x, radius, center.z)
 		_car_root.add_child(holder)
-		var mi := MeshInstance3D.new()
-		mi.name = "WheelMesh"
-		mi.mesh = wd.mesh
-		holder.add_child(mi)
+		holder.add_child(wd.node as Node3D)
 
 
 ## 车底下的假阴影。
 ##
 ## 视口里没有地面网格，方向光没处投影，车看着像飘在半空。铺一张中心浓
 ## 边缘淡的椭圆面片当影子 —— 纯程序生成，不占素材。
-func _add_shadow(car: Dictionary) -> void:
-	var body: MeshInstance3D = _body_mi
-	if body == null or body.mesh == null:
+func _add_shadow() -> void:
+	if _body_root == null:
 		return
-	var s := body.mesh.get_aabb().size
+	var s := _body_bounds.size
 	var quad := QuadMesh.new()
 	quad.size = Vector2(s.x * 1.35, s.z * 1.15)
 	var mat := StandardMaterial3D.new()
@@ -341,9 +292,9 @@ func _make_blob_texture() -> Texture2D:
 
 ## 摆相机：按车的大小自动取景，再把车在画面里的实际投影中心对到画面正中。
 func _place_camera() -> void:
-	if _body_mi == null or _camera == null:
+	if _body_root == null or _camera == null:
 		return
-	var aabb := _body_mi.mesh.get_aabb()
+	var aabb := _body_bounds
 	var c := aabb.get_center()
 	var s := aabb.size
 
@@ -371,7 +322,7 @@ func _place_camera() -> void:
 
 ## 车模包围盒的 8 个角（含轮子那一截，往下取到地面）。
 func _car_corners() -> PackedVector3Array:
-	var aabb := _body_mi.mesh.get_aabb()
+	var aabb := _body_bounds
 	var mn := aabb.position
 	var mx := mn + aabb.size
 	# 车身包围盒不含轮子，往下取到地面（车模原点在地面），居中才准。
@@ -400,7 +351,7 @@ func _aim(look: Vector3, dir: Vector3, dist: float) -> void:
 ## 屏幕上求个中心，再沿相机上 / 右方向把视线挪过去 —— 车就正好落在画面正中。
 func _center_on_car(look: Vector3, dir: Vector3, dist: float) -> void:
 	var vp_size := _viewport.get_visible_rect().size
-	if vp_size.y < 2.0 or _body_mi == null:
+	if vp_size.y < 2.0 or _body_root == null:
 		return
 	var sum := Vector2.ZERO
 	for corner in _car_corners():
@@ -425,7 +376,7 @@ func _center_on_car(look: Vector3, dir: Vector3, dist: float) -> void:
 
 ## 车模在视口里的屏幕包围盒 —— 光标判定「鼠标是不是停在车上」用。
 func _update_screen_rect() -> void:
-	if _body_mi == null:
+	if _body_root == null:
 		return
 	var vp_size := _viewport.get_visible_rect().size
 	if vp_size.x < 2.0:

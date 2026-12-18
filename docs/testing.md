@@ -40,7 +40,7 @@ godot --headless --fixed-fps 60 --path . -s res://tools/test_audio.gd
 
 # 动力基准（平直路面全油门，量 0-100 / 0-200 / 极速）
 godot --headless --fixed-fps 60 --path . -s res://tools/bench_perf.gd
-#    加环境变量 RENFS_PERF_CARS=996,m5 只跑指定车，RENFS_PERF_SECONDS=30 只跑 30 秒
+#    加环境变量 RENFS_PERF_CARS=gt1,996 只跑指定车，RENFS_PERF_SECONDS=30 只跑 30 秒
 
 # 悬挂目视复核（把车摔下来，在压缩最深时从侧面截图，需开窗口）
 godot --path . --resolution 1280x720 --fixed-fps 60 -s res://tools/preview_squash.gd
@@ -79,11 +79,11 @@ Makefile 里的窗口类命令（`test-tracks` / `test-auto` / `smoke` / `screen
 
 | 门禁 | 查什么 |
 | --- | --- |
-| `auto_test.gd` | 主菜单 → **Options 覆盖层：点分类标签切页 → 点选项行改值（值变 + 行内文字跟着变）→ Keys 页：点键位格收键 → 按 Y 改键（InputMap + 格子文字跟上）→ 落盘（`settings.cfg` 的 bindings 段）→ 抹掉 InputMap 重跑 `register_all()` 读回 Y → 同键再按清空该格 → 收键期间 `Esc` 取消（绑定不动、面板不关）→ `RESET TO DEFAULTS` 回到出厂键位 → 还原玩家原键位 → 点 BACK 关闭回主菜单（还原用户设置）→ 再开一次点 APPLY 关闭** → **i18n：三张翻译表 key 对齐 / 值非空、未知 key 回退 key 名、`I18n.detect()` 地区映射（zh* → zh_CN、ja* → ja、其余 → en）→ Language 页点行循环切语言：English → 简体中文 → 日本語 → English，验证设置页 / 主菜单按钮 / 键名跟着变、语言落盘、还原玩家语言** → Quick Race 进选地图页（点 ALPS 缩略图选赛道）→ 点 NEXT 进选车页（点 356 缩略图选车）→ **点色板：切换配色 + 3D 车模当场换漆（车色不落盘，验完清回默认色）** → 点 START 加载赛道与车辆 → 四轮着地、怠速不漂移 → 起步 → 转向改变航向 → 刹车到停 → 暂停 → **暂停菜单点「设置」进设置页 → BACK 关掉回暂停菜单 → 「继续游戏」回驾驶** → 物理 `R` 键重置 → **Restart Race 重开同一局（同赛道 + 同车 + 新 session）** → **掉出世界不自动复位（`R` 仍能救回）** → 停住后自动倒挡 → 倒挡中回 1 挡 → 返回主菜单释放会话 → 两页里真实点缩略图 + 点 NEXT + 点 START（ALPS + 356）→ 逐辆车体检（着地 / 怠速 / 起步时间 / 加速） |
+| `auto_test.gd` | 主菜单 → **Options 覆盖层：点分类标签切页 → 点选项行改值（值变 + 行内文字跟着变）→ Keys 页：点键位格收键 → 按 Y 改键（InputMap + 格子文字跟上）→ 落盘（`settings.cfg` 的 bindings 段）→ 抹掉 InputMap 重跑 `register_all()` 读回 Y → 同键再按清空该格 → 收键期间 `Esc` 取消（绑定不动、面板不关）→ `RESET TO DEFAULTS` 回到出厂键位 → 还原玩家原键位 → 点 BACK 关闭回主菜单（还原用户设置）→ 再开一次点 APPLY 关闭** → **i18n：三张翻译表 key 对齐 / 值非空、未知 key 回退 key 名、`I18n.detect()` 地区映射（zh* → zh_CN、ja* → ja、其余 → en）→ Language 页点行循环切语言：English → 简体中文 → 日本語 → English，验证设置页 / 主菜单按钮 / 键名跟着变、语言落盘、还原玩家语言** → Quick Race 进选地图页（点 ALPS 缩略图选赛道）→ 点 NEXT 进选车页（点 996 缩略图选车）→ **点色板：切换配色 + 3D 车模当场换漆（车色不落盘，验完清回默认色）** → 点 START 加载赛道与车辆 → 四轮着地、怠速不漂移 → 起步 → 转向改变航向 → 刹车到停 → 暂停 → **暂停菜单点「设置」进设置页 → BACK 关掉回暂停菜单 → 「继续游戏」回驾驶** → 物理 `R` 键重置 → **Restart Race 重开同一局（同赛道 + 同车 + 新 session）** → **掉出世界不自动复位（`R` 仍能救回）** → 停住后自动倒挡 → 倒挡中回 1 挡 → 返回主菜单释放会话 → 两页里真实点缩略图 + 点 NEXT + 点 START（ALPS + 996）→ 逐辆车体检（GT1 / 996 Turbo：着地 / 怠速 / 起步时间 / 加速） |
 | `verify_tracks.gd` | 每条赛道：地图加载成功 → 四轮着地 → 怠速停在出生点附近 → 油门能起步并驶离出生点 |
 | `test_camera.gd` | 视角表自洽（每个视角的参数齐全、鼠标模式标对）→ 车外横移时绕车转且机位距离恒定 → 引擎盖视角鼠标位移不动 → 切视角后偏转清零 → 每个视角的 FOV 等于视角表写死的值 → 第一人称藏车身其余露车身 → 高速时机位距离不变 |
 | `test_suspension.gd` | 每辆车：落地（从高处落下）与急刹两种工况下 —— 胎顶有效上抬量 ≤ 轮拱余量、底盘碰撞盒不入地、**车壳最低点始终在地面之上**、轮胎最低点始终贴地 |
-| `test_paint.gd` | 每辆车每个配色方案：涂装面材质颜色等于方案色、副涂装面与轮子保持原色、选色不改变 surface 数量；选色语义：`clear_all()` 回落各自第一个、合法方案设得进读得回、非法方案 id 拒绝、全局一份（两车共有方案一起变，色板里没有的回落默认）、不写 `settings.cfg` |
+| `test_paint.gd` | 每辆车：GLB 能建出 4 轮 + `Paint_` 车漆材质、卡钳在车身而不在轮组、轮组里没有车漆材质；每个配色方案把 `Paint_` 材质颜色设成方案色、`Body_Shell` 用到该材质、其它材质（玻璃 / 灯组 / 轮毂 / 轮胎）颜色不变；选色语义：`clear_all()` 回落各自第一个、合法方案设得进读得回、非法方案 id 拒绝、全局一份（两车共有方案一起变，色板里没有的回落默认）、不写 `settings.cfg` |
 | `test_minimap.gd` | 小地图投影：车头永远映射到屏幕上方、车头右手边永远在右边、北向在四个朝向下都落在正确一侧、面板边缘对应 MAP_RANGE/2 米、视点中心在车前方 LOOK_AHEAD；外加每条赛道都有路网数据、出生点落在路网上 |
 | `test_dial.gd` | 速度表盘：0 速指针在弧起点、满程在终点、角度随速度单调递增（顺时针）、半速在正上方；9 个刻度的速度值线性铺满量程且都是整数（表盘上排得齐）、最后一个刻度正好是满程、指针与刻度用的是同一套角度换算 |
 | `smoke_realtime.gd` | 不锁帧率跑一段驾驶，统计平均 FPS 与最差帧，截图存证（不是门禁，看性能用） |
@@ -98,7 +98,7 @@ Makefile 里的窗口类命令（`test-tracks` / `test-auto` / `smoke` / `screen
 - **关截图时加 `--disable-render-loop`**：门禁逻辑不依赖渲染，关掉渲染循环后固定帧率下帧跑满，`auto_test` 从 45s 降到 11s。只有要截图时才需要真渲染。
 - **截图等待不要死等 `RenderingServer.frame_post_draw`**：窗口被别的窗口盖住时它可能永远不触发，整个门禁会静默挂在这里。现在的做法是有界帧等待（`for i in 4: await process_frame`）。
 - **别在门禁运行时另开 Godot 窗口**：会抢渲染资源。
-- **重建车资产后要重跑 `node tools/measure_arch_gaps.mjs`**：悬挂门禁的比对基准来自 `generated/arch_gaps.json`。
+- **重新导出车模（`make vehicles`）后要重跑 `node tools/measure_arch_gaps.mjs`**：悬挂门禁的比对基准来自 `generated/arch_gaps.json`。
 - **配色门禁不再写设置文件**：选色只在内存里（不落盘），门禁还会校验 `settings.cfg` 前后逐字节不变。
 - **门禁 / 截图脚本启动时 `I18n.force("en")`**：本机系统地区不是英文时界面会按地区变成中文 / 日文，按英文文案写的断言会全红。`force()` 只改内存、不写 `settings.cfg`。语言相关的那段测试会往 `settings.cfg` 的 `[language]` 段写，跑完会还原玩家原来的语言设置。
 - 长门禁的输出重定向到文件再看，**不要用管道接 grep** —— grep 的缓冲会让输出全看不到。
@@ -109,5 +109,5 @@ Makefile 里的窗口类命令（`test-tracks` / `test-auto` / `smoke` / `screen
 
 - `tools/preview_squash.gd` —— 轮胎压扁、胎顶有没有插进翼子板。
 - `tools/preview_paint.gd` —— 每个配色方案的实际观感。
-- `tools/preview_built.gd` —— 车身网格的静态预览。
+- `tools/preview_built.gd` —— GLB 车模静态预览（可带 `rise_mm` 把轮组抬高，模拟悬挂压到底检查轮胎与翼子板）。
 - `tools/render_art.gd` —— 菜单缩略图。

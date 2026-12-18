@@ -9,8 +9,8 @@ extends SceneTree
 ##
 ## 轮胎始终贴地（轮心离地恒为 tire_radius），车身一沉，胎心就相对车身上抬。
 ## 于是「胎顶插进翼子板」和「车身沉进地面」是同一个量的两面：轮拱余量只剩
-## 7.5 mm 的 gt1 前轮，既要落地时胎顶不进翼子板，又要车身不扎进地面，两头
-## 都顾不到。
+## 三十几毫米的 996 前后轮，既要落地时胎顶不进翼子板，又要车身不扎进地面，
+## 两头都顾不到。
 ##
 ## 现在的解法是把两件事解耦：
 ##   - **胎壁压缩**（wheel.gd：tire_deflection）—— 超出轮拱余量的上抬量由压扁的
@@ -25,7 +25,7 @@ extends SceneTree
 ##
 ## 用法：godot --headless --fixed-fps 60 --path . -s res://tools/test_suspension.gd
 
-const CARS := ["gt1", "356_1", "914", "996", "m5"]
+const CARS := ["gt1", "996"]
 const TRACK := "skidpad"
 const DROP_HEIGHT := 2.5     # 落地测试的落差（米）
 const THROTTLE_FRAMES := 240 # 加速帧数（4 秒 @60fps）
@@ -37,9 +37,8 @@ const MAX_BODY_SINK := 0.005
 const MAX_TYRE_SINK := 0.005
 ## 车壳最低点允许低于地面的深度（米）。
 ##
-## 这是绝对判据：车壳不许刮到路面。NFS5 车模的离地余量天差地别，gt1 的前
-## 扰流板静止时离地只有 31 mm，急刹点头 0.9°（车头在 2.41 m 外，就是 38 mm
-## 下坠）就会蹭地 —— 这类车靠 scripts/game/car_specs.gd 的 ride_height 抬车高
+## 这是绝对判据：车壳不许刮到路面。911 GT1 的前唇静止时离地只有三十几毫米，
+## 急刹点头就会蹭地 —— 这类车靠 scripts/game/car_specs.gd 的 ride_height 抬车高
 ## 解决，抬车高不改变刚度、阻尼与 CG 离地高度，操控不受影响。
 const MAX_MESH_SINK_DRIVE := 0.002
 const MAX_MESH_SINK_LANDING := 0.002
@@ -144,25 +143,23 @@ func _body_mesh_clearance(session) -> float:
 
 
 ## 车壳底部那一圈的顶点（只取贴近地面的部分），按车型缓存。
+##
+## 车模是 GLB 完整零件树（约 290 个 MeshInstance3D），不是一颗 BodyMesh：
+## 遍历车身根节点下的全部网格，把顶点换算到**车辆局部坐标**（车身 wrapper 带
+## 180° 朝向，各零件还带自己的 glTF 变换），只留下离整车最低点 0.25 m 以内的。
 func _shell_low_vertices(session) -> PackedVector3Array:
 	var key := str(session.car_id)
 	if _low_verts.has(key):
 		return _low_verts[key]
 	var verts := PackedVector3Array()
-	for c in session.vehicle.get_children():
-		if not (c is MeshInstance3D) or c.name != "BodyMesh":
-			continue
-		var mi := c as MeshInstance3D
-		if mi.mesh == null:
-			continue
-		var aabb := mi.mesh.get_aabb()
-		var cutoff := aabb.position.y + 0.25
-		for s in mi.mesh.get_surface_count():
-			var arrays := mi.mesh.surface_get_arrays(s)
-			var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			for p in v:
-				if p.y <= cutoff:
-					verts.append(p)
+	var root := session.body_mi as Node3D
+	if root == null:
+		return verts
+	var root_xf: Transform3D = root.transform
+	var min_y := _min_shell_y(root, root_xf)
+	if min_y > 1.0e8:
+		return verts
+	_collect_low_verts(root, root_xf, min_y + 0.25, verts)
 	# 顶点多的时候抽样，量最低点不需要全精度
 	if verts.size() > 1500:
 		var stride := int(verts.size() / 1500) + 1
@@ -172,6 +169,41 @@ func _shell_low_vertices(session) -> PackedVector3Array:
 		verts = thin
 	_low_verts[key] = verts
 	return verts
+
+
+## 车身子树在车辆局部坐标里的最低点（用各网格包围盒估）。
+func _min_shell_y(node: Node, xf: Transform3D) -> float:
+	var mn := 1.0e9
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			var bb: AABB = xf * mi.mesh.get_aabb()
+			mn = minf(mn, bb.position.y)
+	for c in node.get_children():
+		if c is Node3D:
+			mn = minf(mn, _min_shell_y(c, xf * (c as Node3D).transform))
+	return mn
+
+
+## 收集 y ≤ cutoff 的顶点（已经换算到车辆局部坐标）。
+func _collect_low_verts(node: Node, xf: Transform3D, cutoff: float, out: PackedVector3Array) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			var bb: AABB = xf * mi.mesh.get_aabb()
+			if bb.position.y <= cutoff:
+				for s in mi.mesh.get_surface_count():
+					var arrays := mi.mesh.surface_get_arrays(s)
+					var v = arrays[Mesh.ARRAY_VERTEX]
+					if v == null:
+						continue
+					for p in (v as PackedVector3Array):
+						var q: Vector3 = xf * p
+						if q.y <= cutoff:
+							out.append(q)
+	for c in node.get_children():
+		if c is Node3D:
+			_collect_low_verts(c, xf * (c as Node3D).transform, cutoff, out)
 
 
 ## 轮胎最低点到地面的最小间隙（负数 = 陷进地面）。

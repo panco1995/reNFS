@@ -8,15 +8,15 @@ extends RefCounted
 ## 为什么原来要存盘：怕「选好了红车，下周打开游戏车却是白的」。现在这层
 ## 持久化去掉，换来的是「每次进页面都是干净的默认色」。
 ##
-## 两代车模的配色机制不一样（见 CarSpecs.PAINT_SCHEMES），但对外是同一套接口：
-## 每辆车都能选一份色板里的方案，内部怎么实现由车模自己决定。
+## 车模的换色机制：涂装材质名以 Paint_ 开头（PBR 车漆），换色就是改这份
+## 材质的 albedo_color；尾灯、玻璃、轮毂、碳纤维等其它材质不受影响。
 
 const SECTION := "paint"
 
 ## 当前选中的方案 id。
 ##
-## 全局一份，不按车分：选红色就是所有车都红（cop 只有 M5 有，切到别的车
-## 会回退成默认色）。
+## 全局一份，不按车分：选红色就是所有车都红；不在某车色板里的方案会回退
+## 到该车色板的第一个。
 static var _override := ""
 
 
@@ -68,31 +68,13 @@ static func index_for(car_id: String) -> int:
 	return maxi(list.find(current(car_id)), 0)
 
 
-## NFS5 用的染色色（贴图是中性白底，乘出来就是目标色）。
-## 非 NFS5 车也返回这个值 —— 调用方按车模类型决定用不用。
+## 当前方案的车漆颜色（写进 Paint_ 材质的 albedo_color）。
 static func tint_for(car_id: String) -> Color:
 	var s: Dictionary = CarSpecs.PAINT_SCHEMES.get(current(car_id), {})
 	var c: Color = s.get("color", Color(1.0, 1.0, 1.0, 1.0))
 	return c
 
 
-## NFS6 用的 skin 贴图路径（整车配色 = 换这一张图）。
-## 非 NFS6 车返回空串 —— 调用方看到空串就不换贴图。
-static func skin_texture_for(car_id: String) -> String:
-	var c: Dictionary = CarSpecs.CARS.get(car_id, {})
-	if not bool(c.get("nfs6", false)):
-		return ""
-	var s: Dictionary = CarSpecs.PAINT_SCHEMES.get(current(car_id), {})
-	var skin := str(s.get("skin", ""))
-	if skin == "":
-		return ""
-	return CarSpecs.NFS6_SKIN_DIR + skin + "-skin.png"
-
-
-## 建车时传给 RenfsMesh.build_car 的配色参数。
-## 两代车模各取所需：NFS5 用 tint 染色涂装面，NFS6 用 skin 贴图换整车。
+## 建车时传给 CarModel.apply_paint 的配色参数。
 static func build_params(car_id: String) -> Dictionary:
-	return {
-		"tint": tint_for(car_id),
-		"skin_texture": skin_texture_for(car_id),
-	}
+	return {"color": tint_for(car_id)}
