@@ -18,7 +18,7 @@ import { findRoute, parseCameras, toGodot, NFS5_TRACK_DIR } from './nfs5_scn.mjs
 const ROOT = path.resolve(import.meta.dirname, '..');
 const TRACKS = [
   'autobahn', 'alps', 'canyon', 'castle', 'coastal', 'farmland', 'foothills',
-  'forest', 'industrial', 'monaco1', 'monaco2', 'monaco3', 'monaco4', 'monaco5', 'skidpad',
+  'forest', 'industrial',
 ];
 
 // ---------------------------------------------------------------- map.bin
@@ -37,8 +37,7 @@ function loadMapBin(id) {
  * Collect the nearly horizontal triangles of a level.
  *
  * rd* is the road material in most levels, but a few tracks drive on other
- * sheets (the skidpad for instance is a concrete pad), so the ground is
- * collected as well and used as a fallback.
+ * sheets, so the ground is collected as well and used as a fallback.
  *
  * @param {boolean} roadOnly  only keep rd* surfaces
  * @returns {Array<Float32Array>} 9 floats per triangle (3 verts, x/y/z)
@@ -268,7 +267,7 @@ for (const track of TRACKS) {
 
   /**
    * Snap a position onto the drivable surface: the road first, the ground as a
-   * fallback (the skidpad start slot sits beside the paved pad).
+   * fallback (some start slots sit beside the paved road).
    */
   const snap = (p) => {
     const nr = nearestOn(road, p);
@@ -371,7 +370,7 @@ for (const track of TRACKS) {
       `finish=(${fmt(e[0])}, ${fmt(e[1])}, ${fmt(e[2])}) route=${fmt(row.routeLen, 0)}m`
     );
   } else {
-    // No route file (Monaco 1-5): anchor on the cinematic camera path, which
+    // No route file: anchor on the cinematic camera path, which
     // follows the racing line, and snap it onto the road surface.
     const cams = parseCameras(path.join(NFS5_TRACK_DIR, `${track}_cameras.scn`)).map((c) => toGodot(c.pos));
     row.source = 'camera_path';

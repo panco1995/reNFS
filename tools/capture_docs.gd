@@ -1,14 +1,14 @@
 extends SceneTree
 ## 重新生成 README 用的交付截图（docs/screenshots/）。
 ##
-## 主菜单 + 一张游戏内画面（MONACO I · 911 GT1），均为实机截取。
+## 主菜单 + 一张游戏内画面（ALPS · 911 GT1），均为实机截取。
 ## 改完 UI 或车模后跑一次即可让 README 的图跟上代码。
 ##
 ## 用法：godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_docs.gd
 ## （必须开窗口：headless 模式下没有渲染帧，截不到图。）
 
 const OUT_DIR := "res://docs/screenshots/"
-const TRACK := "monaco1"
+const TRACK := "alps"
 const CAR := "gt1"
 const DRIVE_FRAMES := 150 # 开一段油门，让画面停在赛道上而不是起点
 

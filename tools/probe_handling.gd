@@ -19,7 +19,6 @@ const CARS := ["gt1", "996", "f40", "model_y", "santana"]
 var _car_filter: Array[String] = []
 ## 打开落地振荡与山路两项（较重，默认关闭）。
 var _extra := false
-const TRACK := "skidpad"
 const TARGET_SPEED := 22.0       ## 直行测试的目标速度（m/s，约 80 km/h）
 const SETTLE_FRAMES := 60
 const STRAIGHT_FRAMES := 240
@@ -155,7 +154,7 @@ func _straight_test(s) -> Dictionary:
 ## 真轮胎：侧偏刚度 C 与车速无关，横向加速度随车速上升并饱和。
 ## 若 C 随车速线性上升 = 横向力被 wheel.gd 的 max_x_force 钳住了
 ## （钳位上限 = 单轮质量 × 侧向速度 / 帧长 = 单轮质量 × 车速 / 帧长）。
-func _skidpad_test(s) -> Dictionary:
+func _steady_steer_test(s) -> Dictionary:
 	var v: Vehicle = s.vehicle
 	var rows := []
 	for target_kmh in [50.0, 90.0]:
@@ -383,31 +382,57 @@ func _landing_test(s) -> Dictionary:
 	return {"y": _stats(seg), "freq": _freq(seg), "comp": _stats(comps)}
 
 
+## 水平合成路面（和 bench_perf.gd 一样）：常规测量要在平坦长直场地上做，
+## 真实赛道有坡度与弯道，会给直行噪声 / 定舵测量叠进路面起伏。
+func _build_ground(parent: Node3D) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = "ProbeGround"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.add_to_group("Road")
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(20000.0, 4.0, 20000.0)
+	var col := CollisionShape3D.new()
+	col.shape = shape
+	body.add_child(col)
+	body.position = Vector3(0.0, -2.0, 0.0)
+	parent.add_child(body)
+	return body
+
+
 func _run() -> void:
 	await process_frame
-	var scene: PackedScene = load("res://scenes/main.tscn")
-	if scene == null:
-		print("[HAND] FAIL: cannot load main scene")
-		quit(1)
-		return
-	main = scene.instantiate()
-	get_root().add_child(main)
-	await process_frame
+	KeyBindings.register_all()
 	_extra = OS.get_environment("RENFS_PROBE_EXTRA") != ""
 	var filter_env := OS.get_environment("RENFS_PROBE_CARS")
 	if filter_env != "":
 		for part in filter_env.split(",", false):
 			_car_filter.append(part.strip_edges())
 
+	var world := Node3D.new()
+	world.name = "ProbeWorld"
+	get_root().add_child(world)
+	_build_ground(world)
+	await physics_frame
+
 	for car_id in CARS:
 		if not _car_filter.is_empty() and not _car_filter.has(car_id):
 			continue
-		main._on_start_requested(TRACK, car_id)
-		if not await _wait_driving():
-			print("[HAND] FAIL: ", car_id, " session did not start")
-			quit(1)
-			return
-		var s = main.session
+		var s := RaceSession.new()
+		s.name = "Probe_" + car_id
+		world.add_child(s)
+		s.car_id = car_id
+		s.spec = (CarSpecs.CARS[car_id] as Dictionary).duplicate(true)
+		s.track = {}
+		s.spawn_point = Vector3.ZERO
+		s.spawn_yaw = 0.0
+		s.spawn_transform = Transform3D.IDENTITY
+		if not s._build_vehicle():
+			print("[HAND] FAIL: ", car_id, " vehicle build failed")
+			world.remove_child(s)
+			s.queue_free()
+			continue
+		s.is_active = true
 		var v: Vehicle = s.vehicle
 		for i in 90:
 			await physics_frame
@@ -429,7 +454,7 @@ func _run() -> void:
 			st["static_load"], 100.0 * st["force"]["std"] / maxf(st["static_load"], 1.0)])
 
 		## 定舵滑梯：有效侧偏刚度随车速怎么变。
-		var sk := await _skidpad_test(s)
+		var sk := await _steady_steer_test(s)
 		for r in sk["rows"]:
 			_log("%s | 定舵 %.0f km/h：舵角 %.1f° | 前轮侧偏 %.3f rad | 横摆 %.2f rad/s | 横向加速度 %.1f m/s² | 有效侧偏刚度 %.0f N/rad (钳位上限 %.0f N/rad)" % [
 				car_id, r["speed"], r["angle"], r["slip"], r["yaw"], r["a_lat"], r["c_eff"], r["clamp"]])
@@ -475,43 +500,55 @@ func _run() -> void:
 			_log("%s | 落地 %.0f mm：车身振荡 %.1f Hz，p-p %.1f mm，压缩 p-p %.1f mm" % [
 				car_id, ld["y"]["p2p"] * 1000.0, ld["freq"], ld["y"]["p2p"] * 1000.0, ld["comp"]["p2p"]])
 
-		main._exit_to_menu()
+		world.remove_child(s)
+		s.queue_free()
 		await process_frame
 		for i in 20:
 			await process_frame
 
-	## --- 起伏赛道：同一个测量跑在有坡有弯的路面上 ---
-	for car_id in (CARS if _extra else []):
-		main._on_start_requested("alps", car_id)
-		if not await _wait_driving():
-			continue
-		var s2 = main.session
-		var v2: Vehicle = s2.vehicle
-		for i in 90:
-			await physics_frame
-		await _accelerate_to(v2, 55.0)
-		var w2: Wheel = v2.front_left_wheel
-		var d3 := []
-		var comp := []
-		var fy := []
-		for i in 300:
-			await physics_frame
-			if w2.is_colliding():
-				var mount := w2.global_position
-				var hit := w2.get_collision_point()
-				d3.append(((mount.distance_to(hit) - w2.tire_radius) - ((mount.y - hit.y) - w2.tire_radius)) * 1000.0)
-			comp.append(w2.current_compression)
-			fy.append(w2.spring_force)
-		var d3s := _stats(d3)
-		var cs := _stats(comp)
-		var fs := _stats(fy)
-		_log("%s | ALPS 山路 %.0f km/h：三维距离偏差 %.2f mm p-p (均值 %.2f) | 压缩 %.1f±%.1f mm (p-p %.1f) | 弹簧力 %.0f±%.0f N" % [
-			car_id, v2.speed * 3.6, d3s["p2p"], d3s["mean"],
-			cs["mean"], cs["std"], cs["p2p"], fs["mean"], fs["std"]])
-		main._exit_to_menu()
+	if _extra:
+		## --- 起伏赛道：同一个测量跑在有坡有弯的路面上 ---
+		var scene: PackedScene = load("res://scenes/main.tscn")
+		if scene == null:
+			print("[HAND] FAIL: cannot load main scene")
+			quit(1)
+			return
+		main = scene.instantiate()
+		get_root().add_child(main)
 		await process_frame
-		for i in 20:
+		for car_id in CARS:
+			if not _car_filter.is_empty() and not _car_filter.has(car_id):
+				continue
+			main._on_start_requested("alps", car_id)
+			if not await _wait_driving():
+				continue
+			var s2 = main.session
+			var v2: Vehicle = s2.vehicle
+			for i in 90:
+				await physics_frame
+			await _accelerate_to(v2, 55.0)
+			var w2: Wheel = v2.front_left_wheel
+			var d3 := []
+			var comp := []
+			var fy := []
+			for i in 300:
+				await physics_frame
+				if w2.is_colliding():
+					var mount := w2.global_position
+					var hit := w2.get_collision_point()
+					d3.append(((mount.distance_to(hit) - w2.tire_radius) - ((mount.y - hit.y) - w2.tire_radius)) * 1000.0)
+				comp.append(w2.current_compression)
+				fy.append(w2.spring_force)
+			var d3s := _stats(d3)
+			var cs := _stats(comp)
+			var fs := _stats(fy)
+			_log("%s | ALPS 山路 %.0f km/h：三维距离偏差 %.2f mm p-p (均值 %.2f) | 压缩 %.1f±%.1f mm (p-p %.1f) | 弹簧力 %.0f±%.0f N" % [
+				car_id, v2.speed * 3.6, d3s["p2p"], d3s["mean"],
+				cs["mean"], cs["std"], cs["p2p"], fs["mean"], fs["std"]])
+			main._exit_to_menu()
 			await process_frame
+			for i in 20:
+				await process_frame
 
 	print("[HAND] DONE")
 	quit(0)

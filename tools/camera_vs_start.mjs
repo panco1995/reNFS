@@ -2,9 +2,9 @@
 //
 // Usage: node tools/camera_vs_start.mjs <track> [<track> ...]
 //
-// Tracks without an _fstart.scn (Monaco 1-5) only ship a _cameras.scn, so if
-// the first camera always sits the same distance before the start line we can
-// extrapolate a start line for them from the camera path alone.
+// Tracks without an _fstart.scn only ship a _cameras.scn; this measures how
+// far the first camera sits before the race start line, to check whether a
+// start line could be extrapolated from the camera path alone.
 import fs from 'node:fs';
 import path from 'node:path';
 

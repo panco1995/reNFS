@@ -34,8 +34,7 @@ const args = process.argv.slice(2);
 const preview = args.includes('--preview');
 const tracks = args.filter((a) => !a.startsWith('--'));
 const ALL = ['autobahn', 'alps', 'canyon', 'castle', 'coastal', 'farmland',
-  'foothills', 'forest', 'industrial', 'monaco1', 'monaco2', 'monaco3',
-  'monaco4', 'monaco5', 'skidpad'];
+  'foothills', 'forest', 'industrial'];
 const list = tracks.length ? tracks : ALL;
 
 // ---------------------------------------------------------------- map.bin

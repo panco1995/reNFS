@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const id = process.argv[2] || 'skidpad';
+const id = process.argv[2] || 'autobahn';
 
 const buf = fs.readFileSync(path.join(ROOT, 'generated', id + '.map.bin'));
 const headerLen = buf.readUInt32LE(8);

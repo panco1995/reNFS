@@ -91,7 +91,7 @@ export function scenarioFiles(track) {
  *
  * Preferred source is <track>_fstart.scn (the forward race scenario): its
  * flags==2 trigger is the start line and its flags==1 trigger the finish line.
- * Tracks without that file (skidpad) keep the same info in their <track>_stNN
+ * Tracks without that file keep the same info in their <track>_stNN
  * scenarios, where the triggers carry explicit Start / End labels.
  */
 export function findRoute(track) {

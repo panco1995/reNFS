@@ -4,7 +4,7 @@
 
 | 来源 | 内容 | 位置 | 备注 |
 | --- | --- | --- | --- |
-| **NFS5 导出包** | 赛道的 OBJ、贴图、场景元数据 | `assets/NFS5_export/`（入库） | 15 条赛道全部在内 |
+| **NFS5 导出包** | 赛道的 OBJ、贴图、场景元数据 | `assets/NFS5_export/`（入库） | 9 条赛道全部在内 |
 | **reNFS-assets 车模** | 五辆程序化 PBR 车辆的 GLB（保留完整零件树） | `assets/vehicles/`（入库） | 911 GT1 / 996 Turbo / F40 / Model Y / 桑塔纳 2003（车模唯一来源）；源工程在上一级仓库 `../reNFS-assets`，详见 `assets/vehicles/README.md` |
 | **原版 NFS5 游戏数据** | 赛道起终点场景文件 | 仓库外（玩家本地的游戏安装目录） | 只用来**取数**，不随仓库分发；取数脚本见下文 |
 | **第三方库** | 车辆物理 GEVP（MIT） | `addons/gevp/`（入库） | 含多处 reNFS 补丁，见[车辆物理与配色](vehicle-physics.md) |
@@ -129,9 +129,7 @@ node tools/extract_routes.mjs --json
 
 | 赛道 | 起终点数据 |
 | --- | --- |
-| 除 monaco 外的全部赛道 | **精确**：`_fstart.scn` 里的起点线 + 终点线 |
-| skidpad | **精确**：`_st1.scn` 里带 `Start` / `End` 标注的触发器 + 路标序列 |
-| monaco 系列 | **推断**：NFS5 没给这几张图发场景文件，用官方相机路径（`_cameras.scn`，沿着赛道走）落在路面上的第一个机位作为起点，方向取该处的路面切线 |
+| 全部 9 条赛道 | **精确**：`_fstart.scn` 里的起点线 + 终点线 |
 
 ## 车辆数据来源
 

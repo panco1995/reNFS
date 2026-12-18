@@ -65,7 +65,7 @@ func _sync_mask() -> void:
 # ---------------------------------------------------------------- data
 
 ## Load the road network of a track. Missing data is not fatal: the panel then
-## shows the car on an empty map (the skidpad has no road layout to speak of).
+## shows the car on an empty map.
 func setup(p_track_id: String) -> void:
 	track_id = p_track_id
 	chains.clear()

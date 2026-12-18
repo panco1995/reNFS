@@ -535,9 +535,9 @@ func _run() -> void:
 	_check(main.state == 0 and main.session == null, "back in the menu before the per-car sweep")
 
 	for cid in CarSpecs.CAR_ORDER:
-		main._on_start_requested("skidpad", cid)
+		main._on_start_requested("autobahn", cid)
 		var ok_car := await _wait_driving()
-		_check(ok_car, "%s: session loads on skidpad" % cid)
+		_check(ok_car, "%s: session loads on autobahn" % cid)
 		if not ok_car:
 			continue
 		var sc = main.session

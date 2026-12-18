@@ -11,7 +11,7 @@ extends SceneTree
 ##   3) 比例：面板内宽对应 MAP_RANGE 米，边缘点正好落在面板边缘
 ##   4) 视点中心 = 车 + 前向 × LOOK_AHEAD（车标因此落在面板中心偏下）
 ##   5) 真实赛道：出生点在路上；车前方 50 m 的路面点落在屏幕上方
-##   6) 每条赛道都有路网数据（skidpad 除外：它是一块水泥地，没有路形）
+##   6) 每条赛道都有路网数据
 ##
 ## 跑法: godot --headless --path . -s res://tools/test_minimap.gd
 
@@ -84,7 +84,7 @@ func _test_data() -> void:
 	for tid in CarSpecs.TRACK_ORDER:
 		var path := "res://generated/minimap/%s.json" % tid
 		if not FileAccess.file_exists(path):
-			_ok(tid == "skidpad", "%s 有路网数据" % tid, "缺 %s" % path)
+			_ok(false, "%s 有路网数据" % tid, "缺 %s" % path)
 			continue
 		var f := FileAccess.open(path, FileAccess.READ)
 		var parsed = JSON.parse_string(f.get_as_text())
@@ -93,10 +93,7 @@ func _test_data() -> void:
 		var pts := 0
 		for c in chains:
 			pts += (c.get("pts", []) as Array).size()
-		if tid == "skidpad":
-			_ok(true, "skidpad 是水泥地，没有路形（允许空）")
-		else:
-			_ok(pts > 200, "%s 有路网数据" % tid, "只有 %d 个点" % pts)
+		_ok(pts > 200, "%s 有路网数据" % tid, "只有 %d 个点" % pts)
 
 ## 6) 真实赛道：出生点在路网上；车周围有路面（地图上看得见路）
 ##
@@ -105,8 +102,6 @@ func _test_data() -> void:
 ## 拿它去卡路网会误报。
 func _test_real_track() -> void:
 	for tid in CarSpecs.TRACK_ORDER:
-		if tid == "skidpad":
-			continue
 		var path := "res://generated/minimap/%s.json" % tid
 		if not FileAccess.file_exists(path):
 			continue

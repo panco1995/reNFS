@@ -218,12 +218,6 @@ const MAP_DEFS = [
   { id: 'foothills', dir: 'assets/NFS5_export/maps/foothills', display: 'FOOTHILLS', subtitle: '丘陵小道' },
   { id: 'forest', dir: 'assets/NFS5_export/maps/forest', display: 'FOREST', subtitle: '森林小径' },
   { id: 'industrial', dir: 'assets/NFS5_export/maps/industrial', display: 'INDUSTRIAL', subtitle: '工业区' },
-  { id: 'monaco1', dir: 'assets/NFS5_export/maps/monaco1', display: 'MONACO I', subtitle: '蒙地卡罗赛道' },
-  { id: 'monaco2', dir: 'assets/NFS5_export/maps/monaco2', display: 'MONACO II', subtitle: '蒙地卡罗赛道' },
-  { id: 'monaco3', dir: 'assets/NFS5_export/maps/monaco3', display: 'MONACO III', subtitle: '蒙地卡罗赛道' },
-  { id: 'monaco4', dir: 'assets/NFS5_export/maps/monaco4', display: 'MONACO IV', subtitle: '蒙地卡罗赛道' },
-  { id: 'monaco5', dir: 'assets/NFS5_export/maps/monaco5', display: 'MONACO V', subtitle: '蒙地卡罗赛道' },
-  { id: 'skidpad', dir: 'assets/NFS5_export/maps/skidpad', display: 'SKIDPAD', subtitle: '甩尾练习场' },
 ];
 
 function buildMap(def) {

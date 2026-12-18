@@ -26,7 +26,6 @@ extends SceneTree
 ## 用法：godot --headless --fixed-fps 60 --path . -s res://tools/test_suspension.gd
 
 const CARS := ["gt1", "996", "f40", "model_y", "santana"]
-const TRACK := "skidpad"
 const DROP_HEIGHT := 2.5     # 落地测试的落差（米）
 const THROTTLE_FRAMES := 240 # 加速帧数（4 秒 @60fps）
 const BRAKE_FRAMES := 150    # 刹车采样帧数（2.5 秒）
@@ -43,7 +42,6 @@ const MAX_TYRE_SINK := 0.005
 const MAX_MESH_SINK_DRIVE := 0.002
 const MAX_MESH_SINK_LANDING := 0.002
 
-var main: Node
 var failed := false
 var gaps: Dictionary = {}
 ## 车壳底部顶点，按车型缓存。
@@ -260,14 +258,15 @@ func _landing_test(session, v: Vehicle) -> Dictionary:
 
 ## 先加速到速度再急刹，量刹车点头时的三个指标。
 func _braking_test(session) -> Dictionary:
+	var v: Vehicle = session.vehicle
 	session.reset_car()
 	await _frames(90)
-	Input.action_press("throttle")
+	v.throttle_input = 1.0
 	for i in THROTTLE_FRAMES:
 		await process_frame
-	var speed_kmh: float = session.vehicle.speed * 3.6
-	Input.action_release("throttle")
-	Input.action_press("brake")
+	var speed_kmh: float = v.speed * 3.6
+	v.throttle_input = 0.0
+	v.brake_input = 1.0
 	var front := -1.0e9
 	var rear := -1.0e9
 	var body := 1.0e9
@@ -280,18 +279,8 @@ func _braking_test(session) -> Dictionary:
 		body = minf(body, _body_clearance(session))
 		mesh = minf(mesh, _body_mesh_clearance(session))
 		tyre = minf(tyre, _tyre_clearance(session))
-	Input.action_release("brake")
+	v.brake_input = 0.0
 	return {"front": front, "rear": rear, "body": body, "mesh": mesh, "tyre": tyre, "speed": speed_kmh}
-
-
-func _wait_driving(max_frames: int = 1500) -> bool:
-	var waited := 0
-	while waited < max_frames:
-		if main.state == 2 and main.session != null and main.session.is_active:
-			return true
-		await process_frame
-		waited += 1
-	return false
 
 
 ## 三个方向一起查：胎顶不越余量、车身不入地、轮胎不入地。
@@ -313,6 +302,25 @@ func _check_pose(car_id: String, tag: String, data: Dictionary, gap: Dictionary,
 			car_id, tag, data["tyre"] * 1000.0])
 
 
+## 水平合成路面（和 bench_perf.gd 一样）：悬挂门禁量的是落地 / 急刹时车身与
+## 路面的间隙，需要一块平坦的长直路面；真实赛道有坡度与弯道，单点地面基准会
+## 把坡度误判成车壳穿地。
+func _build_ground(parent: Node3D) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = "SuspGround"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.add_to_group("Road")
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(20000.0, 4.0, 20000.0)
+	var col := CollisionShape3D.new()
+	col.shape = shape
+	body.add_child(col)
+	body.position = Vector3(0.0, -2.0, 0.0)
+	parent.add_child(body)
+	return body
+
+
 func _run() -> void:
 	await process_frame
 	if not FileAccess.file_exists(GAP_FILE):
@@ -327,21 +335,27 @@ func _run() -> void:
 		quit(1)
 		return
 
-	var scene: PackedScene = load("res://scenes/main.tscn")
-	if scene == null:
-		print("[SUSP] FAIL: cannot load main scene")
-		quit(1)
-		return
-	main = scene.instantiate()
-	get_root().add_child(main)
-	await _frames(40)
+	var world := Node3D.new()
+	world.name = "SuspWorld"
+	get_root().add_child(world)
+	_build_ground(world)
+	await physics_frame
 
 	for car_id in CARS:
-		main._on_start_requested(TRACK, car_id)
-		if not await _wait_driving():
-			_check(false, "%s: session did not start" % car_id)
-			break
-		var s = main.session
+		var s := RaceSession.new()
+		s.name = "Susp_" + car_id
+		world.add_child(s)
+		s.car_id = car_id
+		s.spec = (CarSpecs.CARS[car_id] as Dictionary).duplicate(true)
+		s.track = {}
+		s.spawn_point = Vector3.ZERO
+		s.spawn_yaw = 0.0
+		s.spawn_transform = Transform3D.IDENTITY
+		if not s._build_vehicle():
+			_check(false, "%s: vehicle build failed" % car_id)
+			world.remove_child(s)
+			s.queue_free()
+			continue
 		var v: Vehicle = s.vehicle
 		await _frames(120) # 静置，让悬挂稳定
 		## 轮拱余量是按原厂车高量的；抬了 ride_height 之后翼子板也跟着抬高，
@@ -373,7 +387,8 @@ func _run() -> void:
 			brake["body"] * 1000.0, brake["mesh"] * 1000.0, brake["tyre"] * 1000.0])
 		_check_pose(car_id, "hard braking", brake, gap, MAX_MESH_SINK_DRIVE)
 
-		main._exit_to_menu()
+		world.remove_child(s)
+		s.queue_free()
 		await _frames(20)
 
 	if failed:

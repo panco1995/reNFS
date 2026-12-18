@@ -12,7 +12,7 @@ godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/auto_te
 #    无头（--headless）下也会自动跳过截图（但 auto_test 必须开窗口，见下）
 #    窗口会被挪到所有屏幕之外（见下面「窗口别弹在人眼前」）；想看着它跑：RENFS_SHOW_WINDOW=1
 
-# 全赛道批量验证（15 条赛道逐张加载、落车、起步，**无头可跑**，~5s）
+# 全赛道批量验证（9 条赛道逐张加载、落车、起步，**无头可跑**，~3s）
 godot --headless --fixed-fps 60 --path . --script res://tools/verify_tracks.gd
 #    要出每赛道截图就去掉 --headless 开窗口跑（48s，输出截图到 tools/shots/）：
 #    godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/verify_tracks.gd
