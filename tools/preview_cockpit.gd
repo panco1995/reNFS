@@ -45,7 +45,11 @@ func _run() -> void:
 			wanted = a
 			break
 	if wanted == "all":
-		_cars = CarSpecs.CAR_ORDER.duplicate()
+		# assign() 而不是 duplicate()：CAR_ORDER 是无类型数组常量，
+		# duplicate() 出来还是无类型 Array，赋给 Array[String] 会报
+		# 「Trying to assign an array of type Array to a variable of type Array[String]」，
+		# 脚本当场中断、进程还不退出 —— 看起来就像「跑半天没动静」。
+		_cars.assign(CarSpecs.CAR_ORDER)
 	else:
 		_cars = [wanted]
 

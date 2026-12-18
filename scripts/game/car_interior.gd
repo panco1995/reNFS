@@ -3,11 +3,16 @@ extends RefCounted
 ## 车内动态件：方向盘随转向转动、仪表指针随车速 / 转速摆动，并给出驾驶位眼点。
 ##
 ## 五辆车的 GLB 都带完整内饰零件树（Interior_SteeringWheel_* / Interior_Gauge_*_Needle /
-## Interior_Seat_L_*），所以车内视角用的是**真模型**：方向盘绕转向柱轴转，仪表指针绕
+## Interior_Seat_*），所以车内视角用的是**真模型**：方向盘绕转向柱轴转，仪表指针绕
 ## 表盘中心摆。没有实体仪表的车型（Model Y）自动跳过指针，车内视角照样能看内饰。
 ##
 ## 坐标约定：内部一律在**车辆局部坐标**里算（x = 右，y = 上，z = 后，车头 -Z）。
 ## GLB 是 +Z 车头，节点坐标要过一次 CarModel.FACING（Y 轴 180°）才对得上车辆坐标系。
+##
+## **驾驶位不写死**：资产里的前排座椅叫 Interior_Seat_L_* / Interior_Seat_R_*，
+## 但 L / R 只是标签 —— 资产把五辆车从右舵改成左舵（reNFS-assets 2026-12-18）时，
+## 方向盘连同座椅整体搬到了另一边，名字却没变。写死 Seat_L 就会哪天突然坐到副驾。
+## 所以左右一律**从方向盘位置推**：轮心在哪一侧，驾驶位就在哪一侧。
 ##
 ## 方向盘转向（正 = 左转）：
 ##   前轮转角取 GEVP 实际转角 `front_left_wheel.rotation.y`（含阿克曼修正），
@@ -19,9 +24,10 @@ extends RefCounted
 const WHEEL_PREFIX := "Interior_SteeringWheel"
 const RIM_NAME := "Interior_SteeringWheel_Rim"
 const COLUMN_NAME := "Interior_Steering_Column"
-## 座椅（驾驶位在资产里是 L 侧，与方向盘同侧）
-const SEAT_CUSHION_NAME := "Interior_Seat_L_Cushion"
-const SEAT_BACKREST_NAME := "Interior_Seat_L_Backrest"
+## 前排座椅零件：Interior_Seat_<L|R>_<Cushion|Backrest>。
+## L / R 只是标签，驾驶位按方向盘那一侧挑（见 _seat_part）。
+const SEAT_PREFIX := "Interior_Seat_"
+const SEAT_TAGS := ["L", "R"]
 ## 方向盘转角 / 前轮转角的比例
 const STEERING_RATIO := 3.0
 ## 表盘扫过的角度（常见表盘是 3/4 圈）
@@ -54,6 +60,12 @@ var _generic_needles: Array = []
 var _eye := Vector3.ZERO
 var _rpm_full := 8000.0
 var _speed_full := SPEEDO_FULL
+## GLB 场景根（找表盘中心等参照物用）
+var _root: Node3D
+## 驾驶位在车辆的哪一侧（方向盘轮心 x 的符号：-1 = 车辆左侧 = 左舵，+1 = 右侧 = 右舵）
+var _driver_side := -1.0
+## 驾驶位座椅的横向位置（车辆局部 x），门禁拿它核对「眼点跟方向盘同侧」
+var _driver_seat_x := 0.0
 
 
 ## 从车模里把车内动态件找出来。
@@ -70,6 +82,7 @@ static func build(body: Node3D, rpm_full: float = 8000.0, speed_full: float = SP
 	var root := _glb_root(body)
 	if root == null:
 		return ci
+	ci._root = root
 	ci._rim = _find(root, RIM_NAME)
 	ci._column = _find(root, COLUMN_NAME)
 	if ci._rim != null:
@@ -89,6 +102,39 @@ func update(steer_angle: float, speed_kmh: float, rpm: float) -> void:
 ## 驾驶位眼点（车辆局部坐标）。
 func driver_eye() -> Vector3:
 	return _eye
+
+
+## 第 i 个指针当前指的钟表角（驾驶员视角：0° = 12 点，顺时针为正）。
+##
+## 门禁用它核对「表针指到哪」—— 996 / F40 / GT1 的仪表被仪表罩实体挡住，
+## 眼睛看不清，只能靠数字验。
+func needle_clock(index: int) -> float:
+	if index < 0 or index >= _needles.size():
+		return -1.0
+	var e: Dictionary = _needles[index]
+	var n := e["node"] as Node3D
+	if n == null:
+		return -1.0
+	return _clock_of(e["center"], e["normal"], e["tip"], n.transform)
+
+
+## 第 i 个指针是速度表还是转速表（"speed" / "rpm"），没有就返回空串。
+func needle_kind(index: int) -> String:
+	if index < 0 or index >= _needles.size():
+		return ""
+	return str(_needles[index]["kind"])
+
+
+## 驾驶位座椅的横向位置（车辆局部 x）。
+## 门禁拿它跟方向盘轮心比，核对「眼点和方向盘在同一侧」——
+## 资产把车从右舵改成左舵时，这条断言才会发现眼点坐反了。
+func driver_seat_x() -> float:
+	return _driver_seat_x
+
+
+## 驾驶侧（-1 = 车辆左侧 = 左舵，+1 = 右侧 = 右舵）。
+func driver_side() -> float:
+	return _driver_side
 
 
 ## 方向盘当前的转角（弧度，正 = 左转）。
@@ -178,8 +224,8 @@ func _collect_needles(root: Node3D) -> void:
 	# Tach，混进来按直径猜会把辅助表当成速度表 —— 速度表和油压表一起乱跳。
 	if _needles.is_empty() and _generic_needles.size() >= 2:
 		_generic_needles.sort_custom(_compare_gauge_size)
-		_add_needle(_generic_needles[0], "speed")
-		_add_needle(_generic_needles[1], "rpm")
+		_add_needle(root, _generic_needles[0], "speed")
+		_add_needle(root, _generic_needles[1], "rpm")
 
 
 ## 回调：名字里带 _Needle 的就是仪表指针。
@@ -188,9 +234,9 @@ func _on_needle_node(n: Node3D) -> void:
 	if not name.contains("_Needle"):
 		return
 	if name.contains("Speedo"):
-		_add_needle(n, "speed")
+		_add_needle(_root, n, "speed")
 	elif name.contains("Tach"):
-		_add_needle(n, "rpm")
+		_add_needle(_root, n, "rpm")
 	else:
 		# 没名字的（GT1 的 Interior_Gauge_1 / 2）先攒着，按表盘直径分。
 		_generic_needles.append(n)
@@ -200,19 +246,94 @@ func _on_needle_node(n: Node3D) -> void:
 ##
 ## zero 是指针在模型里摆放的钟表角（驾驶员视角，0° = 12 点，顺时针为正）：
 ## 之后每帧按「规范零点 + 扫过量」反算要转多少，不受模型原始摆法影响。
-func _add_needle(n: Node3D, kind: String) -> void:
+##
+## 方向取**针尖**（离表盘中心最远的顶点）—— 见 _needle_clock。
+## center 是表盘中心（根坐标），normal 是表盘法线（根坐标），
+## 指针要**绕中心、沿法线**转，见 _rotate_needle。
+func _add_needle(root: Node3D, n: Node3D, kind: String) -> void:
+	var center := _dial_center(root, str(n.name).rsplit("_", true, 1)[0])
+	var tip := _needle_tip(n, center)
 	_needles.append({
 		"node": n,
 		"kind": kind,
 		"basis": n.transform.basis,
 		"origin": n.transform.origin,
-		"zero": _needle_clock(n, n.transform.basis),
+		"center": center,
+		"normal": _dial_normal(n, tip, n.transform.basis),
+		"tip": tip,
+		"zero": _needle_clock(center, n, n.transform.basis, tip),
 	})
+
+
+## 针尖顶点（指针网格里离表盘中心最远的那个）的**节点局部坐标**。
+##
+## 指针是一根长条，节点原点落在长条中间 —— 针尖针尾到原点一样远，
+## 按「离原点最远」挑会挑到针尾还是针尖全看顶点顺序（实测 996 / F40 挑到针尾，
+## 速度表整个反 180°）。按**表盘中心**挑就没有歧义。
+static func _needle_tip(node: Node3D, center_root: Vector3) -> Vector3:
+	var mi := node as MeshInstance3D
+	if mi == null or mi.mesh == null:
+		return Vector3.ZERO
+	var center := CarModel.FACING * center_root
+	var veh := Transform3D(CarModel.FACING * node.transform.basis, CarModel.FACING * node.transform.origin)
+	var best := Vector3.ZERO
+	var best_d := -1.0
+	for si in mi.mesh.get_surface_count():
+		var arrays := mi.mesh.surface_get_arrays(si)
+		var verts = arrays[Mesh.ARRAY_VERTEX]
+		if verts == null:
+			continue
+		for v in (verts as PackedVector3Array):
+			var d := (veh * v - center).length()
+			if d > best_d:
+				best_d = d
+				best = v
+	return best
 
 
 ## 表盘直径大的排前面（用来把没名字的指针认成速度表 / 转速表）。
 func _compare_gauge_size(a: Node3D, b: Node3D) -> bool:
 	return _gauge_diameter(a) > _gauge_diameter(b)
+
+
+## 表盘中心（**根坐标**，即 GLB 场景根的坐标系）：取表盘面
+## （Interior_Gauge_*_Face）的**网格包围盒中心**。
+##
+## 不能直接用 Face 节点的位置 —— 桑塔纳把圆柱体的位置烘进了网格里，
+## 节点位置是 (0,0,0)；996 / F40 / GT1 又是用节点矩阵摆的。
+## 包围盒中心两种都对：它就是那个圆盘的中心。
+## 表盘面比针尖针尾离中心远得多（996：针尖 30 mm、针尾 5 mm），
+## 拿它当基准挑针尖没有歧义。
+static func _dial_center(root: Node3D, prefix: String) -> Vector3:
+	var face := _find(root, prefix + "_Face") as MeshInstance3D
+	if face == null or face.mesh == null:
+		return Vector3.ZERO
+	return face.transform.basis * face.mesh.get_aabb().get_center() + face.transform.origin
+
+
+## 表盘法线（**根坐标**）。
+##
+## 五车的表盘都是 frame_matrix(origin, n, x_hint=(1,0,0)) 建的 ——
+## 表盘平面里**一定含车身的左右轴**（x_hint 就是它），法线既 ⟂ 车身左右轴
+## 也 ⟂ 指针轴线。所以 法线 = 车身左右轴 × 指针轴线，精确、不用估。
+##
+## 顺带说明为什么不能绕「车身前进轴」转：表盘是斜着装的（996 / F40 的表盘
+## 法线比正后方高 16°），绕前进轴转针尖会飘出表盘平面，读数能偏 60°。
+static func _dial_normal(node: Node3D, tip_local: Vector3, basis: Basis) -> Vector3:
+	var veh := CarModel.FACING * basis
+	var axis := (veh * tip_local)
+	if axis.length_squared() < 1e-8:
+		return Vector3(0.0, 0.0, 1.0)
+	axis = axis.normalized()
+	# 车身左右轴（车辆坐标）+X = 右
+	var n := Vector3(1.0, 0.0, 0.0).cross(axis)
+	if n.length_squared() < 1e-8:
+		return Vector3(0.0, 0.0, 1.0)
+	n = n.normalized()
+	# 表盘朝着驾驶员：法线跟车尾方向（+Z）同号
+	if n.z < 0.0:
+		n = -n
+	return CarModel.FACING * n  # 根坐标
 
 
 ## 指针所属表盘的直径（米）：同前缀的 _Face 网格的最大边长。
@@ -245,53 +366,80 @@ func _update_needles(speed_kmh: float, rpm: float) -> void:
 ##
 ## 姿态 = **原始姿态 + 当前角度**，不是「当前姿态再转一次」——
 ## 后者是累积旋转，指针会越转越多（怠速转速也有值，几十帧就转出去好几圈）。
+##
+## **绕表盘中心、沿表盘法线转**：
+##   绕节点原点转 —— 节点原点落在指针长条中间，离表盘中心差半根针长
+##   （996 的针尖在中心外 30 mm、节点原点只在外 13 mm），针尖画出来的圆心
+##   不在表盘中心上：从模型原始摆法转到规范零点这一下（要转 170°）正好把
+##   针尖从表盘中心扫过去，针尖落到反面，速度表整个反过来指。
+##   绕车身前进轴转 —— 表盘是斜着装的（法线比正后方高 16°），针尖会飘出
+##   表盘平面，读数能偏 60°。
+##
+## 转 −φ（不是 +φ）：表盘法线指向驾驶员，绕它顺时针转在驾驶员视角里
+## 是**逆时针**，所以要让钟表角（顺时针为正）变大得往反方向转。
 func _rotate_needle(entry: Dictionary, target_clock: float) -> void:
 	var needle: Node3D = entry["node"]
 	var b: Basis = entry["basis"]
 	var o: Vector3 = entry["origin"]
-	# 局部 Z 是表盘法线；绕它转 φ 时，钟表角正好 +φ（模型坐标 X 是驾驶员左侧，
-	# 但钟表角是按驾驶员视角量的，方向仍然一致）。
+	var c: Vector3 = entry["center"]
+	var n: Vector3 = entry["normal"]
+	if c == Vector3.ZERO:
+		c = o  # 没有表盘面就退回节点原点
+	if n.length_squared() < 1e-8:
+		n = Vector3(0.0, 0.0, 1.0)
 	var phi := deg_to_rad(target_clock - float(entry["zero"]))
-	needle.transform = Transform3D(b * Basis(Vector3(0.0, 0.0, 1.0), phi), o)
+	var about := Transform3D(Basis.IDENTITY, c) \
+		* Transform3D(Basis(n, -phi), Vector3.ZERO) \
+		* Transform3D(Basis.IDENTITY, -c)
+	needle.transform = about * Transform3D(b, o)
 
 
 ## 指针在表盘平面里的钟表角（驾驶员视角：0° = 12 点，顺时针为正）。
 ##
-## 针尖 = 离**表盘中心**（节点原点）最远的顶点；要在表盘平面里量 ——
-## 直接用三维距离会被指针网格的厚度带歪。
-static func _needle_clock(node: Node3D, basis: Basis) -> float:
-	var mi := node as MeshInstance3D
-	if mi == null or mi.mesh == null:
-		return 0.0
-	var veh := Transform3D(CarModel.FACING * basis, Vector3.ZERO)
-	var best := Vector2.ZERO
-	var best_d := -1.0
-	for si in mi.mesh.get_surface_count():
-		var arrays := mi.mesh.surface_get_arrays(si)
-		var verts = arrays[Mesh.ARRAY_VERTEX]
-		if verts == null:
-			continue
-		for v in (verts as PackedVector3Array):
-			var w: Vector3 = veh * v
-			var p := Vector2(w.x, w.y)
-			var d := p.length()
-			if d > best_d:
-				best_d = d
-				best = p
-	if best_d < 1e-6:
-		return 0.0
-	return fmod(rad_to_deg(atan2(best.x, best.y)) + 360.0, 360.0)
+## 量角在**表盘平面**里量，不是在车身 XY 平面里量：表盘是斜着装的
+## （996 / F40 的表盘法线比正后方高 16°），量错平面读数会差十几度。
+## 表盘平面的两个基准轴：
+##   e12 = 表盘 12 点方向 = 车身「上」在表盘平面里的投影；
+##   e3  = 表盘 3 点方向 = 车身「右」在表盘平面里的投影。
+static func _needle_clock(center_root: Vector3, node: Node3D, basis: Basis,
+		tip_local: Vector3) -> float:
+	return _clock_of(center_root, _dial_normal(node, tip_local, basis), tip_local,
+		Transform3D(basis, node.transform.origin))
+
+
+## 按表盘平面量某个针尖当前指的钟表角。
+static func _clock_of(center_root: Vector3, normal_root: Vector3, tip_local: Vector3,
+		xf: Transform3D) -> float:
+	var center := CarModel.FACING * center_root
+	var veh := Transform3D(CarModel.FACING * xf.basis, CarModel.FACING * xf.origin)
+	var dir := veh * tip_local - center
+	if dir.length_squared() < 1e-8:
+		return -1.0
+	var n := CarModel.FACING * normal_root
+	var e12 := Vector3.UP - n * Vector3.UP.dot(n)
+	var e3 := Vector3.RIGHT - n * Vector3.RIGHT.dot(n)
+	if e12.length_squared() < 1e-8 or e3.length_squared() < 1e-8:
+		return -1.0
+	e12 = e12.normalized()
+	e3 = e3.normalized()
+	return fmod(rad_to_deg(atan2(dir.dot(e3), dir.dot(e12))) + 360.0, 360.0)
 
 
 # ---------------------------------------------------------------- 眼点
 
 func _compute_eye(root: Node3D) -> void:
 	var wheel := _vehicle_point(_rim) if _rim != null else Vector3.ZERO
-	var cushion := _find(root, SEAT_CUSHION_NAME)
-	var backrest := _find(root, SEAT_BACKREST_NAME)
+	# 驾驶侧 = 方向盘那一侧。资产从右舵改左舵时，座椅跟着搬了家、名字没变，
+	# 所以左右只能从方向盘推。
+	_driver_side = signf(wheel.x)
+	if is_zero_approx(_driver_side):
+		_driver_side = -1.0
+	var cushion := _seat_part(root, "Cushion")
+	var backrest := _seat_part(root, "Backrest")
 	var eye_x := wheel.x
 	if cushion != null:
 		eye_x = _vehicle_point(cushion).x
+	_driver_seat_x = eye_x
 	var eye := Vector3(eye_x, 0.0, 0.0)
 	var got := false
 	if backrest != null:
@@ -305,6 +453,29 @@ func _compute_eye(root: Node3D) -> void:
 		eye.y = wheel.y + FALLBACK_EYE_UP
 		eye.z = wheel.z + FALLBACK_EYE_BACK
 	_eye = eye
+
+
+## 驾驶位那一侧的座椅零件（按零件名后缀取 Cushion / Backrest）。
+##
+## 车模里前排座椅叫 Interior_Seat_L_* / Interior_Seat_R_*，但 L / R 只是**标签**：
+## 资产改成左舵时，方向盘连同座椅搬到了另一边，名字没变。
+## 所以这里按**方向盘那一侧**（车辆局部 x 的符号相同）挑座椅，
+## 同侧有多个就取横向最靠近中线（|x| 最小）的那个。
+func _seat_part(root: Node3D, suffix: String) -> Node3D:
+	var best: Node3D = null
+	var best_d := INF
+	for tag: String in SEAT_TAGS:
+		var n := _find(root, "%s%s_%s" % [SEAT_PREFIX, tag, suffix])
+		if n == null:
+			continue
+		var x := _vehicle_point(n).x
+		if not is_zero_approx(x) and signf(x) != _driver_side:
+			continue
+		var d := absf(x)
+		if d < best_d:
+			best_d = d
+			best = n
+	return best
 
 
 # ---------------------------------------------------------------- 工具

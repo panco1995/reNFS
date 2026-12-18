@@ -66,6 +66,7 @@ func _run() -> void:
 	_saved_recenter = LookSettings.value_of(LookSettings.Opt.RECENTER)
 
 	_check_view_table()
+	_check_interiors()
 	await _run_mouse()
 	await _run_scene()
 
@@ -144,6 +145,84 @@ func _index_of(view_id: String) -> int:
 		if str(CameraRig.VIEWS[i]["id"]) == view_id:
 			return i
 	return 0
+
+
+## 两个钟表角之间的差（度），取 ±180 内的最短差。
+func _ang_diff(a: float, b: float) -> float:
+	var d := fmod(a - b + 540.0, 360.0) - 180.0
+	return d
+
+
+# ======================================================================
+# 五车驾驶位（不改已有门禁覆盖的核心路径，这里只补一条新事实）
+# ======================================================================
+
+## 五辆车的驾驶位必须在**方向盘那一侧**。
+##
+## 资产（reNFS-assets）2026-12-18 把五车从右舵改成左舵：方向盘、仪表、
+## 座椅整体搬到车的另一侧，但座椅零件名 Interior_Seat_L_* / Seat_R_*
+## 里的 L / R 只是标签、没跟着改。写死 Seat_L 的话，哪天资产再改一次
+## 方向盘方向，眼点就会坐到副驾去 —— 而且游戏里看得很正常，
+## 只是「方向盘不在眼前」。所以这里按方向盘位置反推驾驶侧，五车全查。
+##
+## 直接建车模 + 内饰，不开赛道：五份 GLB 加载几秒钟就跑完，
+## 比开五局比赛快得多，也不会跟别的门禁抢赛道资源。
+func _check_interiors() -> void:
+	var bad := ""
+	var sides: Array = []
+	for cid: String in CarSpecs.CAR_ORDER:
+		var spec: Dictionary = CarSpecs.CARS[cid]
+		var model := CarModel.build(str(spec["glb"]))
+		if model.is_empty():
+			bad += "%s 载入车模失败；" % cid
+			continue
+		var body: Node3D = model["body"]
+		var interior := CarInterior.build(body,
+			float(spec.get("max_rpm", 8000.0)),
+			float(spec.get("gauge_speed_full", 320.0)))
+		var wheel_x: float = interior.wheel_center().x
+		var seat_x: float = interior.driver_seat_x()
+		var eye_x: float = interior.driver_eye().x
+		sides.append("%s:%s" % [cid, "左" if interior.driver_side() < 0.0 else "右"])
+		if absf(wheel_x) < 0.05:
+			bad += "%s 方向盘轮心在车辆中轴上（x=%.3f），左右没法判；" % [cid, wheel_x]
+		elif signf(seat_x) != signf(wheel_x):
+			bad += "%s 驾驶位和方向盘不在同一侧（座椅 x=%.3f，方向盘 x=%.3f）；" % [
+				cid, seat_x, wheel_x]
+		elif signf(eye_x) != signf(wheel_x):
+			bad += "%s 眼点和方向盘不在同一侧（眼点 x=%.3f，方向盘 x=%.3f）；" % [
+				cid, eye_x, wheel_x]
+		elif absf(seat_x - wheel_x) > 0.2:
+			bad += "%s 驾驶位离方向盘太远（%.3f m）；" % [cid, absf(seat_x - wheel_x)]
+		# 速度表：空挡 0 km/h 应指 225°（7:30），满量程应指 135°（4:30）
+		# Model Y 没有仪表盘（资产里就没有 Interior_Gauge_*），整条跳过。
+		var speed_full := float(spec.get("gauge_speed_full", 320.0))
+		var speed_idx := -1
+		var any_needle := false
+		for i in 8:
+			var kind := interior.needle_kind(i)
+			if kind == "":
+				continue
+			any_needle = true
+			if kind == "speed":
+				speed_idx = i
+				break
+		if any_needle and speed_idx < 0:
+			bad += "%s 有仪表指针但认不出速度表；" % cid
+		elif speed_idx >= 0:
+			interior.update(0.0, 0.0, 0.0)
+			var c0 := interior.needle_clock(speed_idx)
+			interior.update(0.0, speed_full, 0.0)
+			var c1 := interior.needle_clock(speed_idx)
+			if absf(_ang_diff(c0, 225.0)) > 3.0:
+				bad += "%s 速度表空挡没指 225°（指了 %.1f°）；" % [cid, c0]
+			elif absf(_ang_diff(c1, 135.0)) > 3.0:
+				bad += "%s 速度表满量程没指 135°（指了 %.1f°）；" % [cid, c1]
+		body.free()
+	if bad != "":
+		_fail("[车内] " + bad)
+	else:
+		_ok("[车内] 五辆车的驾驶位都跟方向盘同侧（%s）" % ", ".join(sides))
 
 
 # ======================================================================
@@ -386,6 +465,16 @@ func _run_scene() -> void:
 		_fail("[车内] 机位不在驾驶位眼点上（差 %.3f m，眼点 %s）" % [eye_dist, str(eye)])
 	else:
 		_ok("[车内] 机位落在驾驶位眼点 %s（偏差 %.3f m）" % [str(eye), eye_dist])
+	# 眼点必须跟方向盘**同侧**：资产把五车从右舵改成左舵后，
+	# 写死 Seat_L 就会坐到副驾去 —— 游戏里看得很正常，只是方向盘不在眼前。
+	var live_wheel_x: float = interior.wheel_center().x
+	if absf(live_wheel_x) < 0.05:
+		_fail("[车内] 方向盘轮心在车辆中轴上（x=%.3f），左右没法判" % live_wheel_x)
+	elif signf(eye.x) != signf(live_wheel_x):
+		_fail("[车内] 眼点和方向盘不在同一侧（眼点 x=%.3f，方向盘 x=%.3f）" % [
+			eye.x, live_wheel_x])
+	else:
+		_ok("[车内] 眼点和方向盘同侧（眼点 x=%.3f，方向盘 x=%.3f）" % [eye.x, live_wheel_x])
 	if session.body_mi == null or not session.body_mi.visible:
 		_fail("[车内] 车内视角不该把车身藏起来（看不到方向盘和仪表台）")
 	else:

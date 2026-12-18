@@ -86,7 +86,8 @@ make vehicles    # 等价于 Blender -b --python tools/export_vehicles.py
 - **朝向**：glTF 是 +Z 车头、+Y 向上；`CarModel.build()` 给 GLB 根节点套一层 `rotation.y = PI` 的 `BodyModel` wrapper，让车头朝 Godot 车辆前进方向（-Z），零件名与层级不变。
 - **轮组**：4 个 `Wheel_xx_Root` 子树从车身拆出来，套一层居中节点挂到 GEVP 的 `WheelNode` 下，随物理轮滚动 / 转向；轮心位置和轮胎半径 / 宽度从 `Wheel_xx_Tire` 网格包围盒算出。
 - **卡钳**：`Wheel_xx_BrakeCaliper` 留在车身（`BodyModel` 下），不随轮子旋转。
-- **轮组左右**：资产里的 `Wheel_FL_Root` 在 180° 旋转后落在 +X（Godot 车辆左侧是 -X），所以 `CarModel` 按变换后的实际 x 坐标重新标记 L/R，与 GEVP 的 `front_left_wheel / front_right_wheel` 对齐。
+- **轮组左右**：资产里的 `Wheel_FL_Root` 等标签是给建模人看的，跟 Godot 车辆坐标（车头 -Z 时司机左侧是 -X）未必对得上 —— reNFS-assets 2026-12-18 之前五车是右舵，FL 标签落在司机右侧；之后统一成 L=车左才对上。所以 `CarModel` 一律按变换后的实际 x 坐标重新标记 L/R，与 GEVP 的 `front_left_wheel / front_right_wheel` 对齐，资产改左右约定也不用改代码。
+- **驾驶侧**：车内视角的驾驶位**从方向盘位置反推**（`scripts/game/car_interior.gd`）—— 车模里座椅叫 `Interior_Seat_L_*` / `Seat_R_*`，但 L / R 只是标签，资产把五车从右舵改成左舵时方向盘连同座椅搬了家、名字没变。写死 `Seat_L` 的话哪天资产再改一次方向盘方向，眼点就会坐到副驾去，而游戏里看得很正常。
 - **车漆**：`Paint_` 前缀材质每个实例复制一份，换色只改副本的 `albedo_color`；glTF 导入不带清漆层，复制时补上 `clearcoat_enabled / clearcoat 1.0 / clearcoat_roughness 0.02`。
 
 ### 菜单缩略图

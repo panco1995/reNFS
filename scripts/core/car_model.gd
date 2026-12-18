@@ -110,8 +110,10 @@ static func _extract_wheel(scene_root: Node3D, wroot: Node3D, tag: String) -> Di
 		width = merged.size.x
 
 	# 轮组名的 L/R 按 Godot 车辆坐标系重排（车头 -Z 时司机左侧是 -X）：
-	# 资产里的 Wheel_FL_Root 在旋转后落在 +X（司机右侧），直接拿标签喂给
-	# GEVP 会让 front_track_width 变成负数、阿克曼符号反掉。
+	# 资产里的标签是给建模人看的，跟车辆坐标的左右未必对得上
+	# （reNFS-assets 2026-12-18 之前五车是右舵，FL 标签落在司机右侧），
+	# 直接拿标签喂给 GEVP 会让 front_track_width 变成负数、阿克曼符号反掉。
+	# 所以左右按轮心的实际 x 判，资产改成左舵也不用改这里。
 	var is_front := tag.begins_with("F")
 	var side := "L" if center.x < 0.0 else "R"
 
