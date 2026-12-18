@@ -38,11 +38,16 @@
   "toast.view": "View: {view}",
   "toast.out_of_world": "Fell out of the world — press {key} to reset",
   "toast.reset": "Reset to the start line",
+  "toast.photo_on": "Photo mode - the camera left the car",
+  "toast.photo_off": "Back on the car",
 
   "camera.close": "Close Chase",
   "camera.far": "Far Chase",
   "camera.hood": "Hood",
   "camera.cockpit": "Cockpit",
+
+  "photo.title": "PHOTO MODE",
+  "photo.hint": "fly {fwd} / {back}   |   strafe {left} / {right}   |   up / down {up} / {down}   |   boost {fast}   |   hide HUD {hud}   |   exit {exit}",
 
   "key.space": "Space",
   "key.enter": "Enter",

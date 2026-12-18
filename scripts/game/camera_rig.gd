@@ -134,6 +134,30 @@ const LOOK_RECENTER_DELAY := 0.45
 ## 回中速度（越大回得越快）
 const LOOK_RECENTER_SPEED := 4.5
 
+# ---------------------------------------------------------------- 拍照模式
+#
+# 相机脱离车，自由飞行：整个世界都能去，视角随便转。
+#
+# 进出：按 P（KeyBindings 的 photo_mode 系统动作）。
+# 进模式那一刻**接住当前机位**（世界坐标 + 朝向），所以从任何视角切过去都
+# 是无缝的，不会「跳一下」；退出时用视角表那套过渡滑回车上的视角。
+#
+# 鼠标这次**允许上下转**（普通视角是刻意丢弃纵向位移的 —— 抬头低头会把画面
+# 掀到天上或埋进地里；拍照模式要仰拍俯拍，就不能丢）。
+#
+# 移动键复用驾驶的动作：油门=前进、刹车=后退、左/右=横移、空格=上升。
+# 这样改过键、或者用手柄的玩家也能直接飞，不用记另一套键位。
+## 基础飞行速度（米/秒）
+const PHOTO_SPEED := 14.0
+## 按住 Shift 的加速速度（米/秒）
+const PHOTO_SPEED_FAST := 55.0
+## 速度跟随目标的快慢（越大越跟手，越小越飘）
+const PHOTO_ACCEL := 7.0
+## 俯仰限幅（度）：不能正好竖着看，竖了 basis 会翻
+const PHOTO_PITCH_LIMIT := 85.0
+## 拍照模式的近平面（米）：拍近景要贴得近，0.04 会把模型切掉
+const PHOTO_NEAR := 0.02
+
 var target: Node3D
 var view: int = 0              ## 当前视角在 VIEWS 里的下标
 
@@ -155,6 +179,12 @@ var _look_idle := 99.0         ## 鼠标已经静止了多久（秒）
 ## 车内视角的驾驶位眼点（车辆局部坐标），由 session 从车模算好后塞进来。
 var _cockpit_eye := Vector3.ZERO
 var _has_cockpit_eye := false
+## 拍照模式：相机脱离车自由飞行
+var _photo := false
+var _photo_pos := Vector3.ZERO   ## 自由相机的世界位置
+var _photo_vel := Vector3.ZERO   ## 自由相机的速度（带跟随，松开键是滑行停下）
+var _photo_yaw := 0.0            ## 朝向：绕竖直轴（弧度，0 = 朝 −Z）
+var _photo_pitch := 0.0          ## 朝向：抬头为正（弧度）
 
 
 ## 接管一台车。
@@ -176,6 +206,37 @@ func set_cockpit_eye(eye: Vector3) -> void:
 	_has_cockpit_eye = true
 
 
+## 进出拍照模式。
+##
+## on = true：相机脱离车，从**当前机位**开始自由飞行（无缝接上，不跳）。
+## on = false：回到车上的视角（带过渡滑回去）。
+func set_photo_mode(on: bool) -> void:
+	if on == _photo:
+		return
+	_photo = on
+	if on:
+		# 接住当前机位：位置直接用，朝向从视线方向反推（yaw / pitch）。
+		_photo_pos = global_position
+		var fwd := -global_transform.basis.z
+		if fwd.length_squared() > 1e-6:
+			fwd = fwd.normalized()
+			_photo_pitch = asin(clampf(fwd.y, -1.0, 1.0))
+			_photo_yaw = atan2(-fwd.x, -fwd.z)
+		_photo_vel = Vector3.ZERO
+		# 近平面压到 2 cm：拍车身特写要贴得近，0.12 会把模型整个切掉。
+		near = PHOTO_NEAR
+	else:
+		_photo_vel = Vector3.ZERO
+		# 过渡的起点用现在的机位（_look_pos 是车上的视点，已经过时了）。
+		_look_pos = global_position
+		_apply_view(false)
+
+
+## 现在是不是拍照模式（相机脱离车）。
+func photo_mode() -> bool:
+	return _photo
+
+
 ## 鼠标移动 → 视角偏转
 ##
 ## 符号跟 Godot 官方 3D 教程的 mouse look 一致：
@@ -194,6 +255,16 @@ func set_cockpit_eye(eye: Vector3) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	var mm := event as InputEventMouseMotion
 	if mm == null:
+		return
+	if _photo:
+		# 拍照模式：可以上下转 —— 普通视角刻意丢弃纵向位移，拍照模式不能丢。
+		#
+		# 符号跟下面一样：鼠标右移 = 看右（_photo_yaw 变负），
+		# 鼠标上移 = 抬头（relative.y 变负 → _photo_pitch 变大）。
+		var rad := deg_to_rad(LookSettings.sensitivity_deg())
+		_photo_yaw -= mm.relative.x * rad
+		_photo_pitch = clampf(_photo_pitch - mm.relative.y * rad,
+			-deg_to_rad(PHOTO_PITCH_LIMIT), deg_to_rad(PHOTO_PITCH_LIMIT))
 		return
 	if not LookSettings.enabled():
 		return
@@ -342,6 +413,10 @@ func _process(delta: float) -> void:
 func _update(delta: float) -> void:
 	if target == null:
 		return
+	if _photo:
+		# 拍照模式：相机已经脱离车，位置与朝向都在世界坐标里算。
+		_update_photo(delta)
+		return
 
 	var tp := target.global_position
 	var tb := target.global_transform.basis
@@ -450,6 +525,48 @@ func _update(delta: float) -> void:
 	# 与机位用的是同一个车位置（tp），所以这个值就是画面里的真实距离。
 	var off := global_position - tp
 	_focus_dist = global_position.distance_to(tp)
+	_focus_dist_h = Vector2(off.x, off.z).length()
+
+
+## 拍照模式：自由飞行。
+##
+## 位置与朝向都在**世界坐标**里算 —— 相机已经脱离车，跟车的变换无关
+## （车在动、相机在飞，两者互不相干）。
+##
+## 朝向 = 绕竖直轴的 yaw × 抬头为正的 pitch。刻意不保留车身侧倾：
+## 拍照时相机水平比带着车身侧转好用，而且水平机位不会出现万向节翻滚。
+func _update_photo(delta: float) -> void:
+	var basis := Basis(Vector3.UP, _photo_yaw) * Basis(Vector3.RIGHT, _photo_pitch)
+	var fwd := -basis.z
+	var right := basis.x
+	var dir := Vector3.ZERO
+	# 移动键复用驾驶的动作（见文件头的拍照模式说明）。
+	if Input.get_action_strength("throttle") > 0.0:
+		dir += fwd
+	if Input.get_action_strength("brake") > 0.0:
+		dir -= fwd
+	if Input.get_action_strength("steer_left") > 0.0:
+		dir -= right
+	if Input.get_action_strength("steer_right") > 0.0:
+		dir += right
+	if Input.get_action_strength("handbrake") > 0.0:
+		dir += Vector3.UP
+	if Input.is_physical_key_pressed(KEY_CTRL):
+		dir -= Vector3.UP
+	var speed := PHOTO_SPEED
+	if Input.is_physical_key_pressed(KEY_SHIFT):
+		speed = PHOTO_SPEED_FAST
+	var want := Vector3.ZERO
+	if dir.length_squared() > 1e-6:
+		want = dir.normalized() * speed
+	# 速度跟随：松开键不是急停，是滑行着停下 —— 拍照要的是能推得动、停得柔。
+	_photo_vel = _photo_vel.lerp(want, 1.0 - exp(-PHOTO_ACCEL * delta))
+	_photo_pos += _photo_vel * delta
+	global_transform = Transform3D(basis, _photo_pos)
+	_look_pos = _photo_pos
+	# 镜头离车的距离照样记（门禁 / 调试会看），拍照模式里它只是参考值。
+	var off := global_position - target.global_position
+	_focus_dist = global_position.distance_to(target.global_position)
 	_focus_dist_h = Vector2(off.x, off.z).length()
 
 

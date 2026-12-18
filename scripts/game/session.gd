@@ -4,6 +4,10 @@ extends Node3D
 ## chase camera, input handling and reset logic.
 
 signal toast(text: String)
+## 进出拍照模式（相机脱离车自由飞行）。外部据此收起 HUD、换上操作提示。
+signal photo_mode_changed(on: bool)
+## 整个 HUD 藏起来 / 放出来（拍照模式里要一张干净画面时用）。
+signal hud_visibility_changed(hidden: bool)
 
 const ROAD_GROUP := "Road"
 const GROUND_RAY_UP := 60.0
@@ -30,6 +34,10 @@ var spawn_normal := Vector3.UP
 var spawn_yaw := 0.0
 var spawn_transform := Transform3D.IDENTITY
 var is_active := false
+## 拍照模式：相机脱离车自由飞行（见 CameraRig 的拍照模式说明）。
+var photo_mode := false
+## 整个 HUD 藏起来了（拍照模式里要一张干净画面）。
+var hud_hidden := false
 
 var max_steer_rad := 0.6
 
@@ -490,8 +498,11 @@ func _on_camera_view_changed(index: int) -> void:
 
 ## 第一人称（引擎盖）要藏掉自己的车身和轮子，否则会看到车壳内侧
 ## （GLB 车模是薄壳，没有从内部看也完整的座舱外壳）。
+##
+## 拍照模式例外：相机已经脱离车，拍的就是这台车 —— 车身必须露着，
+## 不然玩家看到的是一片空地，连自己在拍什么都不知道。
 func _apply_body_visibility() -> void:
-	var hide := camera != null and camera.hides_body()
+	var hide := camera != null and not photo_mode and camera.hides_body()
 	if body_mi != null:
 		body_mi.visible = not hide
 	for wm in wheel_meshes:
@@ -510,6 +521,30 @@ func cycle_camera() -> void:
 func snap_camera() -> void:
 	if camera != null:
 		camera.snap()
+
+
+## 进出拍照模式：相机脱离车，自由飞行。
+##
+## 进模式时相机会**接住当前机位**（位置 + 朝向），所以从任何视角切过去都
+## 是无缝的；退出时滑回车上的视角。驾驶输入在拍照模式里被屏蔽（那几个键
+## 变成相机的移动键），车按当前状态滑行停下。
+func toggle_photo_mode() -> void:
+	photo_mode = not photo_mode
+	if camera != null:
+		camera.set_photo_mode(photo_mode)
+	# 拍照模式要看车，所以车身一定要露出来（引擎盖视角原本是藏着的）。
+	_apply_body_visibility()
+	photo_mode_changed.emit(photo_mode)
+	toast.emit(I18n.t("toast.photo_on" if photo_mode else "toast.photo_off"))
+
+
+## 隐藏 / 显示整个 HUD（拍照模式里要一张干净画面时用）。
+##
+## 只藏 HUD，别的什么都不动 —— 车还在开、相机还在飞。
+## 这个状态是**整局的**：进出拍照模式都不会改它，只有再按一次键才会翻回来。
+func toggle_hud() -> void:
+	hud_hidden = not hud_hidden
+	hud_visibility_changed.emit(hud_hidden)
 
 ## ------------------------------------------------------------------ 撞击
 #
@@ -647,6 +682,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("camera_cycle") and is_active:
 		cycle_camera()
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("photo_mode") and is_active:
+		toggle_photo_mode()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("hud_toggle") and is_active:
+		toggle_hud()
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("lights") and is_active and lights != null:
 		lights.toggle_headlights()
 		get_viewport().set_input_as_handled()
@@ -667,6 +708,14 @@ func _physics_process(_delta: float) -> void:
 	var raw_brake := Input.get_action_strength("brake")
 	var raw_steer := Input.get_action_strength("steer_left") - Input.get_action_strength("steer_right")
 	var hand := Input.get_action_strength("handbrake")
+	# 拍照模式：油门 / 刹车 / 转向 / 手刹都不再给车 —— 这几个键在拍照时是
+	# **相机的移动键**（前进 / 后退 / 横移 / 上升）。车按当前状态滑行停下，
+	# 想拍静止的车就先停下来再按 P。
+	if photo_mode:
+		raw_throttle = 0.0
+		raw_brake = 0.0
+		raw_steer = 0.0
+		hand = 0.0
 
 	if vehicle.current_gear == -1:
 		# In reverse, the brake pedal drives backwards and the throttle pedal brakes.

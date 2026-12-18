@@ -1,10 +1,12 @@
 extends SceneTree
-## 相机门禁：视角表自洽 / 鼠标行为 / 视角切换 / FOV 恒定 / 车身显隐 / 机位距离恒定。
+## 相机门禁：视角表自洽 / 鼠标行为 / 视角切换 / FOV 恒定 / 车身显隐 / 机位距离恒定 /
+## 拍照模式（相机脱离车自由飞行）。
 ##
 ## 移植自 dirt-rally 的 tools/test_camera.gd，按 reNFS 的结构改写：
 ##   鼠标面用一台静止的假车（纯 Node3D）单独测 —— 车一动不动，
 ##   镜头夹角的变化就只可能来自鼠标，测得准。
 ##   视角面与距离面用真实主场景（真车 + 真赛道）测。
+##   拍照面同样用真实主场景测（要真车、真物理：判据是「车瞬移而相机不动」）。
 ##
 ## 为什么要有这个门禁：
 ##   视角表里写死的那些值（FOV / 距离 / 鼠标模式）一旦被「顺手改一下」，
@@ -46,6 +48,7 @@ func _initialize() -> void:
 	print("  鼠标面: 车外绕车身转   引擎盖钉死   纵向位移无效   切视角偏转清零")
 	print("  视角面: V 键轮得完   FOV 与速度无关   车身显隐跟得上")
 	print("  距离面: 任何车速下 镜头离车的距离都等于视角表写死的值")
+	print("  拍照面: P 键进出   相机脱离车   车不被驾驶输入驱动   能上下转   退出后回到车")
 	await _run()
 
 
@@ -271,6 +274,12 @@ func _offset_len(rig: CameraRig, car: Node3D) -> float:
 	return Vector2(off.x, off.z).length()
 
 
+## 相机视线的仰角（度）：抬头为正。
+func _pitch_of(rig: CameraRig) -> float:
+	var fwd := -rig.global_transform.basis.z
+	return rad_to_deg(asin(clampf(fwd.y, -1.0, 1.0)))
+
+
 func _run_mouse() -> void:
 	# 测量期间把「停手回中」关掉：回中会在停手 0.45 s 之后把偏转慢慢拉回 0，
 	# 测出来的角度会偏小，偏小多少还取决于测量落在哪一帧 —— 断言就钉不死了。
@@ -431,7 +440,7 @@ func _run_scene() -> void:
 		_fail("[场景] 会话没能启动，视角面与距离面跳过")
 		return
 
-	var session = main.session
+	var session: RaceSession = main.session
 	var cam: CameraRig = session.camera
 	var car: Vehicle = session.vehicle
 	await _frames(60)  # 让悬挂稳定
@@ -557,6 +566,163 @@ func _run_scene() -> void:
 	if dist_bad != "":
 		_fail("[距离] " + dist_bad)
 
+	await _check_photo_mode(main, session, cam, car)
+
 	main.session.queue_free()
 	main.session = null
 	await _frames(2)
+
+
+# ======================================================================
+# 拍照模式：相机脱离车，自由飞行
+# ======================================================================
+
+## 拍照模式要钉死的几条事实（错了游戏里只会「看着不对劲」，不会报错）：
+##   1) P 键进出，进模式时机位**接住当前视角**（不跳）；
+##   2) 相机脱离车 —— 车瞬移，相机原地不动；
+##   3) 驾驶输入被屏蔽 —— 踩油门车不加速（那几个键变成了相机的移动键）；
+##   4) 相机能自由飞行，而且**能上下转**（普通视角刻意丢弃纵向位移）；
+##   5) 退出后滑回车上的视角。
+func _check_photo_mode(main: Node, session: RaceSession, cam: CameraRig, car: Vehicle) -> void:
+	# 先把车停稳：拍照模式的机位断言要的是静止状态下的机位。
+	session.reset_car()
+	await _frames(40)
+	cam.set_view(_index_of("close"))
+	await _frames(V_SETTLE)
+
+	var want_dist := float(CameraRig.VIEWS[cam.view]["distance"])
+	var chase_dist := _offset_len(cam, car)
+	if absf(chase_dist - want_dist) > 0.25:
+		_fail("[拍照] 进场前机位就不对（离车 %.2f m，应为 %.2f m）" % [chase_dist, want_dist])
+		return
+	var before := cam.global_position
+
+	# --- 1) P 键进入：机位接住当前视角 ---
+	await _tap_key(KEY_P)
+	await _frames(4)
+	if not session.photo_mode or not cam.photo_mode():
+		_fail("[拍照] P 键没进拍照模式")
+		return
+	var jump := cam.global_position.distance_to(before)
+	if jump > 0.05:
+		_fail("[拍照] 进拍照模式时机位跳了（%.3f m）" % jump)
+	else:
+		_ok("[拍照] P 键进入拍照模式，机位接住当前视角，没有跳")
+
+	# --- 2) 相机脱离车：把车直接瞬移 40 m，相机必须原地不动 ---
+	#
+	# 瞬移走物理服务器（跟 reset_car 同一套写法）：在刚体上直接改
+	# global_transform 会被下一帧的服务器状态覆盖回去，车会弹回原处。
+	var cam_before := cam.global_position
+	var car_before := car.global_position
+	var rid := car.get_rid()
+	var moved_to := car.global_transform
+	moved_to.origin -= car.global_transform.basis.z * 40.0   # 往车头方向挪 40 m
+	PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_TRANSFORM, moved_to)
+	PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, Vector3.ZERO)
+	car.global_transform = moved_to
+	await _frames(10)
+	var car_moved := car.global_position.distance_to(car_before)
+	if car_moved < 5.0:
+		_fail("[拍照] 车没被瞬移（只动了 %.1f m），判据空转" % car_moved)
+	elif cam.global_position.distance_to(cam_before) > 0.25:
+		_fail("[拍照] 车瞬移 %.1f m，相机却跟着跑了（%.2f m）" % [
+			car_moved, cam.global_position.distance_to(cam_before)])
+	else:
+		_ok("[拍照] 车瞬移 %.1f m，相机原地不动（已脱离车）" % car_moved)
+
+	# --- 3) 驾驶输入被屏蔽 ---
+	#
+	# 拍照模式里油门 / 刹车 / 转向 / 手刹是**相机的移动键**，
+	# 车不该再被它们驱动（车自己滑行停下）。
+	var speed_before := car.speed
+	Input.action_press("throttle")
+	await _frames(30)
+	var speed_after := car.speed
+	Input.action_release("throttle")
+	await _frames(2)
+	if speed_after > speed_before + 0.5:
+		_fail("[拍照] 拍照模式里踩油门车还在加速（%.2f → %.2f m/s）" % [speed_before, speed_after])
+	else:
+		_ok("[拍照] 拍照模式里驾驶输入被屏蔽（车速 %.2f → %.2f m/s）" % [speed_before, speed_after])
+
+	# --- 4) 自由飞行：按住上升键，相机往上飞 ---
+	var y_before := cam.global_position.y
+	Input.action_press("handbrake")
+	await _frames(45)
+	Input.action_release("handbrake")
+	await _frames(2)
+	var rise := cam.global_position.y - y_before
+	if rise < 2.0:
+		_fail("[拍照] 按住上升键相机没飞起来（只升高了 %.2f m）" % rise)
+	else:
+		_ok("[拍照] 相机自由飞行：按住上升键升高了 %.2f m" % rise)
+
+	# --- 5) 能上下转（普通视角是刻意丢弃纵向位移的，拍照模式不能丢） ---
+	#
+	# Godot 的鼠标位移是屏幕坐标：relative.y 为负 = 鼠标往上移。
+	# 所以往上移（-200）应该抬头。
+	#
+	# 比的是**变化量**：进场时相机的俯角是从追尾视角继承来的（略微低头看车），
+	# 绝对值带着那个偏移，比变化量才准。
+	var pitch0 := _pitch_of(cam)
+	_feed_mouse(cam, Vector2(0, -200))
+	await _frames(L_MEASURE)
+	var pitch1 := _pitch_of(cam)
+	var pitch_delta := pitch1 - pitch0
+	if absf(pitch_delta - L_EXPECT_DEG * 2.0) > L_TOL:
+		_fail("[拍照] 鼠标上移 200 px 相机抬头 %.2f°，应为 %.0f°（纵向位移不该被丢弃）" % [
+			pitch_delta, L_EXPECT_DEG * 2.0])
+	else:
+		_ok("[拍照] 鼠标上移 200 px，相机抬头 %.2f°（纵向位移没被丢弃）" % pitch_delta)
+	# 限幅 85°：不能正好竖着看，竖了 basis 会翻
+	_feed_mouse(cam, Vector2(0, -5000))
+	await _frames(L_MEASURE)
+	var pitch_max := _pitch_of(cam)
+	if pitch_max > 86.0 or pitch_max < 84.0:
+		_fail("[拍照] 俯仰没限在 85°（抬头 %.1f°）" % pitch_max)
+	else:
+		_ok("[拍照] 俯仰限在 %.1f°（上限 85°，不会万向节翻滚）" % pitch_max)
+
+	# --- 6) P 键退出：滑回车上的视角 ---
+	await _tap_key(KEY_P)
+	await _frames(V_SETTLE)
+	if session.photo_mode or cam.photo_mode():
+		_fail("[拍照] P 键没退出拍照模式")
+		return
+	var back_dist := _offset_len(cam, car)
+	if absf(back_dist - want_dist) > 0.25:
+		_fail("[拍照] 退出后相机没回到追尾机位（离车 %.2f m，应为 %.2f m）" % [back_dist, want_dist])
+	else:
+		_ok("[拍照] P 键退出拍照模式，相机滑回追尾机位（离车 %.2f m）" % back_dist)
+	# 退出后相机要重新跟着车走
+	var car_after := car.global_position
+	session.reset_car()
+	await _frames(10)
+	if cam.global_position.distance_to(car_after) < 2.0:
+		_fail("[拍照] 退出后相机不再跟着车（车瞬移，相机没动）")
+	else:
+		_ok("[拍照] 退出拍照模式后相机重新跟着车走")
+
+	# --- 7) U 键：整个 HUD 藏起来 / 放回来 ---
+	#
+	# 拍照要的是一张干净画面 —— 小地图、速度表、操作提示条、toast 都得没。
+	# 藏的是 HUD 的 root 整层，所以这里看 root.visible 就够。
+	var hud_root: Control = main.hud.get("root")
+	if hud_root == null:
+		_fail("[拍照] 找不到 HUD，隐藏开关这一项跳过")
+		return
+	await _tap_key(KEY_U)
+	await _frames(4)
+	if hud_root.visible:
+		_fail("[拍照] U 键没把 HUD 藏起来")
+	elif not session.hud_hidden:
+		_fail("[拍照] HUD 藏起来了但 session.hud_hidden 还是 false")
+	else:
+		_ok("[拍照] U 键把整个 HUD 藏了起来（干净画面）")
+	await _tap_key(KEY_U)
+	await _frames(4)
+	if not hud_root.visible:
+		_fail("[拍照] 再按 U 键 HUD 没放回来")
+	else:
+		_ok("[拍照] 再按 U 键 HUD 放回来")

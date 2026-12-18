@@ -229,6 +229,8 @@ func _apply_language() -> void:
 	pause_ui.retranslate()
 	loading.retranslate()
 	_options.retranslate()
+	if hud != null:
+		hud.retranslate()
 	# 设置页开着时底下那层是锁住焦点的（见 _open_options）；重建会造出新的
 	# 按钮，锁状态不会自动继承 —— 这里重申一遍，不然 Tab 能跳到面板背后去。
 	if _options != null and _options.visible:
@@ -294,6 +296,8 @@ func _start_session(map_id: String, car_id: String) -> void:
 		return
 
 	session.toast.connect(hud.show_toast)
+	session.photo_mode_changed.connect(_on_photo_mode_changed)
+	session.hud_visibility_changed.connect(_on_hud_visibility_changed)
 	hud.reset_for_session(session.map_id)
 	loading.hide_loading()
 	hud.visible = true
@@ -389,13 +393,37 @@ func _on_render_changed() -> void:
 	if session != null:
 		session.apply_render_settings()
 
+## 进出拍照模式：HUD 收起小地图与速度表、换上操作提示条；鼠标强制捕获。
+##
+## 拍照模式里鼠标是**唯一**的转向手段（画面上就是相机本身），
+## 所以这里无视设置里的「鼠标视角」开关一律锁住 ——
+## 不锁的话拍照模式就没法转视角，等于半个功能。
+func _on_photo_mode_changed(on: bool) -> void:
+	if hud != null:
+		hud.set_photo_mode(on)
+	if on:
+		if DisplayServer.get_name() != "headless":
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	else:
+		_capture_mouse()
+
+## 整个 HUD 藏起来 / 放出来。
+##
+## 拍照模式里要一张干净画面时用：藏的是 HUD 整层（小地图、速度表、
+## 操作提示条、toast 全没），车还在开、相机还在飞。
+func _on_hud_visibility_changed(hidden: bool) -> void:
+	if hud != null:
+		hud.set_hidden(hidden)
+
 ## 捕获鼠标：鼠标视角要用相对位移，鼠标得锁在屏幕中心。
 ##
 ## 关掉鼠标视角的时候不捕获 —— 那样鼠标还能在窗口里正常用。
+## 拍照模式例外：相机在拍照模式里靠鼠标转视角，不管设置怎么写都得锁住。
 func _capture_mouse() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	Input.mouse_mode = (Input.MOUSE_MODE_CAPTURED if LookSettings.enabled()
+	var photo := session != null and session.photo_mode
+	Input.mouse_mode = (Input.MOUSE_MODE_CAPTURED if (LookSettings.enabled() or photo)
 		else Input.MOUSE_MODE_VISIBLE)
 
 ## 放开鼠标（暂停菜单 / 加载 / 回主菜单）

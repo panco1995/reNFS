@@ -38,11 +38,16 @@
   "toast.view": "視点：{view}",
   "toast.out_of_world": "コースアウト — {key} でリセット",
   "toast.reset": "スタート位置にリセット",
+  "toast.photo_on": "フォトモード —— カメラが車体から離れた",
+  "toast.photo_off": "車視点に戻る",
 
   "camera.close": "近距離追従",
   "camera.far": "遠距離追従",
   "camera.hood": "ボンネット",
   "camera.cockpit": "コックピット",
+
+  "photo.title": "フォトモード",
+  "photo.hint": "{fwd} / {back} 前進/後退   |   {left} / {right} 横移動   |   {up} / {down} 上昇/下降   |   {fast} 高速   |   {hud} HUD非表示   |   {exit} 終了",
 
   "key.space": "スペース",
   "key.enter": "エンター",

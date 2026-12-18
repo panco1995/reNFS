@@ -38,11 +38,16 @@
   "toast.view": "视角：{view}",
   "toast.out_of_world": "掉出世界了 —— 按 {key} 回到出发点",
   "toast.reset": "已重置到出发点",
+  "toast.photo_on": "拍照模式 —— 相机已脱离车身",
+  "toast.photo_off": "回到车上视角",
 
   "camera.close": "近身追尾",
   "camera.far": "远景追尾",
   "camera.hood": "引擎盖",
   "camera.cockpit": "车内视角",
+
+  "photo.title": "拍照模式",
+  "photo.hint": "{fwd} / {back} 前进后退   |   {left} / {right} 左右横移   |   {up} / {down} 升降   |   {fast} 加速   |   {hud} 隐藏界面   |   {exit} 退出",
 
   "key.space": "空格",
   "key.enter": "回车",
