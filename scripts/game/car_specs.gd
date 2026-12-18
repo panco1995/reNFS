@@ -62,10 +62,15 @@ extends RefCounted
 ##
 ## 轮胎与刹车（cof / long_ratio / brake_decel）
 ##
-##   cof —— 路面摩擦系数。真胎峰值 μ 是 1.0~1.4，GEVP 算出来的有效摩擦力
-##     约等于 cof（胎宽修正只占 ~9%），所以 cof 直接决定极限横向加速度：
-##     实测 cof=3.0 时车能以 2.5 g 过弯（真车 1.0~1.3 g），前轮载荷在弯道里
-##     塌掉 62%，整台车一直在打滑。现在按胎宽逐车给真实量级。
+##   cof —— 路面摩擦系数。它是**手感的横向抓地上限**，不是「真胎 μ」：
+##     GEVP 的刷子胎在 0.4° 侧偏就贴到摩擦极限、峰后不回落，有效摩擦力
+##     约等于 cof（胎宽修正只占 ~9%），极限横向加速度 ≈ cof × g，而且
+##     高速时横摆角速度上限 = 横向 g ÷ 车速 —— 所以 cof 直接决定「快车
+##     转不转得动」。
+##     2026-12-18 两轮实测：按真胎 μ=1.05~1.35 给 → 0.75~1.1 g（gt1 1.07 g），
+##     中低速就推头；折中到 1.9~2.4（gt1 2.4 ≈ 1.9 g）→ 280 km/h 横摆只有
+##     0.27 rad/s，高速还是「转不动」。最终**恢复原来的 3.0/2.4/2.0**
+##     （gt1 ≈ 2.4 g、280 km/h 横摆 0.33 rad/s），别再按真胎 μ 往下调。
 ##
 ##   long_ratio —— 纵向力能用多少摩擦圆。1.0 = 纵向可用满整个摩擦圆
 ##     （真胎就是这样）；原来的 0.5 是在补偿偏大的 cof。
@@ -527,7 +532,7 @@ const CARS := {
 		"front_wheel_mass": 16.0,
 		"rear_wheel_mass": 20.0,
 		"stiffness": {"Road": 10.0, "Dirt": 0.5, "Grass": 0.5},
-		"cof": {"Road": 1.35, "Dirt": 1.1, "Grass": 0.9},
+		"cof": {"Road": 3.0, "Dirt": 2.4, "Grass": 2.0},
 		"rolling": {"Road": 1.0, "Dirt": 2.0, "Grass": 4.0},
 		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
@@ -584,7 +589,7 @@ const CARS := {
 		"front_wheel_mass": 11.0,
 		"rear_wheel_mass": 11.0,
 		"stiffness": {"Road": 10.0, "Dirt": 0.5, "Grass": 0.5},
-		"cof": {"Road": 1.05, "Dirt": 0.85, "Grass": 0.7},
+		"cof": {"Road": 3.0, "Dirt": 2.4, "Grass": 2.0},
 		"rolling": {"Road": 1.0, "Dirt": 2.0, "Grass": 4.0},
 		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
@@ -641,7 +646,7 @@ const CARS := {
 		"front_wheel_mass": 12.0,
 		"rear_wheel_mass": 13.0,
 		"stiffness": {"Road": 10.0, "Dirt": 0.5, "Grass": 0.5},
-		"cof": {"Road": 1.15, "Dirt": 0.95, "Grass": 0.78},
+		"cof": {"Road": 3.0, "Dirt": 2.4, "Grass": 2.0},
 		"rolling": {"Road": 1.0, "Dirt": 2.0, "Grass": 4.0},
 		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
@@ -698,7 +703,7 @@ const CARS := {
 		"front_wheel_mass": 14.0,
 		"rear_wheel_mass": 18.0,
 		"stiffness": {"Road": 10.0, "Dirt": 0.5, "Grass": 0.5},
-		"cof": {"Road": 1.25, "Dirt": 1.0, "Grass": 0.82},
+		"cof": {"Road": 3.0, "Dirt": 2.4, "Grass": 2.0},
 		"rolling": {"Road": 1.0, "Dirt": 2.0, "Grass": 4.0},
 		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
@@ -756,7 +761,7 @@ const CARS := {
 		"front_wheel_mass": 15.0,
 		"rear_wheel_mass": 17.0,
 		"stiffness": {"Road": 10.0, "Dirt": 0.5, "Grass": 0.5},
-		"cof": {"Road": 1.2, "Dirt": 0.98, "Grass": 0.8},
+		"cof": {"Road": 3.0, "Dirt": 2.4, "Grass": 2.0},
 		"rolling": {"Road": 1.0, "Dirt": 2.0, "Grass": 4.0},
 		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},

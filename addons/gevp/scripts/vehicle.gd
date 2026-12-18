@@ -729,11 +729,18 @@ func process_steering(delta : float) -> void:
 	## 塌成 0，于是解除条件永远不成立，介入一旦触发就再也解不开（方向盘被钉死）。
 	var yaw_limit := get_grip_yaw_limit()
 	var oversteer := false
-	if absf(steering_input) > 0.05 and signf(angular_velocity.y) == signf(steering_input):
+	## reNFS patch：踩刹车时不判甩尾。重刹会把载荷转到前轴，车转得比「平均
+	## 摩擦系数 × g ÷ 车速」快是正常的循迹刹车旋转，不是甩尾。之前这里一样
+	## 判成甩尾，介入把方向盘从 0.7 拉到 0、再等解除后慢慢爬回来 —— 重刹
+	## 带方向入弯就是「先能转一下 → 方向被夺走 → 等一下才能转」，手感像
+	## 转弯有延迟。实测 150 km/h 重刹 + 舵 0.7：介入 53 帧、steering_amount
+	## 掉到 0、到 90% 输入要 0.82~1.59 s（不介入时 0.4~0.5 s）。
+	var braking_now := brake_amount > 0.05
+	if not braking_now and absf(steering_input) > 0.05 and signf(angular_velocity.y) == signf(steering_input):
 		oversteer = absf(angular_velocity.y) > yaw_limit * steering_spin_assist
 	if oversteer:
 		_spin_assist_active = true
-	elif absf(angular_velocity.y) < yaw_limit * steering_spin_assist_release:
+	elif braking_now or absf(angular_velocity.y) < yaw_limit * steering_spin_assist_release:
 		_spin_assist_active = false
 	var steer_assist_engaged := _spin_assist_active
 
