@@ -48,6 +48,19 @@ extends RefCounted
 ## 按各车实测极速给（`make bench`：GT1 328 / 996 304 / F40 322 / Model Y 217 / 桑塔纳 169），
 ## 这样每辆车的速度表都是「跑到底刚好满格」，而不是所有车共用一个 320。
 ##
+## `cockpit_eye`：车内视角眼点的**逐车微调**（米，x = 右、y = 上、z = 后）。
+##
+## 基准是按座椅靠背推出来的眼点（`CarInterior`），这里只做**前后 / 上下**微调，
+## 横向一般不动 —— 左右由方向盘那一侧决定，资产换手不用改这里。
+##
+## 为什么不用资产侧量好的机位（reNFS-assets 的 interior_camera.json）：
+## 那份是给**参考渲染**用的取景，照着摆并不合驾驶用途 ——
+## GT1 那个赛车座舱会把眼点整个陷进座舱里（上半屏全是车顶），
+## 996 / F40 / 桑塔纳则低到越过仪表台看不见路。
+## 逐车手调更合用：眼点抬到仪表台沿以上、坐姿往前挪到能看见路。
+##
+## 调完用 `tools/preview_cockpit.gd` 出图目视（门禁只查数字，查不出「看不见路」）。
+##
 ## 三个参数各管一段，改之前先记住：
 ##
 ##   max_torque —— 峰值扭矩（N·m）。GEVP 的扭矩曲线是**所有车共用**的一条
@@ -408,6 +421,12 @@ const CARS := {
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
 		"collision_size": Vector3(1.7, 0.6, 4.25),
 		"ride_height": 0.09,
+		# 眼点**降低 10 cm + 往前挪 8 cm**：GT1 的座舱又低又往后，
+		# 座椅推算的眼点（离地 0.95 m）几乎贴着车顶内表面（y = 1.00 m），
+		# 往前看整个上半屏都是车顶 / A 柱，路面只剩一条缝。
+		# 降下来比往前挪管用：眼点越贴近车顶，车顶占的画面越大；
+		# 往前挪过头（超过 15 cm）眼点会跑到车外面去。
+		"cockpit_eye": Vector3(0.0, -0.10, -0.08),
 		"paint": ["white", "silver", "gray", "black", "red", "orange", "yellow", "green", "blue", "purple", "champagne", "brown"],
 		"collision_pos": Vector3(0.0, 0.58, 0.03),
 		"stats": [0.92, 0.8, 0.9],
@@ -466,6 +485,8 @@ const CARS := {
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
 		"collision_size": Vector3(1.72, 0.62, 4.05),
 		"ride_height": 0.05,
+		# 眼点**抬高** 12 cm：原位正好卡在仪表台沿上，越过去才看得见路。
+		"cockpit_eye": Vector3(0.0, 0.12, 0.0),
 		"paint": ["white", "silver", "gray", "black", "red", "orange", "yellow", "green", "blue", "purple", "champagne", "brown"],
 		"collision_pos": Vector3(0.0, 0.50, 0.03),
 		"stats": [0.95, 0.8, 0.93],
@@ -524,6 +545,8 @@ const CARS := {
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
 		"collision_size": Vector3(1.72, 0.58, 4.2),
 		"ride_height": 0.06,
+		# 眼点**抬高** 12 cm：同 996，原位低到仪表台挡住大半视野。
+		"cockpit_eye": Vector3(0.0, 0.12, 0.0),
 		"paint": ["white", "silver", "gray", "black", "red", "orange", "yellow", "green", "blue", "purple", "champagne", "brown"],
 		"collision_pos": Vector3(0.0, 0.52, 0.03),
 		"stats": [0.94, 0.82, 0.96],
@@ -582,6 +605,9 @@ const CARS := {
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
 		"collision_size": Vector3(1.78, 0.72, 4.48),
 		"ride_height": 0.04,
+		# 眼点**往前 20 cm + 抬高 8 cm**：躺姿太靠后，轭方向盘离得老远，
+		# 路面被仪表台挡掉一半。
+		"cockpit_eye": Vector3(0.0, 0.08, -0.20),
 		"paint": ["white", "silver", "gray", "black", "red", "orange", "yellow", "green", "blue", "purple", "champagne", "brown"],
 		"collision_pos": Vector3(0.0, 0.68, 0.03),
 		"stats": [0.82, 0.7, 0.68],
@@ -640,6 +666,9 @@ const CARS := {
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
 		"collision_size": Vector3(1.68, 0.62, 4.15),
 		"ride_height": 0.06,
+		# 眼点**抬高** 8 cm：原位低，仪表台沿压在路平线上。
+		# 抬 12 cm 路看得更多，但仪表盘会被切出画面下沿 —— 取折中。
+		"cockpit_eye": Vector3(0.0, 0.08, 0.0),
 		"paint": ["white", "silver", "gray", "black", "red", "orange", "yellow", "green", "blue", "purple", "champagne", "brown"],
 		"collision_pos": Vector3(0.0, 0.55, 0.03),
 		"stats": [0.22, 0.35, 0.28],

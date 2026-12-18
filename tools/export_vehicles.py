@@ -11,7 +11,6 @@ Outputs:
     assets/vehicles/f40/exports/F40_game.glb
     assets/vehicles/tesla_model_y/exports/ModelY_game.glb
     assets/vehicles/santana_2003/exports/Santana_game.glb
-    assets/vehicles/interior_camera.json   (copied verbatim)
 
 Steps mirror each asset's docs/README_GAME_ASSET.md §7.2:
 delete STUDIO, convert curves to mesh, apply rotation & scale (keep location so
@@ -20,7 +19,6 @@ material links to scalar values, export GLB (+Y up, materials embedded).
 The .blend source file is never saved.
 """
 import os
-import shutil
 import sys
 
 import bpy
@@ -45,25 +43,6 @@ VEHICLES = [
 # The GT1 procedural carbon-weave material used a checker base color; after
 # flattening links it falls back to a scalar average.
 FLAT_BASE = {"Carbon_Weave": (0.010, 0.011, 0.014, 1.0)}
-
-# 车内相机机位表：资产仓库是唯一来源，导出时**一并复制**到游戏仓库，
-# 游戏侧直接读 assets/vehicles/interior_camera.json。
-#
-# 为什么不用手抄：机位是资产作者在 Blender 里量出来的（眼点、俯角、偏航），
-# 手抄成 GDScript 常量一定会跟资产漂移 —— 资产一改机位，游戏这边就悄悄过期。
-# 复制之后两边始终是同一份文件。
-CAMERA_JSON_REL = "assets/vehicles/interior_camera.json"
-
-
-def copy_camera_json():
-    src = os.path.join(ASSETS, CAMERA_JSON_REL)
-    dst = os.path.join(ROOT, CAMERA_JSON_REL)
-    if not os.path.exists(src):
-        print(f"[VEHICLES] skip {CAMERA_JSON_REL} (not in assets repo)")
-        return
-    os.makedirs(os.path.dirname(dst), exist_ok=True)
-    shutil.copyfile(src, dst)
-    print(f"[VEHICLES] {CAMERA_JSON_REL} (copied)")
 
 
 def export_one(blend_rel, out_rel):
@@ -139,7 +118,6 @@ def export_one(blend_rel, out_rel):
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     only = set(argv)
-    copy_camera_json()
     for out_rel, blend_rel in VEHICLES:
         key = os.path.splitext(os.path.basename(out_rel))[0]
         if only and not any(a in key or a in blend_rel for a in only):

@@ -18,10 +18,6 @@ GLB 保留了完整零件树（224~301 个带名字的节点）：车身（`Body
 `Wheel_xx_Root` 下 14 个零件）、内饰、底盘、排气、尾翼、前唇、扩散器。后续做
 刹车灯 / 转向灯 / 卡钳 / 车门等细节时直接按节点名取用。
 
-同目录还有一份 `interior_camera.json` —— 资产作者在 Blender 里逐车量好的
-**驾驶位机位**（眼点 / 俯角 / 偏航 / FOV），也是从 `../reNFS-assets` 复制来的，
-详见下面「车内机位表」。
-
 | 车 | GLB 节点 | 网格 | 材质 | 三角面 | 车漆材质 |
 | --- | --- | --- | --- | --- | --- |
 | 911 GT1 | 290 | 286 | 35 | 146,396 | `Paint_SpeedYellow` |
@@ -44,35 +40,26 @@ RENFS_ASSETS_DIR=/path/to/reNFS-assets make vehicles
 导出 GLB；不会改源 `.blend`。导出后跑一次 `godot --headless --path . --import`
 让 Godot 重新导入 GLB，再跑 `node tools/measure_arch_gaps.mjs` 重新量轮拱余量。
 
-同一趟导出还会把 `../reNFS-assets/assets/vehicles/interior_camera.json`
-**原样复制**到本目录 `interior_camera.json` —— 机位表也是资产的一部分，
-跟着 `make vehicles` 一起更新，不手抄。
+## 车内视角眼点
 
-## 车内机位表（interior_camera.json）
+车内视角的眼点 = **座椅推算基准 + 逐车微调**：
 
-资产作者在 Blender 里逐车量好的驾驶位机位，每辆车给眼点、俯角、偏航、FOV，
-外加对应的参考渲染 `renders/05_interior_driver_view.png`。游戏侧由
-`scripts/game/interior_camera.gd` 读取（不是抄成常量 —— 资产改机位这边跟着变）。
+- 基准由 `scripts/game/car_interior.gd` 按座椅靠背算（眼睛在靠背上方一点、
+  往前一点），横向跟着**方向盘那一侧**走 —— 资产换手不用改代码。
+- 微调量在 `CarSpecs.CARS[car].cockpit_eye` 里逐车给，只调**前后 / 上下**。
 
-| 车 | 眼点（Blender 车体系） | 俯角 | 偏航 |
-| --- | --- | --- | --- |
-| 911 GT1 | `0.31, −0.058, 0.95` | 16.1° | 0° |
-| 996 Turbo | `0.365, 0.149, 0.95` | 19.7° | 0° |
-| F40 | `0.33, 0.139, 0.93` | 18.5° | 0° |
-| Model Y | `0.37, 0.144, 1.135` | 5.1° | −13.3°（看中控屏） |
-| 桑塔纳 2003 | `0.37, 0.15, 1.115` | 20.8° | 0° |
+微调是**手调的**，不是从资产侧量的。资产仓库里有一份 `interior_camera.json`
+（逐车给出眼点 / 俯角 / 偏航 / FOV，附参考渲染 `renders/05_interior_driver_view.png`），
+但那是**给参考渲染用的取景**，照着摆并不合驾驶用途：
 
-两点要注意：
+| 车 | 资产侧机位的问题 | 手调后（座椅基准 + 微调） |
+| --- | --- | --- |
+| 911 GT1 | 座舱又低又往后，眼点几乎贴着车顶内表面（y = 1.00 m），往前看上半屏全是车顶 | 降低 10 cm + 往前 8 cm |
+| 996 Turbo / F40 | 眼点低，仪表台沿压在路平线上 | 抬高 12 cm |
+| 桑塔纳 2003 | 同上（抬 12 cm 会把仪表切出画面下沿，取 8 cm） | 抬高 8 cm |
+| Model Y | 躺姿太靠后，轭方向盘离得远 | 往前 20 cm + 抬高 8 cm |
 
-- **坐标系要换**：JSON 是 Blender 车体系（+X = 车左、−Y = 车头、+Z = 上），
-  游戏是车辆局部坐标（x = 右、y = 上、z = 后，车头 −Z），
-  换算是 `vehicle = (−x_b, z_b, y_b)`。偏航的符号不用取反：
-  JSON 的「正 = 往车左看」换过来正好是 `Basis(Vector3.UP, yaw)`。
-- **游戏只用眼点**：JSON 里的俯角 / 偏航 / FOV 是**给参考渲染用的取景**
-  （垂直 FOV 43.78°、俯角 16~21°，地平线压在画面最上沿、整屏几乎全是仪表台），
-  照搬进游戏驾驶视野会窄到看不见路。所以俯角 / 偏航 / FOV 仍走游戏自己的
-  （视角表里 `look_down 5°` / `fov 74°`）。要改成照搬，把
-  `InteriorCamera.USE_JSON_ANGLES` 翻成 `true`。
+改完用 `tools/preview_cockpit.gd` 出图目视 —— 门禁只查数字，查不出「看不见路」。
 
 ## 加载约定（`scripts/core/car_model.gd`）
 
@@ -105,7 +92,7 @@ RENFS_ASSETS_DIR=/path/to/reNFS-assets make vehicles
 | 雨刷 | `Wiper_L/R_Pivot / Arm / Blade`（GT1 无） | 以 `Pivot` 为轴旋转摆动的雨刷动画（按雨量 / 车速控制频率） |
 | 后视镜 | `Mirror_L/R_Base / Stalk / Housing / Bezel / Glass` | 镜壳跟随车漆（已是 `Paint_`）、折叠动画、镜面小视口实时反射、盲区提示 |
 | 车门 / 盖件 | `DoorSeam_*`、`DoorHandle_*`、`Hood_Seam`、`Trunk_Seam` / `Tailgate_Seam`、`FuelDoor_*` / 充电口盖 | 车门铰链开合 + 门把手联动（门把手是独立件）、引擎盖 / 后备箱 / 油箱盖 / 充电口开合、上下车动画 |
-| 内饰 / 仪表 | `Interior_SteeringWheel_*`、`Interior_Gauge_*_Face / Ticks / Needle / Hub`（速度表、转速表、油表、水温、增压等）、`Interior_GearKnob / GearLever`、`Interior_Handbrake`、`Interior_WindowCrank_*`（桑塔纳） | 方向盘随转向角转动、表针由 `speed / motor_rpm` 实时驱动（GEVP 已有数据）、挡杆随挡位移动、手刹 / 摇柄动画、第一人称完整座舱视角（机位取 `interior_camera.json` 的眼点）。**表针要绕表盘中心转**（`car_interior.gd`：表盘中心 = 表盘面网格包围盒中心，法线 = 车身左右轴 × 指针轴线），绕节点原点转的话针尖会从表盘中心扫过去落到反面 |
+| 内饰 / 仪表 | `Interior_SteeringWheel_*`、`Interior_Gauge_*_Face / Ticks / Needle / Hub`（速度表、转速表、油表、水温、增压等）、`Interior_GearKnob / GearLever`、`Interior_Handbrake`、`Interior_WindowCrank_*`（桑塔纳） | 方向盘随转向角转动、表针由 `speed / motor_rpm` 实时驱动（GEVP 已有数据）、挡杆随挡位移动、手刹 / 摇柄动画、第一人称完整座舱视角（眼点 = 座椅基准 + 逐车微调，见上面「车内视角眼点」）。**表针要绕表盘中心转**（`car_interior.gd`：表盘中心 = 表盘面网格包围盒中心，法线 = 车身左右轴 × 指针轴线），绕节点原点转的话针尖会从表盘中心扫过去落到反面 |
 | 空气动力件 | `Front_Splitter_*` / `Front_Lip_Spoiler`、`RearWing_Blade / Endplate / Upright / Foot`、`Diffuser_*`、`Chassis_Undertray` | 独立部件换装 / 涂装、主动尾翼、碰撞损坏 / 脱落、下压力可视化 |
 | 车身与涂装 | `Body_Shell`、`Paint_<颜色名>` 材质、玻璃 / 轮毂 / 碳纤维等独立材质 | 已做整车换漆（`CarModel.apply_paint`）：色板第一项是原厂配色（GLB `Paint_` 材质原始色，见 `paint_originals` / `apply_paint({"factory": true})`），后面才是可换配色；可扩展轮毂 / 卡钳 / 饰条 / 尾翼独立配色、贴花与车牌、金属 / 粗糙度 / 清漆逐车预设 |
 | LOD / 性能 | 每个零件独立 `MeshInstance3D`，~140k~165k 三角面 | 按语义分组做多级 LOD 或运行时合并为少量 surface 的渲染网格，结构节点保留给玩法；损坏 / 隐藏零件只需按名查找 |

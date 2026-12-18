@@ -81,10 +81,7 @@ func _run() -> void:
 		main.session.camera.set_view(idx)
 		await _frames(90)
 		var eye: Vector3 = main.session.interior.driver_eye()
-		var jspec := InteriorCamera.spec(cid)
-		var jeye: Vector3 = jspec.get("eye", Vector3.ZERO)
-		print("[COCKPIT] %s 眼点 %s（JSON %s）轮心 %s" % [
-			cid, str(eye), str(jeye), str(main.session.interior.wheel_center())])
+		print("[COCKPIT] %s 眼点 %s 轮心 %s" % [cid, str(eye), str(main.session.interior.wheel_center())])
 		await _shot("cockpit_%s_idle.png" % cid)
 
 		Input.action_press("steer_left")

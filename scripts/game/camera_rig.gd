@@ -152,11 +152,9 @@ var _focus_dist_h := 0.0       ## 镜头到车的水平距离（实测）
 # 鼠标视角的当前状态（弧度 / 秒）
 var _look_yaw := 0.0           ## 左右偏转（正 = 看左）
 var _look_idle := 99.0         ## 鼠标已经静止了多久（秒）
-## 车内视角的机位（车辆局部坐标 + 取景角度），由 session 塞进来。
-##
-## 可能有的键：eye（眼点）/ pitch（视线俯角）/ yaw（视线偏航）/ fov（垂直 FOV）。
-## 没给的键就沿用视角表里写死的值 —— 所以这个字典**可以只给眼点**。
-var _cockpit := {}
+## 车内视角的驾驶位眼点（车辆局部坐标），由 session 从车模算好后塞进来。
+var _cockpit_eye := Vector3.ZERO
+var _has_cockpit_eye := false
 
 
 ## 接管一台车。
@@ -172,23 +170,10 @@ func setup(p_target: Node3D, view_index: int = 0) -> void:
 	_apply_view(true)
 
 
-## 设置车内视角的机位。
-##
-## spec 里可以有的键：
-##   eye   眼点（车辆局部坐标）
-##   pitch 视线俯角（度，向下为正）
-##   yaw   视线偏航（度，向车左为正）
-##   fov   垂直 FOV（度）
-## 没给的键就沿用视角表里写死的值 —— 所以这个字典**可以只给眼点**。
-func set_cockpit(spec: Dictionary) -> void:
-	_cockpit = spec.duplicate()
-
-
-## 只换眼点（其它取景参数保持不变）。
+## 设置车内视角的驾驶位眼点（车辆局部坐标）。
 func set_cockpit_eye(eye: Vector3) -> void:
-	var spec := _cockpit.duplicate()
-	spec["eye"] = eye
-	set_cockpit(spec)
+	_cockpit_eye = eye
+	_has_cockpit_eye = true
 
 
 ## 鼠标移动 → 视角偏转
@@ -226,11 +211,6 @@ func _unhandled_input(event: InputEvent) -> void:
 ##   "fixed"   引擎盖，鼠标不管用
 func _look_mode() -> String:
 	return str(VIEWS[view].get("look", "orbit"))
-
-
-## 当前视角是不是车内视角（机位来自车模，不走视角表写死的偏移）。
-func _is_interior() -> bool:
-	return bool(VIEWS[view].get("interior", false))
 
 
 ## 当前视角允许的最大左右偏转（度）
@@ -334,9 +314,6 @@ func wants_shake() -> bool:
 ## 看着像 bug。清零之后每个视角都从正前方开始，行为可预期。
 func _apply_view(instant: bool) -> void:
 	fov = float(VIEWS[view]["fov"])
-	# 车内视角的 FOV 可以逐车覆盖（interior_camera.json）。
-	if _is_interior() and _cockpit.has("fov"):
-		fov = float(_cockpit["fov"])
 	# 近平面按视角走：车内视角眼点离仪表台很近，默认 0.12 m 会把表盘切掉。
 	near = float(VIEWS[view].get("near", 0.12))
 	_look_yaw = 0.0
@@ -425,25 +402,13 @@ func _update(delta: float) -> void:
 		"attached":
 			# 刚性挂车上：位置和朝向都取车身的变换，侧倾俯仰一起跟
 			var off: Vector3 = spec["offset"] as Vector3
-			# 视线俯角 / 偏航：默认取视角表写死的值，车内视角可以被
-			# interior_camera.json 逐车覆盖（覆盖了就用覆盖值）。
-			var pitch := float(spec.get("look_down", 0.0))
-			var yaw := 0.0
-			if _is_interior():
+			if bool(spec.get("interior", false)) and _has_cockpit_eye:
 				# 车内视角：机位是车模算出来的驾驶位眼点
-				if _cockpit.has("eye"):
-					off = _cockpit["eye"]
-				if _cockpit.has("pitch"):
-					pitch = float(_cockpit["pitch"])
-				if _cockpit.has("yaw"):
-					yaw = float(_cockpit["yaw"])
+				off = _cockpit_eye
 			want_pos = target.global_transform * off
 			# 视线：车头方向；车内视角再往下压一点（看得到仪表台）
-			#
-			# 方向 = 先绕车身竖直轴偏航（yaw），再绕车身右轴下压（pitch）——
-			# 顺序跟下面 basis 的乘法顺序一致，否则 want_look 会跟真实朝向差一个偏航。
-			var down := deg_to_rad(pitch)
-			var dir := Basis(Vector3.UP, yaw) * Vector3(0.0, -sin(down), -cos(down))
+			var down := deg_to_rad(float(spec.get("look_down", 0.0)))
+			var dir := Vector3(0.0, -sin(down), -cos(down))
 			want_look = want_pos + (tb * dir) * 40.0
 		_:
 			# 相对车的固定偏移（侧视 / 俯视）
@@ -464,17 +429,10 @@ func _update(delta: float) -> void:
 		# 车头：相机基向量直接用车身的，视线才会随车身侧倾。
 		# 引擎盖是 fixed 视角，鼠标不管用，所以 look_basis 恒为单位阵。
 		var basis := tb
-		var base_yaw := 0.0
 		if _look_mode() == "glance":
 			# 车内：鼠标左右 = 原地扭头（机位不动，只转视线）
-			# base_yaw 是这台车自带的初始偏航（interior_camera.json，
-			# 比如 Model Y 偏一点看中控屏），鼠标偏航叠在它上面。
-			if _is_interior() and _cockpit.has("yaw"):
-				base_yaw = float(_cockpit["yaw"])
-			basis = tb * Basis(Vector3.UP, _look_yaw + base_yaw)
+			basis = tb * Basis(Vector3.UP, _look_yaw)
 		var down_deg := float(spec.get("look_down", 0.0))
-		if _is_interior() and _cockpit.has("pitch"):
-			down_deg = float(_cockpit["pitch"])
 		if absf(down_deg) > 0.001:
 			# 视线往下压：绕车身右轴俯（先俯后转，跟 want_look 的方向一致）
 			basis = basis * Basis(Vector3.RIGHT, -deg_to_rad(down_deg))

@@ -14,10 +14,11 @@ extends RefCounted
 ## 方向盘连同座椅整体搬到了另一边，名字却没变。写死 Seat_L 就会哪天突然坐到副驾。
 ## 所以左右一律**从方向盘位置推**：轮心在哪一侧，驾驶位就在哪一侧。
 ##
-## **眼点用资产作者量好的**：assets/vehicles/interior_camera.json 里逐车给了
-## 驾驶位眼点（由 `make vehicles` 从 ../reNFS-assets 复制过来），
-## 那是对着各车参考渲染校过的，比「按座椅靠背推」准。
-## JSON 里没有的车才退回推算值。
+## **眼点 = 座椅推算基准 + 逐车微调**：
+## 基准按座椅靠背算（眼睛在靠背上方一点、往前一点），微调量由
+## `CarSpecs.CARS[car].cockpit_eye` 给（前后 / 上下，横向不动）。
+## 为什么不用资产侧量好的机位：那份是给参考渲染用的取景，
+## 照着摆 GT1 会整个陷进座舱里、其余几辆低到看不见路（见 car_specs.gd）。
 ##
 ## 方向盘转向（正 = 左转）：
 ##   前轮转角取 GEVP 实际转角 `front_left_wheel.rotation.y`（含阿克曼修正），
@@ -71,8 +72,10 @@ var _root: Node3D
 var _driver_side := -1.0
 ## 驾驶位座椅的横向位置（车辆局部 x），门禁拿它核对「眼点跟方向盘同侧」
 var _driver_seat_x := 0.0
-## 车 id：用来查 interior_camera.json 里资产作者量好的机位
-var _car_id := ""
+## 眼点的逐车微调（车辆局部坐标，米），由 CarSpecs 的 cockpit_eye 给
+var _eye_offset := Vector3.ZERO
+## 眼点的座椅推算基准（不含微调）
+var _eye_base := Vector3.ZERO
 
 
 ## 从车模里把车内动态件找出来。
@@ -80,14 +83,13 @@ var _car_id := ""
 ## body：session 的 body_mi（BodyModel 节点，它的子节点才是 GLB 场景根）。
 ## rpm_full：转速表满量程（车的 max_rpm）。
 ## speed_full：速度表满量程（car_specs 的 gauge_speed_full，按各车实测极速）。
-## car_id：车 id（gt1 / 996 / …）。给了就用 interior_camera.json 里
-##         资产作者量好的眼点，没给才退回按座椅靠背推算。
+## eye_offset：眼点的逐车微调（车辆局部坐标，米）。见 CarSpecs 的 cockpit_eye。
 static func build(body: Node3D, rpm_full: float = 8000.0, speed_full: float = SPEEDO_FULL,
-		car_id: String = "") -> CarInterior:
+		eye_offset: Vector3 = Vector3.ZERO) -> CarInterior:
 	var ci := CarInterior.new()
 	ci._rpm_full = maxf(rpm_full, 1.0)
 	ci._speed_full = maxf(speed_full, 1.0)
-	ci._car_id = car_id
+	ci._eye_offset = eye_offset
 	if body == null:
 		return ci
 	var root := _glb_root(body)
@@ -463,29 +465,16 @@ func _compute_eye(root: Node3D) -> void:
 		# 没有座椅就退回轮心：眼点抬高一点、往后挪一点。
 		eye.y = wheel.y + FALLBACK_EYE_UP
 		eye.z = wheel.z + FALLBACK_EYE_BACK
-	_eye = eye
-	# 资产作者量好的机位**优先**：interior_camera.json 里的眼点是逐车对着
-	# 参考渲染（各车 renders/05_interior_driver_view.png）校过的，
-	# 比「按座椅靠背推」准得多。JSON 里没这台车才用推算值。
-	var spec := InteriorCamera.spec(_car_id)
-	if not spec.is_empty():
-		_eye = spec["eye"]
+	# 加上逐车微调（前后 / 上下）。横向一般不动 —— 左右由方向盘那一侧决定。
+	_eye_base = eye
+	_eye = eye + _eye_offset
 
 
-## 车内机位（车辆局部坐标 + 取景角度），给相机用。
+## 眼点的座椅推算基准（**不含**逐车微调）。
 ##
-## eye 是**资产作者量好的**眼点（interior_camera.json），没有就退回按座椅推算的。
-## 俯角 / 偏航 / FOV 只在 InteriorCamera.USE_JSON_ANGLES 打开时才带上，
-## 否则相机沿用视角表里写死的值（look_down 5°、FOV 74°）——
-## JSON 那组角度是给资产参考渲染用的，照搬进来驾驶视野会窄到看不见路。
-func cockpit_spec() -> Dictionary:
-	var out := {"eye": _eye}
-	var spec := InteriorCamera.spec(_car_id)
-	if InteriorCamera.USE_JSON_ANGLES and not spec.is_empty():
-		out["pitch"] = spec["pitch"]
-		out["yaw"] = spec["yaw"]
-		out["fov"] = spec["fov"]
-	return out
+## 门禁拿它核对「微调确实加上了、而且只加了该加的量」。
+func driver_eye_base() -> Vector3:
+	return _eye_base
 
 
 ## 驾驶位那一侧的座椅零件（按零件名后缀取 Cushion / Backrest）。
