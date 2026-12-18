@@ -148,15 +148,32 @@ const LOOK_RECENTER_SPEED := 4.5
 # 移动键复用驾驶的动作：油门=前进、刹车=后退、左/右=横移、空格=上升。
 # 这样改过键、或者用手柄的玩家也能直接飞，不用记另一套键位。
 ## 基础飞行速度（米/秒）
-const PHOTO_SPEED := 14.0
-## 按住 Shift 的加速速度（米/秒）
-const PHOTO_SPEED_FAST := 55.0
+##
+## 6 m/s ≈ 22 km/h：站着慢慢挪、再微调的速度。
+## 之前是 14 m/s（50 km/h）—— 那个速度下相机的位移比人的直觉快一大截，
+## 想给车换个角度它已经从车头冲到车尾了，拍都来不及对焦。
+const PHOTO_SPEED := 6.0
+## 按住 Shift 的加速速度（米/秒）—— 长距离挪位用
+const PHOTO_SPEED_FAST := 24.0
 ## 速度跟随目标的快慢（越大越跟手，越小越飘）
-const PHOTO_ACCEL := 7.0
+const PHOTO_ACCEL := 6.0
+## 松键后的减速（越大停得越快）
+##
+## ⚠️ 减速必须**比起速快**，否则相机会「自己滑出去」：
+## 速度是跟随的（松开键只是把目标速度归零），衰减太慢的话松手后
+## 还能滑出好几米，看着像视角在自己动 —— 这跟「松手就停」是两回事。
+## 18 → 从 6 m/s 松手后残余滑行约 0.33 m，肉眼看就是「立刻停住」。
+const PHOTO_DECEL := 18.0
 ## 俯仰限幅（度）：不能正好竖着看，竖了 basis 会翻
 const PHOTO_PITCH_LIMIT := 85.0
 ## 拍照模式的近平面（米）：拍近景要贴得近，0.04 会把模型切掉
 const PHOTO_NEAR := 0.02
+## 单次鼠标位移的上限（像素）
+##
+## 超出这个量的一定不是人手在动 —— 是窗口失焦再回来时补发的大位移，
+## 或者捕获鼠标时光标瞬移带出来的跳变。照单全收的话视角会猛地甩一下，
+## 玩家会觉得「视角自己动了」。
+const PHOTO_MOUSE_MAX := 400.0
 
 var target: Node3D
 var view: int = 0              ## 当前视角在 VIEWS 里的下标
@@ -261,6 +278,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		#
 		# 符号跟下面一样：鼠标右移 = 看右（_photo_yaw 变负），
 		# 鼠标上移 = 抬头（relative.y 变负 → _photo_pitch 变大）。
+		if mm.relative.length() > PHOTO_MOUSE_MAX:
+			# 不是人手动的位移（失焦补发 / 光标瞬移），丢掉
+			return
 		var rad := deg_to_rad(LookSettings.sensitivity_deg())
 		_photo_yaw -= mm.relative.x * rad
 		_photo_pitch = clampf(_photo_pitch - mm.relative.y * rad,
@@ -559,8 +579,11 @@ func _update_photo(delta: float) -> void:
 	var want := Vector3.ZERO
 	if dir.length_squared() > 1e-6:
 		want = dir.normalized() * speed
-	# 速度跟随：松开键不是急停，是滑行着停下 —— 拍照要的是能推得动、停得柔。
-	_photo_vel = _photo_vel.lerp(want, 1.0 - exp(-PHOTO_ACCEL * delta))
+	# 速度跟随：松开键不是急停，是很快地滑行停下 —— 拍照要的是能推得动、
+	# 停得柔。加速用 PHOTO_ACCEL，减速用 PHOTO_DECEL（更快），免得松手后
+	# 相机还在自己往前飘。
+	var rate := PHOTO_ACCEL if dir.length_squared() > 1e-6 else PHOTO_DECEL
+	_photo_vel = _photo_vel.lerp(want, 1.0 - exp(-rate * delta))
 	_photo_pos += _photo_vel * delta
 	global_transform = Transform3D(basis, _photo_pos)
 	_look_pos = _photo_pos

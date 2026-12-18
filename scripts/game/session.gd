@@ -527,7 +527,8 @@ func snap_camera() -> void:
 ##
 ## 进模式时相机会**接住当前机位**（位置 + 朝向），所以从任何视角切过去都
 ## 是无缝的；退出时滑回车上的视角。驾驶输入在拍照模式里被屏蔽（那几个键
-## 变成相机的移动键），车按当前状态滑行停下。
+## 变成相机的移动键），同时给车一脚刹车让它停住 —— 不然车会一路滑行，
+## 等玩家摆好机位车早就开走了。
 func toggle_photo_mode() -> void:
 	photo_mode = not photo_mode
 	if camera != null:
@@ -709,8 +710,7 @@ func _physics_process(_delta: float) -> void:
 	var raw_steer := Input.get_action_strength("steer_left") - Input.get_action_strength("steer_right")
 	var hand := Input.get_action_strength("handbrake")
 	# 拍照模式：油门 / 刹车 / 转向 / 手刹都不再给车 —— 这几个键在拍照时是
-	# **相机的移动键**（前进 / 后退 / 横移 / 上升）。车按当前状态滑行停下，
-	# 想拍静止的车就先停下来再按 P。
+	# **相机的移动键**（前进 / 后退 / 横移 / 上升）。
 	if photo_mode:
 		raw_throttle = 0.0
 		raw_brake = 0.0
@@ -724,6 +724,14 @@ func _physics_process(_delta: float) -> void:
 	else:
 		vehicle.throttle_input = raw_throttle
 		vehicle.brake_input = raw_brake
+	if photo_mode:
+		# 拍照时给一脚刹车，让车停住。
+		#
+		# 只「屏蔽驾驶输入」是不够的：车会一路滑行，从 100 km/h 能滑出去
+		# 上百米 —— 等玩家摆好机位，车早就开走了，取景框里什么都不剩。
+		# 拍照拍的是这台车，车得留在那儿。
+		vehicle.throttle_input = 0.0
+		vehicle.brake_input = 1.0
 	vehicle.steering_input = raw_steer
 	vehicle.handbrake_input = hand
 	vehicle.clutch_input = clampf(hand, 0.0, 1.0)

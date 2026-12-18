@@ -280,6 +280,12 @@ func _pitch_of(rig: CameraRig) -> float:
 	return rad_to_deg(asin(clampf(fwd.y, -1.0, 1.0)))
 
 
+## 相机视线的偏航角（度）：0 = 朝 −Z。
+func _yaw_of(rig: CameraRig) -> float:
+	var fwd := -rig.global_transform.basis.z
+	return rad_to_deg(atan2(-fwd.x, -fwd.z))
+
+
 func _run_mouse() -> void:
 	# 测量期间把「停手回中」关掉：回中会在停手 0.45 s 之后把偏转慢慢拉回 0，
 	# 测出来的角度会偏小，偏小多少还取决于测量落在哪一帧 —— 断言就钉不死了。
@@ -657,6 +663,17 @@ func _check_photo_mode(main: Node, session: RaceSession, cam: CameraRig, car: Ve
 		_fail("[拍照] 按住上升键相机没飞起来（只升高了 %.2f m）" % rise)
 	else:
 		_ok("[拍照] 相机自由飞行：按住上升键升高了 %.2f m" % rise)
+	# 松手后不许再自己滑：滑行距离要小
+	#
+	# 速度是「跟随」出来的（松手只是把目标速度归零），衰减慢的话相机会
+	# 继续飘出去好几米 —— 看着像视角在自己动。这里钉死「松手就停」。
+	var pos_at_release := cam.global_position
+	await _frames(30)
+	var glide := cam.global_position.distance_to(pos_at_release)
+	if glide > 0.5:
+		_fail("[拍照] 松手后相机还在自己滑（残余滑行 %.2f m）" % glide)
+	else:
+		_ok("[拍照] 松手后相机立刻停住（残余滑行 %.2f m）" % glide)
 
 	# --- 5) 能上下转（普通视角是刻意丢弃纵向位移的，拍照模式不能丢） ---
 	#
@@ -676,13 +693,25 @@ func _check_photo_mode(main: Node, session: RaceSession, cam: CameraRig, car: Ve
 	else:
 		_ok("[拍照] 鼠标上移 200 px，相机抬头 %.2f°（纵向位移没被丢弃）" % pitch_delta)
 	# 限幅 85°：不能正好竖着看，竖了 basis 会翻
-	_feed_mouse(cam, Vector2(0, -5000))
-	await _frames(L_MEASURE)
+	#
+	# 一次喂 200 px（24°），喂够 5 次就该顶到 85° 上限 ——
+	# 不能一次喂几千像素：那种位移被「不是人手动的」守卫丢掉了。
+	for i in 5:
+		_feed_mouse(cam, Vector2(0, -200))
+		await _frames(L_MEASURE)
 	var pitch_max := _pitch_of(cam)
 	if pitch_max > 86.0 or pitch_max < 84.0:
 		_fail("[拍照] 俯仰没限在 85°（抬头 %.1f°）" % pitch_max)
 	else:
 		_ok("[拍照] 俯仰限在 %.1f°（上限 85°，不会万向节翻滚）" % pitch_max)
+	# 超大位移（失焦补发 / 光标瞬移）要被丢掉：不然视角会猛地甩一下
+	var yaw_before := _yaw_of(cam)
+	_feed_mouse(cam, Vector2(5000, 0))
+	await _frames(L_MEASURE)
+	if absf(_yaw_of(cam) - yaw_before) > 0.5:
+		_fail("[拍照] 超大鼠标位移被照单全收了（视角转了 %.1f°）" % absf(_yaw_of(cam) - yaw_before))
+	else:
+		_ok("[拍照] 超大鼠标位移被丢掉（失焦补发不会甩视角）")
 
 	# --- 6) P 键退出：滑回车上的视角 ---
 	await _tap_key(KEY_P)
@@ -726,3 +755,24 @@ func _check_photo_mode(main: Node, session: RaceSession, cam: CameraRig, car: Ve
 		_fail("[拍照] 再按 U 键 HUD 没放回来")
 	else:
 		_ok("[拍照] 再按 U 键 HUD 放回来")
+
+	# --- 8) 拍照模式里车自己刹停 ---
+	#
+	# 只屏蔽驾驶输入的话车会一路滑行，从 100 km/h 能滑出去上百米 ——
+	# 等玩家摆好机位车早就开走了，拍照拍不到东西。所以拍照时要给一脚刹车。
+	# 此刻已经退出拍照模式（第 6 步退的），先把车开起来再进拍照模式。
+	Input.action_press("throttle")
+	await _frames(120)              # 全油门 2 s
+	Input.action_release("throttle")
+	await _frames(2)
+	var fast := car.speed
+	if fast < 8.0:
+		_fail("[拍照] 车没跑起来（%.1f m/s），判据空转" % fast)
+		return
+	await _tap_key(KEY_P)          # 进拍照模式
+	await _frames(120)              # 2 s
+	var stopped := car.speed
+	if stopped > 1.0:
+		_fail("[拍照] 拍照模式里车没停住（%.1f → %.1f m/s）" % [fast, stopped])
+	else:
+		_ok("[拍照] 拍照模式里车自己刹停（%.1f → %.1f m/s）" % [fast, stopped])
