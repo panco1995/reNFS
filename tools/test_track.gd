@@ -13,8 +13,6 @@ extends SceneTree
 ##   * the checkpoints are ordered along the route and cover it
 ##   * the scenery of the level no longer carries the road the model rebuilds
 
-const DEFAULT_TRACK := "autobahn"
-
 var failed := 0
 
 
@@ -36,18 +34,30 @@ func _check(cond: bool, msg: String) -> void:
 
 
 func _run() -> void:
-	var track_id := DEFAULT_TRACK
+	# Every track that has a track model is checked. A single track can be
+	# asked for on the command line:
+	#   godot --headless --fixed-fps 60 --path . --script res://tools/test_track.gd -- alps
+	var only := ""
 	for arg in OS.get_cmdline_user_args():
 		if not arg.begins_with("-"):
-			track_id = arg
+			only = arg
 			break
 
+	var ids: Array = CarSpecs.TRACK_ORDER
+	if only != "":
+		ids = [only]
+	for id in ids:
+		_check_track(str(id))
+
+	print("[TRACK] %d failures" % failed)
+	quit(1 if failed > 0 else 0)
+
+
+func _check_track(track_id: String) -> void:
 	_log("=== track model: %s ===" % track_id)
 	var track := TrackData.load(track_id)
 	_check(track != null, "%s: track model loads" % track_id)
 	if track == null:
-		print("[TRACK] %d failures" % failed)
-		quit(1)
 		return
 
 	# --- the route
@@ -67,15 +77,27 @@ func _run() -> void:
 			max_jump = maxf(max_jump, p.distance_to(prev))
 			max_step = maxf(max_step, Vector2(p.x - prev.x, p.z - prev.z).length())
 		prev = p
-	_check(max_step < 4.0, "%s: no gap in the centerline (max step %0.2f m)" % [track_id, max_step])
+	# The samples are 2.4 m apart on the straight; the tight corners widen the
+	# spacing to four or five metres. A hole in the road is what the coverage
+	# check below is for.
+	_check(max_step < 5.0, "%s: no gap in the centerline (max step %0.2f m)" % [track_id, max_step])
 	_check(max_jump < 20.0, "%s: the centerline does not jump (max %0.2f m)" % [track_id, max_jump])
+
+	# The route may not change the level it drives on. At a crossing the road
+	# below and the bridge above are the same cells in plan view, and a route
+	# that hops from one to the other rebuilds the road with a wall in it.
+	var max_climb := 0.0
+	for i in range(1, track.sample_count()):
+		var sa := track.sample(i - 1)
+		var sb := track.sample(i)
+		max_climb = maxf(max_climb, absf(sb.y - sa.y))
+	_check(max_climb < 6.0,
+		"%s: the route stays on one level (max climb %0.2f m)" % [track_id, max_climb])
 
 	# --- the rebuilt road
 	var road := TrackBuilder.build_road(track)
 	_check(not road.is_empty(), "%s: the road builds" % track_id)
 	if road.is_empty():
-		print("[TRACK] %d failures" % failed)
-		quit(1)
 		return
 	var faces: PackedVector3Array = road.faces
 	_log("%s: road %d surfaces, %d collision triangles, %d meshes" % [
@@ -84,43 +106,77 @@ func _run() -> void:
 
 	# The road triangles have to sit on the route: every triangle belongs to
 	# some sample of the route.
+	#
+	# The road under the route also has to lie flat. A slice that is stitched
+	# to the wrong band draws a quad across the road, and that quad can stand
+	# on edge. Only the road the car drives on is checked: at the outer edge
+	# of a wide square the scan reaches triangles that tilt steeply, and
+	# those do not matter.
 	var worst := 0.0
+	var steep := 0
+	var worst_steep := 1.0
 	for i in range(0, faces.size(), 3):
 		var c := (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0
 		var p := track.project(c)
 		if p.is_empty():
 			worst = 9999.0
 			break
-		worst = maxf(worst, absf(float(p.lateral)))
+		var lat := absf(float(p.lateral))
+		worst = maxf(worst, lat)
+		if lat > 8.0:
+			continue
+		var n := (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i])
+		var l := n.length()
+		if l < 0.000001:
+			continue
+		# A tile that stands on edge is a wall, not a road. The threshold is
+		# low on purpose: a wide slice of a steep ramp (a 20% climb with a
+		# cross slope) tilts its own triangles, and that is the road's shape.
+		var flat := absf(n.y / l)
+		if flat < 0.15:
+			steep += 1
+			if steep <= 4:
+				_log("  vertical tile at (%.1f, %.1f, %.1f), flat=%.2f, lateral=%.1f" % [
+					c.x, c.y, c.z, flat, lat])
+		if flat < worst_steep:
+			worst_steep = flat
 	# A road can be very wide where a square or a junction sits next to it, so
 	# the lateral offset is only bounded by the width the scan can reach.
 	_check(worst < 40.0, "%s: the road follows the route (worst offset %0.2f m)" % [track_id, worst])
+	_check(steep == 0, "%s: the road under the route lies flat (%d vertical tiles, flattest %.2f)" % [
+		track_id, steep, worst_steep])
 
-	# The road has to cover the whole route: every sample needs road geometry
-	# under it, or the car would drive through a hole. A coarse grid of the
-	# road triangles answers that in one pass.
-	var grid := {}
-	var cell := 4.0
-	for f in range(0, faces.size(), 3):
-		var c2 := (faces[f] + faces[f + 1] + faces[f + 2]) / 3.0
-		var gx := int(floor(c2.x / cell))
-		var gz := int(floor(c2.z / cell))
-		grid[gx * 100003 + gz] = true
-	var uncovered := 0
-	var step := maxi(1, track.sample_count() / 400)
-	for i in range(0, track.sample_count(), step):
+	# The road has to be continuous under the route: every sample needs road
+	# geometry under it, or the car drives through a hole.
+	#
+	# The check looks at the middle of two neighbouring samples as well, not
+	# just at the samples themselves. A tile that is stitched to the wrong
+	# band opens a hole *between* two samples, and a check that only looks at
+	# the samples never sees it — that is how a road with a hole in it passed
+	# this gate before.
+	var grid := _triangle_grid(faces)
+	var holes := 0
+	var hole_at := ""
+	for i in range(0, track.sample_count()):
 		var sm := track.sample(i)
-		var gx := int(floor(sm.x / cell))
-		var gz := int(floor(sm.z / cell))
-		var found := false
-		for dz in range(-1, 2):
-			for dx in range(-1, 2):
-				if grid.has((gx + dx) * 100003 + (gz + dz)):
-					found = true
-		if not found:
-			uncovered += 1
-			_log("  gap near sample %d (%.0f, %.0f)" % [i, sm.x, sm.z])
-	_check(uncovered == 0, "%s: the road covers the whole route (%d gaps)" % [track_id, uncovered])
+		if not _covered(grid, faces, float(sm.x), float(sm.z)):
+			holes += 1
+			hole_at = "sample %d (%.0f, %.0f)" % [i, sm.x, sm.z]
+			if holes <= 6:
+				_log("  hole at sample %d s=%.1f (%.1f, %.1f)" % [i, float(sm.s), sm.x, sm.z])
+			continue
+		if i == 0:
+			continue
+		var before := track.sample(i - 1)
+		var mx := (float(before.x) + float(sm.x)) * 0.5
+		var mz := (float(before.z) + float(sm.z)) * 0.5
+		if not _covered(grid, faces, mx, mz):
+			holes += 1
+			hole_at = "between sample %d and %d (%.0f, %.0f)" % [i - 1, i, mx, mz]
+			if holes <= 6:
+				_log("  hole between sample %d and %d s=%.1f (%.1f, %.1f)" % [i - 1, i, float(sm.s), mx, mz])
+	_check(holes == 0, "%s: the road is continuous under the route (%d holes, last at %s)" % [
+		track_id, holes, hole_at])
 
 	# --- the start line
 	var start := track.start_point
@@ -150,6 +206,8 @@ func _run() -> void:
 		var p: Dictionary = track.project(Vector3(float(cp.get("x", 0.0)), 0.0, float(cp.get("z", 0.0))))
 		if not p.get("on_road", false):
 			covered = false
+			_log("  checkpoint %d at s=%.0f is off the road (lateral %.1f m, sample %d)" % [
+				int(cp.get("index", -1)), s, float(p.get("lateral", 0.0)), int(p.get("index", -1))])
 	_check(ordered, "%s: the checkpoints are ordered along the route" % track_id)
 	_check(covered, "%s: every checkpoint sits on the road" % track_id)
 	var last_s := float(track.checkpoints[track.checkpoints.size() - 1].get("s", 0.0))
@@ -188,37 +246,6 @@ func _run() -> void:
 		"%s: the road does not end up in the scenery" % track_id)
 	_check(bool(scenery_filter.call("tree_probe", Vector3(middle.x, middle.y, middle.z))),
 		"%s: the terrain ends up in the scenery" % track_id)
-
-	# --- the bands of the road have to be stitched to their neighbours
-	#
-	# The same material can show up twice in one cross-section and once in the
-	# next (a side road merging in). Pairing the bands by the order they
-	# appear in would then stitch the left band to the right one — a quad
-	# stretched across the whole road, with smeared texture and a tilted
-	# collision surface.
-	var stretched := 0
-	var worst_gap := 0.0
-	for run in TrackBuilder.runs(track):
-		var rings: Array = run.rings
-		for i in range(rings.size() - 1):
-			var a: Dictionary = rings[i]
-			var b: Dictionary = rings[i + 1]
-			if int(a.sample) == int(b.sample):
-				stretched += 1
-				continue
-			var lo := maxf(float(a.dL), float(b.dL))
-			var hi := minf(float(a.dR), float(b.dR))
-			var gap := lo - hi
-			if gap > worst_gap:
-				worst_gap = gap
-			# A band that moves sideways by a few metres (the road edge and
-			# its markings shift) is normal; a band that jumps to the other
-			# side of the road would draw a quad across it.
-			if gap > 5.0:
-				stretched += 1
-	_check(stretched == 0,
-		"%s: the road bands are stitched to their neighbours (%d stretched, worst gap %.1f m)" % [
-			track_id, stretched, worst_gap])
 
 	# --- the scenery
 	var spec: Dictionary = CarSpecs.TRACKS.get(track_id, {})
@@ -296,8 +323,72 @@ func _run() -> void:
 			"%s: the rebuilt road matches the original road (worst %.3f m at s=%.0f)" % [
 				track_id, worst_h, worst_s])
 
-	print("[TRACK] %d failures" % failed)
-	quit(1 if failed > 0 else 0)
+
+# --- the rebuilt road, for the continuity check
+
+## The size of the cells the road triangles are bucketed in.
+const GRID_CELL := 4.0
+
+
+## The road triangles, bucketed by a 4 m grid.
+##
+## The grid holds the *footprint* of every triangle, not its centre: a quad of
+## a wide road (the castle courtyard is 60 m across) has its centre 30 m to
+## the side, and the route runs along its edge.
+func _triangle_grid(faces: PackedVector3Array) -> Dictionary:
+	var grid := {}
+	for t in range(faces.size() / 3):
+		var a := faces[t * 3]
+		var b := faces[t * 3 + 1]
+		var c := faces[t * 3 + 2]
+		var lo_x := minf(a.x, minf(b.x, c.x))
+		var hi_x := maxf(a.x, maxf(b.x, c.x))
+		var lo_z := minf(a.z, minf(b.z, c.z))
+		var hi_z := maxf(a.z, maxf(b.z, c.z))
+		var g0x := int(floor(lo_x / GRID_CELL))
+		var g1x := int(floor(hi_x / GRID_CELL))
+		var g0z := int(floor(lo_z / GRID_CELL))
+		var g1z := int(floor(hi_z / GRID_CELL))
+		for gz in range(g0z, g1z + 1):
+			for gx in range(g0x, g1x + 1):
+				var key := gx * 100003 + gz
+				if not grid.has(key):
+					grid[key] = []
+				(grid[key] as Array).append(t)
+	return grid
+
+
+## Whether a road triangle covers the spot (x, z).
+func _covered(grid: Dictionary, faces: PackedVector3Array, x: float, z: float) -> bool:
+	var gx := int(floor(x / GRID_CELL))
+	var gz := int(floor(z / GRID_CELL))
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			var list: Array = grid.get((gx + dx) * 100003 + (gz + dz), [])
+			for t in list:
+				var ti := int(t)
+				if _in_triangle(faces[ti * 3], faces[ti * 3 + 1], faces[ti * 3 + 2], x, z):
+					return true
+	return false
+
+
+## Whether the spot (x, z) is inside the triangle, in the XZ plane.
+##
+## The barycentric weights are compared with a tolerance: the route runs
+## along the vertices of the rebuilt road, so half of the spots sit exactly
+## on an edge of a triangle and would count as outside without it.
+func _in_triangle(a: Vector3, b: Vector3, c: Vector3, x: float, z: float) -> bool:
+	var det := (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z)
+	if absf(det) < 1e-12:
+		return false
+	var l1 := ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / det
+	var l2 := ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / det
+	var l3 := 1.0 - l1 - l2
+	# The coordinates are single precision: a few hundred metres from the
+	# origin a weight is only good to a millimetre, so the tolerance has to
+	# leave room for that. A real hole is metres wide, not millimetres.
+	var eps := -1e-3
+	return l1 >= eps and l2 >= eps and l3 >= eps
 
 
 # --- the imported model's road surface, for comparing against the rebuild
@@ -329,12 +420,23 @@ func _road_surface_buckets(built: Dictionary) -> Dictionary:
 				var l := n.length()
 				if l < 0.000001 or absf(n.y / l) < 0.85:
 					continue
-				var cx := int(floor((a.x + b.x + c.x) / 3.0 / SURF_CELL))
-				var cz := int(floor((a.z + b.z + c.z) / 3.0 / SURF_CELL))
-				var key := cx * 100003 + cz
-				if not buckets.has(key):
-					buckets[key] = []
-				buckets[key].append([a, b, c])
+				# A road sheet is a long quad: its centre is metres away from
+				# its ends, so it goes into every cell it covers — not just the
+				# one its centre falls into.
+				var lo_x := minf(a.x, minf(b.x, c.x))
+				var hi_x := maxf(a.x, maxf(b.x, c.x))
+				var lo_z := minf(a.z, minf(b.z, c.z))
+				var hi_z := maxf(a.z, maxf(b.z, c.z))
+				var g0x := int(floor(lo_x / SURF_CELL))
+				var g1x := int(floor(hi_x / SURF_CELL))
+				var g0z := int(floor(lo_z / SURF_CELL))
+				var g1z := int(floor(hi_z / SURF_CELL))
+				for gz in range(g0z, g1z + 1):
+					for gx in range(g0x, g1x + 1):
+						var key := gx * 100003 + gz
+						if not buckets.has(key):
+							buckets[key] = []
+						buckets[key].append([a, b, c])
 	return buckets
 
 
