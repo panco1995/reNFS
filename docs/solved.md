@@ -218,6 +218,20 @@
 
 **防复发**：`tools/test_track.gd` 的「路面在路线下连续」断言 —— 逐采样点**和**逐采样点中点做精确的点-三角判定（三角形用 footprint，不用重心）。9 条赛道全部 0 洞。
 
+### 地图选择界面的起点箭头画在地图的另一头
+
+**现象**：选地图页上红色起点箭头离赛道轮廓的起点很远，`autobahn` 和 `alps` 两条尤其明显 —— 箭头落在轮廓的另一头；其余 7 条看着正常。
+
+**根因**：起点在**两个地方各存了一份**。运行时（车出生）读的是赛道数据（`generated/routes.json` → `generated/tracks/<id>.json`），而选地图页的箭头读的是 `car_specs.gd` 里手抄的 `spawn` / `yaw`（`scripts/ui/map_select.gd`）。手抄那两份里，`autobahn` 差 4509 m、`alps` 差 2092 m —— 抄错了；其余 7 条在 1 m 以内，所以一直没人看出来。
+
+**做法**：起终点改成**由路线定义**，赛道数据成为唯一来源 ——
+
+- `build_track.mjs` 把起点投影到路线中线上（原来抄的坐标偏在路线旁边 0.02~0.89 m），朝向取路线切线，终点就是路线的末端样本；
+- `car_specs.gd` 的 `spawn` / `yaw` 降级为「这条赛道没有赛道数据时」的兜底，改名 `game_spawn` / `game_yaw`（连同抄错的两个值一起按 `generated/routes.json` 修正），`finish` 字段直接删掉；
+- `scripts/ui/map_select.gd` 的箭头改读 `TrackData.start_point` / `start_yaw`，`tools/test_minimap.gd` 的出生点校验也改读赛道数据。
+
+**防复发**：`tools/test_track.gd` 的「起点线在路面上 / 起点线在中线样本上 / 起点朝向跟路线一致 / 终点线是路线末端」四条断言。
+
 ### 材质带子接错，整条路被抹开
 
 **现象**：重建路面上出现横跨全路的斜四边形，贴图拉花、碰撞面是斜的。

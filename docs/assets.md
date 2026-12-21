@@ -86,7 +86,7 @@ make tracks    # 等价于 node tools/build_track.mjs（--all 跑全部 9 条）
 | `segments` | 每个横截面分段 8 个数（`mat, dL, dR, yL, yR, uL, uR, vL`）：哪段用什么材质、左右各多宽多高、UV 怎么走 |
 | `materials` | 材质表（材质名、贴图路径、`u_scale`） |
 | `checkpoints` | 沿路线每 100 m 一个检查点 |
-| `start` / `finish` | 起跑线位置与行车方向 |
+| `start` / `finish` | 起跑线位置与行车方向。`start` 是**投影到路线中线上的**起点（不是原版游戏抄下来的坐标 —— 那个偏在路线旁边 0.02~0.89 m），方向取该点的路线切线；`finish` 是路线的末端样本 |
 
 数字用 flat 数组存（不是对象数组），autobahn 整条 9.8 km 的路线压到 940 KB。
 
@@ -115,7 +115,7 @@ make tracks    # 等价于 node tools/build_track.mjs（--all 跑全部 9 条）
 - **UV 原样保留**（从源几何插值），不做推导 —— 车道线与铺装花纹才能对位。`u_scale` 实测 0.1667（6 m 一个纹理单位），u 是横向、v 是纵向。
 - **路面按材质分段重建，不是固定车道带**：原地图是马赛克式铺装（castle 的院子由几十块不同四边形铺成），材质序列逐采样剧变，固定带会把路面均质化。
 - **重建路面与原模型路面的高度差 ≤ 5 mm**（`tools/test_track.gd` 门禁逐点比对）。
-- 出生点与行车方向取自 `generated/routes.json`（原版 NFS5 数据），不再用 `car_specs.gd` 里手抄的值 —— 两条赛道原本差了 4509 m / 2092 m。地图选择界面的红色起点箭头仍读 `car_specs.gd`，所以那两处还画错（见 `docs/known-issues.md`）。
+- 起点与终点**由路线定义**：赛道数据 `generated/tracks/<id>.json` 的 `start`（投影到路线中线上的起点 + 路线切线方向）和 `finish`（路线末端）是唯一来源，车的出生点、地图选择界面的红色起点箭头都读它。`car_specs.gd` 里 `game_spawn` / `game_yaw` 只是「这条赛道没有赛道数据时」的兜底（原版 NFS5 数据，`generated/routes.json`），`finish` 字段已删。
 
 迁移范围：**9 条赛道全部迁到赛道数据**（`build_track.mjs` 里的 `MIGRATED`），`generated/tracks/*.json` 是路面与路线的唯一来源，导入模型退成景观层。
 
@@ -172,7 +172,7 @@ TRIGGER_ELEMENT 5
 
 - **起点线位置**：直接取触发器位置，再吸附到最近的路面三角（误差在一米以下，全部赛道都精确落在路面上）。
 - **行车方向**：触发器基向量只给出「线」的轴向，不带正负号 —— 正赛起点和反赛起点用的是同一套矩阵，所以方向必须从**路线**推出来：脚本把路面离散成网格，在网格上从起点 BFS 到终点，取第一步作为方向扇区，再沿路面步进精修成精确切线。
-- **终点线**：同文件里 `flags == 1` 的触发器，写在 `car_specs.gd` 的 `finish` 字段（当前玩法还没用上圈速，留着以后做检查点）。
+- **终点线**：同文件里 `flags == 1` 的触发器。运行时不用它 —— 终点就是**路线的末端**（赛道数据 `generated/tracks/<id>.json` 的 `finish`），当前玩法还没用上圈速，留着以后做检查点。
 
 脚本还会输出 `generated/routes.json`（起点、终点、方向、数据来源、路面距离），便于核对：
 
