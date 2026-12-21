@@ -92,6 +92,30 @@
 
 **防复发**：`tools/probe_handling.gd`（`make probe`）的满舵响应与定舵滑梯。探针的 50%/90% 阈值改读 `get_steer_lock()` —— 原来拿静态 31° 当阈值，动态锁角之后 80 km/h 永远够不着（t50/t90 全是 −1）。
 
+## 音频
+
+### 引擎声 / 胎噪 / 碰撞声 / UI 音效都还没有
+
+**做法**（`scripts/core/audio_manager.gd` + `scripts/game/session.gd`）：全局音频做成一个静态类入口（不是 autoload —— 无头门禁用 `-s` 跑脚本时 autoload 还没注册，静态类任何时候都能解析），真正的播放器挂在一个懒创建的 `_AudioRoot` 节点上（`PROCESS_MODE_ALWAYS`，暂停菜单里 BGM 照常响）。
+
+- **总线**：Music / SFX，SFX 下再分 Engine / Vehicle 两条子总线 —— 设置页里「引擎声」「轮胎与碰撞」可以单独关。
+- **BGM**：菜单曲（`bgm_menu_synthwave.mp3`）+ 3 首竞速曲随机轮播，两路播放器交叉淡入淡出。
+- **UI 音效**：hover / click / confirm / cancel / toggle / error / menu_open / menu_close / notify，8 个播放器组成池子；每个音效两个变体随机挑一个，连续响不至于一模一样。聚焦刚落下时有一小段 hover 静音期（`HOVER_GRACE_MSEC`），不然切页「嗒」一下很吵。
+- **车辆音**：引擎循环音高跟转速走（怠速 0.9 → 红线 2.3）、音量跟油门走；胎噪循环按滑移量走；碰撞按冲量触发，带冷却。两段循环采样在 `.wav.import` 里配好了循环点（`loop_mode=2`），直接 load 就是无缝循环。
+- **素材**：UI 用 `assets/sounds/ArcadeUI_SFX_FREE_Lite_56`，车辆用 `assets/sounds/Vehicles_Engines_SFX_FREE_Lite_34`（都是原版 NFS 素材包）。
+
+**防复发**：`tools/test_audio.gd`（`make test-audio`，门禁在 CI 上跑）。
+
+> 注：GEVP 库里自带的 `addons/gevp/sounds/`（只有一个 `4000.wav`）始终没用上 —— 引擎声与胎噪用的是原版 NFS 素材。
+
+### 选车页没有配色预览
+
+**做法**：选车页右侧的展台从静态渲染图改成**实时 3D 车模**（`scripts/ui/car_3d_preview.gd`）：SubViewport 渲染，车模在展台上慢慢摆动（±35° 往复，不转整圈 —— 转整圈时车头会冲进相机、透视放大，尺寸一直在变看着晕），鼠标可拖动转车、滚轮缩放，点色板当场换漆。
+
+换漆走 `set_paint()`：直接改 `Paint_` 材质的 `albedo_color`，**不重建车模**，所以点了就变、没有等待。页面不在前台时视口渲染整个关掉，不白烧 GPU。
+
+**防复发**：`tools/test_paint.gd`（`make test-paint`）—— 门禁查的是选色逻辑与材质上色；展台本身靠目视复核。
+
 ## 相机
 
 ### 相机越跑越远 / 跟着车身一起晃 / 鼠标能上下转视角
@@ -175,6 +199,12 @@
 **做法**：改到 `ubuntu-latest` 上跑 Linux 版 Godot 再交叉导出 Windows —— 导出模板里本来就带各平台的预编译二进制，交叉导出是 Godot 支持的标准做法，而 Linux 版是控制台程序，退出码与等待都可靠。
 
 **防复发**：CI 的每一步都检查退出码，并且日志里再扫一遍 `SCRIPT ERROR|Parse Error|Failed to load script|remapped parameter not found` —— Godot 的脚本编译失败也返回 0，写错/写过时的材质属性名也只打警告当空操作。
+
+### 版本号修复一直没在 runner 上实跑过
+
+**做法**：修复本身先做了离线验证（官方 release 的 tag 命名、模板目录名、模板文件名、`.tpz` 顶层结构都查过，本机也实跑过完整导出），但 GitHub runner 环境没跑过。`release.yml` 里有两套版本号变量：`GODOT_RELEASE`（短横线，给 URL：`4.8-stable` → `Godot_v4.8-stable_linux.x86_64.zip`）与 `GODOT_TEMPLATE_VER`（点，给模板目录名：`4.8.stable`），两个都从同一个 env 块取。
+
+**已实跑验证**：v0.1.11 的 Release Windows workflow（run #26，2026-12-21）在 `ubuntu-latest` 上跑通并产出了 zip —— 版本号修复不再有待验证项。
 
 ### 资源导入全部静默失败
 

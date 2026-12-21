@@ -48,9 +48,11 @@ extends RefCounted
 ## 影响。代价是胎顶相对翼子板下降 X —— 轮拱余量随之变大，所以实测余量
 ## （generated/arch_gaps.json）与胎壁压缩上限都要加上 ride_height。
 ##
-## 取值：gt1 0.09 m、996 0.05 m（两车都是低前唇，悬挂门禁实测抬这么多后，
-## 落地与急刹时车壳最低点都在地面之上：gt1 落地 +28.8 mm，996 落地 +17.1 mm）；
-## f40 / model_y / santana 同样按悬挂门禁实测取值（见各车 ride_height）。
+## 取值（2026-12-21 在 reNFS-assets 五车模型上重测）：gt1 0.07 m、996 0.04 m、
+## f40 0.02 m、model_y / santana 0。三辆低前唇车归零都会刮地（落地最坏：
+## gt1 −61.2 mm、996 −32.9 mm、f40 −13.1 mm），抬到上面值后悬挂门禁实测
+## 落地余量 gt1 +8.8 mm、996 +7.1 mm、f40 +6.9 mm；model_y / santana 底盘高，
+## 归零后落地车壳仍离地 +38.9 / +17.0 mm，不需要抬。
 ##
 ## 动力与极速（max_torque / max_rpm / gears / final_drive / drag）
 ##
@@ -421,7 +423,7 @@ const CARS := {
 		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
 		"collision_size": Vector3(1.7, 0.6, 4.25),
-		"ride_height": 0.09,
+		"ride_height": 0.07,
 		# 眼点**降低 10 cm + 往前挪 8 cm**：GT1 的座舱又低又往后，
 		# 座椅推算的眼点（离地 0.95 m）几乎贴着车顶内表面（y = 1.00 m），
 		# 往前看整个上半屏都是车顶 / A 柱，路面只剩一条缝。
@@ -485,7 +487,7 @@ const CARS := {
 		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
 		"collision_size": Vector3(1.72, 0.62, 4.05),
-		"ride_height": 0.05,
+		"ride_height": 0.04,
 		# 眼点**抬高** 12 cm：原位正好卡在仪表台沿上，越过去才看得见路。
 		"cockpit_eye": Vector3(0.0, 0.12, 0.0),
 		"paint": ["white", "silver", "gray", "black", "red", "orange", "yellow", "green", "blue", "purple", "champagne", "brown"],
@@ -545,7 +547,7 @@ const CARS := {
 		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
 		"collision_size": Vector3(1.72, 0.58, 4.2),
-		"ride_height": 0.06,
+		"ride_height": 0.02,
 		# 眼点**抬高** 12 cm：同 996，原位低到仪表台挡住大半视野。
 		"cockpit_eye": Vector3(0.0, 0.12, 0.0),
 		"paint": ["white", "silver", "gray", "black", "red", "orange", "yellow", "green", "blue", "purple", "champagne", "brown"],
@@ -605,7 +607,7 @@ const CARS := {
 		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
 		"collision_size": Vector3(1.78, 0.72, 4.48),
-		"ride_height": 0.04,
+		"ride_height": 0.0,
 		# 眼点**往前 20 cm + 抬高 8 cm**：躺姿太靠后，轭方向盘离得老远，
 		# 路面被仪表台挡掉一半。
 		"cockpit_eye": Vector3(0.0, 0.08, -0.20),
@@ -666,7 +668,7 @@ const CARS := {
 		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
 		"collision_size": Vector3(1.68, 0.62, 4.15),
-		"ride_height": 0.06,
+		"ride_height": 0.0,
 		# 眼点**抬高** 8 cm：原位低，仪表台沿压在路平线上。
 		# 抬 12 cm 路看得更多，但仪表盘会被切出画面下沿 —— 取折中。
 		"cockpit_eye": Vector3(0.0, 0.08, 0.0),
