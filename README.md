@@ -47,6 +47,7 @@ make help          # 看所有目标
 make run           # 启动游戏
 make test          # 跑全部门禁
 make assets        # 由 OBJ 重新生成地图 generated/*.map.bin
+make tracks        # 由地图几何提取赛道数据 generated/tracks/*.json
 make vehicles      # 由 ../reNFS-assets 的 .blend 重新导出五辆车 GLB（需 Blender）
 make screenshots   # 重新生成交付截图
 make export        # 导出 Windows 版到 build/
@@ -231,7 +232,7 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 
 ## 下载与发版
 
-- 每次 push，`.github/workflows/gates.yml` 会在 `ubuntu-latest` 上跑全部 7 个无头门禁（相机 / 悬挂 / 配色 / 小地图 / 表盘 / 音频 / 全赛道；`auto_test` 要开窗口，只在本地跑）。
+- 每次 push，`.github/workflows/gates.yml` 会在 `ubuntu-latest` 上跑全部 8 个无头门禁（相机 / 悬挂 / 配色 / 小地图 / 表盘 / 音频 / 赛道模型 / 全赛道；`auto_test` 要开窗口，只在本地跑）。
 - 发布 Release 后，`.github/workflows/release.yml` 会在 `ubuntu-latest` 上自动：下载 Godot 与官方导出模板 → 导入资源 → 按 `export_presets.cfg` 导出 Windows 版 → 打成 zip → 挂到该 Release 的附件（`GITHUB_TOKEN` 即可，不需要额外密钥）。发版流程**不跑门禁**（门禁在 push 时已经跑过）。
 - 也可以在 Actions 里手动触发该工作流（tag 留空则用当前分支名）。
 - 本地出包：`make export`，产物在 `build/`。导出预设已入库，CI 与本地共用同一份。
@@ -242,7 +243,7 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 
 | 文档 | 内容 |
 | --- | --- |
-| [资源与资产流水线](docs/assets.md) | 素材来源清单（NFS5 地图 / reNFS-assets 车模 / 原版游戏数据）、地图打包流程、车辆 GLB 导出与赛道起终点出处 |
+| [资源与资产流水线](docs/assets.md) | 素材来源清单（NFS5 地图 / reNFS-assets 车模 / 原版游戏数据）、地图打包流程、**赛道数据提取与路面重建**、车辆 GLB 导出与赛道起终点出处 |
 | [车辆物理与车身配色](docs/vehicle-physics.md) | GEVP 接入方式与对上游的修正、悬挂行程与穿模的解耦、Paint_ 车漆换色机制 |
 | [测试与验证](docs/testing.md) | 门禁清单：每条查什么、怎么跑、哪些必须开窗口 |
 | [已解决的问题](docs/solved.md) | 历史上踩过的坑：现象、根因、怎么修的 |

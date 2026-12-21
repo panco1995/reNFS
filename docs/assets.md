@@ -36,10 +36,11 @@ node tools/build_assets.mjs    # 或 make assets
 
 ```
 generated/
-├─ <trackId>.map.bin   每条赛道一个：地图网格 + 路面碰撞三角
+├─ <trackId>.map.bin   每条赛道一个：地图网格 + 碰撞三角
 ├─ routes.json         extract_routes.mjs 产出的起终点与方向数据
 ├─ arch_gaps.json      measure_arch_gaps.mjs 实测的各车轮拱余量
 ├─ minimap/            extract_minimap.mjs 提取的小地图路网（每条赛道一个 json）
+├─ tracks/             build_track.mjs 提取的赛道数据（每条赛道一个 json）
 └─ ui/                 菜单缩略图（render_art.gd 生成）
 ```
 
@@ -61,10 +62,60 @@ magic `"RENFSBIN"` + u32 header 长度 + u32 payload 偏移 + JSON header + 对�
 
 #### 地图
 
-- 碰撞只取 `rd*` 路面表面，生成单个 `ConcavePolygonShape3D`（`backface_collision = true`），静态体加入组 `"Road"` —— GEVP 轮胎按节点第一个 group 查表面参数字典。
+- 碰撞**不是**只有路面：`build_assets.mjs` 只跳过 `alpha=blend` 的装饰片，其余表面（路面、护栏、建筑、树木、地形）全部进碰撞块，生成 `ConcavePolygonShape3D`（`backface_collision = true`）。9 条赛道合计 65 万碰撞三角，其中路面只占 31%。
+- 静态体加入组 `"Road"`（有赛道数据时另有 `"Grass"` 组装景观）—— GEVP 轮胎按节点第一个 group 查表面参数字典。
 - 缺贴图的表面用灰色材质兜底。
 - header 额外记录 `road_bounds`（所有路面的包围盒），供缩略图取景与出生点探测使用。
 - **单个网格最多 256 个 surface**（Godot 限制），而一张赛道有上百个材质面。`RenfsMesh.build_map()` 会把 surface 拆成多个 `ArrayMesh`，`session.gd` 为每个网格建一个 `MeshInstance3D`。不拆的话，大赛道的面会丢，并刷 `MAX_SURFACES` 报错。
+
+### 赛道数据（赛道数据化）
+
+赛道不再直接用导入模型当路面，而是先被抽成**数据**（`generated/tracks/<id>.json`），运行时再按数据把路面重建出来。导入模型退成景观层。
+
+```bash
+make assets    # 先有 generated/*.map.bin
+make tracks    # 等价于 node tools/build_track.mjs（--all 跑全部 9 条）
+```
+
+产物 `generated/tracks/<id>.json`：
+
+| 字段 | 内容 |
+| --- | --- |
+| `length` / `closed` | 路线长度（米）、终点是否回到起点 |
+| `samples` | 中心线采样：每点 8 个头字段（`s, x, y, z, tx, tz, half_width, segment_count`）+ 逐段的横截面 |
+| `segments` | 每个横截面分段 8 个数（`mat, dL, dR, yL, yR, uL, uR, vL`）：哪段用什么材质、左右各多宽多高、UV 怎么走 |
+| `materials` | 材质表（材质名、贴图路径、`u_scale`） |
+| `checkpoints` | 沿路线每 100 m 一个检查点 |
+| `start` / `finish` | 起跑线位置与行车方向 |
+
+数字用 flat 数组存（不是对象数组），autobahn 整条 9.8 km 的路线压到 940 KB。
+
+提取流程（`tools/build_track.mjs`）：
+
+1. **路网中轴**：把 `rd*` 路面栅格化再细化（Zhang-Suen），得到路的中轴 —— 与小地图用的是同一套代码，抽到 `tools/lib/roadnet.mjs` 里共用。
+2. **路线**：在骨架图上跑 Dijkstra（起点线 → 终点线），而不是拿整个路网充数。得到路线后按曲率自适应采样（最大转向 8°，细处 0.5 m）并做位置平滑，否则死弯处会把路面拧成蝴蝶结、碰撞出洞。
+3. **横截面**：沿路线逐点向左右扫描路面（步长 0.5 m），记录每个采样点的材质分段、宽度、高度和 UV。**必须从中心往两侧扫**（从边缘扫会在路口锁到另一条低下去的路上），材质分段必须连续（留 0.5 m 的缝，车轮射线会从缝里穿过去）。
+4. **高度沿路线逐点跟踪**（alps 高差 0→260 m，固定种子高度会丢掉 4163 个采样）。
+
+运行时：
+
+- `scripts/core/track_data.gd` —— 加载 JSON、解码采样与分段、空间哈希投影（`project()` 返回 `s / s_along / lateral / on_road / half_width`）。
+- `scripts/game/track_builder.gd` —— 按材质把相邻采样的横截面缝成条带，产出 ArrayMesh 与碰撞三角。条带边缘比原网格多盖 1.5 m、原路面瓦片压低 0.03 m，避免边缘漏缝与 z-fighting。
+- `scripts/game/session.gd` 的 `_build_map_from_track()` —— 重建路面（组 `"Road"`）+ 导入模型里没被替换的路面（组 `"Road"`）+ 其余景观（组 `"Grass"`）+ 检查点 Area3D。分成三个碰撞体是因为轮胎参数按「碰撞体的第一个 group」查表：地形得是草地，剩下的沥青路面不能是草地。
+
+**条带怎么缝**：同一种材质在一条横截面上可能出现两次（路口并进来的支路），下一条横截面上只剩一次。按「第几次出现」配对会把左边的带子接到右边的 —— 一块横跨整条路的四边形，贴图抹开、碰撞面还是斜的。现在改成**按横向位置就近配对**（重叠优先、再比中心距离），并限制最大配对距离；配不上的带子另起一条，不跟远端的同材质带子硬接。
+
+**导入模型里哪些路面被替换**：同时满足三个条件才替换 —— 在比赛路线的弧长范围内、在该处路宽之内、**和重建路面在同一层**。最后一条很关键：立交下面还有一条路，上面还有一层桥面，重建只覆盖路线跑的那一条，其余的必须留着，删了就等于在世界里挖洞。
+- **路线两端之外的原路面要留着**：重建只覆盖比赛路线，路线之外那段原模型路面是车唯一能开的地方（倒着开出起跑线时全靠它）。剔除规则因此同时看横向偏移**和**纵向弧长范围（`TrackBuilder.scenery_filter()`）。
+
+要点：
+
+- **UV 原样保留**（从源几何插值），不做推导 —— 车道线与铺装花纹才能对位。`u_scale` 实测 0.1667（6 m 一个纹理单位），u 是横向、v 是纵向。
+- **路面按材质分段重建，不是固定车道带**：原地图是马赛克式铺装（castle 的院子由几十块不同四边形铺成），材质序列逐采样剧变，固定带会把路面均质化。
+- **重建路面与原模型路面的高度差 ≤ 5 mm**（`tools/test_track.gd` 门禁逐点比对）。
+- 出生点与行车方向取自 `generated/routes.json`（原版 NFS5 数据），不再用 `car_specs.gd` 里手抄的值 —— 两条赛道原本差了 4509 m / 2092 m。
+
+试点范围：目前只有 `autobahn` 迁到赛道数据（`build_track.mjs` 里的 `MIGRATED`），其余 8 条仍走导入模型。`--all` 可以一次生成全部。
 
 ### 车辆
 
@@ -187,5 +238,7 @@ node tools/extract_minimap.mjs --preview alps   # 顺带写一张俯视对照图
 4. **量宽**：每个点垂直于路的方向扫一遍栅格，量出路面的半宽。
 
 产物每条赛道一个 json：`{ "track": id, "chains": [ { "pts": [[x, z, 半宽], ...] } ] }`。运行时 `scripts/ui/minimap.gd` 把这些点投影到小地图上，按半宽画成一条浅色路面（底下垫一圈深色路肩）。
+
+栅格化 / 细化 / 追踪 / 量宽这四步现在住在 `tools/lib/roadnet.mjs` 里，小地图提取与赛道数据提取共用同一套实现（重构后小地图产物逐字节不变）。
 
 > 坑：合并链路时，岔口处要把节点**重复一次**再接下一段。直接拼接会在岔口拉出一条斜线穿过去；节点重复则只是多一个重合点，渲染时会被跳过。
