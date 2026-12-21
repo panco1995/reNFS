@@ -2,9 +2,19 @@ class_name CarSpecs
 extends RefCounted
 ## Static tuning data for the playable maps and cars.
 ##
-## Spawn points come from the original NFS5 route data (see
-## tools/extract_routes.mjs): the scenario files ship the exact start and
-## finish lines of every track, and the heading is read off the road itself.
+## `game_spawn` / `game_yaw` are the *fallback* for a level that has no track
+## model: the start line of the original NFS5 route data (see
+## tools/extract_routes.mjs), with the heading read off the road itself.
+##
+## A level that does have a track model (generated/tracks/<id>.json) takes
+## its start line from the track data instead — TrackData.start_point and
+## TrackData.start_yaw — because the route is the single source of truth
+## there: the car spawns on the centreline of the road it is about to drive,
+## and the arrow on the map select screen is drawn from the same numbers.
+##
+## The values below are the original game coordinates. They sit next to the
+## route centreline, not on it (0.02 to 0.89 m to the side), so they are only
+## good enough to place the car on a road that has no track model yet.
 ##
 ## 悬挂参数（front_spring / rear_spring / front_rest / rear_rest）：
 ## GEVP 的轮子没有实体碰撞体，视觉轮子的位置由射线长度决定
@@ -130,9 +140,8 @@ const TRACKS := {
 		"surface": "沥青路面",
 		"map_bin": "res://generated/autobahn.map.bin",
 		"thumb": "res://generated/ui/map_autobahn.png",
-		"spawn": Vector3(1979.81, -37.16, -4019.92),
-		"yaw": 1.5708,
-		"finish": Vector3(3265.39, -37.28, -4085.93),
+		"game_spawn": Vector3(-598.07, 0.0, -320.0),
+		"game_yaw": -0.7982,
 		"sky_top": Color(0.11, 0.30, 0.68),
 		"sky_horizon": Color(0.62, 0.76, 0.90),
 		"ground_horizon": Color(0.46, 0.49, 0.45),
@@ -153,9 +162,8 @@ const TRACKS := {
 		"surface": "积雪路面",
 		"map_bin": "res://generated/alps.map.bin",
 		"thumb": "res://generated/ui/map_alps.png",
-		"spawn": Vector3(-101.83, 266.25, 1856.16),
-		"yaw": -3.006,
-		"finish": Vector3(163.20, 12.73, 5305.45),
+		"game_spawn": Vector3(-143.12, 0.34, -235.74),
+		"game_yaw": 3.118,
 		"sky_top": Color(0.10, 0.26, 0.62),
 		"sky_horizon": Color(0.66, 0.79, 0.93),
 		"ground_horizon": Color(0.62, 0.68, 0.74),
@@ -176,9 +184,8 @@ const TRACKS := {
 		"surface": "沙岩路面",
 		"map_bin": "res://generated/canyon.map.bin",
 		"thumb": "res://generated/ui/map_canyon.png",
-		"spawn": Vector3(-147.23, 165.11, 248.14),
-		"yaw": 1.9585,
-		"finish": Vector3(-4681.69, 45.32, 1284.96),
+		"game_spawn": Vector3(-147.23, 165.11, 248.14),
+		"game_yaw": 1.9585,
 		"sky_top": Color(0.22, 0.40, 0.66),
 		"sky_horizon": Color(0.80, 0.73, 0.60),
 		"ground_horizon": Color(0.60, 0.53, 0.43),
@@ -199,9 +206,8 @@ const TRACKS := {
 		"surface": "石板路面",
 		"map_bin": "res://generated/castle.map.bin",
 		"thumb": "res://generated/ui/map_castle.png",
-		"spawn": Vector3(-138.11, -15.58, -651.42),
-		"yaw": 3.0611,
-		"finish": Vector3(-125.05, 17.03, 6775.70),
+		"game_spawn": Vector3(-138.11, -15.58, -651.42),
+		"game_yaw": 3.0611,
 		"sky_top": Color(0.14, 0.30, 0.60),
 		"sky_horizon": Color(0.85, 0.78, 0.66),
 		"ground_horizon": Color(0.55, 0.50, 0.45),
@@ -222,9 +228,8 @@ const TRACKS := {
 		"surface": "沥青路面",
 		"map_bin": "res://generated/coastal.map.bin",
 		"thumb": "res://generated/ui/map_coastal.png",
-		"spawn": Vector3(-73.08, 158.64, 372.10),
-		"yaw": -1.5659,
-		"finish": Vector3(2325.13, 61.12, -1783.27),
+		"game_spawn": Vector3(-73.08, 158.64, 372.10),
+		"game_yaw": -1.5659,
 		"sky_top": Color(0.12, 0.34, 0.72),
 		"sky_horizon": Color(0.72, 0.84, 0.92),
 		"ground_horizon": Color(0.55, 0.60, 0.58),
@@ -245,9 +250,8 @@ const TRACKS := {
 		"surface": "沙土路面",
 		"map_bin": "res://generated/farmland.map.bin",
 		"thumb": "res://generated/ui/map_farmland.png",
-		"spawn": Vector3(-328.78, 81.99, -155.62),
-		"yaw": 0.1939,
-		"finish": Vector3(-3524.97, 109.17, 3373.52),
+		"game_spawn": Vector3(-328.78, 81.99, -155.62),
+		"game_yaw": 0.1939,
 		"sky_top": Color(0.16, 0.32, 0.64),
 		"sky_horizon": Color(0.80, 0.82, 0.74),
 		"ground_horizon": Color(0.56, 0.54, 0.40),
@@ -268,9 +272,8 @@ const TRACKS := {
 		"surface": "沥青路面",
 		"map_bin": "res://generated/foothills.map.bin",
 		"thumb": "res://generated/ui/map_foothills.png",
-		"spawn": Vector3(-431.23, 65.08, -335.48),
-		"yaw": -1.4666,
-		"finish": Vector3(1026.05, 230.29, 2465.45),
+		"game_spawn": Vector3(-431.23, 65.08, -335.48),
+		"game_yaw": -1.4666,
 		"sky_top": Color(0.13, 0.30, 0.66),
 		"sky_horizon": Color(0.84, 0.80, 0.70),
 		"ground_horizon": Color(0.58, 0.55, 0.44),
@@ -291,9 +294,8 @@ const TRACKS := {
 		"surface": "泥土路面",
 		"map_bin": "res://generated/forest.map.bin",
 		"thumb": "res://generated/ui/map_forest.png",
-		"spawn": Vector3(-330.47, 55.88, -302.01),
-		"yaw": -1.6601,
-		"finish": Vector3(889.21, 100.03, 2254.72),
+		"game_spawn": Vector3(-330.47, 55.88, -302.01),
+		"game_yaw": -1.6601,
 		"sky_top": Color(0.10, 0.26, 0.55),
 		"sky_horizon": Color(0.66, 0.74, 0.62),
 		"ground_horizon": Color(0.32, 0.38, 0.26),
@@ -314,9 +316,8 @@ const TRACKS := {
 		"surface": "水泥路面",
 		"map_bin": "res://generated/industrial.map.bin",
 		"thumb": "res://generated/ui/map_industrial.png",
-		"spawn": Vector3(-6470.89, 2.45, 3647.30),
-		"yaw": -1.3998,
-		"finish": Vector3(-132.21, 0.26, 220.98),
+		"game_spawn": Vector3(-6470.89, 2.45, 3647.30),
+		"game_yaw": -1.3998,
 		"sky_top": Color(0.22, 0.24, 0.28),
 		"sky_horizon": Color(0.62, 0.58, 0.52),
 		"ground_horizon": Color(0.42, 0.40, 0.36),

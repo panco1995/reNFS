@@ -349,8 +349,10 @@ func _find_ground() -> void:
 		spawn_point = track_data.start_point
 		spawn_yaw = track_data.start_yaw
 	else:
-		spawn_point = _vec3_from_any(track.spawn)
-		spawn_yaw = float(track.yaw)
+		# No track model for this level: fall back to the original game
+		# coordinates (CarSpecs.game_spawn / game_yaw).
+		spawn_point = _vec3_from_any(track.get("game_spawn", Vector3.ZERO))
+		spawn_yaw = float(track.get("game_yaw", 0.0))
 	var space := get_world_3d().direct_space_state
 	if space != null:
 		var from := spawn_point + Vector3(0.0, GROUND_RAY_UP, 0.0)

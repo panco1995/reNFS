@@ -220,14 +220,24 @@ class RouteOutline extends Control:
 
 	func setup(track_id: String) -> void:
 		_chains = _load_chains(track_id)
-		var t: Dictionary = CarSpecs.TRACKS.get(track_id, {})
-		var sp = t.get("spawn", null)
-		if sp != null:
-			_spawn = Vector2(float(sp.x), float(sp.z))
+		# The arrow marks the start line of the *route* — the same numbers the
+		# car spawns on. The fallback is the original game coordinate, which
+		# sits next to the route centreline and was off by kilometres on two
+		# tracks (see CarSpecs.game_spawn).
+		var td := TrackData.load(track_id)
+		if td != null:
+			_spawn = Vector2(td.start_point.x, td.start_point.z)
 			# 车头方向：Godot 的 yaw 下车头指向 (-sin yaw, -cos yaw)
-			var yaw := float(t.get("yaw", 0.0))
-			_heading = Vector2(-sin(yaw), -cos(yaw))
+			_heading = Vector2(-sin(td.start_yaw), -cos(td.start_yaw))
 			_has_spawn = true
+		else:
+			var t: Dictionary = CarSpecs.TRACKS.get(track_id, {})
+			var sp = t.get("game_spawn", null)
+			if sp != null:
+				_spawn = Vector2(float(sp.x), float(sp.z))
+				var yaw := float(t.get("game_yaw", 0.0))
+				_heading = Vector2(-sin(yaw), -cos(yaw))
+				_has_spawn = true
 		_recompute()
 		queue_redraw()
 
