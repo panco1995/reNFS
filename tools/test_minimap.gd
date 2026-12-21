@@ -109,7 +109,14 @@ func _test_real_track() -> void:
 		var parsed = JSON.parse_string(f.get_as_text())
 		f.close()
 		var chains: Array = parsed.get("chains", [])
-		var spawn: Vector3 = CarSpecs.TRACKS[tid].spawn
+		# The start line comes from the track model — the same place the car
+		# spawns on. CarSpecs only has the fallback for a level without one.
+		var spawn := Vector3.ZERO
+		var td := TrackData.load(tid)
+		if td != null:
+			spawn = td.start_point
+		else:
+			spawn = CarSpecs.TRACKS[tid].get("game_spawn", Vector3.ZERO)
 		var spawn_xz := Vector2(spawn.x, spawn.z)
 
 		var nearest := INF

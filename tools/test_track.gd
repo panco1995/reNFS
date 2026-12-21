@@ -179,20 +179,45 @@ func _check_track(track_id: String) -> void:
 		track_id, holes, hole_at])
 
 	# --- the start line
+	#
+	# The start line is a point *on the route*, not a coordinate the game data
+	# happened to have: it has to sit on a centerline sample of the route, and
+	# the driving direction has to be the direction of the route there.
 	var start := track.start_point
 	var on_road := track.project(start)
 	_check(on_road.get("on_road", false), "%s: the start line is on the road" % track_id)
-	_check(absf(float(on_road.get("lateral", 999.0))) < float(on_road.get("hw", 1.0)),
-		"%s: the start line is on the centerline" % track_id)
+
+	# The start line sits on a centerline sample, so the lateral offset to it
+	# is zero. "Somewhere on the road" is not enough: the car spawns here, and
+	# a start line half a road width to the side puts the car on the kerb.
+	var start_sample := -1
+	var best_d := INF
+	for i in track.sample_count():
+		var sm := track.sample(i)
+		var d := Vector2(float(sm.x) - start.x, float(sm.z) - start.z).length()
+		if d < best_d:
+			best_d = d
+			start_sample = i
+	_check(best_d < 0.5, "%s: the start line is on a centerline sample (%.2f m)" % [track_id, best_d])
+	var lateral := 999.0
+	var route_dir := Vector3.ZERO
+	if start_sample >= 0:
+		var sm0 := track.sample(start_sample)
+		# The lateral axis points to the right of the driving direction.
+		lateral = absf((start.x - float(sm0.x)) * -float(sm0.tz) + (start.z - float(sm0.z)) * float(sm0.tx))
+		route_dir = Vector3(float(sm0.tx), 0.0, float(sm0.tz))
+	_check(lateral < 0.5, "%s: the start line is on the centerline (%.2f m off)" % [track_id, lateral])
+
 	# The driving direction has to point along the route.
 	var yaw := track.start_yaw
 	var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
-	var route_dir := Vector3(float(on_road.get("lateral", 0.0)), 0.0, 0.0)
-	if on_road.get("index", -1) >= 0:
-		var sm0 := track.sample(int(on_road.index))
-		route_dir = Vector3(sm0.tx, 0.0, sm0.tz)
 	var align := rad_to_deg(absf(acos(clampf(fwd.dot(route_dir), -1.0, 1.0))))
-	_check(align < 25.0, "%s: the start direction follows the road (%.0f° off)" % [track_id, align])
+	_check(align < 5.0, "%s: the start direction follows the road (%.1f° off)" % [track_id, align])
+
+	# The finish line is the end of the route.
+	var last_sm := track.sample(track.sample_count() - 1)
+	var finish_d := Vector2(float(last_sm.x) - track.finish_point.x, float(last_sm.z) - track.finish_point.z).length()
+	_check(finish_d < 0.5, "%s: the finish line is the end of the route (%.2f m)" % [track_id, finish_d])
 
 	# --- the checkpoints
 	var prev_s := -1.0
