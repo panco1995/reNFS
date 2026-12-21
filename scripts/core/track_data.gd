@@ -15,6 +15,17 @@ extends RefCounted
 
 const FILE_TEMPLATE := "res://generated/tracks/%s.json"
 
+## The loaded track models, by track id.
+##
+## A track file is 0.6 to 1 MB of JSON, and parsing it takes a while. The
+## map select screen only needs the start line of a track, but it asks for a
+## track the player clicks on — and the session asks for the same track again
+## when the race starts. The cache keeps the second request free.
+##
+## The track model is read-only once it is built (nothing writes to it after
+## _from_dict), so sharing one instance is safe.
+static var _cache: Dictionary = {}
+
 ## Metres per spatial-hash cell when projecting a world position onto the route.
 const HASH_CELL := 16.0
 ## Numbers per centerline sample before the material segments: s, x, y, z,
@@ -57,7 +68,11 @@ static func exists(track_id: String) -> bool:
 
 ## Loads a track model, or returns null when the level has none (levels that
 ## still run on the imported model).
+##
+## The same instance is returned for every call with the same track id.
 static func load(track_id: String) -> TrackData:
+	if _cache.has(track_id):
+		return _cache[track_id] as TrackData
 	var path := FILE_TEMPLATE % track_id
 	if not FileAccess.file_exists(path):
 		return null
@@ -70,7 +85,9 @@ static func load(track_id: String) -> TrackData:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		push_error("TrackData: bad track file %s" % path)
 		return null
-	return TrackData._from_dict(track_id, parsed)
+	var t := TrackData._from_dict(track_id, parsed)
+	_cache[track_id] = t
+	return t
 
 
 static func _from_dict(track_id: String, d: Dictionary) -> TrackData:
