@@ -219,6 +219,59 @@ func _check_track(track_id: String) -> void:
 	var finish_d := Vector2(float(last_sm.x) - track.finish_point.x, float(last_sm.z) - track.finish_point.z).length()
 	_check(finish_d < 0.5, "%s: the finish line is the end of the route (%.2f m)" % [track_id, finish_d])
 
+	# --- the start line and the finish line painted on the road
+	#
+	# The chequered band is paint on the road. It has to lie on the asphalt
+	# (not hover over it) and it has to cover the line it marks: the start
+	# band under the start line, the finish band at the end of the route.
+	var lines: Dictionary = TrackLines.build(track)
+	var line_mesh: ArrayMesh = lines.get("mesh", null)
+	_check(line_mesh != null and line_mesh.get_surface_count() == 2,
+		"%s: the start and finish lines are painted" % track_id)
+	if line_mesh == null or line_mesh.get_surface_count() == 0:
+		return
+	var bands: Array = lines.get("bands", [])
+	var start_arc := 0.0
+	for i in track.sample_count():
+		var sm := track.sample(i)
+		if Vector2(float(sm.x) - start.x, float(sm.z) - start.z).length() < 0.5:
+			start_arc = float(sm.s)
+			break
+	var start_ok := false
+	var finish_ok := false
+	for b in bands:
+		var bs0 := float(b.get("s0", 0.0))
+		var bs1 := float(b.get("s1", 0.0))
+		var left := float(b.get("lateral_left", 0.0))
+		var right := float(b.get("lateral_right", 0.0))
+		if str(b.get("name", "")) == "start":
+			# The band covers the start line and the centreline of the road.
+			start_ok = bs0 <= start_arc and start_arc <= bs1 and left <= 0.0 and 0.0 <= right
+		elif str(b.get("name", "")) == "finish":
+			finish_ok = absf(bs1 - track.length) < 0.5 and left <= 0.0 and 0.0 <= right
+	_check(start_ok, "%s: the start band covers the start line" % track_id)
+	_check(finish_ok, "%s: the finish band ends at the end of the route" % track_id)
+
+	# The paint has to lie on the road: every corner of it has to sit on a
+	# road triangle, right above its surface. Comparing against the cross
+	# sections would not do — the road between two samples is a quad, and its
+	# surface is not the height of either sample.
+	var off_road := 0
+	var worst_off := 0.0
+	for surface in range(line_mesh.get_surface_count()):
+		var arr := line_mesh.surface_get_arrays(surface)
+		var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		for v in verts:
+			var off := _height_off(grid, faces, v)
+			if off >= INF:
+				off_road += 1
+				continue
+			if off > worst_off:
+				worst_off = off
+	_check(off_road == 0, "%s: the paint stays on the road (%d corners off)" % [track_id, off_road])
+	_check(worst_off < 0.08, "%s: the paint lies on the asphalt (worst %.3f m off)" % [
+		track_id, worst_off])
+
 	# --- the checkpoints
 	var prev_s := -1.0
 	var ordered := true
@@ -395,6 +448,33 @@ func _covered(grid: Dictionary, faces: PackedVector3Array, x: float, z: float) -
 				if _in_triangle(faces[ti * 3], faces[ti * 3 + 1], faces[ti * 3 + 2], x, z):
 					return true
 	return false
+
+
+## How far a point is above the road below it: the closest road triangle that
+## covers the spot, and the distance from the point to its plane. INF when no
+## triangle covers the spot at all.
+func _height_off(grid: Dictionary, faces: PackedVector3Array, p: Vector3) -> float:
+	var gx := int(floor(p.x / GRID_CELL))
+	var gz := int(floor(p.z / GRID_CELL))
+	var best := INF
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			var list: Array = grid.get((gx + dx) * 100003 + (gz + dz), [])
+			for t in list:
+				var ti := int(t)
+				var a := faces[ti * 3]
+				var b := faces[ti * 3 + 1]
+				var c := faces[ti * 3 + 2]
+				if not _in_triangle(a, b, c, p.x, p.z):
+					continue
+				var n := (b - a).cross(c - a)
+				var l := n.length()
+				if l < 1e-9:
+					continue
+				var d := absf((p - a).dot(n / l))
+				if d < best:
+					best = d
+	return best
 
 
 ## Whether the spot (x, z) is inside the triangle, in the XZ plane.
