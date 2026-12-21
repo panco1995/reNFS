@@ -1,0 +1,464 @@
+class_name TrackData
+extends RefCounted
+## The track model of a level: the race route, its centerline, the width of
+## the road and the checkpoints along it.
+##
+## Produced by tools/build_track.mjs into generated/tracks/<id>.json. This is
+## the single source of truth for everything gameplay related about a track:
+## where the road runs, how wide it is, where the start line is, where the
+## checkpoints are. The imported NFS5 model is only scenery on top of it.
+##
+## The file stores the centerline as a flat number array (2 m apart) and, for
+## every sample, the road cross-section: the material segments that cover the
+## road from its left edge to its right edge, with their offsets, heights and
+## UVs. TrackBuilder turns those back into a road surface.
+
+const FILE_TEMPLATE := "res://generated/tracks/%s.json"
+
+## Metres per spatial-hash cell when projecting a world position onto the route.
+const HASH_CELL := 16.0
+## Numbers per centerline sample before the material segments: s, x, y, z,
+## tx, tz, half_width, segment_count.
+const SAMPLE_HEADER := 8
+
+var id := ""
+## Route length in metres (start line to finish line).
+var length := 0.0
+## True when the finish line sits on top of the start line (a circuit).
+var closed := false
+## Distance between two centerline samples.
+var sample_spacing := 2.0
+## Numbers per road segment inside the sample array.
+var stride := 8
+## One entry per material: { mat, tex, alpha, missing, u_scale }.
+var materials: Array = []
+## One entry per checkpoint: { i, s, x, z, tx, tz }.
+var checkpoints: Array = []
+var start_point := Vector3.ZERO
+var start_yaw := 0.0
+var finish_point := Vector3.ZERO
+
+var _samples := PackedFloat32Array()
+var _offsets := PackedInt32Array()
+## How far the centerline segment of a sample reaches from its centre. Used to
+## prune the projection search: a sample whose centre is further away than
+## that cannot produce a closer hit.
+var _spans := PackedFloat32Array()
+var _count := 0
+## Spatial hash: cell key -> PackedInt32Array of sample indices.
+var _hash: Dictionary = {}
+## The distance of the last projection search.
+var _last_distance := 0.0
+
+
+static func exists(track_id: String) -> bool:
+	return FileAccess.file_exists(FILE_TEMPLATE % track_id)
+
+
+## Loads a track model, or returns null when the level has none (levels that
+## still run on the imported model).
+static func load(track_id: String) -> TrackData:
+	var path := FILE_TEMPLATE % track_id
+	if not FileAccess.file_exists(path):
+		return null
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		push_error("TrackData: cannot open %s" % path)
+		return null
+	var parsed = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(parsed) != TYPE_DICTIONARY:
+		push_error("TrackData: bad track file %s" % path)
+		return null
+	return TrackData._from_dict(track_id, parsed)
+
+
+static func _from_dict(track_id: String, d: Dictionary) -> TrackData:
+	var t := TrackData.new()
+	t.id = str(d.get("id", track_id))
+	t.length = float(d.get("length", 0.0))
+	t.closed = bool(d.get("closed", false))
+	t.sample_spacing = float(d.get("sample_spacing", 2.0))
+	t.stride = int(d.get("stride", 8))
+	t.materials = d.get("materials", [])
+	t.checkpoints = d.get("checkpoints", [])
+
+	var st: Dictionary = d.get("start", {})
+	t.start_point = Vector3(float(st.get("x", 0.0)), float(st.get("y", 0.0)), float(st.get("z", 0.0)))
+	t.start_yaw = float(st.get("yaw", 0.0))
+	var fi: Dictionary = d.get("finish", {})
+	t.finish_point = Vector3(float(fi.get("x", 0.0)), float(fi.get("y", 0.0)), float(fi.get("z", 0.0)))
+
+	var arr: Array = d.get("samples", [])
+	t._samples.resize(arr.size())
+	for i in arr.size():
+		t._samples[i] = float(arr[i])
+	t._index_samples()
+	t._build_hash()
+	return t
+
+
+## Walks the flat array once and records where every sample starts.
+func _index_samples() -> void:
+	_offsets = PackedInt32Array()
+	var p := 0
+	while p + SAMPLE_HEADER <= _samples.size():
+		_offsets.append(p)
+		var segs := int(_samples[p + 7])
+		p += SAMPLE_HEADER + segs * stride
+	_count = _offsets.size()
+	_index_spans()
+
+
+## The reach of every sample's centerline segment, used to prune the
+## projection search (see _distance_to_sample).
+func _index_spans() -> void:
+	_spans = PackedFloat32Array()
+	_spans.resize(_count)
+	for i in _count:
+		var o := _offsets[i]
+		var span := 0.0
+		if i + 1 < _count:
+			var o2 := _offsets[i + 1]
+			var dx := _samples[o2 + 1] - _samples[o + 1]
+			var dz := _samples[o2 + 3] - _samples[o + 3]
+			span = sqrt(dx * dx + dz * dz)
+		else:
+			# The last sample has no successor: its segment reaches along the
+			# tangent by the half width.
+			span = _samples[o + 6]
+		_spans[i] = maxf(span, 4.0)
+
+
+func _build_hash() -> void:
+	_hash.clear()
+	for i in _count:
+		var o := _offsets[i]
+		var x := _samples[o + 1]
+		var z := _samples[o + 3]
+		# Every sample goes into the nine cells around it, so a single cell
+		# lookup finds all the samples near a position.
+		var cx := int(floor(x / HASH_CELL))
+		var cz := int(floor(z / HASH_CELL))
+		for dz in range(-1, 2):
+			for dx in range(-1, 2):
+				var key := (cx + dx + 32768) * 65536 + (cz + dz + 32768)
+				if not _hash.has(key):
+					_hash[key] = PackedInt32Array()
+				_hash[key].append(i)
+
+
+func _cell_key(x: float, z: float) -> int:
+	var cx := int(floor(x / HASH_CELL))
+	var cz := int(floor(z / HASH_CELL))
+	# Pack two 16 bit cell coordinates into one int.
+	return (cx + 32768) * 65536 + (cz + 32768)
+
+
+func sample_count() -> int:
+	return _count
+
+
+## The centerline sample i: { s, x, y, z, tx, tz, hw }.
+func sample(i: int) -> Dictionary:
+	if i < 0 or i >= _count:
+		return {}
+	var o := _offsets[i]
+	return {
+		"s": _samples[o],
+		"x": _samples[o + 1],
+		"y": _samples[o + 2],
+		"z": _samples[o + 3],
+		"tx": _samples[o + 4],
+		"tz": _samples[o + 5],
+		"hw": _samples[o + 6],
+	}
+
+
+## Number of material segments of sample i.
+func segment_count(i: int) -> int:
+	if i < 0 or i >= _count:
+		return 0
+	return int(_samples[_offsets[i] + 7])
+
+
+## One road segment of sample i:
+## { mat, dL, dR, yL, yR, uL, uR, vL, occ }
+## dL / dR are the lateral offsets of the segment from the centerline (metres,
+## positive to the right of the driving direction), yL / yR its heights and
+## uL / uR / vL its texture coordinates.
+func segment(i: int, k: int) -> Dictionary:
+	if i < 0 or i >= _count:
+		return {}
+	var o := _offsets[i]
+	var n := int(_samples[o + 7])
+	if k < 0 or k >= n:
+		return {}
+	var b := o + 8 + k * stride
+	var mat := int(_samples[b])
+	# occ: how often this material already appeared in this cross-section, so
+	# the runtime can pair the segments of two neighbouring samples.
+	var occ := 0
+	for j in range(k):
+		if int(_samples[o + 8 + j * stride]) == mat:
+			occ += 1
+	return {
+		"mat": mat,
+		"occ": occ,
+		"dL": _samples[b + 1],
+		"dR": _samples[b + 2],
+		"yL": _samples[b + 3],
+		"yR": _samples[b + 4],
+		"uL": _samples[b + 5],
+		"uR": _samples[b + 6],
+		"vL": _samples[b + 7],
+	}
+
+
+## All segments of sample i.
+func segments(i: int) -> Array:
+	var out: Array = []
+	var n := segment_count(i)
+	for k in n:
+		out.append(segment(i, k))
+	return out
+
+
+## World position of the centerline at arc length s.
+func point_at(s: float) -> Vector3:
+	var i := _sample_at_arc(s)
+	var sm := sample(i)
+	return Vector3(sm.x, sm.y, sm.z)
+
+
+## Unit tangent (direction of travel) at arc length s.
+func tangent_at(s: float) -> Vector3:
+	var i := _sample_at_arc(s)
+	var sm := sample(i)
+	return Vector3(sm.tx, 0.0, sm.tz).normalized()
+
+
+## Index of the sample closest to arc length s.
+func _sample_at_arc(s: float) -> int:
+	if _count == 0:
+		return 0
+	var lo := 0
+	var hi := _count - 1
+	while lo < hi:
+		var mid := (lo + hi) >> 1
+		if _samples[_offsets[mid]] < s:
+			lo = mid + 1
+		else:
+			hi = mid
+	if lo > 0:
+		var d0 := absf(_samples[_offsets[lo - 1]] - s)
+		var d1 := absf(_samples[_offsets[lo]] - s)
+		if d0 < d1:
+			return lo - 1
+	return lo
+
+
+## Projects a world position onto the route.
+## Returns { s, s_along, lateral, on_road, index, hw, distance } where `lateral`
+## is the signed distance from the centerline (positive to the right),
+## `s_along` is the arc length of the position along the route (extrapolated
+## past the ends) and `on_road` tells whether the position is still on the
+## road surface.
+##
+## This is the hot path of the scenery filter (one call per triangle of the
+## imported model), so it reads the sample data straight out of the flat array
+## instead of building a dictionary per candidate sample.
+func project(pos: Vector3) -> Dictionary:
+	if _count == 0:
+		return {}
+	var best := _nearest_sample(pos)
+	if best < 0:
+		return {}
+	var o := _offsets[best]
+	var sx := _samples[o + 1]
+	var sz := _samples[o + 3]
+	var tx := _samples[o + 4]
+	var tz := _samples[o + 5]
+	# The lateral axis is perpendicular to the driving direction, pointing to
+	# the right of it.
+	var lateral := (pos.x - sx) * -tz + (pos.z - sz) * tx
+	# How far along the route the point is, extrapolated past the ends. The
+	# scenery filter needs this: the rebuild only covers the race route, so the
+	# imported road beyond the route has to stay drivable.
+	var along := (pos.x - sx) * tx + (pos.z - sz) * tz
+	var hw := _samples[o + 6]
+	var ext := _extent_at(o, int(_samples[o + 7]))
+	return {
+		"s": _samples[o],
+		"s_along": _samples[o] + along,
+		"lateral": lateral,
+		# The road is not necessarily symmetric around the centerline, so the
+		# half width is not enough to tell whether a point is on it.
+		"on_road": lateral >= ext.x and lateral <= ext.y,
+		"index": best,
+		"hw": hw,
+		"distance": _last_distance,
+	}
+
+
+## The left and the right offset of the cross-section that starts at `o`.
+func _extent_at(o: int, n: int) -> Vector2:
+	if n == 0:
+		return Vector2.ZERO
+	var b := o + SAMPLE_HEADER
+	var dmin := INF
+	var dmax := -INF
+	for k in n:
+		dmin = minf(dmin, _samples[b + k * stride + 1])
+		dmax = maxf(dmax, _samples[b + k * stride + 2])
+	return Vector2(dmin, dmax)
+
+
+## The sample whose centerline segment is closest to the position, or -1 when
+## nothing is near it. The distance ends up in _last_distance.
+##
+## One cell holds every sample within HASH_CELL of the position; when the
+## position is further away (a wide square next to the road, say), the search
+## widens.
+func _nearest_sample(pos: Vector3) -> int:
+	var cx := int(floor(pos.x / HASH_CELL))
+	var cz := int(floor(pos.z / HASH_CELL))
+	var best := -1
+	var best_d := INF
+	for radius in [1, 3]:
+		for dz in range(-radius, radius + 1):
+			for dx in range(-radius, radius + 1):
+				if radius == 1 and (dx != 0 and dz != 0):
+					continue
+				var key := (cx + dx + 32768) * 65536 + (cz + dz + 32768)
+				if not _hash.has(key):
+					continue
+				for i in _hash[key]:
+					# Cheap reject: the segment of a sample reaches at most
+					# _spans[i] from its centre, so a sample further away than
+					# that cannot beat the closest hit so far.
+					var o := _offsets[i]
+					var ddx := pos.x - _samples[o + 1]
+					var ddz := pos.z - _samples[o + 3]
+					if best_d < INF:
+						var reach := best_d + _spans[i]
+						if ddx * ddx + ddz * ddz > reach * reach:
+							continue
+					var d := _distance_to_sample(pos, i)
+					if d < best_d:
+						best_d = d
+						best = i
+		if best >= 0:
+			break
+	_last_distance = best_d
+	return best
+
+
+## Distance from a point to the centerline segment of sample i, in the XZ
+## plane.
+func _distance_to_sample(pos: Vector3, i: int) -> float:
+	var o := _offsets[i]
+	var ax := _samples[o + 1]
+	var az := _samples[o + 3]
+	var bx := ax
+	var bz := az
+	if i + 1 < _count:
+		var o2 := _offsets[i + 1]
+		bx = _samples[o2 + 1]
+		bz = _samples[o2 + 3]
+	else:
+		# The last sample has no successor: extend it along its tangent.
+		bx = ax + _samples[o + 4] * _samples[o + 6]
+		bz = az + _samples[o + 5] * _samples[o + 6]
+	var abx := bx - ax
+	var abz := bz - az
+	var l2 := abx * abx + abz * abz
+	if l2 < 1e-9:
+		var dx := pos.x - ax
+		var dz := pos.z - az
+		return sqrt(dx * dx + dz * dz)
+	var t := clampf(((pos.x - ax) * abx + (pos.z - az) * abz) / l2, 0.0, 1.0)
+	var dx := pos.x - (ax + abx * t)
+	var dz := pos.z - (az + abz * t)
+	return sqrt(dx * dx + dz * dz)
+
+
+## The route as a minimap chain: [x, z, half_width] every 4 m.
+## Same shape as generated/minimap/<id>.json, so the minimap can read either.
+func minimap_chain() -> Array:
+	var out: Array = []
+	var step := 4.0
+	if _count == 0:
+		return out
+	var next_s := 0.0
+	for i in _count:
+		var sm := sample(i)
+		if sm.s < next_s:
+			continue
+		out.append([sm.x, sm.z, sm.hw])
+		next_s = sm.s + step
+	return out
+
+
+## The lateral extent of the road at a sample: the left and the right offset
+## of the cross-section (not necessarily symmetric around the centerline).
+func road_extent(index: int) -> Vector2:
+	if index < 0 or index >= _count:
+		return Vector2.ZERO
+	var o := _offsets[index]
+	return _extent_at(o, int(_samples[o + 7]))
+
+
+## The height of the road surface at a lateral offset, interpolated over the
+## cross-section of a sample.
+##
+## The scenery filter needs this: a level can have several roads stacked on
+## top of each other (a road under an overpass), and only the one the route
+## runs on is replaced by the rebuild. The other levels must stay.
+func road_height_at(index: int, lateral: float) -> float:
+	if index < 0 or index >= _count:
+		return 0.0
+	var o := _offsets[index]
+	var n := int(_samples[o + 7])
+	if n == 0:
+		return _samples[o + 2]
+	var b := o + 8
+	var dmin := INF
+	var dmax := -INF
+	var h_left := 0.0
+	var h_right := 0.0
+	for k in n:
+		var dL := _samples[b + k * stride + 1]
+		var dR := _samples[b + k * stride + 2]
+		var yL := _samples[b + k * stride + 3]
+		var yR := _samples[b + k * stride + 4]
+		if dL < dmin:
+			dmin = dL
+			h_left = yL
+		if dR > dmax:
+			dmax = dR
+			h_right = yR
+		if lateral >= dL and lateral <= dR:
+			if dR - dL < 0.001:
+				return yL
+			return lerpf(yL, yR, (lateral - dL) / (dR - dL))
+	# Outside the cross-section: clamp to the nearest edge.
+	if lateral < dmin:
+		return h_left
+	return h_right
+
+
+## The checkpoints as dictionaries with their world position.
+func checkpoint_nodes() -> Array:
+	var out: Array = []
+	for cp in checkpoints:
+		var s := float(cp.get("s", 0.0))
+		var idx := _sample_at_arc(s)
+		var sm := sample(idx)
+		out.append({
+			"index": int(cp.get("i", 0)),
+			"s": s,
+			"position": Vector3(float(cp.get("x", sm.x)), sm.y, float(cp.get("z", sm.z))),
+			"forward": Vector3(float(cp.get("tx", 0.0)), 0.0, float(cp.get("tz", 1.0))).normalized(),
+		})
+	return out

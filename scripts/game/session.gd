@@ -10,6 +10,10 @@ signal photo_mode_changed(on: bool)
 signal hud_visibility_changed(hidden: bool)
 
 const ROAD_GROUP := "Road"
+## The scenery (everything that is not the road of the race route) gets its
+## own group, so the tyres know they left the road: GEVP reads the surface
+## parameters from the first group of the body they touch.
+const SCENERY_GROUP := "Grass"
 const GROUND_RAY_UP := 60.0
 const GROUND_RAY_DOWN := 180.0
 ## Measured wheel-arch clearances (see tools/measure_arch_gaps.mjs). Each entry
@@ -21,6 +25,9 @@ var map_id := ""
 var car_id := ""
 var track: Dictionary = {}
 var spec: Dictionary = {}
+## The track model of the level (route, road width, checkpoints). Null when
+## the level still runs on the imported model only.
+var track_data: TrackData = null
 
 var vehicle: Vehicle
 var camera: CameraRig
@@ -74,11 +81,19 @@ func build(p_track_id: String, p_car_id: String) -> bool:
 
 	_build_environment()
 
-	var built: Dictionary = RenfsMesh.build_map(str(track.map_bin))
-	if built.is_empty():
-		push_error("RaceSession: failed to load map %s" % map_id)
-		return false
-	_build_map(built)
+	# A level with a track model is rebuilt from it: the road comes from the
+	# route the model describes, the imported model becomes scenery.
+	track_data = TrackData.load(map_id)
+	if track_data != null:
+		if not _build_map_from_track(track_data):
+			push_error("RaceSession: failed to build track %s" % map_id)
+			return false
+	else:
+		var built: Dictionary = RenfsMesh.build_map(str(track.map_bin))
+		if built.is_empty():
+			push_error("RaceSession: failed to load map %s" % map_id)
+			return false
+		_build_map(built)
 
 	# Let the physics server register the new concave body before probing the ground.
 	await get_tree().physics_frame
@@ -214,9 +229,128 @@ func _build_map(built: Dictionary) -> void:
 	map_body.add_child(col)
 	add_child(map_body)
 
+
+## Builds a level out of its track model: the road is rebuilt from the route
+## the model describes, the imported model becomes the scenery around it.
+func _build_map_from_track(td: TrackData) -> bool:
+	var road: Dictionary = TrackBuilder.build_road(td)
+	if road.is_empty():
+		return false
+
+	# --- the road, rebuilt from the route
+	var road_meshes: Array = road.meshes
+	for i in road_meshes.size():
+		var mi := MeshInstance3D.new()
+		mi.name = "RoadMesh%d" % i
+		mi.mesh = road_meshes[i]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		add_child(mi)
+
+	var rshape := ConcavePolygonShape3D.new()
+	rshape.backface_collision = true
+	rshape.set_faces(road.faces)
+	var rcol := CollisionShape3D.new()
+	rcol.name = "RoadShape"
+	rcol.shape = rshape
+	map_body = StaticBody3D.new()
+	map_body.name = "RoadBody"
+	map_body.collision_layer = 1
+	map_body.collision_mask = 0
+	map_body.add_to_group(ROAD_GROUP)
+	map_body.add_child(rcol)
+	add_child(map_body)
+
+	# --- the road of the imported model that the rebuild does not replace
+	#
+	# The road past the ends of the route, the side roads and the roads on
+	# another level (a road under an overpass) stay. They are still asphalt,
+	# so they get the same surface parameters as the rebuilt road.
+	var kept_road: Dictionary = RenfsMesh.build_map(str(track.map_bin), TrackBuilder.road_filter(td))
+	if not kept_road.is_empty():
+		var kept_meshes: Array = kept_road.meshes
+		for i in kept_meshes.size():
+			var rmi := MeshInstance3D.new()
+			rmi.name = "ImportedRoadMesh%d" % i
+			rmi.mesh = kept_meshes[i]
+			rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			add_child(rmi)
+		var krshape := ConcavePolygonShape3D.new()
+		krshape.backface_collision = true
+		krshape.set_faces(kept_road.collision_faces)
+		var krcol := CollisionShape3D.new()
+		krcol.name = "ImportedRoadShape"
+		krcol.shape = krshape
+		var kept := StaticBody3D.new()
+		kept.name = "ImportedRoadBody"
+		kept.collision_layer = 1
+		kept.collision_mask = 0
+		kept.add_to_group(ROAD_GROUP)
+		kept.add_child(krcol)
+		add_child(kept)
+
+	# --- the scenery: everything of the imported model that is not road
+	var built: Dictionary = RenfsMesh.build_map(str(track.map_bin), TrackBuilder.scenery_filter(td))
+	if built.is_empty():
+		return false
+	var scenery_meshes: Array = built.meshes
+	for i in scenery_meshes.size():
+		var smi := MeshInstance3D.new()
+		smi.name = "SceneryMesh%d" % i
+		smi.mesh = scenery_meshes[i]
+		smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		add_child(smi)
+
+	var sshape := ConcavePolygonShape3D.new()
+	sshape.backface_collision = true
+	sshape.set_faces(built.collision_faces)
+	var scol := CollisionShape3D.new()
+	scol.name = "SceneryShape"
+	scol.shape = sshape
+	var scenery := StaticBody3D.new()
+	scenery.name = "SceneryBody"
+	scenery.collision_layer = 1
+	scenery.collision_mask = 0
+	scenery.add_to_group(SCENERY_GROUP)
+	scenery.add_child(scol)
+	add_child(scenery)
+
+	_build_checkpoints(td)
+	return true
+
+
+## The checkpoint gates along the route. They are the anchors the lap logic
+## will use; the driving rules are not in yet.
+func _build_checkpoints(td: TrackData) -> void:
+	var gates := Node3D.new()
+	gates.name = "Checkpoints"
+	add_child(gates)
+	for cp in TrackBuilder.checkpoint_specs(td):
+		var area := Area3D.new()
+		area.name = "Checkpoint%02d" % int(cp.index)
+		# The car is on collision layer 2 — without this the gate would never
+		# notice it.
+		area.collision_mask = 2
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(28.0, 10.0, 4.0)
+		var cs := CollisionShape3D.new()
+		cs.shape = shape
+		area.add_child(cs)
+		var pos: Vector3 = cp.position
+		var fwd: Vector3 = cp.forward
+		area.position = pos + Vector3(0.0, 3.0, 0.0)
+		area.rotation.y = atan2(-fwd.x, -fwd.z)
+		area.set_meta("checkpoint_index", int(cp.index))
+		area.set_meta("checkpoint_s", float(cp.s))
+		gates.add_child(area)
+
 func _find_ground() -> void:
-	spawn_point = _vec3_from_any(track.spawn)
-	spawn_yaw = float(track.yaw)
+	if track_data != null:
+		# The track model knows where the start line is.
+		spawn_point = track_data.start_point
+		spawn_yaw = track_data.start_yaw
+	else:
+		spawn_point = _vec3_from_any(track.spawn)
+		spawn_yaw = float(track.yaw)
 	var space := get_world_3d().direct_space_state
 	if space != null:
 		var from := spawn_point + Vector3(0.0, GROUND_RAY_UP, 0.0)
