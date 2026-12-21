@@ -1,0 +1,382 @@
+extends SceneTree
+## Gate for the track model: the route, the rebuilt road and the checkpoints.
+##
+## 无头可跑：
+##   godot --headless --fixed-fps 60 --path . --script res://tools/test_track.gd
+##   godot --headless --fixed-fps 60 --path . --script res://tools/test_track.gd --track autobahn
+##
+## 查什么：
+##   * the track file loads and describes a route with a sane length
+##   * the road rebuilt from the model has a surface, and its triangles sit on
+##     the route (the start line included)
+##   * the start line lies on the road, and the driving direction follows it
+##   * the checkpoints are ordered along the route and cover it
+##   * the scenery of the level no longer carries the road the model rebuilds
+
+const DEFAULT_TRACK := "autobahn"
+
+var failed := 0
+
+
+func _initialize() -> void:
+	WindowHelper.prepare_for_test()
+	_run()
+
+
+func _log(msg: String) -> void:
+	print("[TRACK] " + msg)
+
+
+func _check(cond: bool, msg: String) -> void:
+	if not cond:
+		failed += 1
+		_log("FAIL: " + msg)
+	else:
+		_log("ok: " + msg)
+
+
+func _run() -> void:
+	var track_id := DEFAULT_TRACK
+	for arg in OS.get_cmdline_user_args():
+		if not arg.begins_with("-"):
+			track_id = arg
+			break
+
+	_log("=== track model: %s ===" % track_id)
+	var track := TrackData.load(track_id)
+	_check(track != null, "%s: track model loads" % track_id)
+	if track == null:
+		print("[TRACK] %d failures" % failed)
+		quit(1)
+		return
+
+	# --- the route
+	_check(track.length > 100.0, "%s: route is %0.0f m long" % [track_id, track.length])
+	_check(track.sample_count() > 10, "%s: %d centerline samples" % [track_id, track.sample_count()])
+	_check(track.checkpoints.size() >= 2, "%s: %d checkpoints" % [track_id, track.checkpoints.size()])
+	_check(track.materials.size() > 0, "%s: %d road materials" % [track_id, track.materials.size()])
+
+	# The samples have to follow the route without jumping.
+	var max_jump := 0.0
+	var max_step := 0.0
+	var prev := Vector3.ZERO
+	for i in track.sample_count():
+		var sm := track.sample(i)
+		var p := Vector3(sm.x, sm.y, sm.z)
+		if i > 0:
+			max_jump = maxf(max_jump, p.distance_to(prev))
+			max_step = maxf(max_step, Vector2(p.x - prev.x, p.z - prev.z).length())
+		prev = p
+	_check(max_step < 4.0, "%s: no gap in the centerline (max step %0.2f m)" % [track_id, max_step])
+	_check(max_jump < 20.0, "%s: the centerline does not jump (max %0.2f m)" % [track_id, max_jump])
+
+	# --- the rebuilt road
+	var road := TrackBuilder.build_road(track)
+	_check(not road.is_empty(), "%s: the road builds" % track_id)
+	if road.is_empty():
+		print("[TRACK] %d failures" % failed)
+		quit(1)
+		return
+	var faces: PackedVector3Array = road.faces
+	_log("%s: road %d surfaces, %d collision triangles, %d meshes" % [
+		track_id, int(road.surfaces), faces.size() / 3, road.meshes.size()])
+	_check(faces.size() / 3 > 1000, "%s: the road has a surface (%d triangles)" % [track_id, faces.size() / 3])
+
+	# The road triangles have to sit on the route: every triangle belongs to
+	# some sample of the route.
+	var worst := 0.0
+	for i in range(0, faces.size(), 3):
+		var c := (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0
+		var p := track.project(c)
+		if p.is_empty():
+			worst = 9999.0
+			break
+		worst = maxf(worst, absf(float(p.lateral)))
+	# A road can be very wide where a square or a junction sits next to it, so
+	# the lateral offset is only bounded by the width the scan can reach.
+	_check(worst < 40.0, "%s: the road follows the route (worst offset %0.2f m)" % [track_id, worst])
+
+	# The road has to cover the whole route: every sample needs road geometry
+	# under it, or the car would drive through a hole. A coarse grid of the
+	# road triangles answers that in one pass.
+	var grid := {}
+	var cell := 4.0
+	for f in range(0, faces.size(), 3):
+		var c2 := (faces[f] + faces[f + 1] + faces[f + 2]) / 3.0
+		var gx := int(floor(c2.x / cell))
+		var gz := int(floor(c2.z / cell))
+		grid[gx * 100003 + gz] = true
+	var uncovered := 0
+	var step := maxi(1, track.sample_count() / 400)
+	for i in range(0, track.sample_count(), step):
+		var sm := track.sample(i)
+		var gx := int(floor(sm.x / cell))
+		var gz := int(floor(sm.z / cell))
+		var found := false
+		for dz in range(-1, 2):
+			for dx in range(-1, 2):
+				if grid.has((gx + dx) * 100003 + (gz + dz)):
+					found = true
+		if not found:
+			uncovered += 1
+			_log("  gap near sample %d (%.0f, %.0f)" % [i, sm.x, sm.z])
+	_check(uncovered == 0, "%s: the road covers the whole route (%d gaps)" % [track_id, uncovered])
+
+	# --- the start line
+	var start := track.start_point
+	var on_road := track.project(start)
+	_check(on_road.get("on_road", false), "%s: the start line is on the road" % track_id)
+	_check(absf(float(on_road.get("lateral", 999.0))) < float(on_road.get("hw", 1.0)),
+		"%s: the start line is on the centerline" % track_id)
+	# The driving direction has to point along the route.
+	var yaw := track.start_yaw
+	var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
+	var route_dir := Vector3(float(on_road.get("lateral", 0.0)), 0.0, 0.0)
+	if on_road.get("index", -1) >= 0:
+		var sm0 := track.sample(int(on_road.index))
+		route_dir = Vector3(sm0.tx, 0.0, sm0.tz)
+	var align := rad_to_deg(absf(acos(clampf(fwd.dot(route_dir), -1.0, 1.0))))
+	_check(align < 25.0, "%s: the start direction follows the road (%.0f° off)" % [track_id, align])
+
+	# --- the checkpoints
+	var prev_s := -1.0
+	var ordered := true
+	var covered := true
+	for cp in track.checkpoints:
+		var s := float(cp.get("s", 0.0))
+		if s < prev_s:
+			ordered = false
+		prev_s = s
+		var p: Dictionary = track.project(Vector3(float(cp.get("x", 0.0)), 0.0, float(cp.get("z", 0.0))))
+		if not p.get("on_road", false):
+			covered = false
+	_check(ordered, "%s: the checkpoints are ordered along the route" % track_id)
+	_check(covered, "%s: every checkpoint sits on the road" % track_id)
+	var last_s := float(track.checkpoints[track.checkpoints.size() - 1].get("s", 0.0))
+	_check(last_s > track.length * 0.9, "%s: the checkpoints reach the finish line" % track_id)
+
+	# --- the road beyond the ends of the route has to stay
+	#
+	# The rebuild only covers the race route. The imported road past its ends
+	# is the only thing left to drive on there — when the scenery filter drops
+	# it too, the car falls off the end of the track as soon as it drives
+	# backwards off the start line.
+	var road_filter := TrackBuilder.road_filter(track)
+	var scenery_filter := TrackBuilder.scenery_filter(track)
+	var first := track.sample(0)
+	var last := track.sample(track.sample_count() - 1)
+	var middle := track.sample(track.sample_count() / 2)
+	var fwd0 := Vector3(first.tx, 0.0, first.tz)
+	var fwd1 := Vector3(last.tx, 0.0, last.tz)
+	# Several distances, not just one: the rule cuts the road at the end of the
+	# route, so a single probe could sit inside a lucky triangle.
+	var before_ok := true
+	var after_ok := true
+	for d in [5.0, 10.0, 20.0, 40.0]:
+		var dist := float(d)
+		var b: Vector3 = Vector3(first.x, first.y, first.z) - fwd0 * dist
+		var a: Vector3 = Vector3(last.x, last.y, last.z) + fwd1 * dist
+		if not bool(road_filter.call("rd_probe", b)):
+			before_ok = false
+		if not bool(road_filter.call("rd_probe", a)):
+			after_ok = false
+	_check(before_ok, "%s: the road before the start line stays" % track_id)
+	_check(after_ok, "%s: the road past the finish line stays" % track_id)
+	_check(not bool(road_filter.call("rd_probe", Vector3(middle.x, middle.y, middle.z))),
+		"%s: the road under the route is replaced by the rebuild" % track_id)
+	_check(not bool(scenery_filter.call("rd_probe", Vector3(middle.x, middle.y, middle.z))),
+		"%s: the road does not end up in the scenery" % track_id)
+	_check(bool(scenery_filter.call("tree_probe", Vector3(middle.x, middle.y, middle.z))),
+		"%s: the terrain ends up in the scenery" % track_id)
+
+	# --- the bands of the road have to be stitched to their neighbours
+	#
+	# The same material can show up twice in one cross-section and once in the
+	# next (a side road merging in). Pairing the bands by the order they
+	# appear in would then stitch the left band to the right one — a quad
+	# stretched across the whole road, with smeared texture and a tilted
+	# collision surface.
+	var stretched := 0
+	var worst_gap := 0.0
+	for run in TrackBuilder.runs(track):
+		var rings: Array = run.rings
+		for i in range(rings.size() - 1):
+			var a: Dictionary = rings[i]
+			var b: Dictionary = rings[i + 1]
+			if int(a.sample) == int(b.sample):
+				stretched += 1
+				continue
+			var lo := maxf(float(a.dL), float(b.dL))
+			var hi := minf(float(a.dR), float(b.dR))
+			var gap := lo - hi
+			if gap > worst_gap:
+				worst_gap = gap
+			# A band that moves sideways by a few metres (the road edge and
+			# its markings shift) is normal; a band that jumps to the other
+			# side of the road would draw a quad across it.
+			if gap > 5.0:
+				stretched += 1
+	_check(stretched == 0,
+		"%s: the road bands are stitched to their neighbours (%d stretched, worst gap %.1f m)" % [
+			track_id, stretched, worst_gap])
+
+	# --- the scenery
+	var spec: Dictionary = CarSpecs.TRACKS.get(track_id, {})
+	var map_bin := str(spec.get("map_bin", ""))
+	if map_bin != "":
+		var built := RenfsMesh.build_map(map_bin)
+		_check(not built.is_empty(), "%s: the imported model still loads" % track_id)
+		var all_faces: PackedVector3Array = built.collision_faces
+		_log("%s: imported model %d collision triangles" % [track_id, all_faces.size() / 3])
+
+		# --- the rebuilt road has to sit on the imported model's road surface
+		#
+		# The whole point of the rebuild is to reproduce the original road, only
+		# as data. If the heights drift the car floats above the road or sinks
+		# into it, and none of the checks above would notice: the route still
+		# looks right, the road still covers it.
+		#
+		# The comparison is "does the rebuilt height match one of the road
+		# surfaces at this spot", not "the highest one": the original maps are
+		# multi-level (a road under an overpass), and the road sheets are
+		# separate quads that do not quite meet — a point in the middle of
+		# the centre line can fall into a seam between two of them.
+		var buckets := _road_surface_buckets(built)
+
+		# --- a road on another level has to stay
+		#
+		# A level can have several roads stacked on top of each other (a road
+		# under an overpass). The rebuild only replaces the one the route runs
+		# on — dropping the other one would leave a hole in the world.
+		var wrong_level := 0
+		var probe_step := maxi(1, track.sample_count() / 60)
+		for i in range(0, track.sample_count(), probe_step):
+			var sm := track.sample(i)
+			for tri in _surface_triangles(buckets, sm.x, sm.z, 14.0):
+				var centroid: Vector3 = ((tri[0] as Vector3) + (tri[1] as Vector3) + (tri[2] as Vector3)) / 3.0
+				var p := track.project(centroid)
+				if p.is_empty():
+					continue
+				var ext2 := track.road_extent(int(p.index))
+				var lat2 := float(p.lateral)
+				if lat2 < ext2.x or lat2 > ext2.y:
+					continue
+				var h2 := track.road_height_at(int(p.index), lat2)
+				if absf(centroid.y - h2) <= TrackBuilder.LEVEL_TOLERANCE:
+					continue
+				if not bool(road_filter.call("rd_probe", centroid)):
+					wrong_level += 1
+		_check(wrong_level == 0,
+			"%s: the roads on another level stay (%d dropped)" % [track_id, wrong_level])
+
+		var worst_h := 0.0
+		var worst_s := 0.0
+		var matched := 0
+		var h_step := maxi(1, track.sample_count() / 200)
+		var h_total := 0
+		for i in range(0, track.sample_count(), h_step):
+			var sm := track.sample(i)
+			h_total += 1
+			var heights := _surface_heights(buckets, sm.x, sm.z)
+			if heights.is_empty():
+				continue
+			var best: float = INF
+			for h in heights:
+				best = minf(best, absf(h - sm.y))
+			if best > 0.05:
+				if best > worst_h:
+					worst_h = best
+					worst_s = sm.s
+			else:
+				matched += 1
+		_check(matched > h_total * 0.9,
+			"%s: the rebuilt road sits on the original road (%d of %d samples)" % [
+				track_id, matched, h_total])
+		_check(worst_h < 0.05,
+			"%s: the rebuilt road matches the original road (worst %.3f m at s=%.0f)" % [
+				track_id, worst_h, worst_s])
+
+	print("[TRACK] %d failures" % failed)
+	quit(1 if failed > 0 else 0)
+
+
+# --- the imported model's road surface, for comparing against the rebuild
+
+const SURF_CELL := 4.0
+
+## The road triangles of the imported model, bucketed by a 4 m grid.
+## Only the nearly horizontal `rd*` surfaces count — the same set the track
+## extractor scans, so the comparison is apples to apples.
+func _road_surface_buckets(built: Dictionary) -> Dictionary:
+	var buckets: Dictionary = {}
+	for mesh in built.meshes:
+		var mi := mesh as ArrayMesh
+		if mi == null:
+			continue
+		for s in mi.get_surface_count():
+			var mat := mi.surface_get_material(s) as Material
+			var name := mat.resource_name if mat != null else ""
+			if not name.begins_with("rd"):
+				continue
+			var arrays := mi.surface_get_arrays(s)
+			var pos: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			for t in range(0, idx.size(), 3):
+				var a := pos[idx[t]]
+				var b := pos[idx[t + 1]]
+				var c := pos[idx[t + 2]]
+				var n := (b - a).cross(c - a)
+				var l := n.length()
+				if l < 0.000001 or absf(n.y / l) < 0.85:
+					continue
+				var cx := int(floor((a.x + b.x + c.x) / 3.0 / SURF_CELL))
+				var cz := int(floor((a.z + b.z + c.z) / 3.0 / SURF_CELL))
+				var key := cx * 100003 + cz
+				if not buckets.has(key):
+					buckets[key] = []
+				buckets[key].append([a, b, c])
+	return buckets
+
+
+## The imported road triangles around (x, z).
+func _surface_triangles(buckets: Dictionary, x: float, z: float, radius: float) -> Array:
+	var out: Array = []
+	var cx := int(floor(x / SURF_CELL))
+	var cz := int(floor(z / SURF_CELL))
+	var span := int(ceil(radius / SURF_CELL))
+	for dz in range(-span, span + 1):
+		for dx in range(-span, span + 1):
+			for t in buckets.get((cx + dx) * 100003 + (cz + dz), []):
+				var centroid: Vector3 = ((t[0] as Vector3) + (t[1] as Vector3) + (t[2] as Vector3)) / 3.0
+				if Vector2(centroid.x - x, centroid.z - z).length() <= radius:
+					out.append(t)
+	return out
+
+
+## The heights of the imported road surfaces around (x, z). A spot can have
+## several of them (a road under an overpass); NAN-free, empty when nothing
+## covers that spot.
+func _surface_heights(buckets: Dictionary, x: float, z: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var cx := int(floor(x / SURF_CELL))
+	var cz := int(floor(z / SURF_CELL))
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			var list: Array = buckets.get((cx + dx) * 100003 + (cz + dz), [])
+			for t in list:
+				var a: Vector3 = t[0]
+				var b: Vector3 = t[1]
+				var c: Vector3 = t[2]
+				# The point has to be over the quad's footprint (the road sheets
+				# are separate quads; outside one of them the height is fiction).
+				if x < minf(a.x, minf(b.x, c.x)) - 0.5 or x > maxf(a.x, maxf(b.x, c.x)) + 0.5:
+					continue
+				if z < minf(a.z, minf(b.z, c.z)) - 0.5 or z > maxf(a.z, maxf(b.z, c.z)) + 0.5:
+					continue
+				var det := (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z)
+				if absf(det) < 0.000001:
+					continue
+				var l1 := ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / det
+				var l2 := ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / det
+				out.append(l1 * a.y + l2 * b.y + (1.0 - l1 - l2) * c.y)
+	return out
