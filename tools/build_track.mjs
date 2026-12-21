@@ -45,8 +45,9 @@ import zlib from 'node:zlib';
 import {
   ROOT, CELL, MIN_CELLS,
   loadMapBin, loadTriangles, rasterise, prune, thin,
-  skeletonRoute, nearestSkeletonPixel, resample,
+  resample,
 } from './lib/roadnet.mjs';
+import { levelRoute } from './lib/routenet.mjs';
 
 const OUT_DIR = path.join(ROOT, 'generated', 'tracks');
 
@@ -71,8 +72,8 @@ const list = args.filter((a) => !a.startsWith('--'));
 const ALL = ['autobahn', 'alps', 'canyon', 'castle', 'coastal', 'farmland',
   'foothills', 'forest', 'industrial'];
 // The tracks the game has been migrated to: a level uses its track model when
-// generated/tracks/<id>.json exists. The others still run on the imported
-// model, so their track file is not written.
+// generated/tracks/<id>.json exists. Every track is migrated now — the list is
+// still here to be able to send one track back to the imported model.
 const MIGRATED = ['autobahn'];
 
 // ---------------------------------------------------------------- road query
@@ -142,6 +143,63 @@ function queryRoad(hash, tris, x, z, expectedY, tol) {
 }
 
 // ---------------------------------------------------------------- route
+
+/**
+ * The closest point of the road surface to (x, z), within maxDist.
+ *
+ * The route is searched on the raster, and a raster cell is marked as soon as
+ * the road clips it — so the route can run a metre beside the road. The
+ * cross-section scan needs the sample to sit on the surface, so the sample is
+ * snapped onto it.
+ *
+ * @returns {{x:number,y:number,z:number}|null}
+ */
+function nearestRoad(hash, tris, x, z, maxDist, expectedY, tol) {
+  const cell = hash.cell;
+  const c0x = Math.floor((x - maxDist) / cell), c1x = Math.floor((x + maxDist) / cell);
+  const c0z = Math.floor((z - maxDist) / cell), c1z = Math.floor((z + maxDist) / cell);
+  let best = null, bestD = maxDist * maxDist;
+  for (let cz = c0z; cz <= c1z; cz++) {
+    for (let cx = c0x; cx <= c1x; cx++) {
+      const bucket = hash.map.get(cx + ':' + cz);
+      if (!bucket) continue;
+      for (const ti of bucket) {
+        const p = closestOnTri(x, z, tris[ti]);
+        if (!p) continue;
+        const d = (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z);
+        if (d >= bestD) continue;
+        // Only the level the route is on: at a crossing the bridge above must
+        // not catch the sample of the road below.
+        if (Math.abs(p.y - expectedY) > tol) continue;
+        bestD = d;
+        best = p;
+      }
+    }
+  }
+  return best;
+}
+
+
+/** The closest point of a triangle to (x, z) in the ground plane, with its height. */
+function closestOnTri(x, z, t) {
+  const w = baryXZ(t.a, t.b, t.c, x, z);
+  if (w) return { x, y: w.u * t.a[1] + w.v * t.b[1] + w.w * t.c[1], z };
+  const edges = [[t.a, t.b], [t.b, t.c], [t.c, t.a]];
+  let best = null, bestD = Infinity;
+  for (const [p, q] of edges) {
+    const vx = q[0] - p[0], vz = q[2] - p[2];
+    const len2 = vx * vx + vz * vz;
+    let f = len2 > 1e-12 ? ((x - p[0]) * vx + (z - p[2]) * vz) / len2 : 0;
+    f = Math.max(0, Math.min(1, f));
+    const qx = p[0] + vx * f, qz = p[2] + vz * f;
+    const d = (qx - x) * (qx - x) + (qz - z) * (qz - z);
+    if (d < bestD) {
+      bestD = d;
+      best = { x: qx, y: p[1] + (q[1] - p[1]) * f, z: qz };
+    }
+  }
+  return best;
+}
 
 /** Start / finish of a track, from the routes extracted out of the game data. */
 function loadRoutes() {
@@ -231,14 +289,15 @@ for (const id of tracks) {
 
   const start = route.spawn;
   const finish = route.finish || route.spawn;
-  const i0 = nearestSkeletonPixel(skel, W, H, minX, minZ, start[0], start[2]);
-  const i1 = nearestSkeletonPixel(skel, W, H, minX, minZ, finish[0], finish[2]);
-  if (i0 < 0 || i1 < 0) { console.error(`${id}: no skeleton near the start/finish, skipped`); continue; }
-  const routePath = skeletonRoute(skel, W, H, i0 % W, (i0 / W) | 0, i1 % W, (i1 / W) | 0);
-  if (!routePath || routePath.length < 2) { console.error(`${id}: no route on the skeleton, skipped`); continue; }
+  // The route is searched on the raster, not on the skeleton, and it may not
+  // change the level it drives on: at a crossing the road below and the bridge
+  // above are the same cells in plan view, and a route that hops between them
+  // drops tens of metres in a single sample (see tools/lib/routenet.mjs).
+  const routePath = levelRoute({ tris, grid, skel, W, H, minX, minZ, start, finish });
+  if (!routePath || routePath.length < 2) { console.error(`${id}: no route on the road, skipped`); continue; }
 
-  // The exact start and finish points anchor the route; the skeleton only
-  // describes the road in between.
+  // The exact start and finish points anchor the route; the road network only
+  // describes the way in between.
   const pathWorld = routePath.map(([x, y]) => [minX + (x + 0.5) * CELL, minZ + (y + 0.5) * CELL]);
   const poly = [[start[0], start[2]], ...pathWorld, [finish[0], finish[2]]];
   // The car spawns on the start line, half of its body over it, so the road
@@ -263,73 +322,117 @@ for (const id of tracks) {
   // The samples are spaced by the curvature: two metres on a straight, half a
   // metre in a hairpin. A fixed spacing twists the road into a bow tie
   // wherever the route turns sharply within one sample.
-  const pts = resampleAdaptive(smooth, SAMPLE_SPACING, FINE_SPACING, MAX_TURN);
+  let pts = resampleAdaptive(smooth, SAMPLE_SPACING, FINE_SPACING, MAX_TURN);
   if (pts.length < 4) { console.error(`${id}: route too short, skipped`); continue; }
 
   // --- cross sections -----------------------------------------------------
   const hash = buildHash(tris);
-  const rawByIndex = new Array(pts.length).fill(null);
-  let dropped = 0;
-  // The road climbs and drops a lot (alps goes from 0 m to 260 m), so the
-  // height is tracked along the route instead of being guessed from the
-  // start / finish: each sample continues from the previous one.
-  let lastY = start[1];
-  for (let i = 0; i < pts.length; i++) {
-    // The tangent is taken over a wider window than the neighbouring
-    // samples: a two-sample window turns every wiggle of the skeleton into a
-    // twist of the rebuilt road.
-    const a = pts[Math.max(0, i - 2)], b = pts[Math.min(pts.length - 1, i + 2)];
-    let tx = b[0] - a[0], tz = b[1] - a[1];
-    const l = Math.hypot(tx, tz) || 1;
-    tx /= l; tz /= l;
-    const mid = queryRoad(hash, tris, pts[i][0], pts[i][1], lastY, 1e9);
-    if (!mid) { dropped++; continue; }
-    lastY = mid.y;
-    const segs = scanCrossSection(hash, tris, pts[i][0], pts[i][1], tx, tz, mid.y);
-    if (!segs.length) { dropped++; continue; }
-    rawByIndex[i] = { x: pts[i][0], z: pts[i][1], tx, tz, y: mid.y, segs };
-  }
 
-  // --- fill the gaps -------------------------------------------------------
-  // A few points of the route have no road triangle under them (holes in the
-  // imported model). Their cross-section is interpolated from the neighbours
-  // so the rebuilt road stays continuous.
-  const lerp = (a, b, t) => a + (b - a) * t;
-  for (let i = 0; i < pts.length; i++) {
-    if (rawByIndex[i]) continue;
-    let prev = null;
-    for (let j = i - 1; j >= 0; j--) {
-      if (rawByIndex[j]) { prev = rawByIndex[j]; break; }
+  /**
+   * The cross section of every sample of the route.
+   * @returns {{raw: Array, dropped: number}}
+   */
+  const scanRoute = () => {
+    const raw = new Array(pts.length).fill(null);
+    let dropped = 0;
+    // The road climbs and drops a lot (alps goes from 0 m to 260 m), so the
+    // height is tracked along the route instead of being guessed from the
+    // start / finish: each sample continues from the previous one.
+    let lastY = start[1];
+    for (let i = 0; i < pts.length; i++) {
+      // The tangent is taken over a wider window than the neighbouring
+      // samples: a two-sample window turns every wiggle of the route into a
+      // twist of the rebuilt road.
+      const a = pts[Math.max(0, i - 2)], b = pts[Math.min(pts.length - 1, i + 2)];
+      let tx = b[0] - a[0], tz = b[1] - a[1];
+      const l = Math.hypot(tx, tz) || 1;
+      tx /= l; tz /= l;
+      // The height has to stay on the level the route drives on: the road
+      // sheets have seams, and right after a seam the only road under the
+      // sample can be the bridge above. A sample that cannot find its own
+      // level is dropped and interpolated, which is a lot better than a road
+      // that jumps forty metres up.
+      //
+      // The sample is also put onto the road: the route runs over the raster,
+      // whose cells are marked as soon as the road clips them, so a sample
+      // can sit a metre beside the surface. On a slope that metre is a
+      // decimetre of height, and the rebuilt road would not sit on the
+      // original one.
+      let mid = nearestRoad(hash, tris, pts[i][0], pts[i][1], 2.5, lastY, SCAN_TOL);
+      let px = pts[i][0], pz = pts[i][1];
+      if (!mid) { dropped++; continue; }
+      // The sample was put onto the road: it stands there now.
+      px = mid.x; pz = mid.z;
+      lastY = mid.y;
+      let segs = scanCrossSection(hash, tris, px, pz, tx, tz, mid.y);
+      if (!segs.length) {
+        // The road sheets have seams: the sample sits on one edge of a sheet and
+        // the scan finds nothing. Try the surface right next to it.
+        const near = nearestRoad(hash, tris, px, pz, 2.0, lastY, 2.0);
+        if (near && (near.x !== px || near.z !== pz)) {
+          px = near.x; pz = near.z;
+          segs = scanCrossSection(hash, tris, px, pz, tx, tz, mid.y);
+        }
+      }
+      if (!segs.length) { dropped++; continue; }
+      pts[i][0] = px;
+      pts[i][1] = pz;
+      raw[i] = { x: px, z: pz, tx, tz, y: mid.y, segs };
     }
-    let next = null;
-    let nextIndex = -1;
-    for (let j = i + 1; j < pts.length; j++) {
-      if (rawByIndex[j]) { next = rawByIndex[j]; nextIndex = j; break; }
+    return { raw, dropped };
+  };
+
+  /**
+   * Fills in the samples that have no road under them: their cross-section is
+   * interpolated from the neighbours so the rebuilt road stays continuous.
+   */
+  const fillGaps = (raw) => {
+    const lerp = (a, b, t) => a + (b - a) * t;
+    for (let i = 0; i < pts.length; i++) {
+      if (raw[i]) continue;
+      let prev = null;
+      for (let j = i - 1; j >= 0; j--) {
+        if (raw[j]) { prev = raw[j]; break; }
+      }
+      let next = null;
+      for (let j = i + 1; j < pts.length; j++) {
+        if (raw[j]) { next = raw[j]; break; }
+      }
+      if (!prev || !next) continue;
+      const span = Math.hypot(next.x - prev.x, next.z - prev.z);
+      const t = span > 1e-6 ? Math.min(1, Math.max(0, Math.hypot(pts[i][0] - prev.x, pts[i][1] - prev.z) / span)) : 0;
+      let tx = lerp(prev.tx, next.tx, t);
+      let tz = lerp(prev.tz, next.tz, t);
+      const tl = Math.hypot(tx, tz) || 1;
+      tx /= tl; tz /= tl;
+      // The segments of the previous sample, with their values interpolated.
+      const same = next.segs.length === prev.segs.length;
+      const segs = prev.segs.map((sg, k) => {
+        const ns = same ? next.segs[k] : null;
+        return {
+          mat: sg.mat,
+          dL: lerp(sg.dL, ns ? ns.dL : sg.dL, t),
+          dR: lerp(sg.dR, ns ? ns.dR : sg.dR, t),
+          uL: lerp(sg.uL, ns ? ns.uL : sg.uL, t),
+          uR: lerp(sg.uR, ns ? ns.uR : sg.uR, t),
+          vL: lerp(sg.vL, ns ? ns.vL : sg.vL, t),
+          yL: lerp(sg.yL, ns ? ns.yL : sg.yL, t),
+          yR: lerp(sg.yR, ns ? ns.yR : sg.yR, t),
+        };
+      });
+      raw[i] = { x: pts[i][0], z: pts[i][1], tx, tz, y: lerp(prev.y, next.y, t), segs };
+      // The interpolated height is a straight line between the neighbours, but
+      // the road is not: on a ramp the line can be metres off. The road knows
+      // its own height, so ask it.
+      const onRoad = queryRoad(hash, tris, pts[i][0], pts[i][1], raw[i].y, SCAN_TOL * 2);
+      if (onRoad) raw[i].y = onRoad.y;
     }
-    if (!prev || !next) continue;
-    const span = Math.hypot(next.x - prev.x, next.z - prev.z);
-    const t = span > 1e-6 ? Math.min(1, Math.max(0, Math.hypot(pts[i][0] - prev.x, pts[i][1] - prev.z) / span)) : 0;
-    let tx = lerp(prev.tx, next.tx, t);
-    let tz = lerp(prev.tz, next.tz, t);
-    const tl = Math.hypot(tx, tz) || 1;
-    tx /= tl; tz /= tl;
-    // The segments of the previous sample, with their values interpolated.
-    const same = next.segs.length === prev.segs.length;
-    const segs = prev.segs.map((sg, k) => {
-      const ns = same ? next.segs[k] : null;
-      return {
-        mat: sg.mat,
-        dL: lerp(sg.dL, ns ? ns.dL : sg.dL, t),
-        dR: lerp(sg.dR, ns ? ns.dR : sg.dR, t),
-        uL: lerp(sg.uL, ns ? ns.uL : sg.uL, t),
-        uR: lerp(sg.uR, ns ? ns.uR : sg.uR, t),
-        vL: lerp(sg.vL, ns ? ns.vL : sg.vL, t),
-        yL: lerp(sg.yL, ns ? ns.yL : sg.yL, t),
-        yR: lerp(sg.yR, ns ? ns.yR : sg.yR, t),
-      };
-    });
-    rawByIndex[i] = { x: pts[i][0], z: pts[i][1], tx, tz, y: lerp(prev.y, next.y, t), segs };
-  }
+    return raw;
+  };
+
+  let scan = scanRoute();
+  let rawByIndex = fillGaps(scan.raw);
+  let dropped = scan.dropped;
 
   const rawSamples = [];
   for (const r of rawByIndex) if (r) rawSamples.push(r);
