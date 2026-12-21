@@ -2,16 +2,20 @@ class_name TrackBuilder
 extends RefCounted
 ## Builds the road surface of a track out of its track model.
 ##
-## The track model stores, for every centerline sample, the material segments
-## that cover the road from its left edge to its right edge. Two neighbouring
-## samples are stitched by pairing their segments per material (and per
-## occurrence of that material), so every material edge stays exactly where
-## the original model had it — the lane markings of the highway and the
-## paving mosaic of the castle both survive the rebuild.
+## The road is rebuilt by **tiling the cross-section**. The material bands of
+## two neighbouring samples are cut at the union of their boundaries, and every
+## slice of that cut becomes a quad that spans the same lateral range on both
+## sides. The slices tile the whole road, so the surface stays closed whatever
+## the materials do: a lane marking that ends, a side road that joins, a band
+## that changes material between two samples — all of them still leave a
+## continuous road behind.
 ##
-## The segments that have no counterpart in the neighbouring sample (a lane
-## that ends, a side road that joins) collapse to zero width, which keeps the
-## surface closed without leaving holes.
+## Pairing the bands by material instead (the older way) leaves a hole
+## wherever a band has no counterpart in the next sample. The car drops
+## through the road there and the track is unplayable.
+##
+## Two neighbouring samples whose material changes inside a slice are
+## stitched as two triangles, so both material edges stay where they were.
 
 const MAX_SURFACES_PER_MESH := 256
 ## How far the rebuilt road reaches beyond the scanned edge, so it covers the
@@ -26,10 +30,6 @@ const RIBBON_DROP := 0.03
 ## source geometry, so the tolerance only has to absorb the difference
 ## between a flat source quad and the interpolated cross-section.
 const LEVEL_TOLERANCE := 0.6
-## How far a band of the road may move sideways between two samples and still
-## be the same band. Beyond that it is a different band that happens to carry
-## the same material, and stitching them would draw a quad across the road.
-const MAX_PAIR_DISTANCE := 15.0
 
 
 ## Builds the road of a track.
@@ -37,34 +37,30 @@ const MAX_PAIR_DISTANCE := 15.0
 static func build_road(track: TrackData) -> Dictionary:
 	if track == null or track.sample_count() < 2:
 		return {}
-	var runs := _collect_runs(track)
-	if runs.is_empty():
+	var buckets := _tile(track)
+	if buckets.is_empty():
 		return {}
 
 	var surfaces: Array = []
 	var faces := PackedVector3Array()
-	var mat_cache := {}
-	for run in runs:
-		var mesh_data := _build_surface(run)
-		if mesh_data.is_empty():
+	for mat_id in buckets.keys():
+		var bucket: Dictionary = buckets[mat_id]
+		var indices: Array = bucket["indices"]
+		if indices.is_empty():
 			continue
-		var mat_id := int(run["mat"])
-		var mi: Dictionary = {}
-		if mat_id >= 0 and mat_id < track.materials.size():
-			mi = track.materials[mat_id]
-		mesh_data["rec"] = {
-			"name": str(mi.get("mat", "road")),
-			"texture": str(mi.get("tex", "")),
-			"alpha": str(mi.get("alpha", "opaque")),
-			"missing": bool(mi.get("missing", true)),
-		}
-		surfaces.append(mesh_data)
-		faces.append_array(mesh_data["faces"])
+		var sd := _build_surface(track, int(mat_id), bucket)
+		if sd.is_empty():
+			continue
+		surfaces.append(sd)
+		var bf: Array = bucket["faces"]
+		for f in bf:
+			faces.append(f)
 
 	# Godot allows 256 surfaces per mesh; a long track has far more.
 	var meshes: Array = []
 	var mesh := ArrayMesh.new()
 	var count := 0
+	var mat_cache := {}
 	for sd in surfaces:
 		if count >= MAX_SURFACES_PER_MESH:
 			meshes.append(mesh)
@@ -81,209 +77,258 @@ static func build_road(track: TrackData) -> Dictionary:
 	return {"meshes": meshes, "faces": faces, "surfaces": surfaces.size()}
 
 
-## Groups the segments of the track into continuous runs, one per material.
-## A run is a list of rings: every ring holds the two edges of one segment on
-## one centerline sample.
+# ---------------------------------------------------------------- the tiling
+
+## Cuts the road of a track into slices and buckets them per material.
 ##
-## The segments of two neighbouring samples are paired **by lateral position**,
-## not by the order they appear in: the same material can show up twice in one
-## cross-section and once in the next (a side road merging in), and pairing by
-## order would then stitch the left band to the right one — a quad stretched
-## across the whole road.
-static func _collect_runs(track: TrackData) -> Array:
-	var runs: Array = []
-	var active: Dictionary = {}
-	var prev: Array = []
-	var next_key := 0
-	var count := track.sample_count()
-
-	for i in count:
-		var segs := track.segments(i)
-		var ext := track.road_extent(i)
-		# Pair the segments of this sample with the ones of the previous sample
-		# that carry the same material, closest pair first. Sorting by distance
-		# matters: a band that shows up on the other side of the road must not
-		# steal the band it happens to share the material with.
-		var cands: Array = []
-		for k in segs.size():
-			var sg: Dictionary = segs[k]
-			for j in prev.size():
-				var p: Dictionary = prev[j]
-				if int(p.seg.mat) != int(sg.mat):
-					continue
-				cands.append({"j": j, "k": k, "cost": _lateral_cost(p.seg, sg),
-					"dist": _lateral_dist(p.seg, sg)})
-		cands.sort_custom(func(x, y): return float(x.cost) < float(y.cost))
-		var used_prev := {}
-		var used_cur := {}
-		var keys: Array = []
-		for k in segs.size():
-			keys.append(-1)
-		for c in cands:
-			var j := int(c.j)
-			var k := int(c.k)
-			if used_prev.has(j) or used_cur.has(k):
-				continue
-			if float(c.dist) > MAX_PAIR_DISTANCE:
-				break
-			used_prev[j] = true
-			used_cur[k] = true
-			keys[k] = int(prev[j].key)
-		for k in segs.size():
-			if int(keys[k]) < 0:
-				keys[k] = next_key
-				next_key += 1
-		# The segments of the previous sample that were not continued end
-		# their run here.
-		for j in prev.size():
-			if not used_prev.has(j):
-				var key := int(prev[j].key)
-				if active.has(key):
-					runs.append(active[key])
-					active.erase(key)
-		for k in segs.size():
-			var key: int = keys[k]
-			if not active.has(key):
-				active[key] = {"mat": int((segs[k] as Dictionary).mat), "rings": []}
-			active[key].rings.append(_ring(track, i, segs[k], ext))
-		prev = []
-		for k in segs.size():
-			prev.append({"seg": segs[k], "key": keys[k]})
-
-	for key in active.keys():
-		runs.append(active[key])
-	return runs
+## Every bucket holds the vertices of one material: positions, normals, uvs,
+## indices, the collision triangles and the map that welds the vertices that
+## sit at the same place.
+static func _tile(track: TrackData) -> Dictionary:
+	var buckets := {}
+	for i in range(1, track.sample_count()):
+		for slice in _slices(track, i - 1, i):
+			_emit(buckets, slice)
+	return buckets
 
 
-## How far apart two segments of the same material sit, in metres.
-static func _lateral_dist(a: Dictionary, b: Dictionary) -> float:
-	var ca := (float(a.dL) + float(a.dR)) * 0.5
-	var cb := (float(b.dL) + float(b.dR)) * 0.5
-	return absf(ca - cb)
+## The material bands of a sample, with the outermost ones reaching past the
+## scanned edge.
+static func _bands(track: TrackData, index: int) -> Array:
+	var out: Array = []
+	var segs := track.segments(index)
+	var ext := track.road_extent(index)
+	for sg in segs:
+		var dL := float(sg.dL)
+		var dR := float(sg.dR)
+		var uL := float(sg.uL)
+		var uR := float(sg.uR)
+		var u_scale := 0.1667
+		var mat_id := int(sg.mat)
+		if mat_id >= 0 and mat_id < track.materials.size():
+			u_scale = float(track.materials[mat_id].get("u_scale", 0.1667))
+		# The outermost segments reach past the scanned edge, so the rebuilt
+		# road covers the triangles of the imported model it replaces.
+		if is_equal_approx(dL, ext.x):
+			dL -= EDGE_OVERLAP
+			uL -= EDGE_OVERLAP * u_scale
+		if is_equal_approx(dR, ext.y):
+			dR += EDGE_OVERLAP
+			uR += EDGE_OVERLAP * u_scale
+		out.append({
+			"mat": mat_id,
+			"dL": dL,
+			"dR": dR,
+			"yL": float(sg.yL),
+			"yR": float(sg.yR),
+			"uL": uL,
+			"uR": uR,
+			"vL": float(sg.vL),
+		})
+	return out
 
 
-## The cost of pairing two segments: bands that overlap sideways cost nothing,
-## bands that do not cost their gap. The distance breaks the tie, so the
-## closest pair wins.
-static func _lateral_cost(a: Dictionary, b: Dictionary) -> float:
-	var lo := maxf(float(a.dL), float(b.dL))
-	var hi := minf(float(a.dR), float(b.dR))
-	var gap := 0.0
-	if lo > hi:
-		gap = lo - hi
-	return gap * 1000.0 + _lateral_dist(a, b)
+## The band that covers the lateral offset c, or the nearest one when the
+## offset lies outside the cross-section.
+static func _band_at(bands: Array, c: float) -> Dictionary:
+	var best: Dictionary = {}
+	var best_d := INF
+	for band in bands:
+		var b: Dictionary = band
+		if c >= float(b.dL) and c <= float(b.dR):
+			return b
+		var d: float = maxf(float(b.dL) - c, c - float(b.dR))
+		if d < best_d:
+			best_d = d
+			best = b
+	return best
 
 
-
-
-
-## The two edges of one segment on one sample.
-static func _ring(track: TrackData, index: int, sg: Dictionary, ext: Vector2) -> Dictionary:
+## A point of the road at the lateral offset c of a band: its position and its
+## texture coordinate. The offset is clamped to the band, so a slice that
+## reaches past the edge of the road collapses to the edge.
+static func _point(track: TrackData, index: int, band: Dictionary, c: float) -> Dictionary:
 	var sm := track.sample(index)
-	# The lateral axis: perpendicular to the driving direction, pointing to the
-	# right of it.
-	var nx: float = -float(sm.tz)
-	var nz: float = float(sm.tx)
-	var base := Vector3(sm.x, 0.0, sm.z)
-	var dl := float(sg.dL)
-	var dr := float(sg.dR)
-	var ul := float(sg.uL)
-	var ur := float(sg.uR)
-	# The outermost segments reach past the scanned edge, so the rebuilt road
-	# covers the triangles of the imported model it replaces.
-	var u_scale := 0.1667
-	var mat_id := int(sg.mat)
-	if mat_id >= 0 and mat_id < track.materials.size():
-		u_scale = float(track.materials[mat_id].get("u_scale", 0.1667))
-	if is_equal_approx(dl, ext.x):
-		dl -= EDGE_OVERLAP
-		ul -= EDGE_OVERLAP * u_scale
-	if is_equal_approx(dr, ext.y):
-		dr += EDGE_OVERLAP
-		ur += EDGE_OVERLAP * u_scale
+	# The lateral axis: perpendicular to the driving direction, pointing to
+	# the right of it.
+	var nx := -float(sm.tz)
+	var nz := float(sm.tx)
+	var dL := float(band.dL)
+	var dR := float(band.dR)
+	var cc := clampf(c, dL, dR)
+	var t := 0.0
+	var span := dR - dL
+	if absf(span) > 1e-9:
+		t = (cc - dL) / span
+	var y := lerpf(float(band.yL), float(band.yR), t) - RIBBON_DROP
+	var u := lerpf(float(band.uL), float(band.uR), t)
 	return {
-		"pL": base + Vector3(nx * dl, float(sg.yL) - RIBBON_DROP, nz * dl),
-		"pR": base + Vector3(nx * dr, float(sg.yR) - RIBBON_DROP, nz * dr),
-		"uvL": Vector2(ul, float(sg.vL)),
-		"uvR": Vector2(ur, float(sg.vL)),
-		"dL": dl,
-		"dR": dr,
-		"sample": index,
+		"pos": Vector3(float(sm.x) + nx * cc, y, float(sm.z) + nz * cc),
+		"uv": Vector2(u, float(band.vL)),
 	}
 
 
-## Turns one run into a surface: positions, normals, uvs and indices.
-static func _build_surface(run: Dictionary) -> Dictionary:
-	var rings: Array = run["rings"]
-	if rings.size() < 2:
-		return {}
+## The slices of the transition between two neighbouring samples.
+##
+## The cuts are the union of the band boundaries of both cross-sections.
+## Every slice spans the same lateral range on both sides, so the slices tile
+## the road without leaving a gap.
+static func _slices(track: TrackData, ia: int, ib: int) -> Array:
+	var a_bands := _bands(track, ia)
+	var b_bands := _bands(track, ib)
+	if a_bands.is_empty() or b_bands.is_empty():
+		return []
+	var cut_set := {}
+	for band in a_bands:
+		var b: Dictionary = band
+		cut_set[float(b.dL)] = true
+		cut_set[float(b.dR)] = true
+	for band in b_bands:
+		var b2: Dictionary = band
+		cut_set[float(b2.dL)] = true
+		cut_set[float(b2.dR)] = true
+	var cuts: Array = cut_set.keys()
+	cuts.sort()
 
-	var positions := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var uvs := PackedVector2Array()
-	var indices := PackedInt32Array()
-	var faces := PackedVector3Array()
-
-	for ring in rings:
-		positions.append(ring.pL)
-		positions.append(ring.pR)
-		normals.append(Vector3.UP)
-		normals.append(Vector3.UP)
-		uvs.append(ring.uvL)
-		uvs.append(ring.uvR)
-
-	for i in range(rings.size() - 1):
-		var a := i * 2
-		var b := i * 2 + 1
-		var c := (i + 1) * 2 + 1
-		var d := (i + 1) * 2
-		# Skip degenerate quads (a segment that ends collapses here).
-		var pa := positions[a]
-		var pb := positions[b]
-		var pc := positions[c]
-		var pd := positions[d]
-		if pa.distance_squared_to(pb) < 1e-6 or pa.distance_squared_to(pd) < 1e-6:
+	var out: Array = []
+	for i in range(cuts.size() - 1):
+		var c0 := float(cuts[i])
+		var c1 := float(cuts[i + 1])
+		if c1 - c0 < 1e-6:
 			continue
-		indices.append(a)
-		indices.append(b)
-		indices.append(c)
-		indices.append(a)
-		indices.append(c)
-		indices.append(d)
-		faces.append(pa)
-		faces.append(pb)
-		faces.append(pc)
-		faces.append(pa)
-		faces.append(pc)
-		faces.append(pd)
-		# Smooth normals: every vertex takes the average of the quads it is in.
-		var n := (pb - pa).cross(pc - pa)
-		if n.length_squared() > 1e-12:
-			n = n.normalized()
-			normals[a] += n
-			normals[b] += n
-			normals[c] += n
-			normals[d] += n
+		var mid := (c0 + c1) * 0.5
+		var a := _band_at(a_bands, mid)
+		var b := _band_at(b_bands, mid)
+		if a.is_empty() or b.is_empty():
+			continue
+		out.append({
+			"a": a,
+			"b": b,
+			"a0": _point(track, ia, a, c0),
+			"a1": _point(track, ia, a, c1),
+			"b0": _point(track, ib, b, c0),
+			"b1": _point(track, ib, b, c1),
+		})
+	return out
 
-	for i in normals.size():
-		if normals[i].length_squared() > 1e-9:
-			normals[i] = normals[i].normalized()
 
+## Puts one slice into the buckets of its materials.
+static func _emit(buckets: Dictionary, slice: Dictionary) -> void:
+	var a: Dictionary = slice["a"]
+	var b: Dictionary = slice["b"]
+	var a0: Dictionary = slice["a0"]
+	var a1: Dictionary = slice["a1"]
+	var b0: Dictionary = slice["b0"]
+	var b1: Dictionary = slice["b1"]
+	var p_a0: Vector3 = a0["pos"]
+	var p_a1: Vector3 = a1["pos"]
+	var p_b0: Vector3 = b0["pos"]
+	var p_b1: Vector3 = b1["pos"]
+	# The slice collapses when the road has no width on either side.
+	if p_a0.distance_squared_to(p_a1) < 1e-12 and p_b0.distance_squared_to(p_b1) < 1e-12:
+		return
+	# The diagonal of the slice keeps both material edges where they were.
+	_add_triangle(buckets, int(a.mat), p_a0, p_a1, p_b1, a0["uv"], a1["uv"], b1["uv"])
+	_add_triangle(buckets, int(b.mat), p_a0, p_b1, p_b0, a0["uv"], b1["uv"], b0["uv"])
+
+
+## Adds one triangle to the bucket of its material.
+static func _add_triangle(buckets: Dictionary, mat_id: int, p0: Vector3, p1: Vector3, p2: Vector3,
+		uv0: Vector2, uv1: Vector2, uv2: Vector2) -> void:
+	var n := (p1 - p0).cross(p2 - p0)
+	if n.length_squared() < 1e-12:
+		return
+	if n.y < 0.0:
+		# The slice collapsed on one side (the road got wider or narrower),
+		# which turns the quad into a triangle. The winding has to follow, or
+		# the surface would be lit from below.
+		var p_swap := p1
+		p1 = p2
+		p2 = p_swap
+		var uv_swap := uv1
+		uv1 = uv2
+		uv2 = uv_swap
+		n = (p1 - p0).cross(p2 - p0)
+	var bucket: Dictionary = buckets.get(mat_id, {})
+	if bucket.is_empty():
+		bucket = {
+			"positions": [],
+			"normals": [],
+			"uvs": [],
+			"indices": [],
+			"faces": [],
+			"weld": {},
+		}
+		buckets[mat_id] = bucket
+	var positions: Array = bucket["positions"]
+	var normals: Array = bucket["normals"]
+	var uvs: Array = bucket["uvs"]
+	var indices: Array = bucket["indices"]
+	var faces: Array = bucket["faces"]
+	var weld: Dictionary = bucket["weld"]
+	var i0 := _vertex(bucket, p0, uv0)
+	var i1 := _vertex(bucket, p1, uv1)
+	var i2 := _vertex(bucket, p2, uv2)
+	indices.append(i0)
+	indices.append(i1)
+	indices.append(i2)
+	# Smooth normals: every vertex takes the average of the triangles it is in.
+	var fn := n.normalized()
+	normals[i0] = Vector3(normals[i0]) + fn
+	normals[i1] = Vector3(normals[i1]) + fn
+	normals[i2] = Vector3(normals[i2]) + fn
+	faces.append(p0)
+	faces.append(p1)
+	faces.append(p2)
+
+
+## The index of a vertex, welded with the ones that sit at the same place.
+static func _vertex(bucket: Dictionary, pos: Vector3, uv: Vector2) -> int:
+	var weld: Dictionary = bucket["weld"]
+	var key := Vector3i(int(round(pos.x * 100.0)), int(round(pos.y * 100.0)), int(round(pos.z * 100.0)))
+	if weld.has(key):
+		return int(weld[key])
+	var positions: Array = bucket["positions"]
+	var normals: Array = bucket["normals"]
+	var uvs: Array = bucket["uvs"]
+	var index := positions.size()
+	positions.append(pos)
+	normals.append(Vector3.UP)
+	uvs.append(uv)
+	weld[key] = index
+	return index
+
+
+## Turns one bucket into a surface: positions, normals, uvs and indices.
+static func _build_surface(track: TrackData, mat_id: int, bucket: Dictionary) -> Dictionary:
+	var indices: Array = bucket["indices"]
+	if indices.is_empty():
+		return {}
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = positions
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	arrays[Mesh.ARRAY_INDEX] = indices
-	if indices.is_empty():
-		# Every quad of this run collapsed (a segment that ends right here).
-		return {}
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(bucket["positions"])
+	var normals: Array = bucket["normals"]
+	var smooth := PackedVector3Array()
+	for n in normals:
+		var v: Vector3 = n
+		if v.length_squared() > 1e-9:
+			v = v.normalized()
+		smooth.append(v)
+	arrays[Mesh.ARRAY_NORMAL] = smooth
+	arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array(bucket["uvs"])
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array(indices)
 
-	var mat_id := int(run["mat"])
+	var mi: Dictionary = {}
+	if mat_id >= 0 and mat_id < track.materials.size():
+		mi = track.materials[mat_id]
 	return {
 		"arrays": arrays,
-		"faces": faces,
-		"rec": {"name": "road_%d" % mat_id, "texture": "", "alpha": "opaque", "missing": true},
+		"rec": {
+			"name": str(mi.get("mat", "road")),
+			"texture": str(mi.get("tex", "")),
+			"alpha": str(mi.get("alpha", "opaque")),
+			"missing": bool(mi.get("missing", true)),
+		},
 	}
 
 
@@ -291,13 +336,6 @@ static func _build_surface(run: Dictionary) -> Dictionary:
 ## Each one is an Area3D-ish dictionary; the session turns them into nodes.
 static func checkpoint_specs(track: TrackData) -> Array:
 	return track.checkpoint_nodes()
-
-
-## The material runs of a track, one per continuous band. The gate inspects
-## them to make sure the bands are stitched to their neighbours and not to
-## some other band of the same material further down the road.
-static func runs(track: TrackData) -> Array:
-	return _collect_runs(track)
 
 
 ## The filter for the imported model: keeps the road that the rebuild does
