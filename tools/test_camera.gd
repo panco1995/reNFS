@@ -430,6 +430,26 @@ func _frames(n: int) -> void:
 		await process_frame
 
 
+## 把车放到它正下方的地面上（跟游戏里出生点一个算法：地面高度 + 0.25 m）。
+## 瞬移只挪水平位置时，车会留在原地的高度上 —— 路面下坡时就是悬空。
+func _land_car(car: Vehicle) -> bool:
+	var space := get_root().get_world_3d().direct_space_state
+	var p := car.global_position
+	var query := PhysicsRayQueryParameters3D.create(
+		p + Vector3(0.0, 30.0, 0.0), p + Vector3(0.0, -30.0, 0.0))
+	query.collision_mask = 1
+	var hit: Dictionary = space.intersect_ray(query)
+	if hit.is_empty():
+		return false
+	var t := car.global_transform
+	t.origin = Vector3(p.x, (hit.get("position", Vector3.ZERO) as Vector3).y + 0.25, p.z)
+	var rid := car.get_rid()
+	PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_TRANSFORM, t)
+	PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, Vector3.ZERO)
+	car.global_transform = t
+	return true
+
+
 func _run_scene() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -627,7 +647,18 @@ func _check_photo_mode(main: Node, session: RaceSession, cam: CameraRig, car: Ve
 	PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_TRANSFORM, moved_to)
 	PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, Vector3.ZERO)
 	car.global_transform = moved_to
-	await _frames(10)
+	# 瞬移只挪了水平位置，高度没跟着路面走 —— 路面下坡时车会悬在半空。
+	# 而且 body_set_state(TRANSFORM) 会给车身注入一股竖直假速度（实测 +2.5 m/s，
+	# 跟新旧位置的高度差无关）：自由落体与弹跳的竖直速度都算进 car.speed，
+	# 看起来就像「车在加速」。所以瞬移完把车放回它脚下的地面、清零速度，
+	# 等它落到四轮贴地静止，再量车速 —— 那才是地面行驶。
+	if not _land_car(car):
+		_fail("[拍照] 瞬移后找不到地面，车悬空了")
+		return
+	await _frames(3)
+	PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, Vector3.ZERO)
+	PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, Vector3.ZERO)
+	await _frames(30)
 	var car_moved := car.global_position.distance_to(car_before)
 	if car_moved < 5.0:
 		_fail("[拍照] 车没被瞬移（只动了 %.1f m），判据空转" % car_moved)
@@ -641,13 +672,21 @@ func _check_photo_mode(main: Node, session: RaceSession, cam: CameraRig, car: Ve
 	#
 	# 拍照模式里油门 / 刹车 / 转向 / 手刹是**相机的移动键**，
 	# 车不该再被它们驱动（车自己滑行停下）。
+	#
+	# 光看「车速没涨」是查不出屏蔽坏没坏的：拍照模式本来就踩死了刹车
+	# （下面 session.gd 里 vehicle.brake_input = 1.0），刹车能把车按住，
+	# 油门有没有被屏蔽都一样不加速。所以这里直接查输入本身 ——
+	# 油门键按着时，throttle_input 必须是 0。
 	var speed_before := car.speed
 	Input.action_press("throttle")
 	await _frames(30)
 	var speed_after := car.speed
+	var throttle_leak := car.throttle_input
 	Input.action_release("throttle")
 	await _frames(2)
-	if speed_after > speed_before + 0.5:
+	if absf(throttle_leak) > 0.01:
+		_fail("[拍照] 拍照模式里油门没被屏蔽（throttle_input = %.2f）" % throttle_leak)
+	elif speed_after > speed_before + 0.5:
 		_fail("[拍照] 拍照模式里踩油门车还在加速（%.2f → %.2f m/s）" % [speed_before, speed_after])
 	else:
 		_ok("[拍照] 拍照模式里驾驶输入被屏蔽（车速 %.2f → %.2f m/s）" % [speed_before, speed_after])
