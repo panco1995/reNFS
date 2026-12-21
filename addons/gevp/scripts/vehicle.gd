@@ -26,6 +26,24 @@ extends RigidBody3D
 ## Steering speed is divided by the velocity at this magnitude.
 ## The larger the number, the slower the steering at speed.
 @export var steering_speed_decay := 0.20
+## 转向速率随车速衰减到哪个车速为止（m/s）。超过这个车速不再继续变慢。
+## [br][br]
+## reNFS patch：原来 steering_speed / (speed * steering_speed_decay) 一路按 1/v
+## 衰减 —— 实测满舵到 90% 转角：40 km/h 要 0.16 s，240 km/h 要 1.81 s。
+## 高速上方向打不动，手感就是「转向不灵敏」。超过这个车速后按这个车速算。
+@export var steer_decay_speed_cap := 14.0
+## 速度敏感锁转角（reNFS patch）。
+## [br][br]
+## 前轮转角超过轮胎的峰值侧偏角（Wheel.TIRE_PEAK_LAT_SLIP = 0.12 rad，约 7°）
+## 之后，横向力进入峰后回落 —— 方向盘打得越多车反而转得越少。固定 31° 的锁转角
+## 在 160 km/h 时是峰值侧偏角的 4 倍，键盘满舵永远只能拿到最差的那个工况
+## （实测 160 km/h 满舵 11.7 m/s²，30% 输入 21.0 m/s²）。这里随车速把锁转角
+## 压回峰值附近。
+@export var speed_steer_lock := true
+## 参考车速（km/h）与它对应的锁转角（度）；其他车速按 v^-exponent 收紧。
+@export var steer_lock_ref_kmh := 80.0
+@export var steer_lock_ref_deg := 7.7
+@export var steer_lock_exponent := 1.31
 ## 转向防滑介入的触发倍数：车实际横摆角速度超过「方向盘要求的横摆角速度」多少倍
 ## 才算甩尾。
 ## [br][br]
@@ -712,12 +730,20 @@ func process_braking(delta : float) -> void:
 	handbrake_force = handbrake_input * max_handbrake_force
 
 func process_steering(delta : float) -> void:
-	## Adjust steering speed based on vehicle speed and max steering angle
-	var steer_speed_correction := steering_speed / (speed * steering_speed_decay) / max_steering_angle
+	## reNFS patch：速度敏感锁转角。前轮转角超过轮胎的峰值侧偏角之后横向力
+	## 进入峰后回落，固定 31° 的锁转角把满舵推到峰值的 4 倍 —— 越打越推头。
+	## 这里按车速把锁转角压到峰值附近（见 steer_lock_ref_* 的说明）。
+	var steer_lock := get_steer_lock()
+
+	## Adjust steering speed based on vehicle speed and max steering angle.
+	## reNFS patch：车速衰减在 steer_decay_speed_cap 处封顶 —— 原来一路按
+	## 1/v 衰减，240 km/h 满舵要 1.8 s。
+	var decay_speed := minf(maxf(speed, 0.5), steer_decay_speed_cap)
+	var steer_speed_correction := steering_speed / (decay_speed * steering_speed_decay) / max_steering_angle
 
 	## If the steering input is opposite the current steering, apply countersteering speed instead
 	if signf(steering_input) != signf(steering_amount):
-		steer_speed_correction = countersteer_speed / (speed * steering_speed_decay)
+		steer_speed_correction = countersteer_speed / (decay_speed * steering_speed_decay)
 
 	## 转向防滑介入的判据（reNFS patch）
 	## [br][br]
@@ -790,7 +816,7 @@ func process_steering(delta : float) -> void:
 	true_steering_amount = clampf(steering_adjust + steer_correction, -max_steering_angle, max_steering_angle)
 	
 	for wheel in wheel_array:
-		wheel.steer(steering_adjust + steer_correction, max_steering_angle)
+		wheel.steer(steering_adjust + steer_correction, steer_lock)
 
 func process_throttle(delta : float) -> void:
 	var throttle_delta := throttle_speed * delta
@@ -1163,6 +1189,23 @@ func get_max_front_grip_utilization() -> float:
 	for wheel in front_axle.wheels:
 		worst = maxf(worst, wheel.grip_utilization)
 	return worst
+
+
+## 当前车速下的最大转向角（rad）—— 速度敏感锁转角。
+##
+## 前轮转角超过轮胎的峰值侧偏角（约 7°）之后横向力进入峰后回落：满舵的
+## 车反而比打三成方向转得少。实测 gt1：160 km/h 满舵 11.7 m/s²，30% 输入
+## 21.0 m/s² —— 键盘只能给 0 或 1，所以玩家永远拿最差的那个数。
+##
+## lock(v) = min(静态锁转角, 7.7° × (80 km/h ÷ v)^1.31)
+## 参考点取自特性曲线的峰值（80 km/h 的 7.7°、160 km/h 的 3.1°）；
+## 低速时钳回静态锁转角（约 27 km/h 以下），停车掉头不受影响。
+func get_steer_lock() -> float:
+	if not speed_steer_lock:
+		return max_steering_angle
+	var kmh := maxf(speed * 3.6, 1.0)
+	var lock := deg_to_rad(steer_lock_ref_deg) * pow(steer_lock_ref_kmh / kmh, steer_lock_exponent)
+	return minf(max_steering_angle, lock)
 
 
 ## 抓地极限允许的最大横摆角速度（rad/s）。
