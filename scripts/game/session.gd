@@ -246,6 +246,20 @@ func _build_map_from_track(td: TrackData) -> bool:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		add_child(mi)
 
+	# --- the start line and the finish line
+	#
+	# The chequered band is paint on the road, not part of it: it is a
+	# separate mesh without collision, so it cannot change where the car
+	# drives.
+	var lines: Dictionary = TrackLines.build(td)
+	var line_mesh: ArrayMesh = lines.get("mesh", null)
+	if line_mesh != null and line_mesh.get_surface_count() > 0:
+		var lmi := MeshInstance3D.new()
+		lmi.name = "StartFinishMesh"
+		lmi.mesh = line_mesh
+		lmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(lmi)
+
 	var rshape := ConcavePolygonShape3D.new()
 	rshape.backface_collision = true
 	rshape.set_faces(road.faces)
