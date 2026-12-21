@@ -199,7 +199,15 @@ func _steady_steer_test(s) -> Dictionary:
 ## 转向响应测量。
 func _steer_test(s) -> Dictionary:
 	var v: Vehicle = s.vehicle
-	var max_angle: float = v.max_steering_angle
+	## 先把方向盘放下 —— 上一个测试（定舵滑梯）收尾时可能刚松开输入，
+	## 残留的 steering_amount 会让 t50/t90 变成「半个响应」。
+	Input.action_release("steer_left")
+	Input.action_release("steer_right")
+	for i in 60:
+		await physics_frame
+	## 阈值按**当前车速的锁转角**算 —— 速度敏感锁转角生效后，80 km/h 的前轮
+	## 根本到不了静态 31° 的一半，拿静态值当阈值会让 t50/t90 永远是 -1。
+	var max_angle: float = v.get_steer_lock() if v.has_method("get_steer_lock") else v.max_steering_angle
 	var t50 := -1.0
 	var t90 := -1.0
 	var t_yaw90 := -1.0

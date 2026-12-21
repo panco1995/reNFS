@@ -561,6 +561,10 @@ func _run_scene() -> void:
 	#      超出这个量就说明机位真的在随速度往后跑。
 	var dist_bad := ""
 	for view_id in ["close", "far"]:
+		## 每个视角都从起跑点重新加速。第一段全油门 10 s 已经开出 ~300 m，
+		## autobahn 那里是弯道，不重置的话第二段就是在撞墙后的车上测的 ——
+		## 车趴着不动，车速永远拉不起来，这一段判据就空转了（实测 0.1 m/s）。
+		session.reset_car()
 		cam.set_view(_index_of(view_id))
 		await _frames(V_SETTLE)
 		var want := float(CameraRig.VIEWS[cam.view]["distance"])
