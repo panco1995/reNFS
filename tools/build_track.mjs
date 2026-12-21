@@ -525,6 +525,11 @@ for (const id of tracks) {
   const startSample = rawSamples[startIdx];
   const startYaw = Math.atan2(-startSample.tx, -startSample.tz);
   const startS = startSample.s;
+  // The start line is *on* the route, not wherever the game data put it: the
+  // sample is the centreline of the rebuilt road, so the line sits exactly on
+  // the racing line (the game's own coordinate is 0.02..0.89 m to the side of
+  // it, and the rebuilt road is what the car drives on).
+  const startPoint = { x: startSample.x, y: startSample.y, z: startSample.z };
   const checkpoints = [];
   for (let cs = startS; cs <= s + 1e-6; cs += CHECKPOINT_SPACING) {
     const idx = nearestSample(rawSamples, cs);
@@ -560,7 +565,7 @@ for (const id of tracks) {
     materials,
     samples: flat,
     checkpoints,
-    start: { x: +start[0].toFixed(2), y: +startSample.y.toFixed(2), z: +start[2].toFixed(2), yaw: +startYaw.toFixed(4) },
+    start: { x: +startPoint.x.toFixed(2), y: +startPoint.y.toFixed(2), z: +startPoint.z.toFixed(2), yaw: +startYaw.toFixed(4) },
     finish: { x: +last.x.toFixed(2), y: +last.y.toFixed(2), z: +last.z.toFixed(2) },
   };
 
