@@ -176,6 +176,69 @@ func sample_count() -> int:
 	return _count
 
 
+## The two samples that bracket an arc length, and where the arc length sits
+## between them: { ia, ib, t }. `t` is 0 at sample ia and 1 at sample ib.
+##
+## The centerline samples are not evenly spaced (the route is sampled by
+## curvature), so the arc length between two of them varies.
+func bracket_at(s: float) -> Dictionary:
+	if _count == 0:
+		return {}
+	# The last sample at or before s.
+	var lo := 0
+	var hi := _count - 1
+	while lo < hi:
+		var mid := (lo + hi + 1) >> 1
+		if _samples[_offsets[mid]] <= s:
+			lo = mid
+		else:
+			hi = mid - 1
+	var ia := lo
+	var ib := mini(ia + 1, _count - 1)
+	var t := 0.0
+	var sa := _samples[_offsets[ia]]
+	var sb := _samples[_offsets[ib]]
+	if sb - sa > 1e-9:
+		t = clampf((s - sa) / (sb - sa), 0.0, 1.0)
+	return {"ia": ia, "ib": ib, "t": t}
+
+
+## The index of the centerline sample closest to a world position, or -1 when
+## nothing is near it.
+func nearest_sample(pos: Vector3) -> int:
+	return _nearest_sample(pos)
+
+
+## The index of the centerline sample whose **centre** is closest to a world
+## position, or -1 when nothing is near it.
+##
+## Different from nearest_sample(), which measures the distance to the
+## centerline *segment* of a sample: a point that sits exactly on a sample
+## lies on the segment of that sample and on the segment of the one before
+## it, and the earlier one wins.
+func nearest_centre(pos: Vector3) -> int:
+	if _count == 0:
+		return -1
+	var cx := int(floor(pos.x / HASH_CELL))
+	var cz := int(floor(pos.z / HASH_CELL))
+	var best := -1
+	var best_d := INF
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			var key := (cx + dx + 32768) * 65536 + (cz + dz + 32768)
+			if not _hash.has(key):
+				continue
+			for i in _hash[key]:
+				var o := _offsets[i]
+				var ddx := pos.x - _samples[o + 1]
+				var ddz := pos.z - _samples[o + 3]
+				var d := ddx * ddx + ddz * ddz
+				if d < best_d:
+					best_d = d
+					best = i
+	return best
+
+
 ## The centerline sample i: { s, x, y, z, tx, tz, hw }.
 func sample(i: int) -> Dictionary:
 	if i < 0 or i >= _count:

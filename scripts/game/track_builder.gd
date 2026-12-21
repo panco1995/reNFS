@@ -332,6 +332,64 @@ static func _build_surface(track: TrackData, mat_id: int, bucket: Dictionary) ->
 	}
 
 
+## The surface of the road along an arc range, as the quads it is built from.
+##
+## The cells are the same ones the road is built from — the material
+## boundaries of the two samples — so a caller that paints on them paints
+## exactly on the road and not next to it. The cells of the whole range
+## share one set of cuts, so the surface does not crack where one pair of
+## samples ends and the next one begins.
+##
+## Every cell carries the four corners of the surface ("a0" / "a1" at the
+## first sample, "b0" / "b1" at the second one, "a0" / "b0" on the left side
+## of the road) and the lateral offsets of the two of them that face across
+## the road ("c0" / "c1").
+static func surface(track: TrackData, s0: float, s1: float) -> Dictionary:
+	if track == null or track.sample_count() < 2:
+		return {}
+	var ia := int(track.bracket_at(s0).get("ia", 0))
+	var ib := int(track.bracket_at(s1).get("ib", 0))
+	ib = maxi(ib, ia + 1)
+	ib = mini(ib, track.sample_count() - 1)
+
+	# One set of lateral cuts for the whole range: every material boundary
+	# of every sample it covers — the same ones the road is built from, so
+	# the cells here are the road's cells.
+	var cut_set := {}
+	for i in range(ia, ib + 1):
+		for band in _bands(track, i):
+			cut_set[float(band.dL)] = true
+			cut_set[float(band.dR)] = true
+	var cuts: Array = cut_set.keys()
+	cuts.sort()
+
+	var cells: Array = []
+	for i in range(ia, ib):
+		var a_bands := _bands(track, i)
+		var b_bands := _bands(track, i + 1)
+		var sa := float(track.sample(i).s)
+		var sb := float(track.sample(i + 1).s)
+		for j in range(cuts.size() - 1):
+			var c0 := float(cuts[j])
+			var c1 := float(cuts[j + 1])
+			var mid := (c0 + c1) * 0.5
+			var a := _band_at(a_bands, mid)
+			var b := _band_at(b_bands, mid)
+			if a.is_empty() or b.is_empty():
+				continue
+			cells.append({
+				"c0": c0,
+				"c1": c1,
+				"sa": sa,
+				"sb": sb,
+				"a0": _point(track, i, a, c0),
+				"a1": _point(track, i, a, c1),
+				"b0": _point(track, i + 1, b, c0),
+				"b1": _point(track, i + 1, b, c1),
+			})
+	return {"cells": cells, "s0": s0, "s1": s1}
+
+
 ## The checkpoint nodes of a track, ready to be added to the scene.
 ## Each one is an Area3D-ish dictionary; the session turns them into nodes.
 static func checkpoint_specs(track: TrackData) -> Array:
