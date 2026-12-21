@@ -74,7 +74,7 @@ const ALL = ['autobahn', 'alps', 'canyon', 'castle', 'coastal', 'farmland',
 // The tracks the game has been migrated to: a level uses its track model when
 // generated/tracks/<id>.json exists. Every track is migrated now — the list is
 // still here to be able to send one track back to the imported model.
-const MIGRATED = ['autobahn'];
+const MIGRATED = ALL;
 
 // ---------------------------------------------------------------- road query
 
