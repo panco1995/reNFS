@@ -44,8 +44,8 @@ extends RigidBody3D
 @export var steer_lock_ref_kmh := 80.0
 @export var steer_lock_ref_deg := 7.7
 @export var steer_lock_exponent := 1.31
-## 转向防滑介入的触发倍数：车实际横摆角速度超过「方向盘要求的横摆角速度」多少倍
-## 才算甩尾。
+## 转向防滑介入的触发倍数：车实际横摆角速度超过「抓地极限允许的最大横摆角速度」
+## 多少倍才算甩尾。
 ## [br][br]
 ## reNFS patch：原来这里比的是**前轮侧偏角**，但侧偏角在转弯初期基本就等于
 ## 转向角本身（轮子已经转过去、车还没跟上），于是只要打方向超过 8.6° 就会
@@ -60,6 +60,14 @@ extends RigidBody3D
 @export var steering_spin_assist := 1.15
 ## 横摆角速度回落到这个比例以下才解除介入（回差，避免在阈值上反复开关）。
 @export var steering_spin_assist_release := 1.0
+## 后轴侧偏角 ÷ 前轴侧偏角的上限：超过它才算后轴真的甩出去（转向过度）。
+## [br][br]
+## reNFS patch：光看横摆角速度超过抓地极限会误判 —— 转向响应有惯性，满舵后
+## 横摆角速度本来就会瞬间冲过极限再回落，那是前轴在转向不足，不是甩尾。
+## 实测 gt1 满舵：160 km/h 峰值横摆 0.57 / 0.59、200 km/h 0.50 / 0.46、
+## 239 km/h 0.44 / 0.39 —— 都在阈值附近来回，但后轴侧偏始终只有前轴的
+## 0.85~0.91 倍（后轴还有余量）。加这一条判据后这些工况不再介入。
+@export var steering_spin_balance := 1.0
 ## The magnitude to adjust steering toward the direction of travel based on the vehicle's lateral velocity.
 @export var countersteer_assist := 0.9
 ## Steering input is raised to the power of this number.
@@ -764,7 +772,9 @@ func process_steering(delta : float) -> void:
 	## 掉到 0、到 90% 输入要 0.82~1.59 s（不介入时 0.4~0.5 s）。
 	var braking_now := brake_amount > 0.05
 	if not braking_now and absf(steering_input) > 0.05 and signf(angular_velocity.y) == signf(steering_input):
-		oversteer = absf(angular_velocity.y) > yaw_limit * steering_spin_assist
+		## reNFS patch：横摆超限 **且** 后轴比前轴滑得凶，才算甩尾。
+		## 只看横摆会在转向响应过冲时误判（前轴转向不足，后轴还有余量）。
+		oversteer = absf(angular_velocity.y) > yaw_limit * steering_spin_assist and get_axle_slip_balance() > steering_spin_balance
 	if oversteer:
 		_spin_assist_active = true
 	elif braking_now or absf(angular_velocity.y) < yaw_limit * steering_spin_assist_release:
@@ -772,7 +782,9 @@ func process_steering(delta : float) -> void:
 	var steer_assist_engaged := _spin_assist_active
 
 	if (steering_input < steering_amount):
-		if steer_assist_engaged:
+		## reNFS patch：玩家反打（steering_input 已反号）时走正常分支 —— 原来
+		## 介入会把 steering_amount 钳在 0.0，反打永远打不进去，甩尾时无法救车。
+		if steer_assist_engaged and steering_input >= 0.0:
 			## 车在甩：把方向盘往回拉（对玩家当前的反打方向）。
 			steering_amount += steer_speed_correction * delta
 			if (steering_amount > 0.0):
@@ -783,7 +795,7 @@ func process_steering(delta : float) -> void:
 				steering_amount = steering_input
 
 	elif (steering_input > steering_amount):
-		if steer_assist_engaged:
+		if steer_assist_engaged and steering_input <= 0.0:
 			steering_amount -= steer_speed_correction * delta
 			if (steering_amount < 0.0):
 				steering_amount = 0.0
@@ -1219,6 +1231,19 @@ func get_grip_yaw_limit() -> float:
 		cof_sum += wheel.current_cof
 	var a_max := cof_sum / maxf(wheel_array.size(), 1) * 9.8
 	return a_max / maxf(speed, 2.0)
+
+
+## 后轴侧偏角 ÷ 前轴侧偏角。> 1 表示后轴比前轴滑得更凶 = 转向过度（真的要甩）。
+## [br][br]
+## 分母留了 0.02 rad 的下限：低速直行时两侧侧偏都接近 0，比值会被噪声放大。
+func get_axle_slip_balance() -> float:
+	var front_slip := 0.0
+	for wheel in front_axle.wheels:
+		front_slip = maxf(front_slip, absf(wheel.slip_vector.x))
+	var rear_slip := 0.0
+	for wheel in rear_axle.wheels:
+		rear_slip = maxf(rear_slip, absf(wheel.slip_vector.x))
+	return rear_slip / maxf(front_slip, 0.02)
 
 
 ## 方向盘要求的横摆角速度（rad/s）：自行车模型 ω = v·tan(δ)/L，
