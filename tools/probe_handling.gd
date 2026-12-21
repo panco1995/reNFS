@@ -3,14 +3,16 @@ extends SceneTree
 ##
 ## 用法：godot --headless --fixed-fps 60 --path . -s res://tools/probe_handling.gd
 ##
-## 四组测量（采样频率 = 物理帧率 120 Hz）：
+## 五组测量（采样频率 = 物理帧率 120 Hz）：
 ##
 ##   1. 直行噪声 —— 恒速直行时悬挂压缩 / 弹簧力 / 车身高度 / 轮子视觉高度的逐帧波动。
 ##   2. 定舵滑梯 —— 固定舵角下改变车速，量横摆角速度与有效侧偏刚度。
 ##      真轮胎的侧偏刚度与车速无关；刚度随车速线性上升 = 轮胎模型被钳位了。
 ##   3. 转向响应 —— 满舵后前轮转角爬到 50% / 90% 需要多久，转角有没有被「反打」。
 ##      带对照组（关掉转向防滑介入）来定位拖沓的来源。
-##   4. 落地振荡 —— 落地后车身垂向振荡的频率与衰减。
+##   4. 手刹漂移反打 —— 手刹漂移后反打满舵，横摆回落到 25% 要多久。
+##      锁转角不随车身侧偏放开时，反打转不动（2026-12-21）。
+##   5. 落地振荡 —— 落地后车身垂向振荡的频率与衰减。
 ##
 ## 这是分析工具，不是门禁：它只打印数据，不返回失败码。
 
@@ -358,6 +360,63 @@ func _brake_test(s) -> Dictionary:
 	return {"v0": v0 * 3.6, "decel": decel, "g": decel / 9.8}
 
 
+## 手刹漂移反打测量。
+##
+## 120 km/h 手刹 + 左满舵漂移 0.5 s，然后**保持手刹**反打右满舵，量横摆回落到
+## 起点 25% 以下（或反向）要多久。手刹一直拉着（后轮持续抱死），只靠反打救车；
+## 若反打时放掉手刹，后轮恢复抓地，车自己就能回正，测量不出锁转角的问题。
+## 车速取 120 km/h：80 km/h 的基础锁角（10.8°）本身已接近车身侧偏，反打勉强够用；
+## 120 km/h 锁角只有 5.2°，而车身侧偏已经十几度 —— 锁转角只按车速收紧、不随侧偏
+## 放开时，反打满舵的前轮侧偏角还停在胎峰值之后，横向力不升反降，横摆一直掉不下来
+## —— 手感就是「手刹漂移时打转向没反应，转不动」（2026-12-21）。
+func _drift_test(s) -> Dictionary:
+	var v: Vehicle = s.vehicle
+	Input.action_release("steer_left")
+	Input.action_release("steer_right")
+	Input.action_release("handbrake")
+	Input.action_release("throttle")
+	s.reset_car()
+	for i in 30:
+		await physics_frame
+	await _accelerate_to(v, 120.0)
+	Input.action_press("steer_left")
+	Input.action_press("handbrake")
+	var yaw_peak := 0.0
+	for i in 60:
+		await physics_frame
+		yaw_peak = maxf(yaw_peak, absf(v.angular_velocity.y))
+	Input.action_release("steer_left")
+	Input.action_press("steer_right")
+	var lv := v.local_velocity
+	var planar := Vector2(lv.x, lv.z).length()
+	var body_slip := rad_to_deg(asin(clampf(absf(lv.x) / maxf(planar, 0.001), 0.0, 1.0)))
+	var drift_kmh := v.speed * 3.6
+	var yaw_start := absf(v.angular_velocity.y)
+	var yaw_sign := signf(v.angular_velocity.y)
+	var lock_start: float = v.get_steer_lock() if v.has_method("get_steer_lock") else v.max_steering_angle
+	var yaw_05 := 0.0
+	var yaw_end := yaw_start
+	var t_recover := -1.0
+	var frames := 180
+	for i in frames:
+		await physics_frame
+		var y := absf(v.angular_velocity.y)
+		if i == 59:
+			yaw_05 = y
+		yaw_end = y
+		if t_recover < 0.0 and yaw_start > 0.05 and (y <= yaw_start * 0.25 or v.angular_velocity.y * yaw_sign < 0.0):
+			t_recover = float(i + 1) / 120.0
+			break
+	Input.action_release("steer_right")
+	Input.action_release("handbrake")
+	return {
+		"yaw_peak": yaw_peak, "yaw_start": yaw_start, "yaw_05": yaw_05,
+		"yaw_end": yaw_end, "t_recover": t_recover, "lock_start": lock_start,
+		"max_steer": v.max_steering_angle, "frames": frames,
+		"drift_kmh": drift_kmh, "body_slip": body_slip,
+	}
+
+
 ## 落地振荡测量。
 func _landing_test(s) -> Dictionary:
 	var v: Vehicle = s.vehicle
@@ -502,6 +561,13 @@ func _run() -> void:
 		var bt := await _brake_test(s)
 		_log("%s | 刹车：%.0f km/h 全力刹 → 减速度 %.2f m/s² (%.2f g)" % [
 			car_id, bt["v0"], bt["decel"], bt["g"]])
+
+		var dt := await _drift_test(s)
+		var rec := "%.2f s" % dt["t_recover"] if dt["t_recover"] >= 0.0 else "未回正(%.1f s 时横摆 %.2f)" % [float(dt["frames"]) / 120.0, dt["yaw_end"]]
+		_log("%s | 手刹漂移反打：漂移峰值横摆 %.2f → 反打起点 %.2f rad/s | 反打 0.5 s 横摆 %.2f rad/s | 回正 %s | 漂移末 %.0f km/h 车身侧偏 %.0f° | 反打起点锁角 %.1f° (静态 %.1f°)" % [
+			car_id, dt["yaw_peak"], dt["yaw_start"], dt["yaw_05"], rec,
+			dt["drift_kmh"], dt["body_slip"],
+			rad_to_deg(dt["lock_start"]), rad_to_deg(dt["max_steer"])])
 
 		if _extra:
 			var ld := await _landing_test(s)

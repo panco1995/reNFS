@@ -1217,6 +1217,24 @@ func get_steer_lock() -> float:
 		return max_steering_angle
 	var kmh := maxf(speed * 3.6, 1.0)
 	var lock := deg_to_rad(steer_lock_ref_deg) * pow(steer_lock_ref_kmh / kmh, steer_lock_exponent)
+	## reNFS patch：滑移中放开锁角（只对反打方向）。
+	## [br][br]
+	## 漂移 / 甩尾时车身侧偏角 β 很大（十几到几十度），前轮侧偏角 = 前轮
+	## 转角 − β：锁角还按「抓地驾驶」压到 3~8° 的话，满舵反打前轮侧偏角仍
+	## 远超峰值（Wheel.TIRE_PEAK_LAT_SLIP ≈ 6.9°），横向力停在峰后平台上，
+	## 再打方向力也不变 —— 手刹漂移时就是「打转向没反应，转不动」。
+	## 反打要能把前轮侧偏角翻到峰值另一侧（产生恢复力），锁角要到 β + 峰值。
+	## 从 β 超过基础锁角开始线性放开（β 涨到 基础锁角 + 峰值 时全开），
+	## 避免一帧跳变。只对反打方向生效（输入与车身侧偏反向）—— 顺着漂移
+	## 方向打时保持基础锁角，免得前轮越打越过峰、反而削弱入弯的横向力。
+	## 正常驾驶 β 只有 1~2°，不会触发。
+	if local_velocity.z < -0.5 and signf(steering_input) != signf(local_velocity.x):
+		var planar := Vector2(local_velocity.x, local_velocity.z).length()
+		if planar > 1.0:
+			var slip := asin(clampf(absf(local_velocity.x) / planar, 0.0, 1.0))
+			var peak := Wheel.TIRE_PEAK_LAT_SLIP
+			if slip > lock:
+				lock = slip + peak * clampf((slip - lock) / peak, 0.0, 1.0)
 	return minf(max_steering_angle, lock)
 
 
