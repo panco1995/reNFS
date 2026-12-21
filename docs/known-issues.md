@@ -50,7 +50,7 @@
 
 ## 工程待办
 
-- **赛道数据化只迁了 1 条赛道**：目前只有 `autobahn` 走「赛道数据 → 重建路面」，其余 8 条仍然直接用导入模型当路面（`tools/build_track.mjs` 里的 `MIGRATED` 列表控制，`--all` 可以一次生成全部）。其余赛道迁过去之前，路面还是导入模型的三角网 —— 也就是说护栏 / 建筑 / 树木 / 地形全都参与碰撞，胎噪与颠簸会比重建路面明显。
+- **地图选择界面的起点箭头有两处画错**：起点与行车方向在运行时取自赛道数据（`generated/routes.json` → `generated/tracks/<id>.json`），但地图选择界面的红色起点箭头读的是 `car_specs.gd` 里手抄的 `spawn` / `yaw`（`scripts/ui/map_select.gd`）。`autobahn` 平面差 4509 m、`alps` 差 2092 m —— 箭头画在地图的另一头；其余 7 条一致。`tools/test_minimap.gd` 也在拿旧值校验小地图链。
 - **`auto_test` 在 CI 上跑不了**：合成鼠标事件要过窗口的 GUI 命中测试，runner 上没有显示环境。CI 只跑 8 个无头门禁（`.github/workflows/gates.yml`，每次 push）；端到端那套只在本地 `make test-auto`。
 - **CI 的版本号修复还没实跑验证**：修复本身经过了离线验证（官方 release 的 tag 命名、模板目录名、模板文件名、`.tpz` 顶层结构都查过，本机也实跑过完整导出），但 GitHub runner 环境没实跑过 —— 需要 push 后手动触发一次 `workflow_dispatch` 确认。
 - **原版游戏数据不在仓库里**：赛道起终点需要玩家本地有 NFS5 安装目录才能重新提取。没有这些数据时游戏照常能跑，但赛道起终点会退回到几何推断。

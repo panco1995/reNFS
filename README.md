@@ -178,7 +178,7 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 
 ### 赛道
 
-**赛道**（原版 NFS5 关卡数据给出的起跑线与行车方向）：
+**赛道**（原版 NFS5 关卡数据给出的起跑线与行车方向；路面由 `generated/tracks/*.json` 重建，导入模型退成景观层）：
 
 `AUTOBAHN` · `ALPS` · `CANYON` · `CASTLE` · `COASTAL` · `FARMLAND` · `FOOTHILLS` · `FOREST` · `INDUSTRIAL`
 
