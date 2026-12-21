@@ -302,13 +302,17 @@ func _run() -> void:
 	await _shot("test_auto_idle.png")
 
 	Input.action_press("throttle")
+	var peak_speed := 0.0
 	for i in 6:
 		await _frames(60)
 		_log("t+%ds speed=%.1f km/h gear=%d rpm=%.0f pos=%s" % [i + 1, v.speed * 3.6, v.current_gear, v.motor_rpm, str(v.global_position.snapped(Vector3(0.1, 0.1, 0.1)))])
+		peak_speed = maxf(peak_speed, v.speed * 3.6)
 		if i == 3:
 			await _shot("test_auto_drive.png")
-	# autobahn 有起伏，峰值速度随路段变化，这里只验证"确实在加速"
-	_check(v.speed * 3.6 > 60.0, "car accelerates under throttle (%.1f km/h)" % (v.speed * 3.6))
+	# autobahn 有起伏，峰值速度随路段变化，这里只验证"确实在加速"。
+	# 取整段里的峰值而不是末速：车一路直行（测试不转向）在弯道里冲出路肩、
+	# 撞上坡坎时末速会掉下来，但那不是"加速失败"。
+	_check(peak_speed > 60.0, "car accelerates under throttle (peak %.1f km/h)" % peak_speed)
 
 	# steer test (short input while moving fast)
 	var yaw_before: float = v.global_transform.basis.get_euler().y
