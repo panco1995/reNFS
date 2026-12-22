@@ -326,6 +326,8 @@ static func _build_surface(track: TrackData, mat_id: int, bucket: Dictionary) ->
 		"rec": {
 			"name": str(mi.get("mat", "road")),
 			"texture": str(mi.get("tex", "")),
+			"normal": str(mi.get("normal", "")),
+			"orm": str(mi.get("orm", "")),
 			"alpha": str(mi.get("alpha", "opaque")),
 			"missing": bool(mi.get("missing", true)),
 		},

@@ -127,6 +127,8 @@ static func _finish(buckets: Dictionary, track: TrackData) -> Dictionary:
 			"rec": {
 				"name": str(mi.get("mat", "ground")),
 				"texture": str(mi.get("tex", "")),
+				"normal": str(mi.get("normal", "")),
+				"orm": str(mi.get("orm", "")),
 				"alpha": str(mi.get("alpha", "opaque")),
 				"missing": bool(mi.get("missing", true)),
 				"u_scale": float(mi.get("u_scale", 0.05)),

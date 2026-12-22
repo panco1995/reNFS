@@ -42,9 +42,12 @@ static func _surface_arrays(payload: PackedByteArray, rec: Dictionary) -> Array:
 	return arrays
 
 static func make_map_material(rec: Dictionary, cache: Dictionary) -> Material:
-	var key: String = str(rec.get("texture", "untextured"))
-	if key == "":
-		key = "untextured"
+	var tex_path := str(rec.get("texture", "untextured"))
+	if tex_path == "":
+		tex_path = "untextured"
+	# The normal and the packed map are part of the identity of a material:
+	# the same albedo with another normal is another material.
+	var key := "%s|%s|%s" % [tex_path, str(rec.get("normal", "")), str(rec.get("orm", ""))]
 	if cache.has(key):
 		return cache[key]
 	var mat := StandardMaterial3D.new()
@@ -55,11 +58,11 @@ static func make_map_material(rec: Dictionary, cache: Dictionary) -> Material:
 	mat.roughness = 0.92
 	mat.metallic = 0.0
 	mat.metallic_specular = 0.18
-	var missing := bool(rec.get("missing", false)) or key.ends_with("untextured")
+	var missing := bool(rec.get("missing", false)) or tex_path == "untextured"
 	if missing:
 		mat.albedo_color = Color(0.24, 0.25, 0.27)
 	else:
-		var tex := load(key) as Texture2D
+		var tex := load(tex_path) as Texture2D
 		if tex != null:
 			mat.albedo_texture = tex
 		else:
@@ -72,6 +75,30 @@ static func make_map_material(rec: Dictionary, cache: Dictionary) -> Material:
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
 			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# The normal map: OpenGL convention, the way Poly Haven ships them.
+	var normal_path := str(rec.get("normal", ""))
+	if normal_path != "":
+		var ntex := load(normal_path) as Texture2D
+		if ntex != null:
+			mat.normal_enabled = true
+			mat.normal_texture = ntex
+	# The packed map: occlusion, roughness and metallic in the red, green and
+	# blue channel — Godot reads every map from its own channel.
+	var orm_path := str(rec.get("orm", ""))
+	if orm_path != "":
+		var otex := load(orm_path) as Texture2D
+		if otex != null:
+			mat.ao_enabled = true
+			mat.ao_texture = otex
+			mat.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+			mat.roughness_texture = otex
+			mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+			mat.metallic_texture = otex
+			mat.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+			# The maps multiply the values, so the values have to be able to
+			# make a surface rough or metal — not scale it down.
+			mat.roughness = 1.0
+			mat.metallic = 1.0
 	cache[key] = mat
 	return mat
 
