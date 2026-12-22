@@ -32,9 +32,35 @@
 //                  road at that point of the route
 //   routes         the routes of the track.  Each one is a list of control
 //                  points: { pos: [x, y, z], width }
+//   terrain        the ground around the road: named profiles (slope breaks)
+//                  and the arc ranges that use them
+//   structures     the things standing on the road's edge: guardrails
 //
 // Only one route per track for now: the branches come with the junctions
 // (M4).  The compiler says so instead of quietly taking the first one.
+//
+// The terrain:
+//
+//   terrain:
+//     blend: 20.0                    # how long two profiles blend into each
+//                                     # other at a boundary (m)
+//     profiles:
+//       valley:                       # a named profile: slope breaks
+//         - { out: 1.5, dz: -0.15, mat: gravel }   # out = metres from the
+//         - { out: 6.0, dz: 1.2,  mat: grass }      # road's edge, dz =
+//         - { out: 22.0, dz: 9.0, mat: grass }      # height relative to
+//         - { out: 70.0, dz: 26.0, mat: rock }      # the road surface
+//     segments:
+//       - { s0: 0.0, s1: 400.0, left: valley, right: valley }
+//
+// Every profile has to have the same number of slope breaks: at the boundary
+// between two of them the ground blends from one to the other, and the breaks
+// are blended one by one.
+//
+// The structures:
+//
+//   structures:
+//     - { type: guardrail, from_s: 0.0, to_s: 400.0, side: left }
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -127,10 +153,27 @@ function buildModel(id, doc, source) {
   // --- the materials
   const materials = [];
   const matIndex = new Map();
-  if (!Array.isArray(doc.materials) || doc.materials.length === 0) {
+  const matDefs = [];
+  if (doc.materials) {
+    if (!Array.isArray(doc.materials)) throw new Error('materials 必须是一个列表');
+    for (const m of doc.materials) matDefs.push(m);
+  }
+  // The terrain's materials live in the same table as the road's, so the
+  // runtime can build both out of one list.
+  if (doc.terrain && doc.terrain.profiles) {
+    for (const name of Object.keys(doc.terrain.profiles)) {
+      for (const b of doc.terrain.profiles[name] || []) {
+        const mat = str(b.mat, '');
+        if (mat && !matDefs.some((d) => str(d.name, '') === mat)) {
+          matDefs.push({ name: mat });
+        }
+      }
+    }
+  }
+  if (matDefs.length === 0) {
     throw new Error('没有 materials');
   }
-  for (const m of doc.materials) {
+  for (const m of matDefs) {
     const name = str(m.name, '');
     if (!name) throw new Error('materials 里有一条没有 name');
     if (matIndex.has(name)) throw new Error(`材质 "${name}" 重复了`);
@@ -215,6 +258,10 @@ function buildModel(id, doc, source) {
   const total = spline.length;
   const count = Math.floor(total / spacing) + 1;
 
+  // --- the ground around the road and the things standing on its edge
+  const terrain = buildTerrain(doc.terrain, matIndex, total);
+  const structures = buildStructures(doc.structures, total);
+
   // --- the samples
   const samples = [];
   for (let i = 0; i < count; i++) {
@@ -293,6 +340,8 @@ function buildModel(id, doc, source) {
     })),
     samples: flat,
     checkpoints,
+    terrain,
+    structures,
     start: {
       x: r(startSample.x, 2), y: r(startSample.y, 2), z: r(startSample.z, 2),
       yaw: r(Math.atan2(-startSample.tx, -startSample.tz), 5),
@@ -326,6 +375,124 @@ function buildModel(id, doc, source) {
   };
 
   return { track, minimap };
+}
+
+// ---------------------------------------------------------------- the ground
+
+/**
+ * Compiles the terrain: the named profiles of slope breaks, and the arc
+ * ranges that use them.
+ *
+ * @param {any} spec the `terrain` block of the description
+ * @param {Map<string, number>} matIndex the material names to their index
+ * @param {number} total the length of the route
+ */
+function buildTerrain(spec, matIndex, total) {
+  if (!spec) return null;
+  const raw = spec.profiles || {};
+  const names = Object.keys(raw);
+  if (names.length === 0) throw new Error('terrain 里没有 profiles');
+
+  const profiles = {};
+  let bandCount = -1;
+  for (const name of names) {
+    const bands = raw[name];
+    if (!Array.isArray(bands) || bands.length < 2) {
+      throw new Error(`地形剖面 "${name}" 至少要两个坡折点`);
+    }
+    const list = [];
+    let lastOut = -Infinity;
+    for (const b of bands) {
+      const out = num(b.out, 0);
+      if (out <= lastOut) {
+        throw new Error(`地形剖面 "${name}" 的 out 必须递增（第 ${list.length + 1} 个是 ${out}）`);
+      }
+      lastOut = out;
+      const mat = str(b.mat, '');
+      if (!matIndex.has(mat)) {
+        throw new Error(`地形剖面 "${name}" 里的材质 "${mat}" 没有定义`);
+      }
+      list.push({ out: r(out, 3), dz: r(num(b.dz, 0), 3), mat: matIndex.get(mat) });
+    }
+    // Every profile has to have the same number of breaks: at the boundary
+    // between two of them the ground blends from one to the other, and the
+    // breaks are blended one by one.
+    if (bandCount < 0) {
+      bandCount = list.length;
+    } else if (list.length !== bandCount) {
+      throw new Error(
+        `所有地形剖面的坡折点数必须相同（过渡处要混合）："${name}" 是 ${list.length} 个，` +
+        `别的剖面是 ${bandCount} 个`
+      );
+    }
+    profiles[name] = list;
+  }
+
+  const segments = [];
+  for (const seg of spec.segments || []) {
+    const s0 = num(seg.s0, 0);
+    const s1 = num(seg.s1, total);
+    const left = str(seg.left, '');
+    const right = str(seg.right, '');
+    if (!profiles[left]) {
+      throw new Error(`地形分段 ${s0}~${s1} m 的左剖面 "${left}" 没有定义`);
+    }
+    if (!profiles[right]) {
+      throw new Error(`地形分段 ${s0}~${s1} m 的右剖面 "${right}" 没有定义`);
+    }
+    if (s1 <= s0) throw new Error(`地形分段 ${s0}~${s1} m 的范围是空的`);
+    segments.push({ s0: r(s0, 2), s1: r(s1, 2), left, right });
+  }
+  segments.sort((a, b) => a.s0 - b.s0);
+  // The ground has to cover the whole route: a stretch without ground is a
+  // hole the car drives into.
+  let cover = 0;
+  for (const seg of segments) {
+    if (seg.s0 > cover + 1e-6) {
+      throw new Error(`地形分段没盖住 ${cover} ~ ${seg.s0} m 这一段`);
+    }
+    cover = Math.max(cover, seg.s1);
+  }
+  if (segments.length === 0) {
+    throw new Error('terrain 里没有 segments');
+  }
+  if (cover < total - 0.5) {
+    throw new Error(`地形只铺到 ${cover} m，路线有 ${total.toFixed(1)} m`);
+  }
+  // The last segment always reaches the end of the route: the route length
+  // is a 3D distance, so it does not match the arc length the description
+  // was written against.
+  segments[segments.length - 1].s1 = r(total, 2);
+
+  return {
+    blend: r(num(spec.blend, 20.0), 2),
+    profiles,
+    segments,
+  };
+}
+
+/**
+ * Compiles the structures that stand on the road's edge.
+ */
+function buildStructures(list, total) {
+  if (list === undefined || list === null) return [];
+  if (!Array.isArray(list)) throw new Error('structures 必须是一个列表');
+  const out = [];
+  for (const s of list) {
+    const type = str(s.type, '');
+    if (type !== 'guardrail') {
+      throw new Error(`结构类型 "${type}" 还不认识（现在只有 guardrail）`);
+    }
+    const from = num(s.from_s, 0);
+    const to = num(s.to_s, total);
+    const side = str(s.side, 'left');
+    if (side !== 'left' && side !== 'right' && side !== 'both') {
+      throw new Error(`护栏的 side 只能是 left / right / both（写的是 "${side}"）`);
+    }
+    if (to <= from) throw new Error(`护栏 ${from}~${to} m 的范围是空的`);
+    out.push({ type, from_s: r(from, 2), to_s: r(to, 2), side });
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- helpers

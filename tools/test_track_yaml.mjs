@@ -233,9 +233,63 @@ console.log('[TRACK-YAML] === 编译出来的赛道模型 ===');
     ok(d.checkpoints.length >= 2, `${d.checkpoints.length} 个检查点`);
     ok(d.checkpoints[d.checkpoints.length - 1].s > d.length * 0.9, '检查点一直铺到终点');
 
+    // The ground around the road.
+    const terrain = d.terrain;
+    ok(!!terrain, '编译出来的模型带着地形');
+    if (terrain) {
+      const names = Object.keys(terrain.profiles);
+      ok(names.length >= 1, `${names.length} 个地形剖面`);
+      // Every profile has to have the same number of breaks: at the boundary
+      // between two of them the ground blends, break by break.
+      const counts = names.map((n) => terrain.profiles[n].length);
+      ok(counts.every((c) => c === counts[0]), `所有剖面的坡折点数相同（${counts.join(', ')}）`);
+      // The breaks of a profile go outwards and their heights are finite.
+      let bad = 0;
+      for (const n of names) {
+        let lastOut = -Infinity;
+        for (const b of terrain.profiles[n]) {
+          if (!(b.out > lastOut)) bad += 1;
+          lastOut = b.out;
+          if (!Number.isFinite(b.dz)) bad += 1;
+          if (b.mat < 0 || b.mat >= d.materials.length) bad += 1;
+        }
+      }
+      ok(bad === 0, '剖面的坡折点：横向距离递增、高度有限、材质有效');
+      // The ground has to cover the whole route.
+      const segs = terrain.segments;
+      ok(segs.length > 0, `${segs.length} 段地形`);
+      let cover = 0;
+      let gap = 0;
+      for (const seg of segs) {
+        if (seg.s0 > cover + 1e-6) gap += 1;
+        cover = Math.max(cover, seg.s1);
+      }
+      ok(gap === 0, '地形分段首尾相接，没有缺口');
+      ok(cover >= d.length - 0.5, `地形铺到了路线末端（${cover} vs ${d.length}）`);
+      // The profiles the segments name have to exist.
+      let unknown = 0;
+      for (const seg of segs) {
+        if (!terrain.profiles[seg.left]) unknown += 1;
+        if (!terrain.profiles[seg.right]) unknown += 1;
+      }
+      ok(unknown === 0, '分段引用的剖面都存在');
+      // The blend has to be shorter than the segment it blends in.
+      ok(terrain.blend > 0 && terrain.blend < d.length, `混合长度 ${terrain.blend} m`);
+    }
+
+    // The structures on the edge of the road.
+    ok(Array.isArray(d.structures) && d.structures.length > 0, `${d.structures.length} 个结构`);
+    let badStruct = 0;
+    for (const st of d.structures || []) {
+      if (st.type !== 'guardrail') badStruct += 1;
+      if (!(st.to_s > st.from_s)) badStruct += 1;
+      if (st.from_s < 0 || st.to_s > d.length + 1) badStruct += 1;
+      if (!['left', 'right', 'both'].includes(st.side)) badStruct += 1;
+    }
+    ok(badStruct === 0, '结构：类型、范围、边都对');
+
     // The minimap follows the route.
-    const miniPath = path.join(ROOT, 'generated', 'minimap', 'straight_test.json');
-    ok(fs.existsSync(miniPath), '小地图路网存在');
+    const miniPath = path.join(ROOT, 'generated', 'minimap', 'straight_test.json');    ok(fs.existsSync(miniPath), '小地图路网存在');
     if (fs.existsSync(miniPath)) {
       const mini = JSON.parse(fs.readFileSync(miniPath, 'utf8'));
       const pts = mini.chains[0].pts;
