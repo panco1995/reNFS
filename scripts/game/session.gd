@@ -326,6 +326,15 @@ func _build_map_from_track(td: TrackData) -> bool:
 		struct.add_child(stcol)
 		add_child(struct)
 
+	# --- the vegetation on the ground
+	#
+	# The plants are scattered over the ground and drawn with a MultiMesh:
+	# one per model, so a few hundred trees are a few draw calls.
+	if td.has_biomes():
+		var scatter := TrackScatter.build(td)
+		if not scatter.is_empty():
+			_build_vegetation(scatter)
+
 	# --- the road of the imported model that the rebuild does not replace
 	#
 	# The road past the ends of the route, the side roads and the roads on
@@ -386,6 +395,74 @@ func _build_map_from_track(td: TrackData) -> bool:
 
 	_build_checkpoints(td)
 	return true
+
+
+## Builds the vegetation: one MultiMesh per model, and the collision of the
+## plants the car crashes into.
+##
+## The MultiMesh needs the mesh of the model — the models are imported scenes,
+## so they are opened, looked through for their mesh, and closed again.
+func _build_vegetation(scatter: Dictionary) -> void:
+	var instances: Dictionary = scatter.get("instances", {})
+	var solid: Array = []
+	for path in instances.keys():
+		var list: Array = instances[path]
+		if list.is_empty():
+			continue
+		var packed := load(str(path)) as PackedScene
+		if packed == null:
+			push_warning("植被模型 \"%s\" 加载不了" % str(path))
+			continue
+		var node := packed.instantiate()
+		var mesh_instance := _first_mesh(node)
+		if mesh_instance == null:
+			node.queue_free()
+			continue
+		var multimesh := MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		multimesh.mesh = mesh_instance.mesh
+		multimesh.instance_count = list.size()
+		for i in list.size():
+			var inst: Dictionary = list[i]
+			var basis := Basis(Vector3.UP, float(inst.rot)).scaled(Vector3.ONE * float(inst.scale))
+			multimesh.set_instance_transform(i, Transform3D(basis, inst.pos))
+			if bool(inst.get("solid", false)):
+				solid.append(inst)
+		node.queue_free()
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "Vegetation_%s" % str(path).get_file().get_basename()
+		mmi.multimesh = multimesh
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		add_child(mmi)
+	if solid.is_empty():
+		return
+	# The collision: a cylinder per plant — a tree is a cylinder as far as the
+	# car is concerned, and a shape is a lot cheaper than a mesh.
+	var body := StaticBody3D.new()
+	body.name = "VegetationBody"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.add_to_group(SCENERY_GROUP)
+	for inst in solid:
+		var shape := CylinderShape3D.new()
+		shape.radius = maxf(0.2, float(inst.radius) * float(inst.scale))
+		shape.height = maxf(0.5, float(inst.height) * float(inst.scale))
+		var col := CollisionShape3D.new()
+		col.shape = shape
+		col.position = Vector3(inst.pos) + Vector3.UP * shape.height * 0.5
+		body.add_child(col)
+	add_child(body)
+
+
+## The first mesh of a node, looked through in depth.
+func _first_mesh(node: Node) -> MeshInstance3D:
+	if node is MeshInstance3D:
+		return node as MeshInstance3D
+	for child in node.get_children():
+		var found := _first_mesh(child)
+		if found != null:
+			return found
+	return null
 
 
 ## Whether this level has an imported model.

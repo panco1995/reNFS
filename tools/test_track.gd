@@ -249,6 +249,104 @@ func _check_track(track_id: String) -> void:
 			_check(missing == 0, "%s: the ground reaches the road everywhere (%d samples without, first at %s)" % [
 				track_id, missing, missing_at])
 
+		# --- the two sides of the ground, and the cliff
+		#
+		# A profile per side: left and right may drop away differently, and
+		# they may even have a different number of slope breaks — that is how
+		# a cliff on one side and a hillside on the other is written.  The
+		# cliff itself is a stretch of the profile that drops away faster
+		# than it goes out: nearly vertical ground.
+		var asym := 0
+		var steep_breaks := 0
+		var steepest := 0.0
+		for i in track.sample_count():
+			var sm2 := track.sample(i)
+			var at := track.terrain_at(float(sm2.s))
+			var left: Array = at.get("left", [])
+			var right: Array = at.get("right", [])
+			if left.size() != right.size():
+				asym += 1
+			else:
+				for k in left.size():
+					if absf(float(left[k].dz) - float(right[k].dz)) > 1.0:
+						asym += 1
+						break
+			for side in [left, right]:
+				for k in range(side.size() - 1):
+					var w := maxf(0.001, float(side[k + 1].out) - float(side[k].out))
+					var slope := absf(float(side[k + 1].dz) - float(side[k].dz)) / w
+					steepest = maxf(steepest, slope)
+					if slope > 1.5:
+						steep_breaks += 1
+		_check(asym > 0, "%s: the two sides of the ground differ somewhere (%d samples)" % [track_id, asym])
+		_check(steep_breaks > 0, "%s: there is a cliff face (%d breaks steeper than 1.5, worst %.2f)" % [
+			track_id, steep_breaks, steepest])
+
+	# --- the vegetation
+	if track.has_biomes():
+		var scatter := TrackScatter.build(track)
+		_check(not scatter.is_empty(), "%s: the vegetation scatters" % track_id)
+		var inst: Dictionary = scatter.get("instances", {})
+		var total := 0
+		var on_road := 0
+		var too_steep := 0
+		var off_ground := 0
+		for path in inst.keys():
+			_check(ResourceLoader.exists(str(path)), "%s: the model %s exists" % [
+				track_id, str(path).get_file()])
+			var list: Array = inst[path]
+			for i in list.size():
+				var o: Dictionary = list[i]
+				total += 1
+				var p: Vector3 = o.pos
+				var pr := track.project(p)
+				if pr.is_empty():
+					continue
+				var ext := track.road_extent(int(pr.index))
+				# Nothing grows on the road.
+				if float(pr.lateral) > ext.x and float(pr.lateral) < ext.y:
+					on_road += 1
+				# Nor on ground steeper than the plant can hold on to: the
+				# slope of the ground the plant stands on, taken from the
+				# ground itself (the way the mesh builds it).
+				var side := "left" if float(pr.lateral) < 0.0 else "right"
+				var edge := absf(ext.x) if side == "left" else absf(ext.y)
+				var out := maxf(0.0, absf(float(pr.lateral)) - edge)
+				var sa := float(pr.s_along)
+				var limit := float(TrackScatter.KINDS[str(o.kind)].max_slope)
+				if track.terrain_slope_at(sa, out, side) > limit + 0.05:
+					too_steep += 1
+				# And it has to stand on the ground, not float above it or
+				# sink below.
+				var ground := track.ground_y_at(sa, out, side)
+				if absf(float(p.y) - ground) > 1.0:
+					off_ground += 1
+		_log("%s: vegetation %d instances, %d models" % [track_id, total, inst.size()])
+		_check(total > 0, "%s: the vegetation is scattered (%d instances)" % [track_id, total])
+		_check(on_road == 0, "%s: no plant grows on the road (%d)" % [track_id, on_road])
+		_check(too_steep == 0, "%s: no plant stands on a cliff (%d)" % [track_id, too_steep])
+		_check(off_ground == 0, "%s: every plant stands on the ground (%d off)" % [track_id, off_ground])
+		# The same track always grows the same forest: the seed comes from
+		# the track id, so a rebuild is the same scattered set.
+		var again := TrackScatter.build(track)
+		var same := true
+		var a_keys := inst.keys()
+		var b_keys: Array = (again.get("instances", {}) as Dictionary).keys()
+		if a_keys.size() != b_keys.size():
+			same = false
+		else:
+			for path2 in a_keys:
+				var a: Array = inst[path2]
+				var b: Array = (again.get("instances", {}) as Dictionary).get(path2, [])
+				if a.size() != b.size():
+					same = false
+					break
+				for i in a.size():
+					if (a[i].pos as Vector3).distance_to(b[i].pos) > 0.001:
+						same = false
+						break
+		_check(same, "%s: the vegetation is the same every time it is built" % track_id)
+
 	# --- the structures on the edge of the road
 	if track.structures.size() > 0:
 		var structures := TrackStructures.build(track)
