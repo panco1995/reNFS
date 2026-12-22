@@ -37,6 +37,11 @@ var id := ""
 var length := 0.0
 ## True when the finish line sits on top of the start line (a circuit).
 var closed := false
+## The ground around the road: { blend, profiles, segments }.
+## Empty when the track has no terrain.
+var terrain: Dictionary = {}
+## The structures on the edge of the road: [{ type, from_s, to_s, side }].
+var structures: Array = []
 ## Distance between two centerline samples.
 var sample_spacing := 2.0
 ## Numbers per road segment inside the sample array.
@@ -99,6 +104,8 @@ static func _from_dict(track_id: String, d: Dictionary) -> TrackData:
 	t.stride = int(d.get("stride", 8))
 	t.materials = d.get("materials", [])
 	t.checkpoints = d.get("checkpoints", [])
+	t.terrain = d.get("terrain", {})
+	t.structures = d.get("structures", [])
 
 	var st: Dictionary = d.get("start", {})
 	t.start_point = Vector3(float(st.get("x", 0.0)), float(st.get("y", 0.0)), float(st.get("z", 0.0)))
@@ -526,6 +533,90 @@ func road_height_at(index: int, lateral: float) -> float:
 	if lateral < dmin:
 		return h_left
 	return h_right
+
+
+## Whether the track has ground around the road.
+func has_terrain() -> bool:
+	return not terrain.is_empty() and not terrain.get("segments", []).is_empty()
+
+
+## The ground at an arc length along the route: { left: Array, right: Array }.
+##
+## Every band is { out, dz, mat }: how far from the edge of the road the band
+## starts, how high it is relative to the road, and which material it is.
+##
+## Where two segments meet, the ground blends from one profile to the other
+## over `blend` metres — break by break, so the transition has no step in it.
+func terrain_at(s: float) -> Dictionary:
+	if not has_terrain():
+		return {}
+	var segs: Array = terrain.get("segments", [])
+	var profiles: Dictionary = terrain.get("profiles", {})
+	var blend := maxf(float(terrain.get("blend", 20.0)), 0.001)
+
+	# The segment that holds this distance: the last one that starts before it.
+	var idx := 0
+	for i in segs.size():
+		if float(segs[i].get("s0", 0.0)) <= s:
+			idx = i
+		else:
+			break
+	var seg: Dictionary = segs[idx]
+	var s0 := float(seg.get("s0", 0.0))
+	var s1 := float(seg.get("s1", 0.0))
+
+	var left := _profile(profiles, str(seg.get("left", "")))
+	var right := _profile(profiles, str(seg.get("right", "")))
+
+	# Blend into the next segment near its start.
+	if idx + 1 < segs.size():
+		var next: Dictionary = segs[idx + 1]
+		var t := clampf((s - (s1 - blend)) / blend, 0.0, 1.0)
+		if t > 0.0:
+			left = _lerp_profile(left, _profile(profiles, str(next.get("left", ""))), t)
+			right = _lerp_profile(right, _profile(profiles, str(next.get("right", ""))), t)
+	# Blend into the previous one near its end.
+	if idx > 0:
+		var prev: Dictionary = segs[idx - 1]
+		var t2 := clampf(1.0 - (s - s0) / blend, 0.0, 1.0)
+		if t2 > 0.0:
+			left = _lerp_profile(left, _profile(profiles, str(prev.get("left", ""))), t2)
+			right = _lerp_profile(right, _profile(profiles, str(prev.get("right", ""))), t2)
+
+	return {"left": left, "right": right}
+
+
+## The slope breaks of a named profile.
+func _profile(profiles: Dictionary, name: String) -> Array:
+	var raw: Array = profiles.get(name, [])
+	var out: Array = []
+	for b in raw:
+		out.append({
+			"out": float(b.get("out", 0.0)),
+			"dz": float(b.get("dz", 0.0)),
+			"mat": int(b.get("mat", 0)),
+		})
+	return out
+
+
+## Two profiles blended into each other.  The breaks have to match one by one —
+## that is why every profile of a track has the same number of them.
+func _lerp_profile(a: Array, b: Array, t: float) -> Array:
+	if a.is_empty():
+		return b
+	if b.is_empty():
+		return a
+	var out: Array = []
+	for i in range(mini(a.size(), b.size())):
+		var ba: Dictionary = a[i]
+		var bb: Dictionary = b[i]
+		out.append({
+			"out": lerpf(float(ba.out), float(bb.out), t),
+			"dz": lerpf(float(ba.dz), float(bb.dz), t),
+			# The material cannot be blended: the nearer profile wins.
+			"mat": int(ba.mat) if t < 0.5 else int(bb.mat),
+		})
+	return out
 
 
 ## The checkpoints as dictionaries with their world position.
