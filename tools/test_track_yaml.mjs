@@ -299,6 +299,59 @@ console.log('[TRACK-YAML] === 编译出来的赛道模型 ===');
     }
     ok(badStruct === 0, '结构：类型、范围、边都对');
 
+    // The materials carry their normal and packed maps.  The runtime only
+    // sees what the compiler writes out: a map dropped here is a material
+    // that silently renders without it.
+    let noMap = 0;
+    let withNormal = 0;
+    for (const m of d.materials) {
+      if (typeof m.normal !== 'string' || typeof m.orm !== 'string') noMap += 1;
+      for (const key of ['normal', 'orm']) {
+        if (!m[key]) continue;
+        if (!fs.existsSync(path.join(ROOT, m[key].replace(/^res:\/\//, '')))) noMap += 1;
+        if (key === 'normal') withNormal += 1;
+      }
+    }
+    ok(noMap === 0, '材质都带着法线贴图与打包贴图，路径存在');
+    ok(withNormal === d.materials.length,
+      `每个材质都有法线贴图（${withNormal}/${d.materials.length}）`);
+
+    // The features: the bridges and tunnels the road runs through.
+    ok(Array.isArray(d.features) && d.features.length > 0,
+      `${(d.features || []).length} 个特征（桥 / 隧道）`);
+    let badFeature = 0;
+    let prevTo = -1;
+    for (const f of d.features || []) {
+      if (!['bridge', 'tunnel'].includes(f.type)) badFeature += 1;
+      if (!(f.to_s > f.from_s)) badFeature += 1;
+      if (f.from_s < 0 || f.to_s > d.length + 1) badFeature += 1;
+      if (f.to_s - f.from_s < 10) badFeature += 1;
+      if (f.from_s < prevTo - 1e-6) badFeature += 1;
+      prevTo = Math.max(prevTo, f.to_s);
+      if (f.type === 'bridge') {
+        if (!Array.isArray(f.piers) || !['left', 'right', 'both', 'none'].includes(f.railings)) {
+          badFeature += 1;
+        } else {
+          for (const p of f.piers) if (!(p > f.from_s && p < f.to_s)) badFeature += 1;
+          for (let i = 1; i < f.piers.length; i++) {
+            if (f.piers[i] - f.piers[i - 1] < 6) badFeature += 1;
+          }
+        }
+      } else if (typeof f.lights !== 'boolean') {
+        badFeature += 1;
+      }
+    }
+    ok(badFeature === 0, '特征：类型、范围、不重叠、桥墩位置、隧道灯都合法');
+    for (const f of d.features || []) {
+      if (f.type === 'bridge') {
+        ok(f.piers.length >= 1, `桥 ${f.from_s}~${f.to_s} m：${f.piers.length} 个桥墩（${f.piers.join(', ')} m）`);
+      } else if (f.type === 'tunnel') {
+        ok(f.to_s - f.from_s >= 10, `隧道 ${f.from_s}~${f.to_s} m：${(f.to_s - f.from_s).toFixed(0)} m，灯 ${f.lights ? '亮' : '不亮'}`);
+      }
+    }
+    ok((d.features || []).some((f) => f.type === 'bridge'), '测试道上有桥');
+    ok((d.features || []).some((f) => f.type === 'tunnel'), '测试道上有隧道');
+
     // The biomes: what grows where.
     const biomes = d.biomes;
     ok(!!biomes, '编译出来的模型带着生物群系');
