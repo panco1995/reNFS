@@ -37,9 +37,13 @@
 //   structures     the things standing on the road's edge: guardrails
 //   biomes         the kinds of ground along the route and what grows in them
 //   features       the things the road runs through: bridges and tunnels
+//   branches       the roads that leave the route and come back (a shortcut,
+//                  the other side of a fork): control points { s, lateral }
+//                  relative to the route
 //
-// Only one route per track for now: the branches come with the junctions
-// (M4).  The compiler says so instead of quietly taking the first one.
+// Only one route per track: a branch is written in `branches`, not as a second
+// entry of `routes`.  The compiler says so instead of quietly taking the first
+// one.
 //
 // The terrain:
 //
@@ -105,6 +109,25 @@
 //
 // `pier_spacing` may be replaced by an explicit `piers: [s, ...]` list; the
 // positions are checked either way.  Features may not overlap.
+//
+// The branches:
+//
+//   branches:
+//     - id: bypass
+//       from_s: 200.0
+//       to_s: 270.0
+//       points:
+//         - { s: 200.0, lateral: 0.0 }
+//         - { s: 235.0, lateral: 12.0 }
+//         - { s: 270.0, lateral: 0.0 }
+//
+// A branch leaves the route at from_s and joins it again at to_s.  Its control
+// points are written relative to the route: at arc length `s`, `lateral`
+// metres to the right of it (negative to the left).  The first and last point
+// sit on the centerline; the points in between have to stay on one side of
+// the route and leave it by at least a few metres.  The width defaults to the
+// width of the route at s, so the branch meets the route without a step.
+// A branch may not overlap a feature (bridge / tunnel) or another branch.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -132,6 +155,11 @@ const MIN_FEATURE_LENGTH = 10.0;
 // Bridge piers: the default spacing, and the closest two of them may stand.
 const DEFAULT_PIER_SPACING = 25.0;
 const MIN_PIER_SPACING = 6.0;
+// A branch has to be long enough to leave the road and come back, and has to
+// actually leave it: a "branch" that stays on the centerline is a duplicate
+// of the road.
+const MIN_BRANCH_LENGTH = 20.0;
+const MIN_BRANCH_LATERAL = 4.0;
 
 // ---------------------------------------------------------------- the main
 
@@ -177,12 +205,19 @@ function compile(id, file) {
   fs.writeFileSync(path.join(MINIMAP_DIR, `${id}.json`), JSON.stringify(model.minimap));
 
   const t = model.track;
+  const br = (t.branches || []);
+  let brText = '';
+  if (br.length > 0) {
+    const list = br.map((b) => `${b.id} ${b.length.toFixed(1)} m`).join('、');
+    brText = `  支线 ${br.length}（${list}）`;
+  }
   console.log(
     `${id.padEnd(14)} 路线 ${t.length.toFixed(1).padStart(8)} m  ` +
     `采样 ${String(t.samples.length / (8 + 8 * 3)).padStart(5)}  ` +
     `检查点 ${String(t.checkpoints.length).padStart(3)}  ` +
-    `材质 ${String(t.materials.length).padStart(2)}  ` +
-    `${Date.now() - t0} ms`
+    `材质 ${String(t.materials.length).padStart(2)}` +
+    brText +
+    `  ${Date.now() - t0} ms`
   );
 }
 
@@ -282,7 +317,10 @@ function buildModel(id, doc, source) {
     throw new Error('没有 routes');
   }
   if (doc.routes.length > 1) {
-    throw new Error(`现在只支持一条 route（写了 ${doc.routes.length} 条），分叉是 M4 的活`);
+    throw new Error(
+      `routes 只写一条主线（写了 ${doc.routes.length} 条）；支线写在 branches 里` +
+      '（见文件头部说明）'
+    );
   }
   const route = doc.routes[0];
   const cps = route.control_points;
@@ -320,6 +358,8 @@ function buildModel(id, doc, source) {
   const structures = buildStructures(doc.structures, total);
   const biomes = buildBiomes(doc.biomes, total);
   const features = buildFeatures(doc.features, total);
+  const branches = buildBranches(doc.branches, spline, total, spacing, widths,
+    bands, materials, matIndex, features);
 
   // --- the samples
   const samples = [];
@@ -348,26 +388,7 @@ function buildModel(id, doc, source) {
   }
 
   // --- the flat sample array
-  const flat = [];
-  for (const sm of samples) {
-    let dMin = Infinity;
-    let dMax = -Infinity;
-    for (const b of sm.bands) {
-      dMin = Math.min(dMin, b.dL);
-      dMax = Math.max(dMax, b.dR);
-    }
-    flat.push(
-      r(sm.s, 2), r(sm.x, 2), r(sm.y, 2), r(sm.z, 2),
-      r(sm.tx, 4), r(sm.tz, 4), r((dMax - dMin) / 2, 2),
-      sm.bands.length,
-    );
-    for (const b of sm.bands) {
-      flat.push(
-        b.mat, r(b.dL, 2), r(b.dR, 2), r(b.yL, 2), r(b.yR, 2),
-        r(b.uL, 3), r(b.uR, 3), r(b.vL, 3),
-      );
-    }
-  }
+  const flat = flattenSamples(samples);
 
   // --- the start line, the finish line and the checkpoints
   const startIndex = nearestSample(samples, startS);
@@ -403,6 +424,7 @@ function buildModel(id, doc, source) {
     structures,
     biomes,
     features,
+    branches,
     start: {
       x: r(startSample.x, 2), y: r(startSample.y, 2), z: r(startSample.z, 2),
       yaw: r(Math.atan2(-startSample.tx, -startSample.tz), 5),
@@ -761,6 +783,180 @@ function buildFeatures(list, total) {
     }
   }
   return out;
+}
+
+// ---------------------------------------------------------------- the branches
+
+/**
+ * Compiles the branches: roads that leave the route and come back (a
+ * shortcut, the other side of a fork).
+ *
+ * A branch is written relative to the route: its control points are
+ * `{ s, lateral }` — at arc length s of the route, `lateral` metres to the
+ * right of it (negative to the left).  The first and the last point sit on
+ * the centerline at from_s and to_s, so the branch leaves the route and joins
+ * it again.  The points in between have to stay on one side.
+ *
+ * The branch is baked like a route of its own: its own centerline samples and
+ * cross-section, which the runtime tiles with the same road builder.  Its
+ * width defaults to the width of the route at s, so it meets the route
+ * without a step.
+ */
+function buildBranches(list, spline, total, spacing, widths, bands, materials, matIndex, features) {
+  if (list === undefined || list === null) return [];
+  if (!Array.isArray(list)) throw new Error('branches 必须是一个列表');
+  const out = [];
+  const ids = new Set();
+  for (const raw of list) {
+    const b = raw;
+    const id = str(b.id, '');
+    if (!id) throw new Error('branches 里有一条没有 id');
+    if (ids.has(id)) throw new Error(`支线 id "${id}" 重复了`);
+    ids.add(id);
+    const name = `支线 "${id}"`;
+    const from = num(b.from_s, 0);
+    const to = num(b.to_s, total);
+    if (to <= from) throw new Error(`${name} 的 from_s / to_s 是空的（${from}~${to} m）`);
+    if (from < -1e-6 || to > total + 0.5) {
+      throw new Error(`${name} ${from}~${to} m 超出了路线范围（0~${total.toFixed(1)} m）`);
+    }
+    if (to - from < MIN_BRANCH_LENGTH) {
+      throw new Error(`${name} ${from}~${to} m 太短了（至少要 ${MIN_BRANCH_LENGTH} m）`);
+    }
+    for (const f of features || []) {
+      if (from < f.to_s - 1e-6 && to > f.from_s + 1e-6) {
+        throw new Error(
+          `${name} ${from}~${to} m 和 ${f.type} ${f.from_s}~${f.to_s} m 重叠了` +
+          '（支线还不能穿过桥 / 隧道）'
+        );
+      }
+    }
+    for (const other of out) {
+      if (from < other.to_s - 1e-6 && to > other.from_s + 1e-6) {
+        throw new Error(`${name} ${from}~${to} m 和支线 "${other.id}" 重叠了`);
+      }
+    }
+    const pts = b.points;
+    if (!Array.isArray(pts) || pts.length < 3) {
+      throw new Error(`${name} 的 points 至少要三个（起点、中间、汇合点）`);
+    }
+    const world = [];
+    const bWidths = [];
+    let side = 0;
+    let maxLat = 0;
+    let lastS = -Infinity;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      const s = num(p.s, NaN);
+      if (!Number.isFinite(s)) throw new Error(`${name} 的第 ${i + 1} 个控制点没有 s`);
+      if (!(s > lastS)) throw new Error(`${name} 的 points 里 s 必须递增（第 ${i + 1} 个是 ${s}）`);
+      lastS = s;
+      const lateral = num(p.lateral, 0);
+      const first = i === 0;
+      const isLast = i === pts.length - 1;
+      if (first) {
+        if (Math.abs(s - from) > 1e-3 || Math.abs(lateral) > 1e-3) {
+          throw new Error(`${name} 的第一个控制点必须在 from_s=${from} m 的中线上（s=${from} / lateral 0）`);
+        }
+      } else if (isLast) {
+        if (Math.abs(s - to) > 1e-3 || Math.abs(lateral) > 1e-3) {
+          throw new Error(`${name} 的最后一个控制点必须在 to_s=${to} m 的中线上（s=${to} / lateral 0）`);
+        }
+      } else {
+        if (s >= to - 1e-6) throw new Error(`${name} 的中间控制点 s=${s} 必须小于 to_s=${to}`);
+        if (lateral > 1e-6) {
+          if (side < 0) throw new Error(`${name} 的控制点不能跨到主线两侧`);
+          side = 1;
+        } else if (lateral < -1e-6) {
+          if (side > 0) throw new Error(`${name} 的控制点不能跨到主线两侧`);
+          side = -1;
+        }
+        maxLat = Math.max(maxLat, Math.abs(lateral));
+      }
+      const w = p.width !== undefined ? num(p.width, 0) : mainWidthAt(spline, widths, s);
+      if (!(w > 1.0)) throw new Error(`${name} 在 s=${s} m 的路宽是 ${w} —— 不合法`);
+      const at = spline.at(s);
+      world.push({
+        x: at.x + (-at.tz) * lateral,
+        y: at.y,
+        z: at.z + at.tx * lateral,
+      });
+      bWidths.push(w);
+    }
+    if (maxLat < MIN_BRANCH_LATERAL) {
+      throw new Error(`${name} 最远只离开主线 ${maxLat} m（至少要 ${MIN_BRANCH_LATERAL} m）`);
+    }
+    const bspline = new Spline(world);
+    const blen = bspline.length;
+    const bcount = Math.floor(blen / spacing) + 1;
+    const samples = [];
+    for (let i = 0; i < bcount; i++) {
+      const s = Math.min(i * spacing, blen);
+      const at = bspline.at(s);
+      const seg = bspline.segmentAt(s);
+      const width = lerp(bWidths[seg.index], bWidths[Math.min(seg.index + 1, bWidths.length - 1)], seg.t);
+      samples.push({
+        s, x: at.x, y: at.y, z: at.z, tx: at.tx, tz: at.tz, width,
+        bands: resolveBands(bands, width, at.y, s, materials, matIndex),
+      });
+    }
+    // The samples end on the end of the branch: rounding the count can
+    // leave a fraction of a metre short, so the end gets its own sample.
+    const blast = samples[samples.length - 1];
+    if (blen - blast.s > 1e-6) {
+      const at = bspline.at(blen);
+      const w = bWidths[bWidths.length - 1];
+      samples.push({
+        s: blen, x: at.x, y: at.y, z: at.z, tx: at.tx, tz: at.tz, width: w,
+        bands: resolveBands(bands, w, at.y, blen, materials, matIndex),
+      });
+    }
+    out.push({
+      id,
+      from_s: r(from, 2),
+      to_s: r(to, 2),
+      length: r(blen, 1),
+      samples: flattenSamples(samples),
+    });
+  }
+  return out;
+}
+
+/**
+ * The width of the route at arc length s: the control-point widths
+ * interpolated along the segment s falls into.
+ */
+function mainWidthAt(spline, widths, s) {
+  const seg = spline.segmentAt(s);
+  return lerp(widths[seg.index], widths[Math.min(seg.index + 1, widths.length - 1)], seg.t);
+}
+
+/**
+ * The flat sample array the runtime reads: one header per sample, then its
+ * cross-section bands.  Shared by the route and the branches.
+ */
+function flattenSamples(samples) {
+  const flat = [];
+  for (const sm of samples) {
+    let dMin = Infinity;
+    let dMax = -Infinity;
+    for (const b of sm.bands) {
+      dMin = Math.min(dMin, b.dL);
+      dMax = Math.max(dMax, b.dR);
+    }
+    flat.push(
+      r(sm.s, 2), r(sm.x, 2), r(sm.y, 2), r(sm.z, 2),
+      r(sm.tx, 4), r(sm.tz, 4), r((dMax - dMin) / 2, 2),
+      sm.bands.length,
+    );
+    for (const b of sm.bands) {
+      flat.push(
+        b.mat, r(b.dL, 2), r(b.dR, 2), r(b.yL, 2), r(b.yR, 2),
+        r(b.uL, 3), r(b.uR, 3), r(b.vL, 3),
+      );
+    }
+  }
+  return flat;
 }
 
 // ---------------------------------------------------------------- helpers

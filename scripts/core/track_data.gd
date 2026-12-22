@@ -49,6 +49,11 @@ var biomes: Dictionary = {}
 ## Each one is { type, from_s, to_s, ... } — a bridge carries its piers,
 ## a tunnel its lights.  Empty when the track has none.
 var features: Array = []
+## The branches: roads that leave the route at from_s and join it again at
+## to_s.  Each one is { id, from_s, to_s, length, samples } — `samples` is
+## baked like the route's, so a branch is a small route of its own.
+## Empty when the track has none.
+var branches: Array = []
 ## Distance between two centerline samples.
 var sample_spacing := 2.0
 ## Numbers per road segment inside the sample array.
@@ -115,6 +120,7 @@ static func _from_dict(track_id: String, d: Dictionary) -> TrackData:
 	t.structures = d.get("structures", [])
 	t.biomes = d.get("biomes", {})
 	t.features = d.get("features", [])
+	t.branches = d.get("branches", [])
 
 	var st: Dictionary = d.get("start", {})
 	t.start_point = Vector3(float(st.get("x", 0.0)), float(st.get("y", 0.0)), float(st.get("z", 0.0)))
@@ -749,6 +755,43 @@ func features_of(type: String) -> Array:
 	for f in features:
 		if str(f.get("type", "")) == type:
 			out.append(f)
+	return out
+
+
+## Whether the track has branches — roads that leave the route and meet it
+## again.
+func has_branches() -> bool:
+	return not branches.is_empty()
+
+
+## The branch route that covers s (its from_s <= s < to_s), or {} when none
+## does.
+func branch_at(s: float) -> Dictionary:
+	for b in branches:
+		if s >= float(b.get("from_s", 0.0)) and s < float(b.get("to_s", 0.0)):
+			return b
+	return {}
+
+
+## The branch routes as TrackData objects, in the order of `branches`.
+##
+## A branch carries its own baked centerline and cross-section in the track
+## file, so it is loaded exactly like a route — the road builder tiles it the
+## same way, and its samples can be queried (point_at, sample, ...) without
+## knowing the difference.
+func branch_routes() -> Array:
+	var out: Array = []
+	for b in branches:
+		var d: Dictionary = b
+		var dict := {
+			"id": "%s:%s" % [id, str(d.get("id", "branch"))],
+			"length": float(d.get("length", 0.0)),
+			"sample_spacing": sample_spacing,
+			"stride": stride,
+			"materials": materials,
+			"samples": d.get("samples", []),
+		}
+		out.append(TrackData._from_dict(str(dict.id), dict))
 	return out
 
 
