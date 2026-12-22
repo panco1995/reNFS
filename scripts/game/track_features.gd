@@ -39,31 +39,43 @@ const PIER_MIN_HEIGHT := 0.5
 ## from the centerline — two columns, one under each half of the deck.
 const PIER_OFFSET := 0.25
 
+## The abutment at each end of the bridge: how thick it is along the road, how
+## far it is buried under the ground, and where its top sits (just under the
+## road surface, so the road covers it).
+const ABUTMENT_THICKNESS := 1.2
+const ABUTMENT_BURY := 0.4
+const ABUTMENT_TOP := -0.05
+
 
 ## Builds the features of a track.
 ## Returns { meshes: Array[ArrayMesh], faces: PackedVector3Array, surfaces: int,
-##           parts: Dictionary } — `parts` is the triangle count per part
-## ("concrete", "rock", "lamp").
+##           parts: Dictionary, lights: Array } — `parts` is the triangle count
+## per part ("concrete", "rock", "lamp", "abutment", "portal"); `lights` is a
+## list of { pos, color, range, energy } for the lights the tunnels call for.
 static func build(track: TrackData) -> Dictionary:
 	if track == null or track.features.is_empty():
 		return {}
 	var buckets := {}
+	var lights: Array = []
 	for f in track.features:
 		var type := str(f.get("type", ""))
 		if type == "bridge":
 			_bridge(track, f, buckets)
 		elif type == "tunnel":
-			_tunnel(track, f, buckets)
+			_tunnel(track, f, buckets, lights)
 		elif type != "":
 			push_warning("TrackFeatures: 不认识的特征类型 \"%s\"" % type)
 	if buckets.is_empty():
 		return {}
-	return _finish(buckets, track)
+	var out := _finish(buckets, track)
+	out["lights"] = lights
+	return out
 
 
 # ---------------------------------------------------------------- the bridge
 
-## A bridge: the box girder under the deck, its piers and its parapets.
+## A bridge: the box girder under the deck, its piers, its parapets and the
+## abutments at both ends.
 static func _bridge(track: TrackData, f: Dictionary, buckets: Dictionary) -> void:
 	var range_samples := _range(track, float(f.get("from_s", 0.0)), float(f.get("to_s", 0.0)))
 	if range_samples.x < 0:
@@ -71,6 +83,40 @@ static func _bridge(track: TrackData, f: Dictionary, buckets: Dictionary) -> voi
 	_girder(track, range_samples.x, range_samples.y, buckets)
 	_parapets(track, f, range_samples.x, range_samples.y, buckets)
 	_piers(track, f, buckets)
+	_abutments(track, range_samples.x, range_samples.y, buckets)
+
+
+## The abutments: the walls under the deck at both ends of the bridge.  The box
+## girder ends in the air where the ground falls away; the abutment closes that
+## end — from the deck down into the ground — so the bridge meets the land
+## instead of stopping over a hole.
+static func _abutments(track: TrackData, first: int, last: int, buckets: Dictionary) -> void:
+	var bucket := _bucket(buckets, "abutment")
+	for which in [first, last]:
+		var i := int(which)
+		var sm := track.sample(i)
+		var ext := track.road_extent(i)
+		var span := ext.y - ext.x
+		if span < 1.0:
+			continue
+		var s := float(sm.s)
+		var road_y := float(sm.y)
+		var ground_l := track.across_road_y_at(s, ext.x)
+		var ground_r := track.across_road_y_at(s, ext.y)
+		# The wall has to cover the open end of the girder as well as reach the
+		# ground: it goes at least down to the girder's underside.
+		var bottom := minf(minf(ground_l, ground_r) - road_y, -GIRDER_TOP - GIRDER_DEPTH) - ABUTMENT_BURY
+		var top := ABUTMENT_TOP
+		var height := top - bottom
+		if height < 0.2:
+			continue
+		var mid := Vector2((ext.x + ext.y) * 0.5, (top + bottom) * 0.5)
+		var centre := _point(track, i, mid)
+		var nx := -float(sm.tz)
+		var nz := float(sm.tx)
+		# A bit wider than the deck so the wall reads as part of the land.
+		_box(bucket, centre, Vector3(span + 0.6, height, ABUTMENT_THICKNESS),
+			nx, nz, float(sm.tx), float(sm.tz))
 
 
 ## The box girder: a closed box under the deck, dragged along the route.
@@ -184,13 +230,33 @@ const TUNNEL_FLOOR := -0.2
 const TUNNEL_LAMP_LO := 1.75
 const TUNNEL_LAMP_HI := 1.95
 
+## The portal collar at each end of the tunnel: how thick it is around the
+## opening and how far it sticks out of the mountain.
+const PORTAL_BORDER := 0.8
+const PORTAL_LENGTH := 1.0
+
+## The lights inside the tunnel: how far apart they are, how far in from the
+## ends the first one sits, how high above the road it hangs and how far it
+## reaches.  One light is a single omni light with no shadow — the tunnel is
+## short and the lamps already glow.
+const TUNNEL_LIGHT_SPACING := 15.0
+const TUNNEL_LIGHT_INSET := 4.0
+const TUNNEL_LIGHT_HEIGHT := 3.4
+const TUNNEL_LIGHT_RANGE := 14.0
+const TUNNEL_LIGHT_ENERGY := 1.8
+
+## The warm colour of the tunnel lamps — the strips and the lights share it.
+const LAMP_COLOR := Color(1.0, 0.86, 0.55)
+
 
 ## A tunnel: the arch the driver drives through, a shell around it (the
-## mountain), a portal at each end, and the lamps along the walls.
+## mountain), a portal collar and a face at each end, the lamps along the walls
+## and the lights they stand for.
 ##
 ## The terrain beside the road is left alone: the tunnel is a shell around the
 ## road, not a hole cut into the ground, so it is built entirely here.
-static func _tunnel(track: TrackData, f: Dictionary, buckets: Dictionary) -> void:
+static func _tunnel(track: TrackData, f: Dictionary, buckets: Dictionary,
+		lights: Array) -> void:
 	var range_samples := _range(track, float(f.get("from_s", 0.0)), float(f.get("to_s", 0.0)))
 	if range_samples.x < 0:
 		return
@@ -244,28 +310,63 @@ static func _tunnel(track: TrackData, f: Dictionary, buckets: Dictionary) -> voi
 	_sweep(_bucket(buckets, "concrete"), track, first, inner, inward)
 	_sweep(_bucket(buckets, "rock"), track, first, outer, outward)
 
-	# The portals: a ring closing the space between the arch and the shell at
-	# each end, facing out of the tunnel.
-	var portal := _bucket(buckets, "concrete")
+	# The portals: a concrete collar sticking out of the mountain at each end,
+	# a face ring closing the space between the collar and the shell, and the
+	# wall of the opening through the collar.
+	var portal := _bucket(buckets, "portal")
 	for which in [0, inner.size() - 1]:
 		var i := first + int(which)
 		var sm := track.sample(i)
 		var dir := Vector3(float(sm.tx), 0.0, float(sm.tz))
-		var hint := -dir if int(which) == 0 else dir
+		var side := -1.0 if int(which) == 0 else 1.0
+		var hint := dir * side
+		var ext_v := hint * PORTAL_LENGTH
+		var nx := -float(sm.tz)
+		var nz := float(sm.tx)
 		var a: Array = inner[which]
 		var b: Array = outer[which]
 		var ua := _profile_u(a)
+		var off := _offset_profile(a, PORTAL_BORDER)
+		var collar: Array = off["points"]
+		var collar_hints: Array = off["hints"]
+		var ucol := _profile_u(collar)
+		var inward_pts := _arch_hints(a)
+		# The face ring: from the collar's outer edge out to the shell, at the
+		# tunnel's end, facing out of the tunnel.
+		for j in range(a.size() - 1):
+			_quad(portal,
+				_point(track, i, collar[j]), _point(track, i, collar[j + 1]),
+				_point(track, i, b[j + 1]), _point(track, i, b[j]),
+				hint,
+				Vector2(ucol[j], 0.0), Vector2(ucol[j + 1], 0.0),
+				Vector2(ucol[j + 1], 2.4), Vector2(ucol[j], 2.4))
+		# The collar itself: the inside wall facing the road, the band around
+		# the outside facing away from the road, and the ring at the tip.
 		for j in range(a.size() - 1):
 			var p0 := _point(track, i, a[j])
 			var p1 := _point(track, i, a[j + 1])
-			var p2 := _point(track, i, b[j + 1])
-			var p3 := _point(track, i, b[j])
-			_quad(portal, p0, p1, p2, p3, hint,
+			var q0 := _point(track, i, collar[j])
+			var q1 := _point(track, i, collar[j + 1])
+			var in2: Vector2 = inward_pts[j]
+			var in3 := Vector3(nx * in2.x, in2.y, nz * in2.x)
+			_quad(portal, p0, p1, p1 + ext_v, p0 + ext_v, in3,
 				Vector2(ua[j], 0.0), Vector2(ua[j + 1], 0.0),
-				Vector2(ua[j + 1], 3.0), Vector2(ua[j], 3.0))
+				Vector2(ua[j + 1], PORTAL_LENGTH), Vector2(ua[j], PORTAL_LENGTH))
+			var o0: Vector2 = collar_hints[j]
+			var o1: Vector2 = collar_hints[j + 1]
+			var o2 := o0 + o1
+			if o2.length_squared() < 1e-9:
+				o2 = o0
+			var out3 := Vector3(nx * o2.x, o2.y, nz * o2.x).normalized()
+			_quad(portal, q0, q1, q1 + ext_v, q0 + ext_v, out3,
+				Vector2(ucol[j], 0.0), Vector2(ucol[j + 1], 0.0),
+				Vector2(ucol[j + 1], PORTAL_LENGTH), Vector2(ucol[j], PORTAL_LENGTH))
+			_quad(portal, p1 + ext_v, p0 + ext_v, q0 + ext_v, q1 + ext_v, hint,
+				Vector2(ua[j + 1], 0.0), Vector2(ua[j], 0.0),
+				Vector2(ucol[j], PORTAL_BORDER), Vector2(ucol[j + 1], PORTAL_BORDER))
 
 	# The lamps: a strip along each wall, a little inside the wall so it does
-	# not fight with it.
+	# not fight with it, and the lights the strips stand for.
 	if bool(f.get("lights", true)):
 		var lamp := _bucket(buckets, "lamp")
 		for side in ["left", "right"]:
@@ -279,6 +380,64 @@ static func _tunnel(track: TrackData, f: Dictionary, buckets: Dictionary) -> voi
 				])
 			var hint2 := Vector2(1.0, 0.0) if side == "left" else Vector2(-1.0, 0.0)
 			_sweep(lamp, track, first, sections, [hint2])
+		var from_end := float(track.sample(first).s) + TUNNEL_LIGHT_INSET
+		var to_end := float(track.sample(last).s) - TUNNEL_LIGHT_INSET
+		if to_end < from_end:
+			from_end = (float(track.sample(first).s) + float(track.sample(last).s)) * 0.5
+			to_end = from_end
+		var light_s := from_end
+		while light_s <= to_end + 1e-6:
+			lights.append({
+				"pos": _world_at(track, light_s) + Vector3(0.0, TUNNEL_LIGHT_HEIGHT, 0.0),
+				"color": LAMP_COLOR,
+				"range": TUNNEL_LIGHT_RANGE,
+				"energy": TUNNEL_LIGHT_ENERGY,
+			})
+			light_s += TUNNEL_LIGHT_SPACING
+
+
+## Offsets an arch profile outwards by `dist`: the same number of points, each
+## pushed along the outward normal (the average of the two segments meeting at
+## that point).  Returns { points, hints } — `hints` is the outward direction at
+## every point.
+static func _offset_profile(section: Array, dist: float) -> Dictionary:
+	var n := section.size()
+	var hints: Array = []
+	for j in n:
+		var sum := Vector2.ZERO
+		if j > 0:
+			var d0: Vector2 = (section[j] as Vector2) - (section[j - 1] as Vector2)
+			if d0.length_squared() > 1e-9:
+				sum -= Vector2(d0.y, -d0.x).normalized()
+		if j + 1 < n:
+			var d1: Vector2 = (section[j + 1] as Vector2) - (section[j] as Vector2)
+			if d1.length_squared() > 1e-9:
+				sum -= Vector2(d1.y, -d1.x).normalized()
+		if sum.length_squared() > 1e-9:
+			hints.append(sum.normalized())
+		else:
+			hints.append(Vector2.ZERO)
+	var pts: Array = []
+	for j in n:
+		var p: Vector2 = section[j]
+		var h: Vector2 = hints[j]
+		pts.append(p + h * dist)
+	return {"points": pts, "hints": hints}
+
+
+## The point on the centerline at arc length s, interpolated between the two
+## samples around it.
+static func _world_at(track: TrackData, s: float) -> Vector3:
+	var br := track.bracket_at(s)
+	if br.is_empty():
+		return Vector3.ZERO
+	var a := track.sample(int(br.ia))
+	var b := track.sample(int(br.ib))
+	var t := float(br.t)
+	return Vector3(
+		lerpf(float(a.x), float(b.x), t),
+		lerpf(float(a.y), float(b.y), t),
+		lerpf(float(a.z), float(b.z), t))
 
 
 ## The inward direction of every segment of an arch section: the edge turned a
@@ -516,23 +675,25 @@ static func _finish(buckets: Dictionary, track: TrackData) -> Dictionary:
 	return {"meshes": meshes, "faces": faces, "surfaces": surfaces, "parts": parts}
 
 
-## The material of a part: "lamp" is an emissive strip; anything else is looked
-## up by name in the materials of the track (concrete, rock), so the feature
-## shares the textures the track already uses.
+## The material of a part: "lamp" is an emissive strip; the abutments and the
+## portal collars are concrete by another name; anything else is looked up by
+## name in the materials of the track (concrete, rock), so the feature shares
+## the textures the track already uses.
 static func _material(track: TrackData, name: String, cache: Dictionary) -> Material:
 	if name == "lamp":
 		var lamp := StandardMaterial3D.new()
 		lamp.albedo_color = Color(0.95, 0.88, 0.66)
 		lamp.emission_enabled = true
-		lamp.emission = Color(1.0, 0.86, 0.55)
+		lamp.emission = LAMP_COLOR
 		lamp.emission_energy_multiplier = 2.5
 		lamp.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		lamp.cull_mode = BaseMaterial3D.CULL_DISABLED
 		return lamp
+	var mat_name := "concrete" if name == "abutment" or name == "portal" else name
 	for mi in track.materials:
-		if str(mi.get("mat", "")) == name:
+		if str(mi.get("mat", "")) == mat_name:
 			var rec := {
-				"name": name,
+				"name": mat_name,
 				"texture": str(mi.get("tex", "")),
 				"normal": str(mi.get("normal", "")),
 				"orm": str(mi.get("orm", "")),

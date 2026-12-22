@@ -349,6 +349,20 @@ func _build_map_from_track(td: TrackData) -> bool:
 			feat.add_to_group(SCENERY_GROUP)
 			feat.add_child(fcol)
 			add_child(feat)
+			# The tunnel lights: one omni per light the description calls for.
+			var light_index := 0
+			for li in feats.get("lights", []):
+				var ld: Dictionary = li
+				var light := OmniLight3D.new()
+				light.name = "FeatureLight%d" % light_index
+				light.position = ld.pos
+				light.light_color = ld.color
+				light.light_energy = float(ld.energy)
+				light.omni_range = float(ld.range)
+				light.omni_attenuation = 1.0
+				light.shadow_enabled = false
+				add_child(light)
+				light_index += 1
 
 	# --- the vegetation on the ground
 	#
