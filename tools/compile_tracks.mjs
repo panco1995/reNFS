@@ -36,6 +36,7 @@
 //                  and the arc ranges that use them
 //   structures     the things standing on the road's edge: guardrails
 //   biomes         the kinds of ground along the route and what grows in them
+//   features       the things the road runs through: bridges and tunnels
 //
 // Only one route per track for now: the branches come with the junctions
 // (M4).  The compiler says so instead of quietly taking the first one.
@@ -84,6 +85,26 @@
 //
 // The densities are per hectare.  The model names are checked against the
 // scenery manifest, so a typo is caught here and not at runtime.
+//
+// The features — the stretches the road runs through rather than past:
+//
+//   features:
+//     - { type: bridge, from_s: 95.0, to_s: 185.0, pier_spacing: 25.0, railings: both }
+//     - { type: tunnel, from_s: 290.0, to_s: 350.0, lights: true }
+//
+// A bridge is a stretch of road with a box girder under the deck, piers down
+// to the ground and railings on its edges.  The ground under the deck is the
+// terrain's first slope break of each side (the terrain has to drop away in
+// the bridge's stretch — the bridge is the road that crosses the gap), and the
+// piers stand on it.
+//
+// A tunnel is a stretch of road inside a mountain.  The arch, its outer shell
+// and the portals are generated from the road's own width; the terrain beside
+// the road is untouched — the tunnel is a shell around the road, not a hole in
+// the terrain.
+//
+// `pier_spacing` may be replaced by an explicit `piers: [s, ...]` list; the
+// positions are checked either way.  Features may not overlap.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -103,6 +124,14 @@ const DEFAULT_SPACING = 2.0;
 const DEFAULT_CHECKPOINT_SPACING = 100.0;
 const MINIMAP_STEP = 4.0;
 const SEG_STRIDE = 8;
+
+// A feature has to be long enough for its geometry to exist: a bridge shorter
+// than its girder is a box, a tunnel shorter than a few samples is a portal
+// without a hole.
+const MIN_FEATURE_LENGTH = 10.0;
+// Bridge piers: the default spacing, and the closest two of them may stand.
+const DEFAULT_PIER_SPACING = 25.0;
+const MIN_PIER_SPACING = 6.0;
 
 // ---------------------------------------------------------------- the main
 
@@ -290,6 +319,7 @@ function buildModel(id, doc, source) {
   const terrain = buildTerrain(doc.terrain, matIndex, total);
   const structures = buildStructures(doc.structures, total);
   const biomes = buildBiomes(doc.biomes, total);
+  const features = buildFeatures(doc.features, total);
 
   // --- the samples
   const samples = [];
@@ -364,14 +394,15 @@ function buildModel(id, doc, source) {
     sample_spacing: r(spacing, 2),
     stride: SEG_STRIDE,
     materials: materials.map((m) => ({
-      mat: m.mat, tex: m.tex, alpha: m.alpha, missing: m.missing,
-      u_scale: r(m.u_scale, 5), v_scale: r(m.v_scale, 5),
+      mat: m.mat, tex: m.tex, normal: m.normal, orm: m.orm, alpha: m.alpha,
+      missing: m.missing, u_scale: r(m.u_scale, 5), v_scale: r(m.v_scale, 5),
     })),
     samples: flat,
     checkpoints,
     terrain,
     structures,
     biomes,
+    features,
     start: {
       x: r(startSample.x, 2), y: r(startSample.y, 2), z: r(startSample.z, 2),
       yaw: r(Math.atan2(-startSample.tx, -startSample.tz), 5),
@@ -650,6 +681,84 @@ function buildStructures(list, total) {
     }
     if (to <= from) throw new Error(`护栏 ${from}~${to} m 的范围是空的`);
     out.push({ type, from_s: r(from, 2), to_s: r(to, 2), side });
+  }
+  return out;
+}
+
+/**
+ * Compiles the features: the stretches of road that run through something
+ * instead of past it — bridges and tunnels.
+ *
+ * The piers of a bridge are resolved here: an explicit `piers` list wins,
+ * otherwise they are put evenly along the bridge (the first one a spacing in,
+ * the last one a spacing before the end).
+ */
+function buildFeatures(list, total) {
+  if (list === undefined || list === null) return [];
+  if (!Array.isArray(list)) throw new Error('features 必须是一个列表');
+  const out = [];
+  for (const f of list) {
+    const type = str(f.type, '');
+    const from = num(f.from_s, 0);
+    const to = num(f.to_s, total);
+    const name = type === 'bridge' ? '桥' : type === 'tunnel' ? '隧道' : type;
+    if (type !== 'bridge' && type !== 'tunnel') {
+      throw new Error(`特征类型 "${type}" 还不认识（现在只有 bridge / tunnel）`);
+    }
+    if (to <= from) throw new Error(`${name} ${from}~${to} m 的范围是空的`);
+    if (from < -1e-6 || to > total + 0.5) {
+      throw new Error(`${name} ${from}~${to} m 超出了路线范围（0~${total.toFixed(1)} m）`);
+    }
+    if (to - from < MIN_FEATURE_LENGTH) {
+      throw new Error(`${name} ${from}~${to} m 太短了（至少要 ${MIN_FEATURE_LENGTH} m）`);
+    }
+    if (type === 'bridge') {
+      const spacing = num(f.pier_spacing, DEFAULT_PIER_SPACING);
+      if (spacing < MIN_PIER_SPACING) {
+        throw new Error(`桥的 pier_spacing 是 ${spacing} m，至少要 ${MIN_PIER_SPACING} m`);
+      }
+      const railings = str(f.railings, 'both');
+      if (!['left', 'right', 'both', 'none'].includes(railings)) {
+        throw new Error(`桥的 railings 只能是 left / right / both / none（写的是 "${railings}"）`);
+      }
+      const piers = [];
+      if (f.piers !== undefined && f.piers !== null) {
+        if (!Array.isArray(f.piers)) throw new Error('桥的 piers 必须是一个列表');
+        for (const p of f.piers) {
+          const s = num(p, NaN);
+          if (!(s > from && s < to)) {
+            throw new Error(`桥墩 ${s} m 不在桥的范围 ${from}~${to} m 里`);
+          }
+          piers.push(r(s, 2));
+        }
+      } else {
+        for (let s = from + spacing; s < to - 1e-6; s += spacing) piers.push(r(s, 2));
+      }
+      piers.sort((a, b) => a - b);
+      for (let i = 1; i < piers.length; i++) {
+        if (piers[i] - piers[i - 1] < MIN_PIER_SPACING) {
+          throw new Error(`桥墩 ${piers[i - 1]} 和 ${piers[i]} m 挨得太近了（至少 ${MIN_PIER_SPACING} m）`);
+        }
+      }
+      out.push({
+        type, from_s: r(from, 2), to_s: r(to, 2),
+        pier_spacing: r(spacing, 2), railings, piers,
+      });
+    } else {
+      out.push({
+        type, from_s: r(from, 2), to_s: r(to, 2),
+        lights: f.lights === undefined ? true : !!f.lights,
+      });
+    }
+  }
+  out.sort((a, b) => a.from_s - b.from_s);
+  for (let i = 1; i < out.length; i++) {
+    if (out[i].from_s < out[i - 1].to_s - 1e-6) {
+      throw new Error(
+        `特征 ${out[i - 1].type} ${out[i - 1].from_s}~${out[i - 1].to_s} m 和 ` +
+        `${out[i].type} ${out[i].from_s}~${out[i].to_s} m 重叠了`
+      );
+    }
   }
   return out;
 }
