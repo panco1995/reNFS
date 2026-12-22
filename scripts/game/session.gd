@@ -393,6 +393,16 @@ func _build_map_from_track(td: TrackData) -> bool:
 		if not scatter.is_empty():
 			_build_vegetation(scatter)
 
+	# --- the props standing along the road
+	#
+	# Lamps, signs, barriers, cones, fences: placed by the rules of the
+	# description.  Each prop is drawn through a MultiMesh (one per part of
+	# the model) and gets a box of collision the size of the model.
+	if td.has_props():
+		var props := TrackProps.build(td)
+		if not props.is_empty():
+			_build_props(props)
+
 	# --- the road of the imported model that the rebuild does not replace
 	#
 	# The road past the ends of the route, the side roads and the roads on
@@ -510,6 +520,109 @@ func _build_vegetation(scatter: Dictionary) -> void:
 		col.position = Vector3(inst.pos) + Vector3.UP * shape.height * 0.5
 		body.add_child(col)
 	add_child(body)
+
+
+## Builds the props: one MultiMesh per part of the model per path, and a box
+## of collision for every prop (the box is the model's own bounds, turned by
+## its yaw).
+##
+## The models are imported scenes, so each one is opened once per path: its
+## mesh parts and their local transforms are collected, and the scene is
+## closed again.  A model can have several parts (a dumpster is a body, a lid
+## and wheels).
+func _build_props(props: Dictionary) -> void:
+	var instances: Dictionary = props.get("instances", {})
+	var body: StaticBody3D = null
+	for path in instances.keys():
+		var list: Array = instances[path]
+		if list.is_empty():
+			continue
+		var packed := load(str(path)) as PackedScene
+		if packed == null:
+			push_warning("小件模型 \"%s\" 加载不了" % str(path))
+			continue
+		var node := packed.instantiate()
+		var parts: Array = []
+		_mesh_parts(node, Transform3D.IDENTITY, parts)
+		if parts.is_empty():
+			node.queue_free()
+			continue
+		# The bounds of the whole model, for the collision box.
+		var bounds := AABB()
+		for pi in parts.size():
+			var part: Dictionary = parts[pi]
+			var a := _bounds_in(part.xform, (part.mesh as Mesh).get_aabb())
+			bounds = a if pi == 0 else bounds.merge(a)
+		var base_name := str(path).get_file().get_basename()
+		for pi in parts.size():
+			var part: Dictionary = parts[pi]
+			var multimesh := MultiMesh.new()
+			multimesh.transform_format = MultiMesh.TRANSFORM_3D
+			multimesh.mesh = part.mesh
+			multimesh.instance_count = list.size()
+			for i in list.size():
+				var inst: Dictionary = list[i]
+				multimesh.set_instance_transform(i, _prop_xform(inst) * part.xform)
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "Prop_%s_d%d" % [base_name, pi]
+			mmi.multimesh = multimesh
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			add_child(mmi)
+		node.queue_free()
+		if body == null:
+			body = StaticBody3D.new()
+			body.name = "PropsBody"
+			body.collision_layer = 1
+			body.collision_mask = 0
+			body.add_to_group(SCENERY_GROUP)
+			add_child(body)
+		for inst2 in list:
+			var d: Dictionary = inst2
+			var sc := float(d.scale)
+			var rot := Basis(Vector3.UP, float(d.yaw))
+			var box := BoxShape3D.new()
+			box.size = Vector3(
+				maxf(bounds.size.x, 0.2),
+				maxf(bounds.size.y, 0.2),
+				maxf(bounds.size.z, 0.2)) * sc
+			var col := CollisionShape3D.new()
+			col.shape = box
+			col.transform = Transform3D(rot, Vector3(d.pos) + rot * (bounds.get_center() * sc))
+			body.add_child(col)
+
+
+## The transform of one prop: at its position, turned by its yaw, scaled.
+static func _prop_xform(inst: Dictionary) -> Transform3D:
+	var basis := Basis(Vector3.UP, float(inst.yaw)).scaled(Vector3.ONE * float(inst.scale))
+	return Transform3D(basis, Vector3(inst.pos))
+
+
+## Collects the mesh parts of a model scene, each with its local transform
+## relative to the root.
+func _mesh_parts(node: Node, xform: Transform3D, out: Array) -> void:
+	var next := xform
+	if node is Node3D:
+		next = xform * (node as Node3D).transform
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			out.append({"mesh": mi.mesh, "xform": next})
+	for child in node.get_children():
+		_mesh_parts(child, next, out)
+
+
+## The bounds of a mesh, moved by a transform: the eight corners of its AABB
+## carried over and boxed again.
+static func _bounds_in(xform: Transform3D, aabb: AABB) -> AABB:
+	var out := AABB()
+	for i in 8:
+		var corner := aabb.position + Vector3(
+			aabb.size.x * float(i & 1),
+			aabb.size.y * float((i >> 1) & 1),
+			aabb.size.z * float((i >> 2) & 1))
+		var p := xform * corner
+		out = AABB(p, Vector3.ZERO) if i == 0 else out.expand(p)
+	return out
 
 
 ## The first mesh of a node, looked through in depth.
