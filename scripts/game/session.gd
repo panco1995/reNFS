@@ -326,6 +326,30 @@ func _build_map_from_track(td: TrackData) -> bool:
 		struct.add_child(stcol)
 		add_child(struct)
 
+	# --- the bridges and tunnels the road runs through
+	if td.has_features():
+		var feats := TrackFeatures.build(td)
+		if not feats.is_empty():
+			for i in feats.meshes.size():
+				var fmi := MeshInstance3D.new()
+				fmi.name = "FeatureMesh%d" % i
+				fmi.mesh = feats.meshes[i]
+				fmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				add_child(fmi)
+			var fshape := ConcavePolygonShape3D.new()
+			fshape.backface_collision = true
+			fshape.set_faces(feats.faces)
+			var fcol := CollisionShape3D.new()
+			fcol.name = "FeatureShape"
+			fcol.shape = fshape
+			var feat := StaticBody3D.new()
+			feat.name = "FeatureBody"
+			feat.collision_layer = 1
+			feat.collision_mask = 0
+			feat.add_to_group(SCENERY_GROUP)
+			feat.add_child(fcol)
+			add_child(feat)
+
 	# --- the vegetation on the ground
 	#
 	# The plants are scattered over the ground and drawn with a MultiMesh:

@@ -52,6 +52,12 @@ static func build(track: TrackData) -> Dictionary:
 		for i in range(track.sample_count() - 1):
 			var a := track.sample(i)
 			var b := track.sample(i + 1)
+			# Nothing grows in the stretch the road runs through a tunnel: the
+			# shell of the tunnel is not ground, and a tree through its wall
+			# would be a tree growing out of a mountain that is not there.
+			if track.feature_type_at(float(a.s)) == "tunnel" \
+					or track.feature_type_at(float(b.s)) == "tunnel":
+				continue
 			var pa := track.terrain_at(float(a.s))
 			var pb := track.terrain_at(float(b.s))
 			var ba: Array = pa.get(side, [])

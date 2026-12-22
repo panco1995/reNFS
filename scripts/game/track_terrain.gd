@@ -39,7 +39,37 @@ static func build(track: TrackData) -> Dictionary:
 				var p2 := _point(track, i + 1, bb[k + 1], side)
 				var p3 := _point(track, i + 1, bb[k], side)
 				_strip(buckets, int(ba[k].mat), p0, p1, p2, p3)
+		_across(track, i, ta, tb, buckets)
 	return _finish(buckets, track)
+
+
+## Closes the gap the corridor leaves under a bridge deck: the valley floor.
+##
+## The corridor is two strips beside the road — there is no ground inside the
+## road's own span.  Over a bridge that span is open air above a valley, and
+## without a floor under it the valley would be a hole through the world (and
+## the piers would have nothing to stand on).  The floor runs from the first
+## slope break of the left profile to the first one of the right profile, so
+## it meets the ground on both sides without a seam.
+static func _across(track: TrackData, i: int, ta: Dictionary, tb: Dictionary,
+		buckets: Dictionary) -> void:
+	var a := track.sample(i)
+	var b := track.sample(i + 1)
+	var fa := track.feature_at(float(a.s))
+	var fb := track.feature_at(float(b.s))
+	if str(fa.get("type", "")) != "bridge" and str(fb.get("type", "")) != "bridge":
+		return
+	var la: Array = ta.get("left", [])
+	var ra: Array = ta.get("right", [])
+	var lb: Array = tb.get("left", [])
+	var rb: Array = tb.get("right", [])
+	if la.is_empty() or ra.is_empty() or lb.is_empty() or rb.is_empty():
+		return
+	var p0 := _point(track, i, la[0], "left")
+	var p1 := _point(track, i, ra[0], "right")
+	var p2 := _point(track, i + 1, rb[0], "right")
+	var p3 := _point(track, i + 1, lb[0], "left")
+	_strip(buckets, int(la[0].mat), p0, p1, p2, p3)
 
 
 ## A point of the ground: out metres from the edge of the road, dz relative to
