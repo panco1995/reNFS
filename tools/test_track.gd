@@ -426,6 +426,10 @@ func _check_track(track_id: String) -> void:
 	if track.has_props():
 		_check_props(track, track_id)
 
+	# --- the settlements: the buildings along the road
+	if track.has_settlements():
+		_check_settlements(track, track_id)
+
 	# --- the start line
 	#
 	# The start line is a point *on the route*, not a coordinate the game data
@@ -983,6 +987,99 @@ func _check_props(track: TrackData, track_id: String) -> void:
 	_check(bad_step == 0, "%s: the props come one spacing apart (%d bad steps)" % [
 		track_id, bad_step])
 	_check(bad_side == 0, "%s: each rule keeps to its sides (%d bad)" % [track_id, bad_side])
+
+
+# --- the settlements
+
+## The gate of the settlements: every building stands on the ground in the
+## band the rule asks for — not on the road, not on a bridge or in a tunnel,
+## not on a branch road, not on ground steeper than TrackSettlements.MAX_SLOPE;
+## along each rule they come one spacing apart, and a rule that asks for both
+## sides gets both.
+func _check_settlements(track: TrackData, track_id: String) -> void:
+	var built := TrackSettlements.build(track)
+	var instances: Dictionary = built.get("instances", {})
+	_check(int(built.get("count", 0)) > 0, "%s: the settlements build" % track_id)
+	var branches: Array = track.branch_routes() if track.has_branches() else []
+	var by_rule := {}
+	var off_road := 0
+	var in_feature := 0
+	var on_branch := 0
+	var steep := 0
+	var out_of_band := 0
+	var worst_ground := 0.0
+	var total := 0
+	for path in instances.keys():
+		for raw in instances[path]:
+			var inst: Dictionary = raw
+			total += 1
+			var k := int(inst.get("rule", -1))
+			if not by_rule.has(k):
+				by_rule[k] = []
+			(by_rule[k] as Array).append(inst)
+			var pos: Vector3 = inst.pos
+			var side := str(inst.get("side", "right"))
+			var out := float(inst.get("offset", 0.0))
+			var s := float(inst.get("s", 0.0))
+			var rule: Dictionary = track.settlements[k]
+			if out < float(rule.get("offset_min", 0.0)) - 0.01 \
+					or out > float(rule.get("offset_max", 0.0)) + 0.01:
+				out_of_band += 1
+			var pr := track.project(pos)
+			if pr.is_empty() or bool(pr.get("on_road", false)):
+				off_road += 1
+			var ft := track.feature_type_at(s)
+			if ft == "bridge" or ft == "tunnel":
+				in_feature += 1
+			if TrackScatter._on_branch(branches, pos, TrackSettlements.BRANCH_MARGIN):
+				on_branch += 1
+			var ground := track.ground_y_at(s, out, side)
+			worst_ground = maxf(worst_ground, absf((pos.y + TrackSettlements.SINK) - ground))
+			if track.terrain_slope_at(s, out, side) > TrackSettlements.MAX_SLOPE + 1e-6:
+				steep += 1
+	_log("%s: %d buildings" % [track_id, total])
+	_check(off_road == 0, "%s: no building stands on the road (%d do)" % [track_id, off_road])
+	_check(in_feature == 0, "%s: no building stands on a bridge or in a tunnel (%d do)" % [
+		track_id, in_feature])
+	_check(on_branch == 0, "%s: no building stands on a branch road (%d do)" % [track_id, on_branch])
+	_check(steep == 0, "%s: no building stands on a steep slope (%d do)" % [track_id, steep])
+	_check(out_of_band == 0, "%s: every building stands in its offset band (%d do not)" % [
+		track_id, out_of_band])
+	_check(worst_ground < 0.1, "%s: every building stands on the ground (worst %.3f m off)" % [
+		track_id, worst_ground])
+	var bad_step := 0
+	var bad_side := 0
+	for k in by_rule.keys():
+		var rule2: Dictionary = track.settlements[k]
+		var list: Array = by_rule[k]
+		var spacing := float(rule2.get("spacing", 24.0))
+		var side_rule := str(rule2.get("side", "both"))
+		var per_side := {}
+		for raw in list:
+			var inst2: Dictionary = raw
+			var side2 := str(inst2.get("side", "right"))
+			if not per_side.has(side2):
+				per_side[side2] = []
+			(per_side[side2] as Array).append(float(inst2.get("s", 0.0)))
+		if side_rule == "both" and per_side.size() < 2:
+			bad_side += 1
+		for side3 in per_side.keys():
+			if side_rule != "both" and side3 != side_rule:
+				bad_side += 1
+			var ss: Array = per_side[side3]
+			ss.sort()
+			for i in range(1, ss.size()):
+				var delta := float(ss[i]) - float(ss[i - 1])
+				if delta < spacing - 1e-3:
+					bad_step += 1
+					continue
+				var n := roundf(delta / spacing)
+				if n < 1.0 or absf(delta - n * spacing) > 0.05:
+					bad_step += 1
+	_check(bad_step == 0, "%s: the buildings come one spacing apart (%d bad steps)" % [
+		track_id, bad_step])
+	_check(bad_side == 0, "%s: each settlement rule keeps to its sides (%d bad)" % [
+		track_id, bad_side])
 
 
 # --- the branches

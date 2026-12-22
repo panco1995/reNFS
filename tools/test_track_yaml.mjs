@@ -466,6 +466,40 @@ console.log('[TRACK-YAML] === 编译出来的赛道模型 ===');
         `离路缘 ${p.offset} m，朝向 ${p.facing}${p.yaw ? ` + ${p.yaw}°` : ''}`);
     }
 
+    // The settlements: the buildings along the road.
+    ok(Array.isArray(d.settlements) && d.settlements.length > 0,
+      `${(d.settlements || []).length} 条建筑群规则`);
+    let badSettle = 0;
+    for (const st of d.settlements || []) {
+      if (!Array.isArray(st.models) || st.models.length === 0) badSettle += 1;
+      for (const m of st.models || []) {
+        if (typeof m.model !== 'string' || m.model.length === 0) badSettle += 1;
+        if (typeof m.path !== 'string' || !m.path.startsWith('res://assets/scenery/models/')
+          || !/\/(houses|buildings|industrial)\//.test(m.path)) badSettle += 1;
+        if (typeof m.path === 'string' && m.path.startsWith('res://')
+          && !fs.existsSync(path.join(ROOT, m.path.slice('res://'.length)))) badSettle += 1;
+        if (!(m.scale > 0)) badSettle += 1;
+      }
+      if (!['left', 'right', 'both'].includes(st.side)) badSettle += 1;
+      if (!['along', 'against', 'road', 'out'].includes(st.facing)) badSettle += 1;
+      if (!(st.from_s >= 0) || !(st.to_s <= d.length + 1)) badSettle += 1;
+      if (st.to_s < st.from_s) badSettle += 1;
+      if (!(st.spacing >= 8)) badSettle += 1;
+      if (!(st.offset_min >= 5)) badSettle += 1;
+      if (st.offset_max < st.offset_min) badSettle += 1;
+      if (typeof st.yaw !== 'number' || !Number.isFinite(st.yaw)) badSettle += 1;
+    }
+    ok(badSettle === 0, '建筑群：模型池在建筑组且文件存在 / 侧 / 朝向 / 范围 / 间距 / 偏移带都合法');
+    ok((d.settlements || []).some((st) => (st.models || []).some((m) => m.model.startsWith('house_'))),
+      '测试道上有郊区房');
+    ok((d.settlements || []).some((st) => (st.models || []).some((m) => m.model.startsWith('building_'))),
+      '测试道上有商业楼');
+    for (const st of d.settlements || []) {
+      ok(true, `建筑群 ${st.side} ${st.from_s}~${st.to_s} m，每 ${st.spacing} m，` +
+        `离路缘 ${st.offset_min}~${st.offset_max} m，` +
+        `${(st.models || []).map((m) => m.model).join(' / ')}，朝向 ${st.facing}`);
+    }
+
     // The biomes: what grows where.
     const biomes = d.biomes;
     ok(!!biomes, '编译出来的模型带着生物群系');
