@@ -48,11 +48,14 @@ extends RefCounted
 ## 影响。代价是胎顶相对翼子板下降 X —— 轮拱余量随之变大，所以实测余量
 ## （generated/arch_gaps.json）与胎壁压缩上限都要加上 ride_height。
 ##
-## 取值（2026-12-21 在 reNFS-assets 五车模型上重测）：gt1 0.07 m、996 0.04 m、
-## f40 0.02 m、model_y / santana 0。三辆低前唇车归零都会刮地（落地最坏：
-## gt1 −61.2 mm、996 −32.9 mm、f40 −13.1 mm），抬到上面值后悬挂门禁实测
-## 落地余量 gt1 +8.8 mm、996 +7.1 mm、f40 +6.9 mm；model_y / santana 底盘高，
-## 归零后落地车壳仍离地 +38.9 / +17.0 mm，不需要抬。
+## 取值（2026-12-22 在 reNFS-assets 五车模型上重测）：gt1 0.07 m、996 0.04 m、
+## f40 0.035 m、model_y / santana 0。三辆低前唇车归零都会刮地，抬到上面值后
+## 悬挂门禁实测落地余量 gt1 +8.9 mm、996 +7.1 mm、f40 +2.7 mm；model_y /
+## santana 底盘高，归零后落地车壳仍离地 +38.9 / +17.0 mm，不需要抬。
+##
+## f40 从 0.02 抬到 0.035 的原因：资产侧 2026-12-22 把 F40 的底盘护板随座舱
+## 一起下移了 20 mm（护板底 8.2 → 6.2 cm），整车最低点从护板变成护板本身，
+## 落地余量随之下滑，抬高三档补回来。
 ##
 ## 动力与极速（max_torque / max_rpm / gears / final_drive / drag）
 ##
@@ -424,12 +427,15 @@ const CARS := {
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
 		"collision_size": Vector3(1.7, 0.6, 4.25),
 		"ride_height": 0.07,
-		# 眼点**降低 10 cm + 往前挪 8 cm**：GT1 的座舱又低又往后，
-		# 座椅推算的眼点（离地 0.95 m）几乎贴着车顶内表面（y = 1.00 m），
-		# 往前看整个上半屏都是车顶 / A 柱，路面只剩一条缝。
-		# 降下来比往前挪管用：眼点越贴近车顶，车顶占的画面越大；
-		# 往前挪过头（超过 15 cm）眼点会跑到车外面去。
-		"cockpit_eye": Vector3(0.0, -0.10, -0.08),
+		# 眼点**往车内侧挪 4 cm + 抬高到座椅基准**（2026-12-22 随新模型重调）。
+		# 老模型里 GT1 的座舱又低又往后，座椅推算的眼点几乎贴着车顶内表面，
+		# 上半屏全是车顶 / A 柱，所以当时把眼点压低 10 cm、往前挪 8 cm。
+		# 新模型把温室顶棚整体抬高了 0.25 m（整车高 1.074 → 1.271 m），
+		# 靠背也按肩线重做（顶沿 0.620 → 0.965 m），老微调不再需要。
+		# 横向挪 4 cm 是为了躲开**安全带肩带**：模型里两条肩带都摆在驾驶员
+		# 正前方（x = −0.30，与眼点重合），不挪的话低头就是一整块黄色挡在
+		# 画面正中。横向不动会挡住仪表，抬高 4 cm 会让顶棚重新压下来。
+		"cockpit_eye": Vector3(0.04, 0.0, 0.0),
 		"paint": ["white", "silver", "gray", "black", "red", "orange", "yellow", "green", "blue", "purple", "champagne", "brown"],
 		"collision_pos": Vector3(0.0, 0.58, 0.03),
 		"stats": [0.92, 0.8, 0.9],
@@ -488,8 +494,10 @@ const CARS := {
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
 		"collision_size": Vector3(1.72, 0.62, 4.05),
 		"ride_height": 0.04,
-		# 眼点**抬高** 12 cm：原位正好卡在仪表台沿上，越过去才看得见路。
-		"cockpit_eye": Vector3(0.0, 0.12, 0.0),
+		# 眼点**压低** 3 cm（2026-12-22 随新模型重调）：新模型靠背按肩线重做，
+		# 座椅推算的眼点比老模型高了 15 cm，照搬旧的「抬高 12 cm」会把眼点顶到
+		# 仪表台上方，仪表整排滑出画面下沿 —— 压回老取景高度。
+		"cockpit_eye": Vector3(0.0, -0.03, 0.0),
 		"paint": ["white", "silver", "gray", "black", "red", "orange", "yellow", "green", "blue", "purple", "champagne", "brown"],
 		"collision_pos": Vector3(0.0, 0.50, 0.03),
 		"stats": [0.95, 0.8, 0.93],
@@ -547,9 +555,14 @@ const CARS := {
 		"lateral_assist": {"Road": 0.05, "Dirt": 0.0, "Grass": 0.0},
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
 		"collision_size": Vector3(1.72, 0.58, 4.2),
-		"ride_height": 0.02,
-		# 眼点**抬高** 12 cm：同 996，原位低到仪表台挡住大半视野。
-		"cockpit_eye": Vector3(0.0, 0.12, 0.0),
+		"ride_height": 0.035,
+		# 眼点**基本沿用座椅推算基准**（只抬 1 cm，2026-12-22 随新模型重调）：
+		# 资产侧把 F40 的温室顶棚抬高了 0.105 m，座椅 / 地板托盘跟着抬起来
+		# （坐垫顶 14 → 28 cm），座椅推算的眼点比老模型高 11 cm。老的「抬高
+		# 12 cm」是按压到底的旧座舱调的；对新座舱来说，驾驶者真实眼位在基准
+		# 上方 9 cm，照真实眼位摆会让挡风玻璃上沿切掉画面上半屏、路面只剩
+		# 一条缝。停在基准上：路居中、仪表齐、方向盘上沿在画面下沿。
+		"cockpit_eye": Vector3(0.0, 0.01, 0.0),
 		"paint": ["white", "silver", "gray", "black", "red", "orange", "yellow", "green", "blue", "purple", "champagne", "brown"],
 		"collision_pos": Vector3(0.0, 0.52, 0.03),
 		"stats": [0.94, 0.82, 0.96],
@@ -608,9 +621,10 @@ const CARS := {
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
 		"collision_size": Vector3(1.78, 0.72, 4.48),
 		"ride_height": 0.0,
-		# 眼点**往前 20 cm + 抬高 8 cm**：躺姿太靠后，轭方向盘离得老远，
-		# 路面被仪表台挡掉一半。
-		"cockpit_eye": Vector3(0.0, 0.08, -0.20),
+		# 眼点**压低** 5 cm、前后不再挪（2026-12-22 随新模型重调）：
+		# 靠背按肩线重做后座椅推算的眼点高了 13 cm；轭式方向盘也整体
+		# 后移了 0.183 m（够得着了），所以不用再把眼点往前挪 20 cm。
+		"cockpit_eye": Vector3(0.0, -0.05, 0.0),
 		"paint": ["white", "silver", "gray", "black", "red", "orange", "yellow", "green", "blue", "purple", "champagne", "brown"],
 		"collision_pos": Vector3(0.0, 0.68, 0.03),
 		"stats": [0.82, 0.7, 0.68],
@@ -669,9 +683,10 @@ const CARS := {
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
 		"collision_size": Vector3(1.68, 0.62, 4.15),
 		"ride_height": 0.0,
-		# 眼点**抬高** 8 cm：原位低，仪表台沿压在路平线上。
-		# 抬 12 cm 路看得更多，但仪表盘会被切出画面下沿 —— 取折中。
-		"cockpit_eye": Vector3(0.0, 0.08, 0.0),
+		# 眼点**压低** 4 cm（2026-12-22 随新模型重调）：靠背按肩线重做后
+		# 座椅推算的眼点高了 12 cm，老的「抬高 8 cm」会把眼点顶到 1.30 m，
+		# 上半屏整个被车顶 / 挡风玻璃上沿吃掉，路面只剩一条缝。
+		"cockpit_eye": Vector3(0.0, -0.04, 0.0),
 		"paint": ["white", "silver", "gray", "black", "red", "orange", "yellow", "green", "blue", "purple", "champagne", "brown"],
 		"collision_pos": Vector3(0.0, 0.55, 0.03),
 		"stats": [0.22, 0.35, 0.28],

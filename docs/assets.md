@@ -146,7 +146,7 @@ make vehicles    # 等价于 Blender -b --python tools/export_vehicles.py
 - **卡钳**：`Wheel_xx_BrakeCaliper` 留在车身（`BodyModel` 下），不随轮子旋转。
 - **轮组左右**：资产里的 `Wheel_FL_Root` 等标签是给建模人看的，跟 Godot 车辆坐标（车头 -Z 时司机左侧是 -X）未必对得上 —— reNFS-assets 2026-12-18 之前五车是右舵，FL 标签落在司机右侧；之后统一成 L=车左才对上。所以 `CarModel` 一律按变换后的实际 x 坐标重新标记 L/R，与 GEVP 的 `front_left_wheel / front_right_wheel` 对齐，资产改左右约定也不用改代码。
 - **驾驶侧**：车内视角的驾驶位**从方向盘位置反推**（`scripts/game/car_interior.gd`）—— 车模里座椅叫 `Interior_Seat_L_*` / `Seat_R_*`，但 L / R 只是标签，资产把五车从右舵改成左舵时方向盘连同座椅搬了家、名字没变。写死 `Seat_L` 的话哪天资产再改一次方向盘方向，眼点就会坐到副驾去，而游戏里看得很正常。
-- **车内眼点**：驾驶位眼点 = **座椅推算基准 + 逐车微调**。基准由 `scripts/game/car_interior.gd` 按座椅靠背算（横向跟着方向盘那一侧走，资产换手不用改），微调量在 `CarSpecs.CARS[car].cockpit_eye` 里逐车给（只调前后 / 上下）。微调是**手调的**：资产仓库那份 `interior_camera.json` 是给**参考渲染**用的取景，照着摆并不合驾驶用途 —— GT1 的座舱又低又往后，眼点会整个陷进座舱（上看全是车顶）、996 / F40 / 桑塔纳则低到越过仪表台看不见路。改完用 `tools/preview_cockpit.gd` 出图目视。
+- **车内眼点**：驾驶位眼点 = **座椅推算基准 + 逐车微调**。基准由 `scripts/game/car_interior.gd` 按座椅靠背算（横向跟着方向盘那一侧走，资产换手不用改），微调量在 `CarSpecs.CARS[car].cockpit_eye` 里逐车给（只调前后 / 上下）。微调是**手调的**：资产侧给的机位是**参考渲染**用的取景，照着摆并不合驾驶用途。资产仓库 2026-12-22 重做五车驾驶位（靠背按肩线、GT1 / F40 抬高温室）后基准整体上移，五个车的微调量都重调过一轮。改完用 `tools/preview_cockpit.gd` 出图目视。
 - **车漆**：`Paint_` 前缀材质每个实例复制一份，换色只改副本的 `albedo_color`；glTF 导入不带清漆层，复制时补上 `clearcoat_enabled / clearcoat 1.0 / clearcoat_roughness 0.02`。
 
 ### 菜单缩略图
@@ -201,7 +201,7 @@ node tools/extract_routes.mjs --json
 - **Model Y（游戏 id `model_y`）**：2020 长续航双电机纯电四驱（2000 kg、单速 `gears = [1.0]`、终传 10.78、640 N·m、16000 rpm），极速由红限转速卡死而非风阻平衡；`make bench` 校准到 0-100 **5.07 s**（实车约 5.1 s）、极速 **217.0 km/h**（实车 217 km/h）。GEVP 变速箱对单速车倒挡的数组越界已打补丁（`vehicle.gd`）。
 - **桑塔纳 2003（游戏 id `santana`）**：2003 普桑 1.8L 前驱（1040 kg、152 N·m、6200 rpm、5 速手动、前驱 `front_split = 1.0`），`make bench` 校准到 0-100 **12.60 s**（实车约 12.5 s）、极速 **168.9 km/h**（实车约 170 km/h）。
 
-仍然是我们自己估算的部分：**悬挂行程 / 阻尼 / 防倾杆 / 前后配重 / 重心高度 / 轮胎宽度与摩擦系数 / 碰撞盒**，按车型特征与模型包围盒估算；`ride_height` 按悬挂门禁实测的车壳余量取值（GT1 0.07 m、996 Turbo 0.04 m、F40 0.02 m、Model Y 与桑塔纳 0 —— 后两辆底盘够高，归零仍过门禁，不需要抬）。相机机位是全局的（`camera_rig.gd` 的 `VIEWS`），逐车不再单独调。
+仍然是我们自己估算的部分：**悬挂行程 / 阻尼 / 防倾杆 / 前后配重 / 重心高度 / 轮胎宽度与摩擦系数 / 碰撞盒**，按车型特征与模型包围盒估算；`ride_height` 按悬挂门禁实测的车壳余量取值（GT1 0.07 m、996 Turbo 0.04 m、F40 0.035 m、Model Y 与桑塔纳 0 —— 后两辆底盘够高，归零仍过门禁，不需要抬）。相机机位是全局的（`camera_rig.gd` 的 `VIEWS`），逐车不再单独调。
 
 ## Blender 源文件放在 `assets/blender_source/`
 
