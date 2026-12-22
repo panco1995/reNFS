@@ -223,7 +223,10 @@ func _check_track(track_id: String) -> void:
 					if c.y > h + 0.02:
 						inside += 1
 				var n := (tf[i + 1] - tf[i]).cross(tf[i + 2] - tf[i])
-				if n.y < -0.02:
+				# The mesh is wound so that the front face points the way the
+				# stored normal does; for a ground triangle that is up, which
+				# puts the cross product below zero.
+				if n.y > 0.02:
 					flipped += 1
 			_check(inside == 0, "%s: no ground pokes up into the road (%d triangles above it)" % [
 				track_id, inside])
@@ -404,9 +407,20 @@ func _check_track(track_id: String) -> void:
 			_check(ff.size() / 3 > 100, "%s: the features have a surface (%d triangles)" % [
 				track_id, ff.size() / 3])
 			for f in track.features_of("bridge"):
-				_check_bridge(track, track_id, f, ff)
+				_check_bridge(track, track_id, f, feats)
 			for f in track.features_of("tunnel"):
 				_check_tunnel(track, track_id, f, feats)
+
+	# --- the branches: the roads that leave the route and join it again
+	if track.has_branches():
+		var bro := TrackBranches.build(track)
+		_check(not bro.is_empty(), "%s: the branches build" % track_id)
+		if not bro.is_empty():
+			_log("%s: %d branch(es), %s" % [
+				track_id, bro.size(), ", ".join(bro.map(func(b): return "%s %d tris" % [b.id, (b.faces as PackedVector3Array).size() / 3]))])
+			var routes := track.branch_routes()
+			for k in bro.size():
+				_check_branch(track, track_id, track.branches[k], bro[k], routes[k])
 
 	# --- the start line
 	#
@@ -635,11 +649,12 @@ func _check_track(track_id: String) -> void:
 # --- the features
 
 ## The gate of one bridge: a girder under the deck, parapets on both edges,
-## nothing poking above the parapets, and every pier standing on the ground
-## under the deck (the ground the player sees, not the number the pier was
-## built from).
+## nothing poking above the parapets, an abutment at each end, and every pier
+## standing on the ground under the deck (the ground the player sees, not the
+## number the pier was built from).
 func _check_bridge(track: TrackData, track_id: String, f: Dictionary,
-		faces: PackedVector3Array) -> void:
+		feats: Dictionary) -> void:
+	var faces: PackedVector3Array = feats.faces
 	var from_s := float(f.get("from_s", 0.0))
 	var to_s := float(f.get("to_s", 0.0))
 	var girder := 0
@@ -673,6 +688,12 @@ func _check_bridge(track: TrackData, track_id: String, f: Dictionary,
 	_check(above == 0, "%s: nothing of the bridge rises above the parapets (%d triangles)" % [track_id, above])
 	_check(left_wall > 0 and right_wall > 0, "%s: the bridge has a parapet on both edges (%d / %d triangles)" % [
 		track_id, left_wall, right_wall])
+
+	# The abutments: a wall under the deck at each end, closing the open girder
+	# into the ground.  One box is 12 triangles, so both ends are 24.
+	var abut := int(feats.get("parts", {}).get("abutment", 0))
+	_check(abut >= 24, "%s: the bridge has an abutment at each end (%d triangles)" % [
+		track_id, abut])
 
 	# The piers: the lowest point of the bridge at a pier has to sit on the
 	# terrain under the deck.  The ground is read from the terrain mesh itself
@@ -744,6 +765,8 @@ func _check_tunnel(track: TrackData, track_id: String, f: Dictionary,
 	var lamp := 0
 	var portal_in := 0
 	var portal_out := 0
+	var collar_in := 0
+	var collar_out := 0
 	var wall_top := TrackFeatures.TUNNEL_WALL
 	var crown_top := TrackFeatures.TUNNEL_WALL + TrackFeatures.TUNNEL_CROWN
 	for i in range(0, faces.size(), 3):
@@ -759,7 +782,8 @@ func _check_tunnel(track: TrackData, track_id: String, f: Dictionary,
 		var lat := float(pr.lateral)
 		var dy := c.y - track.road_height_at(idx, clampf(lat, ext.x, ext.y))
 		# The two portal faces: the end samples of the tunnel, facing away
-		# from its middle.
+		# from its middle.  The mesh is wound so the cross product points
+		# against the face normal, so "facing out" reads the other way round.
 		var n := (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i])
 		var nl := n.length()
 		if nl > 1e-9:
@@ -767,10 +791,15 @@ func _check_tunnel(track: TrackData, track_id: String, f: Dictionary,
 			var along := n / nl
 			along.y = 0.0
 			var fwd := Vector3(float(sm.tx), 0.0, float(sm.tz))
-			if absf(sa - from_s) < 1.4 and along.dot(fwd) < -0.7 and dy > 1.0:
+			if absf(sa - from_s) < 1.4 and along.normalized().dot(fwd) > 0.7 and dy > 1.0:
 				portal_in += 1
-			if absf(sa - to_s) < 1.4 and along.normalized().dot(fwd) > 0.7 and dy > 1.0:
+			if absf(sa - to_s) < 1.4 and along.normalized().dot(fwd) < -0.7 and dy > 1.0:
 				portal_out += 1
+		# The collar sticks out of the mountain: some of it lies past each end.
+		if sa < from_s - 0.2 and sa > from_s - 1.5:
+			collar_in += 1
+		if sa > to_s + 0.2 and sa < to_s + 1.5:
+			collar_out += 1
 		if sa < from_s or sa > to_s:
 			continue
 		# The inner wall stands on the edge of the road, up to the springline.
@@ -800,8 +829,48 @@ func _check_tunnel(track: TrackData, track_id: String, f: Dictionary,
 	_check(portal_in > 0 and portal_out > 0,
 		"%s: the tunnel has a portal at each end facing out (%d / %d triangles)" % [
 			track_id, portal_in, portal_out])
+	var portal_parts := int(feats.get("parts", {}).get("portal", 0))
+	_check(portal_parts > 0, "%s: the tunnel has a concrete portal collar (%d triangles)" % [
+		track_id, portal_parts])
+	_check(collar_in > 0 and collar_out > 0,
+		"%s: the portal collar sticks out of both ends (%d / %d triangles)" % [
+			track_id, collar_in, collar_out])
 	if bool(f.get("lights", true)):
 		_check(lamp > 0, "%s: the tunnel has lamps along its walls (%d triangles)" % [track_id, lamp])
+		# The lights themselves: inside the tunnel, over the road, under the
+		# arch, and no gap wider than one spacing.
+		var lights: Array = feats.get("lights", [])
+		_check(lights.size() >= 2, "%s: the tunnel has lights inside it (%d)" % [
+			track_id, lights.size()])
+		var prev := -1.0e9
+		var light_ok := true
+		for li in lights:
+			var ld: Dictionary = li
+			var lp: Vector3 = ld.pos
+			var prl := track.project(lp)
+			if prl.is_empty():
+				light_ok = false
+				continue
+			var ls := float(prl.s_along)
+			var llat := float(prl.lateral)
+			var lidx := int(prl.index)
+			var lext := track.road_extent(lidx)
+			var ldy := lp.y - track.road_height_at(lidx, clampf(llat, lext.x, lext.y))
+			if ls < from_s or ls > to_s:
+				light_ok = false
+				_log("  tunnel light at s=%.1f is outside the tunnel" % ls)
+			if llat < lext.x or llat > lext.y:
+				light_ok = false
+				_log("  tunnel light at s=%.1f is off the road (lateral %.1f)" % [ls, llat])
+			if ldy < 1.0 or ldy > crown_top - 0.5:
+				light_ok = false
+				_log("  tunnel light at s=%.1f hangs at %.2f m" % [ls, ldy])
+			if prev > -1.0e8 and ls - prev > TrackFeatures.TUNNEL_LIGHT_SPACING + 1.0:
+				light_ok = false
+				_log("  tunnel lights leave a gap: %.1f m between %.1f and %.1f" % [
+					ls - prev, prev, ls])
+			prev = ls
+		_check(light_ok, "%s: the tunnel lights hang over the road, spaced out" % track_id)
 	# Nothing grows inside the tunnel.
 	if track.has_biomes():
 		var scatter := TrackScatter.build(track)
@@ -817,6 +886,139 @@ func _check_tunnel(track: TrackData, track_id: String, f: Dictionary,
 				if sa2 >= from_s and sa2 <= to_s:
 					in_tunnel += 1
 		_check(in_tunnel == 0, "%s: nothing grows inside the tunnel (%d plants)" % [track_id, in_tunnel])
+
+
+# --- the branches
+
+## The gate of one branch: it leaves the route at its from_s and comes back at
+## its to_s, its centerline is continuous, its road has no hole under it, and
+## it lies on the ground under it (the shoulder edge of a flat ground).
+func _check_branch(track: TrackData, track_id: String, info: Dictionary,
+		built: Dictionary, bt: TrackData) -> void:
+	var id := str(info.get("id", "branch"))
+	var from_s := float(info.get("from_s", 0.0))
+	var to_s := float(info.get("to_s", 0.0))
+	var a0 := bt.point_at(0.0)
+	var a1 := bt.point_at(bt.length)
+	var m0 := track.point_at(from_s)
+	var m1 := track.point_at(to_s)
+	_check(a0.distance_to(m0) < 0.1,
+		"%s: branch %s starts on the route at s=%.0f m (%.2f m off)" % [
+			track_id, id, from_s, a0.distance_to(m0)])
+	_check(a1.distance_to(m1) < 0.1,
+		"%s: branch %s rejoins the route at s=%.0f m (%.2f m off)" % [
+			track_id, id, to_s, a1.distance_to(m1)])
+
+	# The centerline is continuous: neighbouring samples are one spacing
+	# apart and the direction does not jump.
+	var spacing := track.sample_spacing
+	var worst_gap := 0.0
+	var worst_turn := 0.0
+	var prev_dir := Vector3.ZERO
+	for i in range(1, bt.sample_count()):
+		var a := bt.sample(i - 1)
+		var b := bt.sample(i)
+		var ds := float(b.s) - float(a.s)
+		# Samples sit one spacing apart along the arc (the last one may be
+		# shorter), and the 3D step matches the arc step.
+		if i < bt.sample_count() - 1:
+			worst_gap = maxf(worst_gap, absf(ds - spacing))
+		var dist := Vector3(float(b.x) - float(a.x), float(b.y) - float(a.y),
+			float(b.z) - float(a.z)).length()
+		worst_gap = maxf(worst_gap, absf(dist - ds))
+		var seg := Vector3(float(b.x) - float(a.x), 0.0, float(b.z) - float(a.z))
+		var gap := seg.length()
+		if gap > 1e-6:
+			var dir := seg / gap
+			if prev_dir != Vector3.ZERO:
+				worst_turn = maxf(worst_turn, rad_to_deg(acos(clampf(prev_dir.dot(dir), -1.0, 1.0))))
+			prev_dir = dir
+	_check(worst_gap < spacing * 0.25, "%s: branch %s is continuous (worst spacing error %.2f m)" % [
+		track_id, id, worst_gap])
+	_check(worst_turn < 35.0, "%s: branch %s has no kink (worst turn %.1f°)" % [
+		track_id, id, worst_turn])
+
+	# It really leaves the route — a branch that stays on the centerline is
+	# a duplicate of the road.
+	var max_lat := 0.0
+	for i in bt.sample_count():
+		var sm := bt.sample(i)
+		var p := Vector3(float(sm.x), float(sm.y), float(sm.z))
+		var pr := track.project(p)
+		if pr.is_empty():
+			continue
+		max_lat = maxf(max_lat, absf(float(pr.lateral)))
+	_check(max_lat >= 6.0, "%s: branch %s leaves the route (max %.1f m to the side)" % [
+		track_id, id, max_lat])
+
+	# The road surface: a triangle covers every sample of the branch and the
+	# surface is on the route's level (the branch is lifted a hair so the
+	# overlap at the fork does not z-fight).
+	var faces: PackedVector3Array = built.faces
+	_check(faces.size() / 3 > 100, "%s: branch %s has a road surface (%d triangles)" % [
+		track_id, id, faces.size() / 3])
+	var grid := _triangle_grid(faces)
+	var missing := 0
+	var worst_off := 0.0
+	for i in bt.sample_count():
+		var sm2 := bt.sample(i)
+		var p2 := Vector3(float(sm2.x), float(sm2.y), float(sm2.z))
+		if not _covered(grid, faces, p2.x, p2.z):
+			missing += 1
+			continue
+		var d := _height_off(grid, faces, p2)
+		if d < INF:
+			worst_off = maxf(worst_off, d)
+	_check(missing == 0, "%s: branch %s has road under every sample (%d without)" % [
+		track_id, id, missing])
+	_check(worst_off < 0.15, "%s: branch %s lies on the route level (worst %.3f m off)" % [
+		track_id, id, worst_off])
+
+	# The branch lies on the ground under it: away from the fork its outer
+	# shoulder edge meets the terrain, the way the route's shoulders do.
+	var worst_ground := 0.0
+	var checked := 0
+	for i in bt.sample_count():
+		var sm3 := bt.sample(i)
+		var p3 := Vector3(float(sm3.x), float(sm3.y), float(sm3.z))
+		var pr3 := track.project(p3)
+		if pr3.is_empty():
+			continue
+		var lat := float(pr3.lateral)
+		if absf(lat) < 6.0:
+			continue
+		var idx := int(pr3.index)
+		var ext := track.road_extent(idx)
+		var side := "right" if lat > 0.0 else "left"
+		var edge := absf(ext.x) if side == "left" else ext.y
+		var out := absf(lat) - absf(edge)
+		if out < 4.0:
+			continue
+		var s_main := clampf(float(pr3.s_along), 0.0, track.length)
+		var ground := track.ground_y_at(s_main, out, side)
+		# the outer shoulder of the cross-section sits 0.15 m below the road
+		var gap2 := absf(ground - (float(sm3.y) - 0.15))
+		worst_ground = maxf(worst_ground, gap2)
+		checked += 1
+	_check(checked > 0, "%s: branch %s has samples out in the open" % [track_id, id])
+	_check(worst_ground < 0.5, "%s: branch %s lies on the ground (worst %.2f m off)" % [
+		track_id, id, worst_ground])
+
+	# Nothing grows on it: a branch is a road like the route.
+	if track.has_biomes():
+		var scatter := TrackScatter.build(track)
+		var inst: Dictionary = scatter.get("instances", {})
+		var on_road := 0
+		for path in inst.keys():
+			for o in inst[path]:
+				var p4: Vector3 = o.pos
+				var pr4 := bt.project(p4)
+				if pr4.is_empty():
+					continue
+				if pr4.get("on_road", false):
+					on_road += 1
+		_check(on_road == 0, "%s: nothing grows on branch %s (%d plants)" % [
+			track_id, id, on_road])
 
 
 ## The height of the terrain at the spot (x, z): the highest triangle of the

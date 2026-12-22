@@ -352,6 +352,91 @@ console.log('[TRACK-YAML] === 编译出来的赛道模型 ===');
     ok((d.features || []).some((f) => f.type === 'bridge'), '测试道上有桥');
     ok((d.features || []).some((f) => f.type === 'tunnel'), '测试道上有隧道');
 
+    // The branches: the roads that leave the route and come back.
+    ok(Array.isArray(d.branches) && d.branches.length > 0,
+      `${(d.branches || []).length} 条支线`);
+    let badBranch = 0;
+    for (const b of d.branches || []) {
+      if (typeof b.id !== 'string' || b.id.length === 0) badBranch += 1;
+      if (!(b.to_s > b.from_s)) badBranch += 1;
+      if (b.from_s < 0 || b.to_s > d.length + 1) badBranch += 1;
+      if (b.to_s - b.from_s < 20) badBranch += 1;
+      for (const f of d.features || []) {
+        if (b.from_s < f.to_s - 1e-6 && b.to_s > f.from_s + 1e-6) badBranch += 1;
+      }
+      const flat = b.samples || [];
+      const strideB = 8 + d.stride * 3;
+      if (flat.length === 0 || flat.length % strideB !== 0) {
+        badBranch += 1;
+        continue;
+      }
+      const bn = flat.length / strideB;
+      if (bn < 2) badBranch += 1;
+      const bsample = (i) => {
+        const o = i * strideB;
+        const segs = flat[o + 7];
+        const bands = [];
+        for (let k = 0; k < segs; k++) {
+          const o2 = o + 8 + k * d.stride;
+          bands.push({ mat: flat[o2], dL: flat[o2 + 1], dR: flat[o2 + 2] });
+        }
+        return {
+          s: flat[o], x: flat[o + 1], y: flat[o + 2], z: flat[o + 3],
+          tx: flat[o + 4], tz: flat[o + 5], hw: flat[o + 6], bands,
+        };
+      };
+      // The samples span the branch, one spacing apart, and the bands tile
+      // the road.
+      let worstStep = 0;
+      let gaps = 0;
+      let leaves = 0;
+      for (let i = 0; i < bn; i++) {
+        const sm = bsample(i);
+        if (i > 0) {
+          const prev = bsample(i - 1);
+          if (i < bn - 1) worstStep = Math.max(worstStep, Math.abs((sm.s - prev.s) - d.sample_spacing));
+          if (sm.s < prev.s) gaps += 1;
+        }
+        for (let k = 1; k < sm.bands.length; k++) {
+          if (Math.abs(sm.bands[k - 1].dR - sm.bands[k].dL) > 0.02) gaps += 1;
+        }
+        // Distance to the main centerline (nearest main sample in XZ).
+        let near = Infinity;
+        for (let j = 0; j < count; j++) {
+          const ms = sample(j);
+          const dd = Math.hypot(sm.x - ms.x, sm.z - ms.z);
+          if (dd < near) near = dd;
+        }
+        if (near > 6.0) leaves += 1;
+      }
+      if (worstStep > 0.02) badBranch += 1;
+      if (gaps !== 0) badBranch += 1;
+      if (leaves === 0) badBranch += 1;
+      // The ends sit on the route: at from_s and at to_s.
+      const endNear = (sEnd, x, z) => {
+        let best = 0;
+        let bd = Infinity;
+        for (let j = 0; j < count; j++) {
+          const ms = sample(j);
+          const dd = Math.abs(ms.s - sEnd);
+          if (dd < bd) { bd = dd; best = j; }
+        }
+        const ms = sample(best);
+        return Math.hypot(x - ms.x, z - ms.z);
+      };
+      const b0 = bsample(0);
+      const b1 = bsample(bn - 1);
+      if (endNear(b.from_s, b0.x, b0.z) > 0.1) badBranch += 1;
+      if (endNear(b.to_s, b1.x, b1.z) > 0.1) badBranch += 1;
+      if (Math.abs(b1.s - b.length) > 0.1) badBranch += 1;
+    }
+    ok(badBranch === 0, '支线：id / 范围 / 采样 / 横截面 / 两端接主线 / 离开主线都合法');
+    for (const b of d.branches || []) {
+      ok(b.to_s - b.from_s >= 20,
+        `支线 ${b.id}：主线 ${b.from_s}~${b.to_s} m，长 ${b.length} m，` +
+        `${(b.samples || []).length / (8 + d.stride * 3)} 个采样`);
+    }
+
     // The biomes: what grows where.
     const biomes = d.biomes;
     ok(!!biomes, '编译出来的模型带着生物群系');
