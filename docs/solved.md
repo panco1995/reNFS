@@ -164,6 +164,16 @@
 
 **防复发**：改辉光参数后至少看两个极端场景 —— 最亮的（alps 雪地）和最暗的（forest），别只看正午的 autobahn。
 
+### 渲染缩略图的脚本会整个挂住（等一个永远不会来的信号）
+
+**现象**：`make art`（`tools/render_art.gd`）跑着跑着就不动了 —— 文件其实已经写出来了，进程却不退出，命令一直挂着。
+
+**根因**：脚本在取图前 `await RenderingServer.frame_post_draw`。这个信号是「这一帧画完了」的回调，**窗口被别的窗口盖住时它可能永远不触发** —— 同 `tools/verify_tracks.gd` 里记的那条坑。脚本就卡在那行 `await` 上，永远走不到最后。
+
+**做法**：改成有界的帧等待（`for i in 12: await process_frame`）。离屏视口 `render_target_update_mode = UPDATE_ALWAYS` 每帧都画，12 帧足够把新内容画进去。
+
+**防复发**：任何取图的地方都别死等 `frame_post_draw`；要用就加超时兜底。`tools/verify_tracks.gd` 里那套「有界帧等待」是现成的写法。
+
 ## 测量方法本身出错
 
 ### 把合法的重叠当成穿模

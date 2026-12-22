@@ -104,28 +104,84 @@ func _render_map(id: String, size_px: Vector2i) -> void:
 	var world := Node3D.new()
 	vp.add_child(world)
 
-	var built: Dictionary = RenfsMesh.build_map("res://generated/%s.map.bin" % id)
-	# Unshaded so the map reads like a clean aerial route map regardless of lighting.
-	for key in built.materials:
-		var mat = built.materials[key]
-		if mat is StandardMaterial3D:
-			var sm := mat as StandardMaterial3D
-			sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var meshes: Array = built.meshes
-	for i in meshes.size():
-		var mi := MeshInstance3D.new()
-		mi.mesh = meshes[i]
-		world.add_child(mi)
+	var spec: Dictionary = CarSpecs.TRACKS.get(id, {})
+	var map_bin := str(spec.get("map_bin", ""))
+	var meshes: Array = []
+	var mn := Vector3(INF, INF, INF)
+	var mx := Vector3(-INF, -INF, -INF)
 
-	var header: Dictionary = built.header
-	var mn = header.road_bounds.min
-	var mx = header.road_bounds.max
-	var rmin := Vector3(float(mn[0]), float(mn[1]), float(mn[2]))
-	var rmax := Vector3(float(mx[0]), float(mx[1]), float(mx[2]))
-	var center := (rmin + rmax) * 0.5
-	var span := rmax - rmin
+	if map_bin != "":
+		var built: Dictionary = RenfsMesh.build_map(map_bin)
+		# Unshaded so the map reads like a clean aerial route map regardless of lighting.
+		for key in built.materials:
+			var mat = built.materials[key]
+			if mat is StandardMaterial3D:
+				var sm := mat as StandardMaterial3D
+				sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		meshes = built.meshes
+		var header: Dictionary = built.header
+		mn = Vector3(header.road_bounds.min[0], header.road_bounds.min[1], header.road_bounds.min[2])
+		mx = Vector3(header.road_bounds.max[0], header.road_bounds.max[1], header.road_bounds.max[2])
+	else:
+		# A track written by hand has no imported model: its road is generated
+		# from the track data, so the thumbnail is drawn from that road.
+		#
+		# There is no terrain around it yet, so the aerial view of the whole
+		# route is a hairline.  The thumbnail takes the first 150 m of the
+		# route instead — the road there is wide enough to read.
+		var td := TrackData.load(id)
+		if td == null:
+			print("no track data for ", id, ", skipped")
+			vp.queue_free()
+			return
+		var road: Dictionary = TrackBuilder.build_road(td)
+		if road.is_empty():
+			print("no road for ", id, ", skipped")
+			vp.queue_free()
+			return
+		meshes = road.meshes
+		# Unshaded, like the imported maps: the card is a flat map, not a lit
+		# scene, and the viewport has no light in it.
+		for m in meshes:
+			var mesh := m as Mesh
+			for surface in mesh.get_surface_count():
+				var mat := mesh.surface_get_material(surface)
+				if mat is StandardMaterial3D:
+					(mat as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		var reach := minf(td.length, 150.0)
+		for i in td.sample_count():
+			var sm := td.sample(i)
+			if float(sm.s) > reach:
+				break
+			var ext := td.road_extent(i)
+			var nx := -float(sm.tz)
+			var nz := float(sm.tx)
+			mn = mn.min(Vector3(float(sm.x) + nx * ext.x, float(sm.y), float(sm.z) + nz * ext.x))
+			mn = mn.min(Vector3(float(sm.x) + nx * ext.y, float(sm.y), float(sm.z) + nz * ext.y))
+			mx = mx.max(Vector3(float(sm.x) + nx * ext.x, float(sm.y), float(sm.z) + nz * ext.x))
+			mx = mx.max(Vector3(float(sm.x) + nx * ext.y, float(sm.y), float(sm.z) + nz * ext.y))
+		if mn.x > mx.x:
+			mn = Vector3.ZERO
+			mx = Vector3.ZERO
+
+	var center := (mn + mx) * 0.5
+	var span := mx - mn
 	var aspect := float(size_px.x) / float(size_px.y)
 	var ortho_size := maxf(span.z * 1.12, span.x / aspect * 1.12)
+
+	# There is no terrain yet, so the road would float on nothing.  A flat
+	# ground plate under it gives the card a background to read against; the
+	# real terrain replaces it (M1).
+	var ground_mat := StandardMaterial3D.new()
+	ground_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ground_mat.albedo_color = Color(0.16, 0.19, 0.15)
+	var ground := PlaneMesh.new()
+	ground.size = Vector2(ortho_size * aspect * 1.3, ortho_size * 1.3)
+	ground.material = ground_mat
+	var gmi := MeshInstance3D.new()
+	gmi.mesh = ground
+	gmi.position = Vector3(center.x, mn.y - 0.15, center.z)
+	world.add_child(gmi)
 
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -133,12 +189,19 @@ func _render_map(id: String, size_px: Vector2i) -> void:
 	cam.near = 1.0
 	cam.far = 12000.0
 	world.add_child(cam)
-	cam.look_at_from_position(Vector3(center.x, rmax.y + 5000.0, center.z), Vector3(center.x, rmin.y, center.z), Vector3(0, 0, -1))
+	cam.look_at_from_position(Vector3(center.x, mx.y + 5000.0, center.z), Vector3(center.x, mn.y, center.z), Vector3(0, 0, -1))
 	cam.current = true
 
-	for i in 6:
+	for i in meshes.size():
+		var mi := MeshInstance3D.new()
+		mi.mesh = meshes[i]
+		world.add_child(mi)
+
+	# The viewport renders every frame, so a few frames are enough.  Waiting
+	# for RenderingServer.frame_post_draw instead is a trap: when the window
+	# is behind another one the signal never comes and the script hangs here.
+	for i in 12:
 		await process_frame
-	await RenderingServer.frame_post_draw
 	var img := vp.get_texture().get_image()
 	var out_path := "%s/map_%s.png" % [ProjectSettings.globalize_path(OUT_DIR), id]
 	img.save_png(out_path)
