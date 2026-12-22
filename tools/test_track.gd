@@ -178,6 +178,77 @@ func _check_track(track_id: String) -> void:
 	_check(holes == 0, "%s: the road is continuous under the route (%d holes, last at %s)" % [
 		track_id, holes, hole_at])
 
+	# --- the ground around the road
+	#
+	# The ground is generated from the track data: a corridor swept along the
+	# route, out of the slope breaks of the profile.  Three things have to
+	# hold: it stays out of the road, it reaches the road everywhere (a
+	# stretch of road with no ground beside it is a hole the car drives into),
+	# and no triangle of it is upside down.
+	if track.has_terrain():
+		var terrain := TrackTerrain.build(track)
+		_check(not terrain.is_empty(), "%s: the ground builds" % track_id)
+		if not terrain.is_empty():
+			var tf: PackedVector3Array = terrain.faces
+			_log("%s: ground %d surfaces, %d collision triangles" % [
+				track_id, int(terrain.surfaces), tf.size() / 3])
+			_check(tf.size() / 3 > 100, "%s: the ground has a surface (%d triangles)" % [
+				track_id, tf.size() / 3])
+
+			# The centroids, once: the checks below scan them per sample.
+			var centroids: Array = []
+			for i in range(0, tf.size(), 3):
+				centroids.append((tf[i] + tf[i + 1] + tf[i + 2]) / 3.0)
+
+			# The ground may not be inside the road, and no triangle of it may
+			# face down.  A cliff is steep, not upside down: the ground drops
+			# away, so the triangles there stand on edge and that is fine.
+			var inside := 0
+			var flipped := 0
+			for i in range(0, tf.size(), 3):
+				var c: Vector3 = centroids[i / 3]
+				var pr := track.project(c)
+				if pr.is_empty():
+					continue
+				var lat := float(pr.lateral)
+				var ext := track.road_extent(int(pr.index))
+				if lat > ext.x + 0.05 and lat < ext.y - 0.05:
+					inside += 1
+				var n := (tf[i + 1] - tf[i]).cross(tf[i + 2] - tf[i])
+				if n.y < -0.02:
+					flipped += 1
+			_check(inside == 0, "%s: the ground stays out of the road (%d triangles inside)" % [
+				track_id, inside])
+			_check(flipped == 0, "%s: no triangle of the ground is upside down (%d)" % [
+				track_id, flipped])
+
+			# The ground has to reach the road at every sample.
+			var missing := 0
+			var missing_at := ""
+			for i in track.sample_count():
+				var sm := track.sample(i)
+				var ext2 := track.road_extent(i)
+				var reached := false
+				for c2 in centroids:
+					var cc: Vector3 = c2
+					if absf(cc.y - float(sm.y)) > 4.0:
+						continue
+					var dx := cc.x - float(sm.x)
+					var dz := cc.z - float(sm.z)
+					if absf(dx * float(sm.tx) + dz * float(sm.tz)) > 4.0:
+						continue
+					var lat2 := dx * -float(sm.tz) + dz * float(sm.tx)
+					if lat2 >= ext2.x - 2.0 and lat2 <= ext2.x + 0.5:
+						reached = true
+					if lat2 >= ext2.y - 0.5 and lat2 <= ext2.y + 2.0:
+						reached = true
+				if not reached:
+					missing += 1
+					if missing_at == "":
+						missing_at = "sample %d (%.0f, %.0f)" % [i, sm.x, sm.z]
+			_check(missing == 0, "%s: the ground reaches the road everywhere (%d samples without, first at %s)" % [
+				track_id, missing, missing_at])
+
 	# --- the start line
 	#
 	# The start line is a point *on the route*, not a coordinate the game data

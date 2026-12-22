@@ -1,0 +1,157 @@
+class_name TrackTerrain
+extends RefCounted
+## Builds the ground around the road of a track.
+##
+## The ground is a **corridor** swept along the route: at every sample of the
+## route the cross-section of the ground is read (how far out the slope breaks
+## are, how high they are), and the breaks of two neighbouring samples are
+## stitched into a strip of quads.
+##
+## Only the corridor exists — there is no ground beyond the last break.  The
+## far breaks are metres wide, so the horizon is a strip of very big quads:
+## cheap, and good enough behind the fog.
+##
+## The left and the right of the road have their own profile, so a road can
+## have a cliff on one side and a hillside on the other.
+##
+## The normals are flat, one per strip: the strips of a cliff meet at a sharp
+## edge, and smoothing them over would round the edge off.
+
+## Builds the ground of a track.
+## Returns { meshes: Array[ArrayMesh], faces: PackedVector3Array, surfaces: int }
+static func build(track: TrackData) -> Dictionary:
+	if track == null or not track.has_terrain():
+		return {}
+	var buckets := {}
+	for i in range(track.sample_count() - 1):
+		var a := track.sample(i)
+		var b := track.sample(i + 1)
+		var ta := track.terrain_at(float(a.s))
+		var tb := track.terrain_at(float(b.s))
+		for side in ["left", "right"]:
+			var ba: Array = ta.get(side, [])
+			var bb: Array = tb.get(side, [])
+			if ba.size() < 2 or bb.size() < 2:
+				continue
+			for k in range(ba.size() - 1):
+				var p0 := _point(track, i, ba[k], side)
+				var p1 := _point(track, i, ba[k + 1], side)
+				var p2 := _point(track, i + 1, bb[k + 1], side)
+				var p3 := _point(track, i + 1, bb[k], side)
+				_strip(buckets, int(ba[k].mat), p0, p1, p2, p3)
+	return _finish(buckets, track)
+
+
+## A point of the ground: out metres from the edge of the road, dz relative to
+## the road surface.
+static func _point(track: TrackData, index: int, band: Dictionary, side: String) -> Vector3:
+	var sm := track.sample(index)
+	var ext := track.road_extent(index)
+	var edge := absf(ext.x) if side == "left" else ext.y
+	var lateral := (edge + float(band.out)) * (-1.0 if side == "left" else 1.0)
+	# The lateral axis points to the right of the driving direction.
+	var nx := -float(sm.tz)
+	var nz := float(sm.tx)
+	return Vector3(
+		float(sm.x) + nx * lateral,
+		float(sm.y) + float(band.dz),
+		float(sm.z) + nz * lateral)
+
+
+## Adds one quad of ground to the bucket of its material.
+static func _strip(buckets: Dictionary, mat_id: int, p0: Vector3, p1: Vector3,
+		p2: Vector3, p3: Vector3) -> void:
+	var n := (p1 - p0).cross(p3 - p0)
+	if n.length_squared() < 1e-12:
+		return
+	# The winding follows the side: the ground has to face up on both sides of
+	# the road, and the two sides are mirrored.
+	if n.y < 0.0:
+		var t := p1
+		p1 = p3
+		p3 = t
+		n = (p1 - p0).cross(p3 - p0)
+	var bucket: Dictionary = buckets.get(mat_id, {})
+	if bucket.is_empty():
+		bucket = {"positions": [], "normals": [], "uvs": [], "indices": [], "faces": []}
+		buckets[mat_id] = bucket
+	var positions: Array = bucket["positions"]
+	var normals: Array = bucket["normals"]
+	var uvs: Array = bucket["uvs"]
+	var indices: Array = bucket["indices"]
+	var faces: Array = bucket["faces"]
+	var fn := n.normalized()
+	# The texture is projected on the ground: a strip of ground is metres wide
+	# and the texture has to keep its size across it.
+	var base := positions.size()
+	for p in [p0, p1, p2, p3]:
+		positions.append(p)
+		normals.append(fn)
+		uvs.append(Vector2(p.x, p.z))
+	# Two triangles: the quad is (p0, p1, p2, p3) in order.
+	_triangle(bucket, base + 0, base + 1, base + 3)
+	_triangle(bucket, base + 1, base + 2, base + 3)
+
+
+static func _triangle(bucket: Dictionary, i0: int, i1: int, i2: int) -> void:
+	var indices: Array = bucket["indices"]
+	var faces: Array = bucket["faces"]
+	var positions: Array = bucket["positions"]
+	indices.append(i0)
+	indices.append(i1)
+	indices.append(i2)
+	faces.append(positions[i0])
+	faces.append(positions[i1])
+	faces.append(positions[i2])
+
+
+## Turns the buckets into meshes and collision triangles.
+static func _finish(buckets: Dictionary, track: TrackData) -> Dictionary:
+	var surfaces: Array = []
+	var faces := PackedVector3Array()
+	for mat_id in buckets.keys():
+		var bucket: Dictionary = buckets[mat_id]
+		if bucket["indices"].is_empty():
+			continue
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(bucket["positions"])
+		arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array(bucket["normals"])
+		arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array(bucket["uvs"])
+		arrays[Mesh.ARRAY_INDEX] = PackedInt32Array(bucket["indices"])
+		var mi: Dictionary = {}
+		if mat_id >= 0 and mat_id < track.materials.size():
+			mi = track.materials[mat_id]
+		surfaces.append({
+			"arrays": arrays,
+			"rec": {
+				"name": str(mi.get("mat", "ground")),
+				"texture": str(mi.get("tex", "")),
+				"alpha": str(mi.get("alpha", "opaque")),
+				"missing": bool(mi.get("missing", true)),
+				"u_scale": float(mi.get("u_scale", 0.05)),
+			},
+		})
+		for f in bucket["faces"]:
+			faces.append(f)
+
+	var meshes: Array = []
+	var mesh := ArrayMesh.new()
+	var count := 0
+	for sd in surfaces:
+		if count >= TrackBuilder.MAX_SURFACES_PER_MESH:
+			meshes.append(mesh)
+			mesh = ArrayMesh.new()
+			count = 0
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, sd["arrays"])
+		# A cache of its own: the material carries the texture scale, and two
+		# materials of the same texture want different scales.
+		var mat := RenfsMesh.make_map_material(sd["rec"], {})
+		if mat is StandardMaterial3D:
+			(mat as StandardMaterial3D).uv1_scale = Vector3.ONE * float(sd["rec"].get("u_scale", 0.05))
+		mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
+		count += 1
+	if count > 0:
+		meshes.append(mesh)
+
+	return {"meshes": meshes, "faces": faces, "surfaces": surfaces.size()}

@@ -274,6 +274,35 @@ func _build_map_from_track(td: TrackData) -> bool:
 	map_body.add_child(rcol)
 	add_child(map_body)
 
+	# --- the ground around the road
+	#
+	# A track written by hand has its ground generated from the track data as
+	# well — the imported models bring their own terrain with them.
+	if td.has_terrain():
+		var terrain := TrackTerrain.build(td)
+		if not terrain.is_empty():
+			for i in terrain.meshes.size():
+				var tmi := MeshInstance3D.new()
+				tmi.name = "TerrainMesh%d" % i
+				tmi.mesh = terrain.meshes[i]
+				tmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				add_child(tmi)
+			var tshape := ConcavePolygonShape3D.new()
+			tshape.backface_collision = true
+			tshape.set_faces(terrain.faces)
+			var tcol := CollisionShape3D.new()
+			tcol.name = "TerrainShape"
+			tcol.shape = tshape
+			var ground := StaticBody3D.new()
+			ground.name = "GroundBody"
+			ground.collision_layer = 1
+			ground.collision_mask = 0
+			# The ground is grass, not asphalt: the tyres have to feel the
+			# difference when the car leaves the road.
+			ground.add_to_group(SCENERY_GROUP)
+			ground.add_child(tcol)
+			add_child(ground)
+
 	# --- the road of the imported model that the rebuild does not replace
 	#
 	# The road past the ends of the route, the side roads and the roads on
