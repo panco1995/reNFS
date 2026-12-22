@@ -1,8 +1,9 @@
-# 直线测试赛道 —— 自研地图管线的第一条赛道（M0）
+# 直线测试赛道 —— 自研地图管线的第一条赛道（M0~M2）
 #
 # 这条赛道是**手写的**：路线由控制点定义，运行时由 tools/compile_tracks.mjs
 # 编译成 generated/tracks/straight_test.json，路面由 scripts/game/track_builder.gd
-# 从那份数据重建。M1 加上了走廊带地形和护栏。
+# 从那份数据重建，M1 加上了走廊带地形和护栏，M2 加上了左右不对称的剖面、
+# 悬崖和植被散布。
 #
 # 格式说明（完整的字段列表见 tools/compile_tracks.mjs 的注释）：
 #
@@ -16,6 +17,7 @@
 #   routes            路线：控制点的位置和路宽
 #   terrain           路两边的地面：命名的剖面 + 沿路线的分段
 #   structures        立在路边的东西（现在只有护栏）
+#   biomes            沿路线的生物群系：每种群系长多少东西
 
 id: straight_test
 display: 直线测试道
@@ -26,26 +28,44 @@ checkpoint_spacing: 50.0
 start_s: 20.0
 closed: false
 
-# 路面材质。贴图先借用 NFS5 高速的那几张（自研贴图是 M5 的活）。
-# u_scale 是「贴图单位 / 米」：0.1667 意味着一张贴图横向铺 6 m。
-# 地形材质的 u_scale 小得多 —— 草地要铺 20 m 才像草地。
+# 材质。贴图是自研的那一套（Poly Haven，CC0）：每套三张 —— 基础色、法线、
+# AO/粗糙度/金属度打包在一起。u_scale 是「贴图单位 / 米」：0.1667 意味着一张
+# 贴图横向铺 6 m。地形材质的 u_scale 小得多 —— 草地要铺 20 m 才像草地。
 materials:
   - name: asphalt
-    tex: "res://assets/NFS5_export/maps/autobahn/textures/rdhg.png"
+    tex: "res://assets/scenery/textures/asphalt/asphalt_albedo.jpg"
+    normal: "res://assets/scenery/textures/asphalt/asphalt_normal.jpg"
+    orm: "res://assets/scenery/textures/asphalt/asphalt_orm.jpg"
     u_scale: 0.1667
   - name: gravel
-    tex: "res://assets/NFS5_export/maps/autobahn/textures/rdhs.png"
+    tex: "res://assets/scenery/textures/gravel/gravel_albedo.jpg"
+    normal: "res://assets/scenery/textures/gravel/gravel_normal.jpg"
+    orm: "res://assets/scenery/textures/gravel/gravel_orm.jpg"
     u_scale: 0.25
   - name: grass
-    tex: "res://assets/NFS5_export/maps/autobahn/textures/abgs.png"
+    tex: "res://assets/scenery/textures/grass/grass_albedo.jpg"
+    normal: "res://assets/scenery/textures/grass/grass_normal.jpg"
+    orm: "res://assets/scenery/textures/grass/grass_orm.jpg"
     u_scale: 0.05
   - name: rock
-    tex: "res://assets/NFS5_export/maps/autobahn/textures/abrc.png"
+    tex: "res://assets/scenery/textures/rock/rock_albedo.jpg"
+    normal: "res://assets/scenery/textures/rock/rock_normal.jpg"
+    orm: "res://assets/scenery/textures/rock/rock_orm.jpg"
+    u_scale: 0.08
+  - name: cliff
+    tex: "res://assets/scenery/textures/cliff/cliff_albedo.jpg"
+    normal: "res://assets/scenery/textures/cliff/cliff_normal.jpg"
+    orm: "res://assets/scenery/textures/cliff/cliff_orm.jpg"
+    u_scale: 0.06
+  - name: dirt
+    tex: "res://assets/scenery/textures/dirt/dirt_albedo.jpg"
+    normal: "res://assets/scenery/textures/dirt/dirt_normal.jpg"
+    orm: "res://assets/scenery/textures/dirt/dirt_orm.jpg"
     u_scale: 0.08
 
 # 横截面：从左边缘扫到右边缘，材质带必须首尾相接（中间留缝的话车会掉下去）。
 # from / to 是离中线的横向距离（米，朝行驶方向的右边为正），
-# 也可以写 left_edge / right_edge —— 这两个跟着该处路宽走。
+# 也可以写 left_edge / right_edge —— 这两个跟着该处的路宽走。
 # dz 是这条带**左边缘**相对路面的高度偏移（米），dz_to 是**右边缘**的偏移
 # （不给就整条平的）。路肩给两个值就能斜着接上沥青，路面上不会留竖着的裂缝。
 cross_section:
@@ -69,30 +89,62 @@ routes:
 # 高度偏移（米，负 = 往下降），mat 是这一段的材质。两个坡折点之间是一块
 # 地形的面 —— 所以 out 差得多、dz 差得多的时候，那一块就是悬崖。
 #
-# 每个剖面的坡折点数必须一样：两段地形交界的地方是**混合**过去的，一个坡折点
-# 一个坡折点地对上，混不出缝。
+# 坡折点数只要**同一侧**一致就行：同一侧的两段地形交界处要逐坡折点混合，
+# 对不上就混不出缝。左右两侧可以不一样 —— 这正是「一边悬崖一边山体」的
+# 写法：左边 4 个坡折点，右边 3 个。
 terrain:
   blend: 20.0
   profiles:
-    # 山脊：路两边都掉下去（护栏挡的就是这个），远处再抬起来，堵住地平线
+    # 左边：贴着路缘就掉下去（护栏挡的就是这个）
+    cliff:
+      - { out: 0.0,   dz: -0.15, mat: gravel }
+      - { out: 1.5,   dz: -6.0,  mat: cliff }
+      - { out: 5.0,   dz: -26.0, mat: cliff }
+      - { out: 220.0, dz: -40.0, mat: cliff }
+    # 左边：山坡，慢慢升上去
+    slope:
+      - { out: 0.0,   dz: -0.15, mat: gravel }
+      - { out: 6.0,   dz: 2.0,   mat: grass }
+      - { out: 30.0,  dz: 10.0,  mat: grass }
+      - { out: 220.0, dz: 26.0,  mat: grass }
+    # 右边：也掉下去，但坡缓一些
     ridge:
       - { out: 0.0,   dz: -0.15, mat: gravel }
-      - { out: 2.0,   dz: -1.6,  mat: rock }
-      - { out: 9.0,   dz: -12.0, mat: rock }
-      - { out: 60.0,  dz: -40.0, mat: rock }
-      - { out: 220.0, dz: 20.0,  mat: rock }
-    # 山谷：路两边都升上去
-    cutting:
+      - { out: 4.0,   dz: -3.0,  mat: rock }
+      - { out: 220.0, dz: -35.0, mat: rock }
+    # 右边：山谷，升上去
+    valley:
       - { out: 0.0,   dz: -0.15, mat: gravel }
-      - { out: 5.0,   dz: 1.2,   mat: grass }
-      - { out: 18.0,  dz: 9.0,   mat: grass }
-      - { out: 60.0,  dz: 26.0,  mat: grass }
-      - { out: 220.0, dz: 40.0,  mat: grass }
+      - { out: 8.0,   dz: 2.5,   mat: grass }
+      - { out: 220.0, dz: 30.0,  mat: grass }
   # 沿路线的分段：每一段给左右各一个剖面名。
   segments:
-    - { s0: 0.0,   s1: 150.0, left: ridge,   right: ridge }
-    - { s0: 150.0, s1: 400.0, left: cutting, right: cutting }
+    - { s0: 0.0,   s1: 150.0, left: cliff, right: ridge }
+    - { s0: 150.0, s1: 400.0, left: slope, right: valley }
 
 # 立在路边的东西。护栏是沿路扫出来的横梁 + 立柱。
 structures:
   - { type: guardrail, from_s: 0.0, to_s: 150.0, side: both }
+
+# 生物群系：每种群系长多少东西。
+#
+# 密度是**每公顷**的株数。散布还要看地面：太陡的地方不长树（悬崖上只有裸岩），
+# 离路太近的地方也不长。
+#
+# models 里的模型名对应 assets/scenery/models/vegetation/ 下的文件；名字写错了
+# 编译就报错（对着素材清单查）。
+biomes:
+  blend: 20.0
+  models:
+    trees: [tree_spruce_a, tree_pine_a, tree_oak]
+    bushes: [bush_a, bush_b]
+    rocks: [rock_a, rock_b]
+    grass: [grass_a, grass_b]
+  kinds:
+    # 悬崖边：只有裸岩和石头
+    cliffside: { trees: 0, bushes: 15, rocks: 90, grass: 0 }
+    # 山林：树挨着树
+    forest: { trees: 120, bushes: 70, rocks: 15, grass: 180 }
+  segments:
+    - { s0: 0.0,   s1: 150.0, kind: cliffside }
+    - { s0: 150.0, s1: 400.0, kind: forest }

@@ -42,6 +42,9 @@ var closed := false
 var terrain: Dictionary = {}
 ## The structures on the edge of the road: [{ type, from_s, to_s, side }].
 var structures: Array = []
+## The biomes along the route: { blend, kinds, models, segments }.
+## Empty when the track has no biomes.
+var biomes: Dictionary = {}
 ## Distance between two centerline samples.
 var sample_spacing := 2.0
 ## Numbers per road segment inside the sample array.
@@ -106,6 +109,7 @@ static func _from_dict(track_id: String, d: Dictionary) -> TrackData:
 	t.checkpoints = d.get("checkpoints", [])
 	t.terrain = d.get("terrain", {})
 	t.structures = d.get("structures", [])
+	t.biomes = d.get("biomes", {})
 
 	var st: Dictionary = d.get("start", {})
 	t.start_point = Vector3(float(st.get("x", 0.0)), float(st.get("y", 0.0)), float(st.get("z", 0.0)))
@@ -600,7 +604,7 @@ func _profile(profiles: Dictionary, name: String) -> Array:
 
 
 ## Two profiles blended into each other.  The breaks have to match one by one —
-## that is why every profile of a track has the same number of them.
+## that is why the profiles of one side all have the same number of them.
 func _lerp_profile(a: Array, b: Array, t: float) -> Array:
 	if a.is_empty():
 		return b
@@ -616,6 +620,177 @@ func _lerp_profile(a: Array, b: Array, t: float) -> Array:
 			# The material cannot be blended: the nearer profile wins.
 			"mat": int(ba.mat) if t < 0.5 else int(bb.mat),
 		})
+	return out
+
+
+## The two profiles the ground is stitched from at an arc length s.
+func _ground_profiles(s: float) -> Dictionary:
+	var br := bracket_at(s)
+	if br.is_empty():
+		return {}
+	var ia := int(br.ia)
+	var ib := int(br.ib)
+	return {
+		"t": float(br.t),
+		"left": [terrain_at(float(sample(ia).s)).get("left", []), terrain_at(float(sample(ib).s)).get("left", [])],
+		"right": [terrain_at(float(sample(ia).s)).get("right", []), terrain_at(float(sample(ib).s)).get("right", [])],
+	}
+
+
+## The height of the ground **as the mesh builds it**: at the arc length s,
+## `out` metres from the edge of the road.
+##
+## Between two samples the mesh stitches the slope breaks of the two, so the
+## ground is not the height of either profile — it is the bilinear surface
+## between them.  The road's own height is not part of this: it is the height
+## relative to the road, the way the profiles are written.
+func terrain_surface_height(s: float, out: float, side: String) -> float:
+	var g := _ground_profiles(s)
+	if g.is_empty():
+		return 0.0
+	var t := float(g.t)
+	var pair: Array = g.get(side, [])
+	if pair.size() < 2:
+		return 0.0
+	var ba: Array = pair[0]
+	var bb: Array = pair[1]
+	if ba.size() < 2 or bb.size() < 2:
+		return 0.0
+	var last := mini(ba.size(), bb.size())
+	for k in range(last - 1):
+		# The band at this point of the step: the breaks of the two samples
+		# blended into each other.
+		var o0 := lerpf(float(ba[k].out), float(bb[k].out), t)
+		var o1 := lerpf(float(ba[k + 1].out), float(bb[k + 1].out), t)
+		if out >= o0 and out <= o1:
+			var u := 0.0 if o1 <= o0 else (out - o0) / (o1 - o0)
+			var ha := lerpf(float(ba[k].dz), float(ba[k + 1].dz), u)
+			var hb := lerpf(float(bb[k].dz), float(bb[k + 1].dz), u)
+			return lerpf(ha, hb, t)
+	# Past the last break the ground holds the height of that break.
+	var a_last: Dictionary = ba[last - 1]
+	var b_last: Dictionary = bb[last - 1]
+	return lerpf(float(a_last.dz), float(b_last.dz), t)
+
+
+## The slope of the ground at (s, out): how fast it rises per metre outwards.
+## This is the slope of the band the point falls in, not the average of the
+## whole profile — a cliff is one steep band among gentle ones.
+func terrain_slope_at(s: float, out: float, side: String) -> float:
+	var g := _ground_profiles(s)
+	if g.is_empty():
+		return 0.0
+	var t := float(g.t)
+	var pair: Array = g.get(side, [])
+	if pair.size() < 2:
+		return 0.0
+	var ba: Array = pair[0]
+	var bb: Array = pair[1]
+	if ba.size() < 2 or bb.size() < 2:
+		return 0.0
+	var last := mini(ba.size(), bb.size())
+	for k in range(last - 1):
+		var o0 := lerpf(float(ba[k].out), float(bb[k].out), t)
+		var o1 := lerpf(float(ba[k + 1].out), float(bb[k + 1].out), t)
+		if out >= o0 and out <= o1:
+			var h0 := lerpf(float(ba[k].dz), float(bb[k].dz), t)
+			var h1 := lerpf(float(ba[k + 1].dz), float(bb[k + 1].dz), t)
+			return absf(h1 - h0) / maxf(0.001, o1 - o0)
+	return 0.0
+
+
+## The height of the ground in world space: the road's height at s plus the
+## ground's height there.
+func ground_y_at(s: float, out: float, side: String) -> float:
+	var br := bracket_at(s)
+	if br.is_empty():
+		return 0.0
+	var ya := float(sample(int(br.ia)).y)
+	var yb := float(sample(int(br.ib)).y)
+	return lerpf(ya, yb, float(br.t)) + terrain_surface_height(s, out, side)
+
+
+## Whether the track has biomes — the kinds of ground and what grows in them.
+func has_biomes() -> bool:
+	return not biomes.is_empty() and not biomes.get("segments", []).is_empty()
+
+
+## The biome at an arc length along the route.
+##
+## { kind: String, trees: float, bushes: float, rocks: float, grass: float }
+## The densities are per hectare.  They blend at the boundary between two
+## biomes, the way the terrain blends.
+func biome_at(s: float) -> Dictionary:
+	if not has_biomes():
+		return {}
+	var segs: Array = biomes.get("segments", [])
+	var kinds: Dictionary = biomes.get("kinds", {})
+	var blend := maxf(float(biomes.get("blend", 20.0)), 0.001)
+
+	var idx := 0
+	for i in segs.size():
+		if float(segs[i].get("s0", 0.0)) <= s:
+			idx = i
+		else:
+			break
+	var seg: Dictionary = segs[idx]
+	var s0 := float(seg.get("s0", 0.0))
+	var s1 := float(seg.get("s1", 0.0))
+	var kind := str(seg.get("kind", ""))
+
+	var density := _density(kinds, kind)
+	# Blend into the next biome near its start.
+	if idx + 1 < segs.size():
+		var next: Dictionary = segs[idx + 1]
+		var t := clampf((s - (s1 - blend)) / blend, 0.0, 1.0)
+		if t > 0.0:
+			density = _lerp_density(density, _density(kinds, str(next.get("kind", ""))), t)
+			if t >= 0.5:
+				kind = str(next.get("kind", kind))
+	# Blend into the previous one near its end.
+	if idx > 0:
+		var prev: Dictionary = segs[idx - 1]
+		var t2 := clampf(1.0 - (s - s0) / blend, 0.0, 1.0)
+		if t2 > 0.0:
+			density = _lerp_density(density, _density(kinds, str(prev.get("kind", ""))), t2)
+			if t2 > 0.5:
+				kind = str(prev.get("kind", kind))
+
+	return {"kind": kind, "trees": density.trees, "bushes": density.bushes,
+		"rocks": density.rocks, "grass": density.grass}
+
+
+## The densities of a named biome.
+func _density(kinds: Dictionary, name: String) -> Dictionary:
+	var raw: Dictionary = kinds.get(name, {})
+	return {
+		"trees": float(raw.get("trees", 0.0)),
+		"bushes": float(raw.get("bushes", 0.0)),
+		"rocks": float(raw.get("rocks", 0.0)),
+		"grass": float(raw.get("grass", 0.0)),
+	}
+
+
+## Two sets of densities blended into each other.
+func _lerp_density(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
+	return {
+		"trees": lerpf(float(a.trees), float(b.trees), t),
+		"bushes": lerpf(float(a.bushes), float(b.bushes), t),
+		"rocks": lerpf(float(a.rocks), float(b.rocks), t),
+		"grass": lerpf(float(a.grass), float(b.grass), t),
+	}
+
+
+## The models the vegetation is built from: { trees: [...], bushes: [...], ... }.
+func biome_models() -> Dictionary:
+	var models: Dictionary = biomes.get("models", {})
+	var out: Dictionary = {}
+	for what in ["trees", "bushes", "rocks", "grass"]:
+		var list: Array = models.get(what, [])
+		var names: Array = []
+		for m in list:
+			names.append(str(m))
+		out[what] = names
 	return out
 
 

@@ -35,6 +35,7 @@
 //   terrain        the ground around the road: named profiles (slope breaks)
 //                  and the arc ranges that use them
 //   structures     the things standing on the road's edge: guardrails
+//   biomes         the kinds of ground along the route and what grows in them
 //
 // Only one route per track for now: the branches come with the junctions
 // (M4).  The compiler says so instead of quietly taking the first one.
@@ -53,14 +54,36 @@
 //     segments:
 //       - { s0: 0.0, s1: 400.0, left: valley, right: valley }
 //
-// Every profile has to have the same number of slope breaks: at the boundary
-// between two of them the ground blends from one to the other, and the breaks
-// are blended one by one.
+// The slope breaks have to match **per side**: at the boundary between two
+// profiles the ground blends from one to the other, and the breaks are
+// blended one by one.  The left profiles need the same number of breaks among
+// themselves, and so do the right ones — but the two sides may differ, which
+// is how a cliff on one side and a hillside on the other is written.
 //
 // The structures:
 //
 //   structures:
 //     - { type: guardrail, from_s: 0.0, to_s: 400.0, side: left }
+//
+// The biomes:
+//
+//   biomes:
+//     blend: 20.0                    # how long two biomes blend into each
+//                                     # other at a boundary (m)
+//     models:                        # the models the vegetation is built from
+//       trees: [tree_spruce_a, tree_oak]
+//       bushes: [bush_a]
+//       rocks: [rock_a]
+//       grass: [grass_a]
+//     kinds:                         # a named biome: what grows in it
+//       cliffside: { trees: 0, bushes: 10, rocks: 60, grass: 0 }
+//       forest:    { trees: 120, bushes: 80, rocks: 10, grass: 150 }
+//     segments:
+//       - { s0: 0.0, s1: 150.0, kind: cliffside }
+//       - { s0: 150.0, s1: 400.0, kind: forest }
+//
+// The densities are per hectare.  The model names are checked against the
+// scenery manifest, so a typo is caught here and not at runtime.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -71,6 +94,9 @@ import { Spline } from './lib/spline.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC_DIR = path.join(ROOT, 'source', 'tracks');
 const TRACK_DIR = path.join(ROOT, 'generated', 'tracks');
+
+// What grows in a biome.  The densities are per hectare.
+const DENSITIES = ['trees', 'bushes', 'rocks', 'grass'];
 const MINIMAP_DIR = path.join(ROOT, 'generated', 'minimap');
 
 const DEFAULT_SPACING = 2.0;
@@ -182,6 +208,8 @@ function buildModel(id, doc, source) {
     materials.push({
       mat: name,
       tex,
+      normal: str(m.normal, ''),
+      orm: str(m.orm, ''),
       alpha: str(m.alpha, 'opaque'),
       missing: m.missing !== undefined ? !!m.missing : !exists(tex),
       u_scale: num(m.u_scale, 0.1667),
@@ -261,6 +289,7 @@ function buildModel(id, doc, source) {
   // --- the ground around the road and the things standing on its edge
   const terrain = buildTerrain(doc.terrain, matIndex, total);
   const structures = buildStructures(doc.structures, total);
+  const biomes = buildBiomes(doc.biomes, total);
 
   // --- the samples
   const samples = [];
@@ -342,6 +371,7 @@ function buildModel(id, doc, source) {
     checkpoints,
     terrain,
     structures,
+    biomes,
     start: {
       x: r(startSample.x, 2), y: r(startSample.y, 2), z: r(startSample.z, 2),
       yaw: r(Math.atan2(-startSample.tx, -startSample.tz), 5),
@@ -394,7 +424,7 @@ function buildTerrain(spec, matIndex, total) {
   if (names.length === 0) throw new Error('terrain 里没有 profiles');
 
   const profiles = {};
-  let bandCount = -1;
+  const breaks = {};
   for (const name of names) {
     const bands = raw[name];
     if (!Array.isArray(bands) || bands.length < 2) {
@@ -414,17 +444,7 @@ function buildTerrain(spec, matIndex, total) {
       }
       list.push({ out: r(out, 3), dz: r(num(b.dz, 0), 3), mat: matIndex.get(mat) });
     }
-    // Every profile has to have the same number of breaks: at the boundary
-    // between two of them the ground blends from one to the other, and the
-    // breaks are blended one by one.
-    if (bandCount < 0) {
-      bandCount = list.length;
-    } else if (list.length !== bandCount) {
-      throw new Error(
-        `所有地形剖面的坡折点数必须相同（过渡处要混合）："${name}" 是 ${list.length} 个，` +
-        `别的剖面是 ${bandCount} 个`
-      );
-    }
+    breaks[name] = list.length;
     profiles[name] = list;
   }
 
@@ -464,11 +484,150 @@ function buildTerrain(spec, matIndex, total) {
   // was written against.
   segments[segments.length - 1].s1 = r(total, 2);
 
+  // The break counts have to agree **per side**.  At the boundary between two
+  // profiles the ground blends from one to the other, and the breaks are
+  // blended one by one — so the left profiles need the same number of
+  // breaks among themselves, and so do the right ones.  The two sides may
+  // differ: a cliff on the left and a hillside on the right is the whole
+  // point of a profile per side.
+  const sides = { left: new Set(), right: new Set() };
+  for (const seg of segments) {
+    sides.left.add(seg.left);
+    sides.right.add(seg.right);
+  }
+  for (const [side, set] of Object.entries(sides)) {
+    let count = -1;
+    let who = '';
+    for (const name of set) {
+      if (count < 0) {
+        count = breaks[name];
+        who = name;
+      } else if (breaks[name] !== count) {
+        throw new Error(
+          `${side === 'left' ? '左' : '右'}侧的坡折点数必须一致（过渡处要混合）：` +
+          `"${who}" 是 ${count} 个，"${name}" 是 ${breaks[name]} 个`
+        );
+      }
+    }
+  }
+
   return {
     blend: r(num(spec.blend, 20.0), 2),
     profiles,
     segments,
   };
+}
+
+/**
+ * Compiles the biomes: the kinds of ground along the route and how much grows
+ * in each of them.
+ *
+ * @param {any} spec the `biomes` block of the description
+ * @param {number} total the length of the route
+ */
+function buildBiomes(spec, total) {
+  if (!spec) return null;
+  const raw = spec.kinds || {};
+  const names = Object.keys(raw);
+  if (names.length === 0) throw new Error('biomes 里没有 kinds');
+
+  const kinds = {};
+  for (const name of names) {
+    const k = raw[name] || {};
+    const density = {};
+    for (const what of DENSITIES) {
+      const v = num(k[what], 0);
+      if (!Number.isFinite(v) || v < 0) {
+        throw new Error(`生物群系 "${name}" 的 ${what} 密度不对（${v}）`);
+      }
+      density[what] = r(v, 3);
+    }
+    kinds[name] = density;
+  }
+
+  // The models the scenery assets provide: name → { scale, path }.  Empty when
+  // the manifest is not there yet.
+  // The scales come along: the runtime needs them to put a model at the
+  // right size, and it cannot read the manifest itself.
+  const known = sceneryModels();
+  const models = {};
+  const scales = {};
+  for (const what of DENSITIES) {
+    const list = (spec.models || {})[what];
+    if (!Array.isArray(list) || list.length === 0) {
+      throw new Error(`biomes.models 里没有 ${what} 的模型`);
+    }
+    const paths = [];
+    for (const m of list.map((x) => str(x, ''))) {
+      if (!m) throw new Error(`biomes.models 的 ${what} 里有空的模型名`);
+      if (known.size > 0 && !known.has(m)) {
+        throw new Error(`biomes.models 的 "${m}" 不在素材清单里（assets/scenery/MANIFEST.json）`);
+      }
+      // The runtime cannot read the manifest, so the path of the model goes
+      // into the track data along with the scale that puts it at its size.
+      const p = known.has(m)
+        ? known.get(m).path
+        : `res://assets/scenery/models/vegetation/${m}.glb`;
+      paths.push(p);
+      if (known.has(m)) scales[p] = known.get(m).scale;
+    }
+    models[what] = paths;
+  }
+
+  const segments = [];
+  for (const seg of spec.segments || []) {
+    const s0 = num(seg.s0, 0);
+    const s1 = num(seg.s1, total);
+    const kind = str(seg.kind, '');
+    if (!kinds[kind]) {
+      throw new Error(`生物群系分段 ${s0}~${s1} m 的群系 "${kind}" 没有定义`);
+    }
+    if (s1 <= s0) throw new Error(`生物群系分段 ${s0}~${s1} m 的范围是空的`);
+    segments.push({ s0: r(s0, 2), s1: r(s1, 2), kind });
+  }
+  segments.sort((a, b) => a.s0 - b.s0);
+  let cover = 0;
+  for (const seg of segments) {
+    if (seg.s0 > cover + 1e-6) {
+      throw new Error(`生物群系分段没盖住 ${cover} ~ ${seg.s0} m 这一段`);
+    }
+    cover = Math.max(cover, seg.s1);
+  }
+  if (segments.length === 0) {
+    throw new Error('biomes 里没有 segments');
+  }
+  if (cover < total - 0.5) {
+    throw new Error(`生物群系只铺到 ${cover} m，路线有 ${total.toFixed(1)} m`);
+  }
+  segments[segments.length - 1].s1 = r(total, 2);
+
+  return {
+    blend: r(num(spec.blend, 20.0), 2),
+    kinds,
+    models,
+    scales,
+    segments,
+  };
+}
+
+/**
+ * The models the scenery assets provide: name → { scale }.  Empty when the
+ * manifest is not there yet.
+ */
+function sceneryModels() {
+  const manifestPath = path.join(ROOT, 'assets', 'scenery', 'MANIFEST.json');
+  if (!fs.existsSync(manifestPath)) return new Map();
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const out = new Map();
+  for (const e of manifest.entries || []) {
+    if (e.kind === 'model' && e.id) {
+      out.set(e.id, {
+        scale: num(e.scale, 1.0),
+        path: `res://assets/scenery/models/${e.name}`,
+      });
+    }
+  }
+  return out;
 }
 
 /**

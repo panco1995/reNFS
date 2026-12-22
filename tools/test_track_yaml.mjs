@@ -239,10 +239,21 @@ console.log('[TRACK-YAML] === 编译出来的赛道模型 ===');
     if (terrain) {
       const names = Object.keys(terrain.profiles);
       ok(names.length >= 1, `${names.length} 个地形剖面`);
-      // Every profile has to have the same number of breaks: at the boundary
-      // between two of them the ground blends, break by break.
-      const counts = names.map((n) => terrain.profiles[n].length);
-      ok(counts.every((c) => c === counts[0]), `所有剖面的坡折点数相同（${counts.join(', ')}）`);
+      // The breaks have to agree **per side**: at the boundary between two
+      // profiles the ground blends, break by break — but the left side and
+      // the right side may have a different number of them (a cliff on one
+      // side, a hillside on the other).
+      const sideCount = (side) => {
+        const seen = new Map();
+        for (const seg of terrain.segments) seen.set(seg[side], terrain.profiles[seg[side]].length);
+        return [...seen.values()];
+      };
+      const leftCounts = sideCount('left');
+      const rightCounts = sideCount('right');
+      ok(leftCounts.every((c) => c === leftCounts[0]),
+        `左侧剖面的坡折点数一致（${leftCounts.join(', ')}）`);
+      ok(rightCounts.every((c) => c === rightCounts[0]),
+        `右侧剖面的坡折点数一致（${rightCounts.join(', ')}）`);
       // The breaks of a profile go outwards and their heights are finite.
       let bad = 0;
       for (const n of names) {
@@ -287,6 +298,48 @@ console.log('[TRACK-YAML] === 编译出来的赛道模型 ===');
       if (!['left', 'right', 'both'].includes(st.side)) badStruct += 1;
     }
     ok(badStruct === 0, '结构：类型、范围、边都对');
+
+    // The biomes: what grows where.
+    const biomes = d.biomes;
+    ok(!!biomes, '编译出来的模型带着生物群系');
+    if (biomes) {
+      const kinds = Object.keys(biomes.kinds);
+      ok(kinds.length >= 1, `${kinds.length} 种群系`);
+      const segs = biomes.segments;
+      ok(segs.length > 0, `${segs.length} 段群系`);
+      let cover = 0;
+      let gap = 0;
+      let unknown = 0;
+      for (const seg of segs) {
+        if (seg.s0 > cover + 1e-6) gap += 1;
+        cover = Math.max(cover, seg.s1);
+        if (!biomes.kinds[seg.kind]) unknown += 1;
+      }
+      ok(gap === 0, '群系分段首尾相接，没有缺口');
+      ok(cover >= d.length - 0.5, `群系铺到了路线末端（${cover} vs ${d.length}）`);
+      ok(unknown === 0, '群系分段引用的群系都存在');
+      // Every density has to be a sane number, and every model a real one.
+      let badDensity = 0;
+      for (const k of kinds) {
+        for (const what of ['trees', 'bushes', 'rocks', 'grass']) {
+          const v = biomes.kinds[k][what];
+          if (!Number.isFinite(v) || v < 0) badDensity += 1;
+        }
+      }
+      ok(badDensity === 0, '群系密度都是非负数');
+      const pool = Object.values(biomes.models).flat();
+      ok(pool.length > 0, `散布用的模型 ${pool.length} 个`);
+      ok(pool.every((p) => p.startsWith('res://assets/scenery/models/')),
+        '模型路径都指向素材库');
+      ok(pool.every((p) => biomes.scales[p] > 0), '每个模型都带着缩放系数');
+      // The left and the right side of the terrain may differ — that is what
+      // makes a cliff on one side and a hillside on the other.
+      const sides = new Set();
+      for (const t of terrain.segments) {
+        sides.add(`${terrain.profiles[t.left].length}/${terrain.profiles[t.right].length}`);
+      }
+      ok(sides.size >= 1, `左右坡折点数：${[...sides].join('、')}`);
+    }
 
     // The minimap follows the route.
     const miniPath = path.join(ROOT, 'generated', 'minimap', 'straight_test.json');    ok(fs.existsSync(miniPath), '小地图路网存在');
