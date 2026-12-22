@@ -401,7 +401,17 @@ func _build_map_from_track(td: TrackData) -> bool:
 	if td.has_props():
 		var props := TrackProps.build(td)
 		if not props.is_empty():
-			_build_props(props)
+			_build_scenery(props.get("instances", {}), "Prop")
+
+	# --- the settlements: the buildings along the road
+	#
+	# Houses, a strip of shops, a factory: placed by the rules of the
+	# description, the same way as the props — a MultiMesh per part of the
+	# model and a box of collision the size of the building.
+	if td.has_settlements():
+		var settlement := TrackSettlements.build(td)
+		if not settlement.is_empty():
+			_build_scenery(settlement.get("instances", {}), "Building")
 
 	# --- the road of the imported model that the rebuild does not replace
 	#
@@ -522,16 +532,15 @@ func _build_vegetation(scatter: Dictionary) -> void:
 	add_child(body)
 
 
-## Builds the props: one MultiMesh per part of the model per path, and a box
-## of collision for every prop (the box is the model's own bounds, turned by
-## its yaw).
+## Builds a group of scenery instances (the props, the buildings): one
+## MultiMesh per part of the model per path, and a box of collision for every
+## instance (the box is the model's own bounds, turned by its yaw).
 ##
 ## The models are imported scenes, so each one is opened once per path: its
 ## mesh parts and their local transforms are collected, and the scene is
 ## closed again.  A model can have several parts (a dumpster is a body, a lid
 ## and wheels).
-func _build_props(props: Dictionary) -> void:
-	var instances: Dictionary = props.get("instances", {})
+func _build_scenery(instances: Dictionary, label: String) -> void:
 	var body: StaticBody3D = null
 	for path in instances.keys():
 		var list: Array = instances[path]
@@ -539,7 +548,7 @@ func _build_props(props: Dictionary) -> void:
 			continue
 		var packed := load(str(path)) as PackedScene
 		if packed == null:
-			push_warning("小件模型 \"%s\" 加载不了" % str(path))
+			push_warning("%s 的模型 \"%s\" 加载不了" % [label, str(path)])
 			continue
 		var node := packed.instantiate()
 		var parts: Array = []
@@ -564,14 +573,14 @@ func _build_props(props: Dictionary) -> void:
 				var inst: Dictionary = list[i]
 				multimesh.set_instance_transform(i, _prop_xform(inst) * part.xform)
 			var mmi := MultiMeshInstance3D.new()
-			mmi.name = "Prop_%s_d%d" % [base_name, pi]
+			mmi.name = "%s_%s_d%d" % [label, base_name, pi]
 			mmi.multimesh = multimesh
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			add_child(mmi)
 		node.queue_free()
 		if body == null:
 			body = StaticBody3D.new()
-			body.name = "PropsBody"
+			body.name = "%sBody" % label
 			body.collision_layer = 1
 			body.collision_mask = 0
 			body.add_to_group(SCENERY_GROUP)
