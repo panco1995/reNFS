@@ -4,10 +4,11 @@
 > 分叉路线、隧道、大桥、半山腰（悬崖）、左右两侧地形不同（一边悬崖 / 一边山体 /
 > 一边护栏），赛道两侧布景涵盖树林、房子、城市、高速公路等多元场景。
 >
-> 状态：**M0 + M1 + M2 + M3 + M4 已实现**（2026-12-22）—— 手写 YAML 描述 → 样条求值 → 等弧长烘焙 →
-> 编译成赛道数据 → 运行时重建路面 + 走廊带地形 + 护栏 + 生物群系与植被散布 +
-> 桥（谷底 / 箱梁 / 桥墩 / 防撞墙 / 桥台）与隧道（拱形洞身 / 外壳 / 洞门环 / 套环 / 灯带 / 洞内光源）+
-> 分叉支线（从主线分出去、再并回主线的另一条路），跑通并有门禁守着。M5（布景）起。
+> 状态：**M0 + M1 + M2 + M3 + M4 已实现，M5 进行中（M5a 沿路小件已做）**（2026-12-22）——
+> 手写 YAML 描述 → 样条求值 → 等弧长烘焙 → 编译成赛道数据 → 运行时重建路面 +
+> 走廊带地形 + 护栏 + 生物群系与植被散布 + 桥（谷底 / 箱梁 / 桥墩 / 防撞墙 / 桥台）+
+> 隧道（拱形洞身 / 外壳 / 洞门环 / 套环 / 灯带 / 洞内光源）+ 分叉支线 +
+> 沿路小件（路灯 / 路牌 / 隔离墩 / 围挡 / 路锥），跑通并有门禁守着。M5b（建筑群）起。
 
 ## 0. 先说结论
 
@@ -218,6 +219,43 @@ make test-track       # 运行时门禁（路面 / 起跑线 / 检查点）
 分叉口的真实三角化（TIN）、非平面地形上的支线、支线穿过桥 / 隧道（编译器直接
 拒）。
 
+### M5 做完了什么（M5a：沿路小件）
+
+**props（路灯 / 路牌 / 隔离墩 / 围挡 / 路锥）**：描述里加了 `props` 段，把素材库里
+`structures` 组的模型按规则沿路摆出去 —— 规则是「模型 + 侧 + 范围 + 间距 + 离路缘
+偏移 + 朝向」，运行时算位置、落地、给碰撞。
+
+| 文件 | 干什么 |
+| --- | --- |
+| `tools/compile_tracks.mjs` | 新增 `props` 段并校验（模型在素材清单里且属于 `structures` 组、`side` 合法、范围在路线内、`spacing ≥ 2 m`、`offset ≥ 0`、`facing ∈ along / against / road / out`、`yaw` 是数字）；把模型路径和缩放系数写进赛道数据；摘要打印小件规则数 |
+| `scripts/core/track_data.gd` | `props` 解码；`has_props()` |
+| `scripts/game/track_props.gd` | 新文件：`TrackProps.build(track)` 逐规则按 `from_s + k × spacing` 算位置（左右边缘 + `offset`，高度走 `ground_y_at`），跳过桥上 / 隧道里 / 支线上 / 坡度 > 0.8 的位置；按 `facing` + `yaw` 算朝向；返回 `{instances: {模型路径: [{pos, yaw, scale, model, rule, side, s, offset}]}, count}` |
+| `scripts/game/session.gd` | `_build_props`：模型按部件拆成 MeshInstance3D 用的 MultiMesh（模型是导入场景，收集各 MeshInstance3D 的网格 + 局部变换，一次实例化一批）；每个小件按模型包围盒（乘缩放、按 yaw 旋转）给一个 `BoxShape3D` 碰撞盒，全部并进 `PropsBody`（`Scenery` 组） |
+| `source/tracks/straight_test.yaml` | 7 条 `props` 规则：路灯 `lamp_curved` 两侧 0~400 m 每 30 m、警告牌 `sign_warning` 275 / 375 m、停车牌 `sign_stop` 45 m、平地段左侧隔离墩 `barrier_new_jersey` 190~280 m 每 2.4 m + 围挡 `fence_construction` 190~280 m 每 4 m、平地段右侧路锥 `cone` 195~280 m 每 12 m（共摆出 62 个） |
+| `tools/test_track_yaml.mjs` | 编译侧：`props` 是列表且非空、模型路径在 `structures/` 下且文件存在、`scale > 0`、侧 / 朝向合法、范围 / 间距 / 偏移 / yaw 合法；要求测试道上有路灯 / 警告牌 / 隔离墩 / 围挡 / 路锥 |
+| `tools/test_track.gd` | 运行时 `_check_props`：小件能建出来（> 0 个）、**不在路面上**、**不在桥上 / 隧道里**、**不在支线路上**、**不在陡坡上**（坡度 ≤ 0.8）、**站在地上**（离地 < 0.05 m）、**沿规则等间距**（相邻步长是 spacing 的整数倍、误差 ≤ 0.05 m，跳过的位置只能是桥 / 隧道 / 支线 / 陡坡）、**规则要求的侧都摆得到**（`both` 两侧都有、`left` / `right` 不越侧） |
+
+**M5a 的几条定下来的规矩**：
+
+- **`props` 是「摆件规则」，不是坐标**：位置由「主线路由 + 侧的边缘 + offset」算出来，
+  改路线挪路宽时小件跟着走；桥和隧道上没有路缘外地面，自动跳过（不报错）。
+- **模型只认素材清单里的 `structures` 组**（路灯 / 路牌 / 隔离墩 / 路锥 / 围挡 / 电杆等）；
+  写错名字或拿了植被 / 建筑模型，编译直接报错。
+- **朝向按「模型本地 +Z」约定**：`facing` 把模型本地 +Z 指向顺着行车方向（`along`）、
+  逆着（`against`）、朝路面中线（`road`）或背离路面（`out`）；`yaw` 再叠加角度。
+  路灯灯臂在本地 −Z（背路面 = 灯臂朝路），路牌面板法线在本地 +X（`along` + `yaw: 90`）。
+- **跳过规则**：桥上、隧道里、支线上、坡度 > 0.8 的位置不摆（`TrackProps.MAX_SLOPE`），
+  门禁验证这些位置确实一个都没有。
+- **每个小件都有碰撞盒**：盒子的尺寸是模型包围盒 × 素材缩放，绕 yaw 旋转；全并进一个
+  `PropsBody`（`Scenery` 组，静态）。
+- **缩放沿用清单 `scale`**（City Kit = 10），写进赛道数据，运行时不读清单。
+- **MultiMesh 按「模型 × 部件」分**：一个模型场景里的多个 MeshInstance3D 各自一批
+  （目前的小件都是单部件，dumpster 是 3 个），避免一件一个节点。
+
+**M5a 没做的**：建筑群（郊区房 / 商业楼 / 厂房，M5b）、平行高速公路、地形材质
+triplanar（M5c）；跨越路面的龙门架牌（`sign_highway` 需要跨路中心线，现在的 offset
+从路缘算，暂未用）；树干 / 路灯上没有影子投放优化。
+
 ## 1. 现状：管线长什么样
 
 当前是「模型 → 反推数据 → 运行时重建路面」：
@@ -398,7 +436,8 @@ scenery:
 
 上面 §3.1~3.4 是**目标**格式。M0 做了其中能独立成立的部分：路线（控制点 + 宽度
 + 横截面）；M1 加上了地形带与护栏；M2 加上了生物群系与植被散布；M3 加上了特征段
-（桥 / 隧道）；M4 加上了支线（`branches`）。布景规则（M5）还是空的。
+（桥 / 隧道）；M4 加上了支线（`branches`）；M5a 加上了沿路小件（`props`）。布景
+规则（M5b 建筑群）还是空的。
 
 `source/tracks/straight_test.yaml`（真实文件，删节）：
 
@@ -469,6 +508,12 @@ branches:
       - { s: 200.0, lateral: 0.0 }   # 首点必须在主线中线上
       - { s: 235.0, lateral: 12.0 }  # 往右偏 12 m
       - { s: 270.0, lateral: 0.0 }   # 末点也必须回到主线中线
+
+# 沿路摆的小件（M5a）：模型 + 侧 + 范围 + 间距 + 离路缘偏移 + 朝向
+props:
+  - { model: lamp_curved, side: both, from_s: 0.0, to_s: 400.0, spacing: 30.0, offset: 1.4, facing: out }
+  - { model: sign_warning, side: right, from_s: 275.0, to_s: 275.0, spacing: 30.0, offset: 2.0, facing: along, yaw: 90 }
+  - { model: barrier_new_jersey, side: left, from_s: 190.0, to_s: 280.0, spacing: 2.4, offset: 0.75, facing: along }
 ```
 
 几个定下来的规矩：
@@ -501,6 +546,12 @@ branches:
   隧道 / 另一条支线重叠。路宽不给就跟着主线该处的路宽。编译器把它烘成自己的
   采样 + 横截面（和主线同一份 `flattenSamples`），运行时用同一个铺路器铺出来。
 - **`routes` 只能有一条**（主线）；写多条会报错让你改写成 `branches`。
+- **沿路小件写在 `props`**：每条规则 `{ model, side, from_s, to_s, spacing, offset,
+  facing, yaw }` —— 模型必须是素材清单 `structures` 组的（名字写错编译就报错），
+  `side` ∈ `left / right / both`，`offset` 是离路缘往外的米数（≥ 0），`spacing ≥ 2 m`，
+  `facing` 是模型本地 +Z 的朝向（`along` 顺行车方向 / `against` 逆行 / `road` 朝路面
+  中线 / `out` 背离路面），`yaw` 在它之上再转角度。范围写成 `from_s == to_s` 就是
+  单点摆一个（测试道的路牌就是这么写的）。模型路径和缩放系数会写进赛道数据。
 
 ## 4. 运行时生成
 
@@ -585,9 +636,14 @@ branches:
 ### 4.4 布景与渲染
 
 - 树 / 灌木 / 石头 → `MultiMeshInstance3D`（每种一个 MultiMesh）。
-- 房子 / 建筑 → 模块化拼装（体块 + 贴图），按街区成批实例化。
-- 地形材质用 **triplanar**（斜坡不拉伸），路面继续用 UV 平铺（车道线要能对位）。
-- 静态批处理按 chunk 切分，隧道 / 桥单独成 chunk。
+- **M5a 的沿路小件**（`scripts/game/track_props.gd` + `session._build_props`）：模型
+  场景按部件收集网格与局部变换，每个「模型 × 部件」一个 MultiMesh（实例变换 =
+  摆放变换 × 部件局部变换）；每个小件再按模型包围盒 × 缩放出盒子碰撞形状，全部并进
+  一个静态的 `PropsBody`（`Scenery` 组）。位置由 `props` 规则在运行时算（贴地、
+  避开桥 / 隧道 / 支线 / 陡坡）。
+- 房子 / 建筑 → 模块化拼装（体块 + 贴图），按街区成批实例化（M5b）。
+- 地形材质用 **triplanar**（斜坡不拉伸），路面继续用 UV 平铺（车道线要能对位）（M5c）。
+- 静态批处理按 chunk 切分，隧道 / 桥单独成 chunk（M6）。
 
 ## 5. 工具链
 
@@ -608,7 +664,8 @@ branches:
 > 说明在 [`assets/scenery/README.md`](../assets/scenery/README.md)。
 > 下面几张表是**计划**，实际拿到的东西见 `assets/scenery/README.md` 的对照；
 > 还没着落的（里程碑 / 水面 / 枯树）在那一页的「还缺什么」里；隧道洞门与桥箱梁
-> 已经在 M3 落成沿路线扫出来的几何（`scripts/game/track_features.gd`），不用素材。
+> 已经在 M3 落成沿路线扫出来的几何（`scripts/game/track_features.gd`），不用素材；
+> M5a 的沿路小件用的是结构件那一组的模型（`props` 段）。
 
 ### 6.1 贴图材质（约 22 套，每套 albedo + normal + ORM）
 
@@ -746,6 +803,23 @@ M4 加进 `tools/test_track.gd` 的断言（`_check_branch`，有一条支线就
 > 还没做的：分叉口的 TIN 三角化（现在用重叠片土办法，见 §4.2），所以门禁里
 > 「TIN 三角覆盖完整」那条只查到了「每个采样点都有路面」。
 
+M5a 加进 `tools/test_track.gd` 的断言（`_check_props`，有 `props` 就查）：
+
+- 小件**能建出来**（> 0 个）
+- 小件**不在路面上**（`project` 不落在路幅内）
+- 小件**不在桥上 / 隧道里**（弧长不落在 bridge / tunnel 特征里）
+- 小件**不在支线路上**（投影到支线不在支线路面内）
+- 小件**不在陡坡上**（`terrain_slope_at` ≤ `TrackProps.MAX_SLOPE` = 0.8）
+- 小件**站在地上**（`ground_y_at` 与摆放高度差 < 0.05 m）
+- 小件**沿规则等间距**（相邻水平步长是 `spacing` 的整数倍、误差 ≤ 0.05 m、不小于
+  spacing；跳过只能是桥 / 隧道 / 支线 / 陡坡）
+- **规则要求的侧都摆得到**（`both` 两侧都要有、`left` / `right` 不越侧）
+
+编译侧 `tools/test_track_yaml.mjs` 也加了：`props` 是列表且非空、模型路径在
+`res://assets/scenery/models/structures/` 下且文件存在、`scale > 0`、`side` /
+`facing` 合法、范围在路线内、`spacing ≥ 2`、`offset ≥ 0`、`yaw` 是数字；测试道上有
+路灯 / 警告牌 / 隔离墩 / 围挡 / 路锥，并打印每条规则。
+
 ## 8. 里程碑
 
 | 阶段 | 内容                                                             | 产出                 | 状态                                                                  |
@@ -755,7 +829,7 @@ M4 加进 `tools/test_track.gd` 的断言（`_check_branch`，有一条支线就
 | M2   | 左右不对称剖面 + 悬崖 + 生物群系 + 植被散布                      | 悬崖山道             | **已做**（2026-12-22，测试道左悬崖 / 右山坡 + 两段群系 + 4822 株植被；素材换成自研 CC0 套） |
 | M3   | 隧道 + 桥                                                        | 加隧道与高架桥       | **已做**（2026-12-22，测试道 80~200 m 峡谷高架桥 4 个桥墩 + 290~350 m 隧道；拱形洞身 / 外壳 / 洞门环 / 灯带） |
 | M4   | 分叉 junction（支线）                                             | 带分叉的赛道         | **已做**（2026-12-22，测试道 200~270 m `bypass` 支线 75.3 m / 39 采样；路由「各自铺 + 重叠片抬高 2 cm」的土办法，TIN 留给以后） |
-| M5   | 布景：房子 → 城市街区 → 平行高速路；自研贴图 + triplanar       | 多元场景             |                                                                       |
+| M5   | 布景：房子 → 城市街区 → 平行高速路；自研贴图 + triplanar       | 多元场景             | **进行中**（M5a 已做：沿路小件 `props` —— 路灯 / 路牌 / 隔离墩 / 围挡 / 路锥，测试道 62 件 + 碰撞；M5b 建筑群、M5c 平行高速路 / triplanar 待做） |
 | M6   | 性能：分块 LOD、碰撞网格简化、MultiMesh、静态批处理              | 三角面预算达标       |                                                                       |
 | M7   | 下线导入地图（`generated/*.map.bin` 与 build_assets 一并退役） | 9 条赛道全部自研     |                                                                       |
 | M8   | 可视化地图编辑器：支持路线、布景、结构件等支持的格式和资产       | 扩展地图             |                                                                       |

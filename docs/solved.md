@@ -418,3 +418,13 @@
 **做法**：`TrackScatter.build` 先取 `track.branch_routes()`，`_scatter_band` 每个候选落点再过一次 `_on_branch(branches, pos, rule.margin)`：投影到支线 `on_road`，或横向在路宽 + `margin` 内就丢掉。
 
 **防复发**：`test_track.gd` 的 `_check_branch` 把散布实例投影到支线，落在路面上的必须为 0。
+
+### 路牌侧对来车 / 路灯灯臂背对路面 —— 模型正面不在本地 +Z
+
+**现象**：按 `facing: against` 摆警告牌，从来车方向看是一块薄板（面板侧对来车）；路灯按 `facing: road` 摆，灯臂朝路外。
+
+**根因**：`props` 的 `facing` 约定管的是**模型本地 +Z** 的方向，但 Kenney Road 包的模型各自朝向不同：路灯的灯臂在本地 −Z，路牌的**面板法线在本地 +X**（薄的那一维是 X，不是 Z）—— 同一个 `facing` 对它们不是同一个意思。
+
+**做法**：保留 `facing` 的 +Z 约定，再加一个 `yaw`（在 `facing` 之上再转角度，度）处理模型自己的轴：路灯用 `facing: out`（+Z 背路面 → −Z 灯臂朝路）；路牌用 `facing: along, yaw: 90`（本地 +X 转向来车方向）。
+
+**防复发**：没有门禁查朝向 —— 是预览截图看出来的。新加小件模型时先看 GLB 的包围盒：薄的那一维就是面板 / 杆件的法线，再截图确认。
