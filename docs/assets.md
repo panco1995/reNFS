@@ -134,8 +134,8 @@ make test-track-yaml # 编译侧一致性门禁
 ```
 
 - **描述格式**：`id` / `spacing` / `checkpoint_spacing` / `start_s` / `materials` /
-  `cross_section` / `routes[].control_points[]`。完整字段见 `tools/compile_tracks.mjs`
-  的注释和 `docs/track-generator.md` §3.5。
+  `cross_section` / `routes[].control_points[]` / `terrain` / `structures`。完整字段见
+  `tools/compile_tracks.mjs` 的注释和 `docs/track-generator.md` §3.5。
 - **YAML 读取器**：`tools/lib/yaml.mjs` —— 仓库不引第三方依赖，Node 也不自带 YAML，
   所以自己写了一个子集读取器（嵌套映射 / 流式集合 / 标量 / 注释；锚点、别名、
   块标量不支持，遇到了报错而不是默默丢掉）。
@@ -144,12 +144,22 @@ make test-track-yaml # 编译侧一致性门禁
 - **编译出的数据格式和反推出来的完全一样**，所以 `track_data.gd` / `track_builder.gd`
   一行没改，两条来源的赛道在运行时走的是同一条路。
 - **没有导入模型的赛道**：`CarSpecs.TRACKS[<id>]` 里没有 `map_bin` 的赛道，
-  `session.gd` 的 `_has_imported_model()` 为假 → 只建路面，不建景观（地形是 M1
-  的活）。缩略图由 `tools/render_art.gd` 从赛道数据画（底下垫一块地面板占位）。
+  `session.gd` 的 `_has_imported_model()` 为假 → 只建路面与**自研地形 / 护栏**，
+  不建导入景观。缩略图由 `tools/render_art.gd` 从赛道数据画（底下垫一块地面板占位）。
 - **第一条自研赛道**：`straight_test`（`source/tracks/straight_test.yaml`）——
-  400 m 直道，路面宽度从 9 m 收到 7 m，沥青 + 碎石路肩，起跑线在 20 m 处。
-  门禁查的是：路面重建出来 1600 个三角、路线下无洞、起跑线 / 终点线的格子带
-  画在路面上、8 个检查点都在路面上、缩略图和端到端驾驶都正常。
+  400 m 直道爬坡 10 m，路面宽度从 9 m 收到 7 m，沥青 + 碎石路肩，起跑线在 20 m 处；
+  **M1 加了走廊带地形**（前 150 m 是山脊：两边掉下去；后 250 m 是山谷：两边升上来）
+  和 **150 m 的双侧护栏**。
+- **地形是扫出来的，不是模型**：`scripts/game/track_terrain.gd` 沿路线扫出一条带，
+  左右各一套「坡折点」剖面（离路缘多远、相对路面多高、什么材质）。两个坡折点之间
+  就是一块地形面 —— `out` 差得多、`dz` 差得多的时候那块就是悬崖。左右独立 →
+  「一边悬崖一边山体」天然成立。剖面在分段交界处**逐坡折点混合**（所以所有剖面的
+  坡折点数必须一样，编译器会报错）。
+- **护栏也是扫出来的**：`scripts/game/track_structures.gd` 把 W 型横梁断面沿路缘
+  拖出来 + 每 4 m 一根立柱。路怎么弯护栏就怎么弯，不需要美术逐段画。
+- **地形与结构进 `Grass` 组**（不是 `Road`）：轮胎离地打滑按组查表面参数。
+- **贴图先借 NFS5 的**（`abgs` 草地 / `abrc` 岩石 / `grbe` 碎石 / `rdhg` 沥青），
+  自研贴图是 M5 的活。
 
 ### 车辆
 
