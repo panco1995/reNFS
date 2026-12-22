@@ -437,6 +437,35 @@ console.log('[TRACK-YAML] === 编译出来的赛道模型 ===');
         `${(b.samples || []).length / (8 + d.stride * 3)} 个采样`);
     }
 
+    // The props: the small things standing along the road.
+    ok(Array.isArray(d.props) && d.props.length > 0,
+      `${(d.props || []).length} 条小件规则`);
+    let badProp = 0;
+    for (const p of d.props || []) {
+      if (typeof p.model !== 'string' || p.model.length === 0) badProp += 1;
+      if (typeof p.path !== 'string'
+        || !p.path.startsWith('res://assets/scenery/models/structures/')) badProp += 1;
+      if (typeof p.path === 'string' && p.path.startsWith('res://')
+        && !fs.existsSync(path.join(ROOT, p.path.slice('res://'.length)))) badProp += 1;
+      if (!(p.scale > 0)) badProp += 1;
+      if (!['left', 'right', 'both'].includes(p.side)) badProp += 1;
+      if (!['along', 'against', 'road', 'out'].includes(p.facing)) badProp += 1;
+      if (!(p.from_s >= 0) || !(p.to_s <= d.length + 1)) badProp += 1;
+      if (p.to_s < p.from_s) badProp += 1;
+      if (!(p.spacing >= 2)) badProp += 1;
+      if (!(p.offset >= 0)) badProp += 1;
+      if (typeof p.yaw !== 'number' || !Number.isFinite(p.yaw)) badProp += 1;
+    }
+    ok(badProp === 0, '小件：模型在 structures 组且文件存在 / 范围 / 间距 / 偏移 / 朝向都合法');
+    const propModels = new Set((d.props || []).map((p) => p.model));
+    for (const want of ['lamp_curved', 'sign_warning', 'barrier_new_jersey', 'fence_construction', 'cone']) {
+      ok(propModels.has(want), `测试道上有 ${want}`);
+    }
+    for (const p of d.props || []) {
+      ok(true, `小件 ${p.model}：${p.side} ${p.from_s}~${p.to_s} m，每 ${p.spacing} m，` +
+        `离路缘 ${p.offset} m，朝向 ${p.facing}${p.yaw ? ` + ${p.yaw}°` : ''}`);
+    }
+
     // The biomes: what grows where.
     const biomes = d.biomes;
     ok(!!biomes, '编译出来的模型带着生物群系');

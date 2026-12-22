@@ -422,6 +422,10 @@ func _check_track(track_id: String) -> void:
 			for k in bro.size():
 				_check_branch(track, track_id, track.branches[k], bro[k], routes[k])
 
+	# --- the props: lamps, signs, barriers, cones, fences
+	if track.has_props():
+		_check_props(track, track_id)
+
 	# --- the start line
 	#
 	# The start line is a point *on the route*, not a coordinate the game data
@@ -886,6 +890,99 @@ func _check_tunnel(track: TrackData, track_id: String, f: Dictionary,
 				if sa2 >= from_s and sa2 <= to_s:
 					in_tunnel += 1
 		_check(in_tunnel == 0, "%s: nothing grows inside the tunnel (%d plants)" % [track_id, in_tunnel])
+
+
+# --- the props
+
+## The gate of the props: every one stands on the ground beside the road — not
+## on the road itself, not on a bridge or in a tunnel, not on a branch road,
+## not on a slope steeper than TrackProps.MAX_SLOPE; along each rule they come
+## one spacing apart, and a rule that asks for both sides gets both.
+func _check_props(track: TrackData, track_id: String) -> void:
+	var built := TrackProps.build(track)
+	var instances: Dictionary = built.get("instances", {})
+	_check(int(built.get("count", 0)) > 0, "%s: the props build" % track_id)
+	var branches: Array = track.branch_routes() if track.has_branches() else []
+	var by_rule := {}
+	var off_road := 0
+	var in_feature := 0
+	var on_branch := 0
+	var steep := 0
+	var worst_ground := 0.0
+	var total := 0
+	for path in instances.keys():
+		for raw in instances[path]:
+			var inst: Dictionary = raw
+			total += 1
+			var k := int(inst.get("rule", -1))
+			if not by_rule.has(k):
+				by_rule[k] = []
+			(by_rule[k] as Array).append(inst)
+			var pos: Vector3 = inst.pos
+			var side := str(inst.get("side", "right"))
+			var offset := float(inst.get("offset", 0.0))
+			var s := float(inst.get("s", 0.0))
+			# Not on the road: its centre is outside the road's span.
+			var pr := track.project(pos)
+			if pr.is_empty() or bool(pr.get("on_road", false)):
+				off_road += 1
+			# Not on a bridge or in a tunnel.
+			var ft := track.feature_type_at(s)
+			if ft == "bridge" or ft == "tunnel":
+				in_feature += 1
+			# Not on a branch road.
+			if TrackScatter._on_branch(branches, pos, 0.0):
+				on_branch += 1
+			# The ground under it: the height it was placed at (plus the sink),
+			# and not too steep.
+			var ground := track.ground_y_at(s, offset, side)
+			var gap := absf((pos.y + TrackProps.SINK) - ground)
+			worst_ground = maxf(worst_ground, gap)
+			if track.terrain_slope_at(s, offset, side) > TrackProps.MAX_SLOPE + 1e-6:
+				steep += 1
+	_log("%s: %d props" % [track_id, total])
+	_check(off_road == 0, "%s: no prop stands on the road (%d do)" % [track_id, off_road])
+	_check(in_feature == 0, "%s: no prop stands on a bridge or in a tunnel (%d do)" % [
+		track_id, in_feature])
+	_check(on_branch == 0, "%s: no prop stands on a branch road (%d do)" % [track_id, on_branch])
+	_check(steep == 0, "%s: no prop stands on a steep slope (%d do)" % [track_id, steep])
+	_check(worst_ground < 0.05, "%s: every prop stands on the ground (worst %.3f m off)" % [
+		track_id, worst_ground])
+	# Along a rule: one spacing apart, with holes only where a spot was
+	# skipped (a bridge, a tunnel, a branch road, a slope): the step between
+	# two placed props is a whole multiple of the spacing.
+	var bad_step := 0
+	var bad_side := 0
+	for k in by_rule.keys():
+		var rule: Dictionary = track.props[k]
+		var list: Array = by_rule[k]
+		var spacing := float(rule.get("spacing", 30.0))
+		var side_rule := str(rule.get("side", "right"))
+		var per_side := {}
+		for raw in list:
+			var inst: Dictionary = raw
+			var side := str(inst.get("side", "right"))
+			if not per_side.has(side):
+				per_side[side] = []
+			(per_side[side] as Array).append(float(inst.get("s", 0.0)))
+		if side_rule == "both" and per_side.size() < 2:
+			bad_side += 1
+		for side in per_side.keys():
+			if side_rule != "both" and side != side_rule:
+				bad_side += 1
+			var ss: Array = per_side[side]
+			ss.sort()
+			for i in range(1, ss.size()):
+				var delta := float(ss[i]) - float(ss[i - 1])
+				if delta < spacing - 1e-3:
+					bad_step += 1
+					continue
+				var n := roundf(delta / spacing)
+				if n < 1.0 or absf(delta - n * spacing) > 0.05:
+					bad_step += 1
+	_check(bad_step == 0, "%s: the props come one spacing apart (%d bad steps)" % [
+		track_id, bad_step])
+	_check(bad_side == 0, "%s: each rule keeps to its sides (%d bad)" % [track_id, bad_side])
 
 
 # --- the branches
