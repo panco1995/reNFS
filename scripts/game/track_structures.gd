@@ -170,7 +170,10 @@ static func _triangle(bucket: Dictionary, p0: Vector3, p1: Vector3, p2: Vector3)
 	var faces: Array = bucket["faces"]
 	var base := positions.size()
 	var fn := n.normalized()
-	for p in [p0, p1, p2]:
+	# The vertices are emitted the other way round so the front face points
+	# the way the normal does (Godot's front faces are clockwise as seen from
+	# the front).
+	for p in [p0, p2, p1]:
 		positions.append(p)
 		normals.append(fn)
 		uvs.append(Vector2(p.x, p.y))
@@ -178,8 +181,8 @@ static func _triangle(bucket: Dictionary, p0: Vector3, p1: Vector3, p2: Vector3)
 	indices.append(base + 1)
 	indices.append(base + 2)
 	faces.append(p0)
-	faces.append(p1)
 	faces.append(p2)
+	faces.append(p1)
 
 
 ## Turns the bucket into a mesh and collision triangles.

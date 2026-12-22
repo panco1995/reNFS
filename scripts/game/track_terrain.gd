@@ -118,9 +118,11 @@ static func _strip(buckets: Dictionary, mat_id: int, p0: Vector3, p1: Vector3,
 		positions.append(p)
 		normals.append(fn)
 		uvs.append(Vector2(p.x, p.z))
-	# Two triangles: the quad is (p0, p1, p2, p3) in order.
-	_triangle(bucket, base + 0, base + 1, base + 3)
-	_triangle(bucket, base + 1, base + 2, base + 3)
+	# Two triangles: the quad is (p0, p1, p2, p3) in order.  They are wound
+	# the other way round so the front faces point the way the normal does
+	# (Godot's front faces are clockwise as seen from the front).
+	_triangle(bucket, base + 0, base + 3, base + 1)
+	_triangle(bucket, base + 1, base + 3, base + 2)
 
 
 static func _triangle(bucket: Dictionary, i0: int, i1: int, i2: int) -> void:

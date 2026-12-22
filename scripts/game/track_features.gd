@@ -406,8 +406,11 @@ static func _quad(bucket: Dictionary, p0: Vector3, p1: Vector3, p2: Vector3, p3:
 		uv1 = uv3
 		uv3 = tu
 		n = (p1 - p0).cross(p3 - p0)
-	_triangle(bucket, p0, p1, p3, uv0, uv1, uv3, n)
-	_triangle(bucket, p1, p2, p3, uv1, uv2, uv3, n)
+	# Godot's front faces wind clockwise as seen from the front: emitting the
+	# triangles the other way round puts the front face on the side the hint
+	# (and the normal) points to.
+	_triangle(bucket, p0, p3, p1, uv0, uv3, uv1, n)
+	_triangle(bucket, p1, p3, p2, uv1, uv3, uv2, n)
 
 
 ## A box around a centre, with the given size: lateral, vertical, along the

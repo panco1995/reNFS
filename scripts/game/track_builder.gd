@@ -269,17 +269,22 @@ static func _add_triangle(buckets: Dictionary, mat_id: int, p0: Vector3, p1: Vec
 	var i0 := _vertex(bucket, p0, uv0)
 	var i1 := _vertex(bucket, p1, uv1)
 	var i2 := _vertex(bucket, p2, uv2)
+	# Godot's front faces wind clockwise as seen from the front, so the
+	# triangle (p0, p1, p2) — whose cross product points along the normal —
+	# would be front-facing on the opposite side.  The indices are emitted in
+	# the reversed order (i0, i2, i1): the front face then points the way the
+	# normal does, and the surface is lit from above rather than from below.
 	indices.append(i0)
-	indices.append(i1)
 	indices.append(i2)
+	indices.append(i1)
 	# Smooth normals: every vertex takes the average of the triangles it is in.
 	var fn := n.normalized()
 	normals[i0] = Vector3(normals[i0]) + fn
 	normals[i1] = Vector3(normals[i1]) + fn
 	normals[i2] = Vector3(normals[i2]) + fn
 	faces.append(p0)
-	faces.append(p1)
 	faces.append(p2)
+	faces.append(p1)
 
 
 ## The index of a vertex, welded with the ones that sit at the same place.

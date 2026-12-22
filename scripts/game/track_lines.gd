@@ -195,12 +195,14 @@ static func _emit_band(track: TrackData, band: Dictionary, chequer: bool,
 					uvs.append(Vector2.ZERO)
 					uvs.append(Vector2.ZERO)
 					uvs.append(Vector2.ZERO)
+				# Wound so the front face points the way the normal does
+				# (Godot's front faces are clockwise as seen from the front).
 				indices.append(base)
+				indices.append(base + 2)
 				indices.append(base + 1)
-				indices.append(base + 2)
 				indices.append(base)
-				indices.append(base + 2)
 				indices.append(base + 3)
+				indices.append(base + 2)
 
 
 # ---------------------------------------------------------------- the materials
