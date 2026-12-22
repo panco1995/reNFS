@@ -97,6 +97,13 @@ tracks: ## 从地图几何提取赛道数据 → generated/tracks/*.json（需�
 tracks-yaml: ## 从手写赛道描述编译赛道数据 → generated/tracks/*.json + generated/minimap/*.json
 	$(NODE) tools/compile_tracks.mjs
 
+scenery: ## 拉取自研赛道的素材（Poly Haven 贴图 + Kenney 模型，CC0）→ assets/scenery/
+	$(NODE) tools/fetch_scenery_assets.mjs all
+	$(NODE) tools/import_scenery_models.mjs
+
+scenery-models: ## 只从已下载的素材包里重新挑模型（不动网络）
+	$(NODE) tools/import_scenery_models.mjs
+
 import: ## 导入资源（首次拉仓库后跑一次）
 	$(GODOT) --headless --path . --import
 
