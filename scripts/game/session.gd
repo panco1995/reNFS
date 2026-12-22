@@ -303,6 +303,29 @@ func _build_map_from_track(td: TrackData) -> bool:
 			ground.add_child(tcol)
 			add_child(ground)
 
+	# --- the structures on the edge of the road
+	var structures := TrackStructures.build(td)
+	if not structures.is_empty():
+		for i in structures.meshes.size():
+			var smi2 := MeshInstance3D.new()
+			smi2.name = "StructureMesh%d" % i
+			smi2.mesh = structures.meshes[i]
+			smi2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			add_child(smi2)
+		var stshape := ConcavePolygonShape3D.new()
+		stshape.backface_collision = true
+		stshape.set_faces(structures.faces)
+		var stcol := CollisionShape3D.new()
+		stcol.name = "StructureShape"
+		stcol.shape = stshape
+		var struct := StaticBody3D.new()
+		struct.name = "StructureBody"
+		struct.collision_layer = 1
+		struct.collision_mask = 0
+		struct.add_to_group(SCENERY_GROUP)
+		struct.add_child(stcol)
+		add_child(struct)
+
 	# --- the road of the imported model that the rebuild does not replace
 	#
 	# The road past the ends of the route, the side roads and the roads on

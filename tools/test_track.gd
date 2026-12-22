@@ -249,6 +249,39 @@ func _check_track(track_id: String) -> void:
 			_check(missing == 0, "%s: the ground reaches the road everywhere (%d samples without, first at %s)" % [
 				track_id, missing, missing_at])
 
+	# --- the structures on the edge of the road
+	if track.structures.size() > 0:
+		var structures := TrackStructures.build(track)
+		_check(not structures.is_empty(), "%s: the structures build" % track_id)
+		if not structures.is_empty():
+			var sf: PackedVector3Array = structures.faces
+			_log("%s: structures %d collision triangles" % [track_id, sf.size() / 3])
+			# A guardrail stands on the edge of the road: neither in the road
+			# nor far away from it, and the beam has to be a metre above the
+			# asphalt — not lying on it, not as tall as a wall.
+			var worst_lat := 0.0
+			var beam := 0
+			var tallest := 0.0
+			for i in range(0, sf.size(), 3):
+				var c3 := (sf[i] + sf[i + 1] + sf[i + 2]) / 3.0
+				var pr2 := track.project(c3)
+				if pr2.is_empty():
+					continue
+				var lat3 := float(pr2.lateral)
+				var ext3 := track.road_extent(int(pr2.index))
+				var edge := ext3.x if lat3 < 0.0 else ext3.y
+				worst_lat = maxf(worst_lat, absf(lat3 - edge))
+				var h := c3.y - track.road_height_at(int(pr2.index), lat3)
+				tallest = maxf(tallest, h)
+				if h >= 0.35 and h <= 0.95:
+					beam += 1
+			_check(worst_lat < 1.5, "%s: the guardrail stands on the edge of the road (worst %.2f m off)" % [
+				track_id, worst_lat])
+			_check(beam > 0, "%s: the guardrail has a beam above the road (%d triangles)" % [
+				track_id, beam])
+			_check(tallest < 1.3, "%s: the guardrail is not taller than 1.3 m (%.2f m)" % [
+				track_id, tallest])
+
 	# --- the start line
 	#
 	# The start line is a point *on the route*, not a coordinate the game data
