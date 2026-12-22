@@ -58,6 +58,11 @@ var branches: Array = []
 ## Each one is a rule { model, path, scale, side, from_s, to_s, spacing,
 ## offset, facing, yaw }.  Empty when the track has none.
 var props: Array = []
+## The settlements: the buildings along the road (houses, commercial blocks,
+## factories).  Each one is a rule { models: [{ model, path, scale }], side,
+## from_s, to_s, spacing, offset_min, offset_max, facing, yaw }.  Empty when
+## the track has none.
+var settlements: Array = []
 ## Distance between two centerline samples.
 var sample_spacing := 2.0
 ## Numbers per road segment inside the sample array.
@@ -126,6 +131,7 @@ static func _from_dict(track_id: String, d: Dictionary) -> TrackData:
 	t.features = d.get("features", [])
 	t.branches = d.get("branches", [])
 	t.props = d.get("props", [])
+	t.settlements = d.get("settlements", [])
 
 	var st: Dictionary = d.get("start", {})
 	t.start_point = Vector3(float(st.get("x", 0.0)), float(st.get("y", 0.0)), float(st.get("z", 0.0)))
@@ -772,6 +778,11 @@ func has_branches() -> bool:
 ## Whether the track has props standing along the road (lamps, signs, ...).
 func has_props() -> bool:
 	return not props.is_empty()
+
+
+## Whether the track has settlements — buildings standing along the road.
+func has_settlements() -> bool:
+	return not settlements.is_empty()
 
 
 ## The branch route that covers s (its from_s <= s < to_s), or {} when none

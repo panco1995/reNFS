@@ -44,6 +44,9 @@
 //                  barriers, cones, fences, poles — a model of the scenery
 //                  pack (group `structures`), a range, a spacing and how far
 //                  out from the road's edge it stands
+//   settlements    the buildings along the road: houses, commercial blocks,
+//                  factories — a pool of models placed every `spacing` metres
+//                  in a band `offset: [min, max]` metres from the road's edge
 //
 // Only one route per track: a branch is written in `branches`, not as a second
 // entry of `routes`.  The compiler says so instead of quietly taking the first
@@ -152,6 +155,25 @@
 // a tunnel, on a branch road or on ground steeper than 0.8 — those spots are
 // skipped, not an error.  The model has to be in the `structures` group of
 // the scenery manifest (lamps / signs / barriers / cones / fences / poles).
+//
+// The settlements:
+//
+//   settlements:
+//     - models: [house_01, house_03, house_05]   # a pool; one is picked a slot
+//       side: both            # left / right / both
+//       from_s: 204.0
+//       to_s: 272.0
+//       spacing: 22.0         # metres along the route between two building slots
+//       offset: [24.0, 40.0]  # how far out from the road's edge (min, max)
+//       facing: road          # along / against / road / out (and `yaw`, degrees)
+//
+// A settlement drops one building per `spacing` metres on every side it
+// names, somewhere in the offset band, facing as asked; the model and the
+// exact offset are drawn deterministically from the track id and the slot, so
+// the same track always has the same village.  A building is skipped where it
+// can not stand: on a bridge, in a tunnel, on a branch road, or on ground
+// steeper than the settlement slope limit (0.3).  The models have to be in the
+// `houses` / `buildings` / `industrial` groups of the scenery manifest.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -187,6 +209,11 @@ const MIN_BRANCH_LATERAL = 4.0;
 // The small things standing along the road: two of them can not be closer
 // than this along the route.
 const MIN_PROP_SPACING = 2.0;
+// Buildings: the closest two slots may be, and how close the edge of the road
+// the nearest wall may come.  A house is ten metres wide; a gap smaller than
+// that puts two walls in each other.
+const MIN_SETTLEMENT_SPACING = 8.0;
+const MIN_SETTLEMENT_OFFSET = 5.0;
 
 // ---------------------------------------------------------------- the main
 
@@ -240,6 +267,8 @@ function compile(id, file) {
   }
   const pr = (t.props || []);
   const prText = pr.length > 0 ? `  小件 ${pr.length} 条规则` : '';
+  const se = (t.settlements || []);
+  const seText = se.length > 0 ? `  建筑群 ${se.length} 条规则` : '';
   console.log(
     `${id.padEnd(14)} 路线 ${t.length.toFixed(1).padStart(8)} m  ` +
     `采样 ${String(t.samples.length / (8 + 8 * 3)).padStart(5)}  ` +
@@ -247,6 +276,7 @@ function compile(id, file) {
     `材质 ${String(t.materials.length).padStart(2)}` +
     brText +
     prText +
+    seText +
     `  ${Date.now() - t0} ms`
   );
 }
@@ -391,6 +421,7 @@ function buildModel(id, doc, source) {
   const branches = buildBranches(doc.branches, spline, total, spacing, widths,
     bands, materials, matIndex, features);
   const props = buildProps(doc.props, total);
+  const settlements = buildSettlements(doc.settlements, total);
 
   // --- the samples
   const samples = [];
@@ -457,6 +488,7 @@ function buildModel(id, doc, source) {
     features,
     branches,
     props,
+    settlements,
     start: {
       x: r(startSample.x, 2), y: r(startSample.y, 2), z: r(startSample.z, 2),
       yaw: r(Math.atan2(-startSample.tx, -startSample.tz), 5),
@@ -782,6 +814,109 @@ function buildProps(list, total) {
       to_s: r(to, 2),
       spacing: r(spacing, 2),
       offset: r(offset, 2),
+      facing,
+      yaw: r(yaw, 2),
+    });
+  }
+  return out;
+}
+
+/**
+ * Compiles the settlements: the buildings standing along the road (houses,
+ * commercial blocks, factories).
+ *
+ * Each entry is a pool of models placed every `spacing` metres along the
+ * route, on the sides it names, somewhere in the `offset` band beyond the
+ * road's edge.  The runtime does the placing: this checks the rule and writes
+ * the models' paths and scales into the track model (the runtime can not read
+ * the manifest).
+ */
+function buildSettlements(list, total) {
+  if (list === undefined || list === null) return [];
+  if (!Array.isArray(list)) throw new Error('settlements 必须是一个列表');
+  const known = sceneryModels();
+  const SIDES = new Set(['left', 'right', 'both']);
+  const FACINGS = new Set(['along', 'against', 'road', 'out']);
+  const GROUPS = new Set(['houses', 'buildings', 'industrial']);
+  const out = [];
+  for (let k = 0; k < list.length; k++) {
+    const s = list[k] || {};
+    const name = `settlements 第 ${k + 1} 条`;
+    const rawModels = s.models;
+    if (!Array.isArray(rawModels) || rawModels.length === 0) {
+      throw new Error(`${name} 的 models 至少要一个模型`);
+    }
+    const models = [];
+    for (const m of rawModels.map((x) => str(x, ''))) {
+      if (!m) throw new Error(`${name} 的 models 里有空的模型名`);
+      const info = known.get(m);
+      if (!info) {
+        throw new Error(`${name} 的模型 "${m}" 不在素材清单里（assets/scenery/MANIFEST.json）`);
+      }
+      if (!GROUPS.has(info.group)) {
+        throw new Error(
+          `${name} 的模型 "${m}" 不是建筑组的（是 ${info.group} 组）——` +
+          ' 建筑群用 houses / buildings / industrial'
+        );
+      }
+      models.push({ model: m, path: info.path, scale: r(info.scale, 2) });
+    }
+    const from = num(s.from_s, 0);
+    const to = num(s.to_s, total);
+    if (from < -1e-6 || to > total + 0.5) {
+      throw new Error(`${name} 的范围 ${from}~${to} m 超出了路线（0~${total.toFixed(1)} m）`);
+    }
+    if (to < from) {
+      throw new Error(`${name} 的 from_s / to_s 是反的（${from}~${to} m）`);
+    }
+    const spacing = num(s.spacing, 24.0);
+    if (!(spacing >= MIN_SETTLEMENT_SPACING)) {
+      throw new Error(
+        `${name} 的 spacing=${spacing} 太小了（至少要 ${MIN_SETTLEMENT_SPACING} m，` +
+        '一栋房子就有十几米宽）'
+      );
+    }
+    let oMin;
+    let oMax;
+    if (Array.isArray(s.offset)) {
+      if (s.offset.length !== 2) {
+        throw new Error(`${name} 的 offset 要写 [最小, 最大] 两个数`);
+      }
+      oMin = num(s.offset[0], NaN);
+      oMax = num(s.offset[1], NaN);
+    } else {
+      oMin = num(s.offset, 20.0);
+      oMax = oMin;
+    }
+    if (!Number.isFinite(oMin) || !Number.isFinite(oMax)) {
+      throw new Error(`${name} 的 offset 不是数字`);
+    }
+    if (oMin < MIN_SETTLEMENT_OFFSET) {
+      throw new Error(
+        `${name} 的 offset 最小是 ${oMin} m，太贴着路面了（至少要 ${MIN_SETTLEMENT_OFFSET} m）`
+      );
+    }
+    if (oMax < oMin) {
+      throw new Error(`${name} 的 offset 范围是反的（${oMin}~${oMax}）`);
+    }
+    const side = str(s.side, 'both');
+    if (!SIDES.has(side)) {
+      throw new Error(`${name} 的 side="${side}" 不在 left / right / both 里`);
+    }
+    const facing = str(s.facing, 'road');
+    if (!FACINGS.has(facing)) {
+      throw new Error(`${name} 的 facing="${facing}" 不在 along / against / road / out 里`);
+    }
+    const yaw = num(s.yaw, 0);
+    if (!Number.isFinite(yaw)) throw new Error(`${name} 的 yaw 不是数字`);
+    out.push({
+      models,
+      side,
+      from_s: r(from, 2),
+      to_s: r(to, 2),
+      spacing: r(spacing, 2),
+      offset_min: r(oMin, 2),
+      offset_max: r(oMax, 2),
       facing,
       yaw: r(yaw, 2),
     });

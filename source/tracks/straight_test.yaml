@@ -1,11 +1,12 @@
-# 直线测试赛道 —— 自研地图管线的第一条赛道（M0~M4 + M5 的沿路小件）
+# 直线测试赛道 —— 自研地图管线的第一条赛道（M0~M4 + M5 的沿路小件与建筑群）
 #
 # 这条赛道是**手写的**：路线由控制点定义，运行时由 tools/compile_tracks.mjs
 # 编译成 generated/tracks/straight_test.json，路面由 scripts/game/track_builder.gd
 # 从那份数据重建，M1 加上了走廊带地形和护栏，M2 加上了左右不对称的剖面、
 # 悬崖和植被散布，M3 加上了桥（谷底 + 箱梁 + 桥墩 + 桥台）和隧道（拱形洞身 + 外壳 +
 # 洞门 + 套环 + 灯带 + 洞内光源），M4 加上了支线（分出去再并回主线的另一条路），
-# M5 先加上了沿路摆的小件（路灯 / 路牌 / 隔离墩 / 围挡 / 路锥）。
+# M5 先加上了沿路摆的小件（路灯 / 路牌 / 隔离墩 / 围挡 / 路锥）和建筑群
+# （郊区房 / 商业楼）。
 #
 # 格式说明（完整的字段列表见 tools/compile_tracks.mjs 的注释）：
 #
@@ -23,6 +24,7 @@
 #   features          路面穿过去的东西：桥、隧道
 #   branches          分出去再并回主线的支线：相对主线的控制点
 #   props             沿路摆的小件：路灯、路牌、隔离墩、围挡、路锥…（模型 + 范围 + 间距 + 偏移 + 朝向）
+#   settlements       建筑群：郊区房 / 商业楼 / 厂房（模型池 + 侧 + 范围 + 间距 + 偏移带 + 朝向）
 
 id: straight_test
 display: 直线测试道
@@ -247,3 +249,26 @@ props:
   - { model: fence_construction, side: left, from_s: 190.0, to_s: 280.0, spacing: 4.0, offset: 2.2, facing: along }
   # 平地段右侧沿路一排路锥（支线分出去的地方会自动跳过）
   - { model: cone, side: right, from_s: 195.0, to_s: 280.0, spacing: 12.0, offset: 0.55, facing: along }
+
+# 建筑群（M5b）：沿路每隔 spacing 扎一栋，落在离路缘 offset 的带状范围里。
+#
+# models 是模型池（每格按确定性随机挑一栋）；side / facing / yaw 同 props。
+# 桥隧、支线、坡度超过 0.3 的地面自动跳过；同一格永远是同一栋楼、同一个位置。
+# 模型必须是素材清单里的 houses / buildings / industrial 组。
+settlements:
+  # 平地段左侧：一条郊区房
+  - models: [house_01, house_03, house_05, house_07, house_09]
+    side: left
+    from_s: 204.0
+    to_s: 272.0
+    spacing: 22.0
+    offset: [24.0, 40.0]
+    facing: road
+  # 平地段右侧：一条商业街（支线占着靠路的一侧，所以从 26 m 起摆）
+  - models: [building_01, building_02, building_03, building_04]
+    side: right
+    from_s: 204.0
+    to_s: 272.0
+    spacing: 22.0
+    offset: [26.0, 44.0]
+    facing: road
