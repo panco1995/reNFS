@@ -153,13 +153,47 @@ make test-track-yaml # 编译侧一致性门禁
 - **地形是扫出来的，不是模型**：`scripts/game/track_terrain.gd` 沿路线扫出一条带，
   左右各一套「坡折点」剖面（离路缘多远、相对路面多高、什么材质）。两个坡折点之间
   就是一块地形面 —— `out` 差得多、`dz` 差得多的时候那块就是悬崖。左右独立 →
-  「一边悬崖一边山体」天然成立。剖面在分段交界处**逐坡折点混合**（所以所有剖面的
-  坡折点数必须一样，编译器会报错）。
+  「一边悬崖一边山体」天然成立。坡折点数**按侧**一致（交界处逐坡折点混合）；左右
+  可以不同 —— 测试道左边 4 个、右边 3 个（前 150 m 左边是悬崖、右边是掉落的山脊；
+  后 250 m 左边是山坡、右边是山谷）。
 - **护栏也是扫出来的**：`scripts/game/track_structures.gd` 把 W 型横梁断面沿路缘
   拖出来 + 每 4 m 一根立柱。路怎么弯护栏就怎么弯，不需要美术逐段画。
 - **地形与结构进 `Grass` 组**（不是 `Road`）：轮胎离地打滑按组查表面参数。
-- **贴图先借 NFS5 的**（`abgs` 草地 / `abrc` 岩石 / `grbe` 碎石 / `rdhg` 沥青），
-  自研贴图是 M5 的活。
+- **植被是散布出来的**（M2）：`scripts/game/track_scatter.gd` 按生物群系的密度
+  （每公顷株数）在走廊带里种树 / 灌木 / 石头 / 草；避开路面（按 margin）和陡坡
+  （按种类给 max_slope），种子来自赛道 id，所以同一条赛道每次长出来的一样。
+  画的时候一个模型一个 MultiMesh；可撞的（树、石）另给一个静态体，每棵一个圆柱。
+- **材质用上了自研贴图**（M2）：`materials` 里可以写 `normal` 和 `orm` 两张贴图，
+  运行时建 `StandardMaterial3D` 时按 Godot 的通道约定接上（AO 读 R / 粗糙度读 G /
+  金属度读 B）。没写的照旧只贴一张 albedo。
+
+### 赛道素材（`assets/scenery`）
+
+自研赛道的素材：**21 套 CC0 PBR 贴图 + 100 个低模模型**。逐文件的来源、许可证、
+SHA-256 和缩放系数记在 [`assets/scenery/MANIFEST.json`](../assets/scenery/MANIFEST.json)，
+说明在 [`assets/scenery/README.md`](../assets/scenery/README.md)。
+
+```bash
+make scenery         # 拉素材（Poly Haven 贴图 + Kenney 素材包）+ 挑模型入库，幂等
+make scenery-models  # 只从已下载的包里重新挑模型（不动网络）
+```
+
+- **贴图**：Poly Haven（CC0），每套 1024² 三张 —— `albedo` / `normal`（OpenGL 约定）/
+  `orm`（ARM 打包：AO / 粗糙度 / 金属度）。落在 `assets/scenery/textures/<名字>/`，
+  名字就是赛道描述里的材质名。
+- **模型**：Kenney 的五个包（CC0）—— Nature Kit（树 / 灌木 / 草 / 石头 / 枯木 / 花）、
+  City Kit Roads（隔离墩 / 护栏段 / 围挡 / 路锥 / 路灯 / 路牌 / 桥墩 / 电杆 / 交通灯）、
+  City Kit Commercial / Suburban / Industrial（商业楼 14 + 高层 5 / 郊区房 21 / 工业建筑 20）。
+  落在 `assets/scenery/models/<组>/`，组是 `vegetation` / `structures` / `buildings` /
+  `houses` / `industrial`。
+- **尺度不是米制的**：Kenney 的包每个都自带缩放，`MANIFEST.json` 的 `scale` 是换算成
+  米的系数（City Kit 10、Nature Kit 的树 8 / 灌木 3 / 草 2.5 / 石 4 / 枯木 3）。散布时
+  乘上去，所以改模型不用改代码。
+- **还缺什么**（没有 CC0 现成源，打算自研）：隧道洞门 / 洞内灯槽、桥箱梁 / 桥台 / 栏杆、
+  里程碑 / 里程桩 / 排水沟盖板、水面、枯树（现在用老树桩 + 倒木顶替）。清单在
+  `assets/scenery/README.md` 的「还缺什么」。
+- **看得见的局限**：Kenney 的树是它自己的青绿色调（低模玩具风），写实配色要等 M5
+  自研贴图那一步整体调。
 
 ### 车辆
 
