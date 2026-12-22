@@ -40,6 +40,10 @@
 //   branches       the roads that leave the route and come back (a shortcut,
 //                  the other side of a fork): control points { s, lateral }
 //                  relative to the route
+//   props          the small things standing along the road: lamps, signs,
+//                  barriers, cones, fences, poles — a model of the scenery
+//                  pack (group `structures`), a range, a spacing and how far
+//                  out from the road's edge it stands
 //
 // Only one route per track: a branch is written in `branches`, not as a second
 // entry of `routes`.  The compiler says so instead of quietly taking the first
@@ -128,6 +132,26 @@
 // the route and leave it by at least a few metres.  The width defaults to the
 // width of the route at s, so the branch meets the route without a step.
 // A branch may not overlap a feature (bridge / tunnel) or another branch.
+//
+// The props:
+//
+//   props:
+//     - model: lamp_curved
+//       side: both            # left / right / both
+//       from_s: 0.0
+//       to_s: 400.0
+//       spacing: 30.0         # metres along the route between two props
+//       offset: 1.2           # metres out from the road's edge
+//       facing: out           # along / against / road / out
+//       yaw: 0.0              # extra degrees on top of facing
+//
+// A prop stands on the ground, `offset` metres out from the road's edge.
+// `facing` says which way the model's local +Z points: along the driving
+// direction, against it, towards the road's centerline, or away from it;
+// `yaw` turns the model further.  A prop is never placed on a bridge, inside
+// a tunnel, on a branch road or on ground steeper than 0.8 — those spots are
+// skipped, not an error.  The model has to be in the `structures` group of
+// the scenery manifest (lamps / signs / barriers / cones / fences / poles).
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -160,6 +184,9 @@ const MIN_PIER_SPACING = 6.0;
 // of the road.
 const MIN_BRANCH_LENGTH = 20.0;
 const MIN_BRANCH_LATERAL = 4.0;
+// The small things standing along the road: two of them can not be closer
+// than this along the route.
+const MIN_PROP_SPACING = 2.0;
 
 // ---------------------------------------------------------------- the main
 
@@ -211,12 +238,15 @@ function compile(id, file) {
     const list = br.map((b) => `${b.id} ${b.length.toFixed(1)} m`).join('、');
     brText = `  支线 ${br.length}（${list}）`;
   }
+  const pr = (t.props || []);
+  const prText = pr.length > 0 ? `  小件 ${pr.length} 条规则` : '';
   console.log(
     `${id.padEnd(14)} 路线 ${t.length.toFixed(1).padStart(8)} m  ` +
     `采样 ${String(t.samples.length / (8 + 8 * 3)).padStart(5)}  ` +
     `检查点 ${String(t.checkpoints.length).padStart(3)}  ` +
     `材质 ${String(t.materials.length).padStart(2)}` +
     brText +
+    prText +
     `  ${Date.now() - t0} ms`
   );
 }
@@ -360,6 +390,7 @@ function buildModel(id, doc, source) {
   const features = buildFeatures(doc.features, total);
   const branches = buildBranches(doc.branches, spline, total, spacing, widths,
     bands, materials, matIndex, features);
+  const props = buildProps(doc.props, total);
 
   // --- the samples
   const samples = [];
@@ -425,6 +456,7 @@ function buildModel(id, doc, source) {
     biomes,
     features,
     branches,
+    props,
     start: {
       x: r(startSample.x, 2), y: r(startSample.y, 2), z: r(startSample.z, 2),
       yaw: r(Math.atan2(-startSample.tx, -startSample.tz), 5),
@@ -664,8 +696,8 @@ function buildBiomes(spec, total) {
 }
 
 /**
- * The models the scenery assets provide: name → { scale }.  Empty when the
- * manifest is not there yet.
+ * The models the scenery assets provide: name → { scale, path, group }.  Empty
+ * when the manifest is not there yet.
  */
 function sceneryModels() {
   const manifestPath = path.join(ROOT, 'assets', 'scenery', 'MANIFEST.json');
@@ -677,8 +709,82 @@ function sceneryModels() {
       out.set(e.id, {
         scale: num(e.scale, 1.0),
         path: `res://assets/scenery/models/${e.name}`,
+        group: str(e.group, ''),
       });
     }
+  }
+  return out;
+}
+
+/**
+ * Compiles the props: the small things standing along the road (lamps, signs,
+ * barriers, cones, fences, poles).
+ *
+ * Each entry places one model every `spacing` metres along the route, on one
+ * or both sides, `offset` metres out from the road's edge.  The runtime does
+ * the placing: this only checks the rule and writes the model's path and
+ * scale into the track model (the runtime can not read the manifest).
+ */
+function buildProps(list, total) {
+  if (list === undefined || list === null) return [];
+  if (!Array.isArray(list)) throw new Error('props 必须是一个列表');
+  const known = sceneryModels();
+  const SIDES = new Set(['left', 'right', 'both']);
+  const FACINGS = new Set(['along', 'against', 'road', 'out']);
+  const out = [];
+  for (let k = 0; k < list.length; k++) {
+    const p = list[k] || {};
+    const name = `props 第 ${k + 1} 条`;
+    const model = str(p.model, '');
+    if (!model) throw new Error(`${name} 没有 model`);
+    const info = known.get(model);
+    if (!info) {
+      throw new Error(`${name} 的模型 "${model}" 不在素材清单里（assets/scenery/MANIFEST.json）`);
+    }
+    if (info.group && info.group !== 'structures') {
+      throw new Error(
+        `${name} 的模型 "${model}" 不是 structures 组的（是 ${info.group} 组）——` +
+        ' props 摆的是路边的路灯 / 路牌 / 隔离墩 / 路锥 / 围挡 / 电杆'
+      );
+    }
+    const from = num(p.from_s, 0);
+    const to = num(p.to_s, total);
+    if (from < -1e-6 || to > total + 0.5) {
+      throw new Error(`${name} 的范围 ${from}~${to} m 超出了路线（0~${total.toFixed(1)} m）`);
+    }
+    if (to < from) {
+      throw new Error(`${name} 的 from_s / to_s 是反的（${from}~${to} m）`);
+    }
+    const spacing = num(p.spacing, 30.0);
+    if (!(spacing >= MIN_PROP_SPACING)) {
+      throw new Error(`${name} 的 spacing=${spacing} 太小了（至少要 ${MIN_PROP_SPACING} m）`);
+    }
+    const offset = num(p.offset, 1.0);
+    if (!(offset >= 0)) {
+      throw new Error(`${name} 的 offset=${offset} 不能是负的（它是离路缘往外的距离）`);
+    }
+    const side = str(p.side, 'right');
+    if (!SIDES.has(side)) {
+      throw new Error(`${name} 的 side="${side}" 不在 left / right / both 里`);
+    }
+    const facing = str(p.facing, 'road');
+    if (!FACINGS.has(facing)) {
+      throw new Error(`${name} 的 facing="${facing}" 不在 along / against / road / out 里`);
+    }
+    const yaw = num(p.yaw, 0);
+    if (!Number.isFinite(yaw)) throw new Error(`${name} 的 yaw 不是数字`);
+    out.push({
+      model,
+      path: info.path,
+      scale: r(info.scale, 2),
+      side,
+      from_s: r(from, 2),
+      to_s: r(to, 2),
+      spacing: r(spacing, 2),
+      offset: r(offset, 2),
+      facing,
+      yaw: r(yaw, 2),
+    });
   }
   return out;
 }

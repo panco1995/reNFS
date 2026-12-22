@@ -1,10 +1,11 @@
-# 直线测试赛道 —— 自研地图管线的第一条赛道（M0~M4）
+# 直线测试赛道 —— 自研地图管线的第一条赛道（M0~M4 + M5 的沿路小件）
 #
 # 这条赛道是**手写的**：路线由控制点定义，运行时由 tools/compile_tracks.mjs
 # 编译成 generated/tracks/straight_test.json，路面由 scripts/game/track_builder.gd
 # 从那份数据重建，M1 加上了走廊带地形和护栏，M2 加上了左右不对称的剖面、
 # 悬崖和植被散布，M3 加上了桥（谷底 + 箱梁 + 桥墩 + 桥台）和隧道（拱形洞身 + 外壳 +
-# 洞门 + 套环 + 灯带 + 洞内光源），M4 加上了支线（分出去再并回主线的另一条路）。
+# 洞门 + 套环 + 灯带 + 洞内光源），M4 加上了支线（分出去再并回主线的另一条路），
+# M5 先加上了沿路摆的小件（路灯 / 路牌 / 隔离墩 / 围挡 / 路锥）。
 #
 # 格式说明（完整的字段列表见 tools/compile_tracks.mjs 的注释）：
 #
@@ -21,6 +22,7 @@
 #   biomes            沿路线的生物群系：每种群系长多少东西
 #   features          路面穿过去的东西：桥、隧道
 #   branches          分出去再并回主线的支线：相对主线的控制点
+#   props             沿路摆的小件：路灯、路牌、隔离墩、围挡、路锥…（模型 + 范围 + 间距 + 偏移 + 朝向）
 
 id: straight_test
 display: 直线测试道
@@ -223,3 +225,25 @@ biomes:
   segments:
     - { s0: 0.0,   s1: 150.0, kind: cliffside }
     - { s0: 150.0, s1: 400.0, kind: forest }
+
+# 沿路摆的小件（M5）：路灯、路牌、隔离墩、围挡、路锥。
+#
+# 每条规则摆一种模型：side（left / right / both）、from_s~to_s 范围、
+# spacing 沿路间距（m）、offset 离路缘往外的距离（m）、facing 模型正面
+# （本地 +Z）朝向哪：along = 顺着行车方向，against = 逆着，road = 朝着
+# 路面中线，out = 背向路面；yaw 是在 facing 之上再转的角度（度）。
+#
+# 摆不下的地方自动跳过：桥上（路缘外没有地面）、隧道里、支线路面上、
+# 坡度超过 0.8 的地面。模型必须是素材清单里 structures 组的（名字写错编译报错）。
+props:
+  # 路灯：两侧全程每 30 m 一盏；灯臂朝路（模型灯臂在本地 -Z，所以正面朝外）
+  - { model: lamp_curved, side: both, from_s: 0.0, to_s: 400.0, spacing: 30.0, offset: 1.4, facing: out }
+  # 路牌：面板法线是模型的本地 +X（不是 +Z），所以 facing: along + yaw: 90 把面板转向来车
+  - { model: sign_warning, side: right, from_s: 275.0, to_s: 275.0, spacing: 30.0, offset: 2.0, facing: along, yaw: 90 }
+  - { model: sign_stop, side: right, from_s: 45.0, to_s: 45.0, spacing: 30.0, offset: 2.0, facing: along, yaw: 90 }
+  - { model: sign_warning, side: right, from_s: 375.0, to_s: 375.0, spacing: 30.0, offset: 2.0, facing: along, yaw: 90 }
+  # 平地段左侧围一条施工区：路缘外第一排隔离墩，外面一排围挡
+  - { model: barrier_new_jersey, side: left, from_s: 190.0, to_s: 280.0, spacing: 2.4, offset: 0.75, facing: along }
+  - { model: fence_construction, side: left, from_s: 190.0, to_s: 280.0, spacing: 4.0, offset: 2.2, facing: along }
+  # 平地段右侧沿路一排路锥（支线分出去的地方会自动跳过）
+  - { model: cone, side: right, from_s: 195.0, to_s: 280.0, spacing: 12.0, offset: 0.55, facing: along }

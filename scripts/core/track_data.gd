@@ -54,6 +54,10 @@ var features: Array = []
 ## baked like the route's, so a branch is a small route of its own.
 ## Empty when the track has none.
 var branches: Array = []
+## The props standing along the road: lamps, signs, barriers, cones, fences.
+## Each one is a rule { model, path, scale, side, from_s, to_s, spacing,
+## offset, facing, yaw }.  Empty when the track has none.
+var props: Array = []
 ## Distance between two centerline samples.
 var sample_spacing := 2.0
 ## Numbers per road segment inside the sample array.
@@ -121,6 +125,7 @@ static func _from_dict(track_id: String, d: Dictionary) -> TrackData:
 	t.biomes = d.get("biomes", {})
 	t.features = d.get("features", [])
 	t.branches = d.get("branches", [])
+	t.props = d.get("props", [])
 
 	var st: Dictionary = d.get("start", {})
 	t.start_point = Vector3(float(st.get("x", 0.0)), float(st.get("y", 0.0)), float(st.get("z", 0.0)))
@@ -762,6 +767,11 @@ func features_of(type: String) -> Array:
 ## again.
 func has_branches() -> bool:
 	return not branches.is_empty()
+
+
+## Whether the track has props standing along the road (lamps, signs, ...).
+func has_props() -> bool:
+	return not props.is_empty()
 
 
 ## The branch route that covers s (its from_s <= s < to_s), or {} when none
