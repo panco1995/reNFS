@@ -1,0 +1,423 @@
+#!/usr/bin/env node
+// Compile the track descriptions into the track model the runtime reads.
+//
+// Usage: node tools/compile_tracks.mjs [trackId ...]
+//
+// Input:  source/tracks/<id>.yaml
+// Output: generated/tracks/<id>.json    the track model the runtime reads
+//         generated/minimap/<id>.json  the road network of the minimap
+//
+// The description is the source of truth.  The track model is compiled from
+// it — the other way round would make the model the fact source again, and
+// then every change of the model would mean re-deriving the data.
+//
+// The compiled model has the same shape as the one tools/build_track.mjs
+// extracts from an imported map, so scripts/core/track_data.gd and
+// scripts/game/track_builder.gd read both without knowing the difference.
+//
+// What the description says (source/tracks/<id>.yaml):
+//
+//   id             the track id — the file name and the id in the model
+//   display        the name in the map select screen
+//   spacing        the distance between two samples of the centerline (m)
+//   checkpoint_spacing  the distance between two checkpoint gates (m)
+//   start_s        the distance along the route where the start line sits (m)
+//   closed         true when the route ends where it starts
+//   materials      the road materials: { name, tex, u_scale, v_scale }
+//   cross_section  the cross-section of the road, from the left edge to the
+//                  right edge: { mat, from, to, dz, dz_to }
+//                  `from` / `to` are metres from the centerline (positive to
+//                  the right of the driving direction) or the tokens
+//                  `left_edge` / `right_edge`, which follow the width of the
+//                  road at that point of the route
+//   routes         the routes of the track.  Each one is a list of control
+//                  points: { pos: [x, y, z], width }
+//
+// Only one route per track for now: the branches come with the junctions
+// (M4).  The compiler says so instead of quietly taking the first one.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseYaml } from './lib/yaml.mjs';
+import { Spline } from './lib/spline.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SRC_DIR = path.join(ROOT, 'source', 'tracks');
+const TRACK_DIR = path.join(ROOT, 'generated', 'tracks');
+const MINIMAP_DIR = path.join(ROOT, 'generated', 'minimap');
+
+const DEFAULT_SPACING = 2.0;
+const DEFAULT_CHECKPOINT_SPACING = 100.0;
+const MINIMAP_STEP = 4.0;
+const SEG_STRIDE = 8;
+
+// ---------------------------------------------------------------- the main
+
+const args = process.argv.slice(2);
+const wanted = args.filter((a) => !a.startsWith('-'));
+
+if (!fs.existsSync(SRC_DIR)) {
+  console.error(`没有赛道描述目录：${path.relative(ROOT, SRC_DIR)}`);
+  process.exit(1);
+}
+
+const files = fs.readdirSync(SRC_DIR).filter((f) => f.endsWith('.yaml') || f.endsWith('.yml'));
+if (files.length === 0) {
+  console.error(`${path.relative(ROOT, SRC_DIR)} 里没有赛道描述`);
+  process.exit(1);
+}
+
+fs.mkdirSync(TRACK_DIR, { recursive: true });
+fs.mkdirSync(MINIMAP_DIR, { recursive: true });
+
+let failed = 0;
+for (const file of files.sort()) {
+  const id = file.replace(/\.ya?ml$/, '');
+  if (wanted.length > 0 && !wanted.includes(id)) continue;
+  try {
+    compile(id, path.join(SRC_DIR, file));
+  } catch (err) {
+    failed += 1;
+    console.error(`${id}: ${err.message}`);
+  }
+}
+process.exit(failed > 0 ? 1 : 0);
+
+// ---------------------------------------------------------------- compiling
+
+function compile(id, file) {
+  const t0 = Date.now();
+  const text = fs.readFileSync(file, 'utf8');
+  const doc = parseYaml(text);
+  const model = buildModel(id, doc, path.relative(ROOT, file));
+
+  fs.writeFileSync(path.join(TRACK_DIR, `${id}.json`), JSON.stringify(model.track));
+  fs.writeFileSync(path.join(MINIMAP_DIR, `${id}.json`), JSON.stringify(model.minimap));
+
+  const t = model.track;
+  console.log(
+    `${id.padEnd(14)} 路线 ${t.length.toFixed(1).padStart(8)} m  ` +
+    `采样 ${String(t.samples.length / (8 + 8 * 3)).padStart(5)}  ` +
+    `检查点 ${String(t.checkpoints.length).padStart(3)}  ` +
+    `材质 ${String(t.materials.length).padStart(2)}  ` +
+    `${Date.now() - t0} ms`
+  );
+}
+
+/**
+ * Turns a description into the track model and the minimap road network.
+ */
+function buildModel(id, doc, source) {
+  if (!doc || typeof doc !== 'object') {
+    throw new Error('描述不是一个映射');
+  }
+  const trackId = str(doc.id, id);
+  if (trackId !== id) {
+    throw new Error(`描述里的 id 是 "${trackId}"，但文件名是 "${id}"`);
+  }
+
+  const spacing = num(doc.spacing, DEFAULT_SPACING);
+  if (spacing <= 0) throw new Error('spacing 必须大于 0');
+  const checkpointSpacing = num(doc.checkpoint_spacing, DEFAULT_CHECKPOINT_SPACING);
+  if (checkpointSpacing <= 0) throw new Error('checkpoint_spacing 必须大于 0');
+  const closed = doc.closed === true;
+  const startS = num(doc.start_s, 0.0);
+
+  // --- the materials
+  const materials = [];
+  const matIndex = new Map();
+  if (!Array.isArray(doc.materials) || doc.materials.length === 0) {
+    throw new Error('没有 materials');
+  }
+  for (const m of doc.materials) {
+    const name = str(m.name, '');
+    if (!name) throw new Error('materials 里有一条没有 name');
+    if (matIndex.has(name)) throw new Error(`材质 "${name}" 重复了`);
+    const tex = str(m.tex, '');
+    matIndex.set(name, materials.length);
+    materials.push({
+      mat: name,
+      tex,
+      alpha: str(m.alpha, 'opaque'),
+      missing: m.missing !== undefined ? !!m.missing : !exists(tex),
+      u_scale: num(m.u_scale, 0.1667),
+      v_scale: num(m.v_scale, num(m.u_scale, 0.1667)),
+    });
+  }
+
+  // --- the cross-section
+  if (!Array.isArray(doc.cross_section) || doc.cross_section.length === 0) {
+    throw new Error('没有 cross_section');
+  }
+  const bands = [];
+  for (const b of doc.cross_section) {
+    const mat = str(b.mat, '');
+    if (!matIndex.has(mat)) throw new Error(`cross_section 里的材质 "${mat}" 没有定义`);
+    bands.push({
+      mat,
+      from: edge(b.from, 'from'),
+      to: edge(b.to, 'to'),
+      dz: num(b.dz, 0.0),
+      dz_to: b.dz_to !== undefined ? num(b.dz_to, 0.0) : null,
+    });
+  }
+  // The bands have to tile the cross-section: a gap between two of them
+  // leaves a crack in the road that the car falls through.  The edges are
+  // compared symbolically — "left_edge" and "right_edge" follow the width of
+  // the road, so they can only be compared with themselves.
+  for (let i = 1; i < bands.length; i++) {
+    const prev = bands[i - 1];
+    const cur = bands[i];
+    if (edgeKey(prev.to) !== edgeKey(cur.from)) {
+      throw new Error(
+        `cross_section 第 ${i + 1} 条：和上一条不接（${prev.to} → ${cur.from}），` +
+        '路面的材质带之间不能留缝'
+      );
+    }
+  }
+
+  // --- the route
+  if (!Array.isArray(doc.routes) || doc.routes.length === 0) {
+    throw new Error('没有 routes');
+  }
+  if (doc.routes.length > 1) {
+    throw new Error(`现在只支持一条 route（写了 ${doc.routes.length} 条），分叉是 M4 的活`);
+  }
+  const route = doc.routes[0];
+  const cps = route.control_points;
+  if (!Array.isArray(cps) || cps.length < 2) {
+    throw new Error('routes[0].control_points 至少要两个控制点');
+  }
+  const points = [];
+  const widths = [];
+  for (let i = 0; i < cps.length; i++) {
+    const pos = cps[i].pos;
+    if (!Array.isArray(pos) || pos.length !== 3) {
+      throw new Error(`控制点 ${i + 1} 的 pos 必须是 [x, y, z]`);
+    }
+    points.push({ x: num(pos[0]), y: num(pos[1]), z: num(pos[2]) });
+    widths.push(num(cps[i].width, 7.0));
+  }
+  if (closed) {
+    const first = points[0];
+    const last = points[points.length - 1];
+    if (Math.hypot(first.x - last.x, first.y - last.y, first.z - last.z) > 1e-6) {
+      points.push({ ...first });
+      widths.push(widths[0]);
+    }
+  }
+  if (cps[0].bank !== undefined && num(cps[0].bank, 0) !== 0) {
+    throw new Error('弯道超高（bank）还没做：路面的横断面在运行时只认平面');
+  }
+
+  const spline = new Spline(points);
+  const total = spline.length;
+  const count = Math.floor(total / spacing) + 1;
+
+  // --- the samples
+  const samples = [];
+  for (let i = 0; i < count; i++) {
+    const s = Math.min(i * spacing, total);
+    const at = spline.at(s);
+    const seg = spline.segmentAt(s);
+    const width = lerp(widths[seg.index], widths[Math.min(seg.index + 1, widths.length - 1)], seg.t);
+    samples.push({
+      s,
+      x: at.x, y: at.y, z: at.z,
+      tx: at.tx, tz: at.tz,
+      width,
+      bands: resolveBands(bands, width, at.y, s, materials, matIndex),
+    });
+  }
+  // The last sample has to sit exactly on the end of the route: rounding the
+  // count can leave a fraction of a metre off it.
+  const last = samples[samples.length - 1];
+  if (total - last.s > 1e-6) {
+    const at = spline.at(total);
+    last.x = at.x; last.y = at.y; last.z = at.z;
+    last.tx = at.tx; last.tz = at.tz;
+    last.width = widths[widths.length - 1];
+    last.bands = resolveBands(bands, last.width, last.y, last.s, materials, matIndex);
+  }
+
+  // --- the flat sample array
+  const flat = [];
+  for (const sm of samples) {
+    let dMin = Infinity;
+    let dMax = -Infinity;
+    for (const b of sm.bands) {
+      dMin = Math.min(dMin, b.dL);
+      dMax = Math.max(dMax, b.dR);
+    }
+    flat.push(
+      r(sm.s, 2), r(sm.x, 2), r(sm.y, 2), r(sm.z, 2),
+      r(sm.tx, 4), r(sm.tz, 4), r((dMax - dMin) / 2, 2),
+      sm.bands.length,
+    );
+    for (const b of sm.bands) {
+      flat.push(
+        b.mat, r(b.dL, 2), r(b.dR, 2), r(b.yL, 2), r(b.yR, 2),
+        r(b.uL, 3), r(b.uR, 3), r(b.vL, 3),
+      );
+    }
+  }
+
+  // --- the start line, the finish line and the checkpoints
+  const startIndex = nearestSample(samples, startS);
+  const startSample = samples[startIndex];
+  const lastSample = samples[samples.length - 1];
+  const checkpoints = [];
+  for (let cs = startS; cs <= total + 1e-6; cs += checkpointSpacing) {
+    const idx = nearestSample(samples, cs);
+    const sm = samples[idx];
+    checkpoints.push({
+      i: checkpoints.length,
+      s: r(sm.s, 1),
+      x: r(sm.x, 2), z: r(sm.z, 2),
+      tx: r(sm.tx, 4), tz: r(sm.tz, 4),
+    });
+  }
+
+  const track = {
+    id: trackId,
+    source: `yaml:${source}`,
+    length: r(total, 1),
+    closed,
+    start_s: r(startSample.s, 1),
+    sample_spacing: r(spacing, 2),
+    stride: SEG_STRIDE,
+    materials: materials.map((m) => ({
+      mat: m.mat, tex: m.tex, alpha: m.alpha, missing: m.missing,
+      u_scale: r(m.u_scale, 5), v_scale: r(m.v_scale, 5),
+    })),
+    samples: flat,
+    checkpoints,
+    start: {
+      x: r(startSample.x, 2), y: r(startSample.y, 2), z: r(startSample.z, 2),
+      yaw: r(Math.atan2(-startSample.tx, -startSample.tz), 5),
+    },
+    finish: {
+      x: r(lastSample.x, 2), y: r(lastSample.y, 2), z: r(lastSample.z, 2),
+    },
+  };
+
+  // --- the minimap road network
+  //
+  // The minimap draws the road as a chain of points with the half width of
+  // the road next to them.  The route of the description *is* that chain.
+  //
+  // The step is 4 m on the long tracks; a short track would end up with a
+  // chain of a few dozen points, which the minimap draws as a stubby line.
+  // So the step shrinks with the route, down to a metre.
+  const step = Math.min(MINIMAP_STEP, Math.max(1.0, total / 220));
+  const pts = [];
+  let nextS = 0;
+  for (const sm of samples) {
+    if (sm.s < nextS - 1e-9) continue;
+    pts.push([r(sm.x, 1), r(sm.z, 1), r(sm.width / 2, 1)]);
+    nextS = sm.s + step;
+  }
+  const minimap = {
+    track: trackId,
+    source: `yaml:${source}`,
+    cell: 0,
+    chains: [{ pts }],
+  };
+
+  return { track, minimap };
+}
+
+// ---------------------------------------------------------------- helpers
+
+/**
+ * Resolves the cross-section at one point of the route: the width of the
+ * road there and the arc length decide where the edges of the bands are.
+ */
+function resolveBands(bands, width, y, s, materials, matIndex) {
+  const left = -width / 2;
+  const right = width / 2;
+  const out = [];
+  for (const b of bands) {
+    const dL = resolveEdge(b.from, left, right);
+    const dR = resolveEdge(b.to, left, right);
+    if (!(dR > dL)) {
+      throw new Error(
+        `路面宽度 ${width.toFixed(2)} m 时，横截面的第 ${out.length + 1} 条材质带是空的` +
+        `（${dL} → ${dR}）`
+      );
+    }
+    const mat = materials[matIndex.get(b.mat)];
+    out.push({
+      mat: matIndex.get(b.mat),
+      dL, dR,
+      yL: y + b.dz,
+      yR: y + (b.dz_to === null ? b.dz : b.dz_to),
+      uL: dL * mat.u_scale,
+      uR: dR * mat.u_scale,
+      vL: s * mat.v_scale,
+    });
+  }
+  return out;
+}
+
+function resolveEdge(v, left, right) {
+  if (v === 'left_edge') return left;
+  if (v === 'right_edge') return right;
+  return v;
+}
+
+/**
+ * The comparable name of an edge: the numbers by their value, the two edge
+ * tokens by their name.
+ */
+function edgeKey(v) {
+  if (v === 'left_edge' || v === 'right_edge') return v;
+  return `n:${v}`;
+}
+
+function edge(v, what) {
+  if (v === 'left_edge' || v === 'right_edge') return v;
+  if (typeof v === 'number') return v;
+  if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))) return Number(v);
+  throw new Error(`${what} 只能是数字或 left_edge / right_edge`);
+}
+
+function nearestSample(samples, s) {
+  let best = 0;
+  let bestD = Infinity;
+  for (let i = 0; i < samples.length; i++) {
+    const d = Math.abs(samples[i].s - s);
+    if (d < bestD) { bestD = d; best = i; }
+  }
+  return best;
+}
+
+function str(v, fallback) {
+  return v === undefined || v === null ? fallback : String(v);
+}
+
+function num(v, fallback) {
+  if (v === undefined || v === null) return fallback;
+  const n = Number(v);
+  if (!Number.isFinite(n)) throw new Error(`"${v}" 不是数字`);
+  return n;
+}
+
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+
+function r(v, digits) {
+  const f = 10 ** digits;
+  return Math.round(v * f) / f;
+}
+
+/**
+ * Whether a "res://" texture is on disk.
+ */
+function exists(tex) {
+  if (!tex) return false;
+  const rel = tex.replace(/^res:\/\//, '');
+  return fs.existsSync(path.join(ROOT, rel));
+}

@@ -65,7 +65,7 @@ godot --path . --resolution 900x600 --fixed-fps 60 -s res://tools/preview_lights
 godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_docs.gd
 ```
 
-或者用 Makefile：`make test` 跑全部门禁（无截图快速模式，~25s），`make test-camera` / `make test-suspension` / `make test-paint` / `make test-minimap` / `make test-dial` / `make test-audio` / `make test-track` / `make test-tracks` / `make test-auto` / `make smoke` / `make bench` 单独跑；`make test-auto NO_SHOTS=1` 跳过截图并关渲染循环（45s → 11s），`make test-auto` 默认照旧带截图。
+或者用 Makefile：`make test` 跑全部门禁（无截图快速模式，~25s），`make test-camera` / `make test-suspension` / `make test-paint` / `make test-minimap` / `make test-dial` / `make test-audio` / `make test-track` / `make test-track-yaml` / `make test-tracks` / `make test-auto` / `make smoke` / `make bench` 单独跑；`make test-auto NO_SHOTS=1` 跳过截图并关渲染循环（45s → 11s），`make test-auto` 默认照旧带截图。
 
 Makefile 里的窗口类命令（`test-tracks` / `test-auto` / `smoke` / `screenshots`）都带了 `--position $(GUI_POS)`：那是窗口**创建时**的落点，默认的 `20000,20000` 故意取在所有屏幕之外，免得窗口先在屏幕中央闪一下再被挪走；最终位置由 `WindowHelper.hide_offscreen()` 在启动时按实际屏幕布局算出来。想看着它跑：`make test-auto GUI_POS=0,0`。
 
@@ -101,6 +101,7 @@ Makefile 里的窗口类命令（`test-tracks` / `test-auto` / `smoke` / `screen
 | `test_dial.gd` | 速度表盘：0 速指针在弧起点、满程在终点、角度随速度单调递增（顺时针）、半速在正上方；9 个刻度的速度值线性铺满量程且都是整数（表盘上排得齐）、最后一个刻度正好是满程、指针与刻度用的是同一套角度换算 |
 | `test_audio.gd` | 音频：总线结构、BGM 随机播放、音量、UI 音效与车辆音效 |
 | `test_track.gd` | 赛道模型（赛道数据化的核心，9 条赛道逐条查）：赛道文件能加载、路线长度与连续性（中心线不断裂、不跳、不换层）、重建出的路面有面且三角都贴着路线、**路面在路线下连续**（逐采样点 + 逐采样点中点做精确的点-三角判定，路面中间不能有洞）、**路线附近的路面要平躺**（不能是竖起来的墙）、**起跑线落在中线样本上且行车方向与路线一致**（横向偏差 < 0.5 m、朝向偏差 < 5°）、**终点线就是路线末端**、**起跑线 / 终点线的格子带画在路面上**（带子盖住起跑线、终点带收在路线末端、每个角点都落在路面三角上且离路面 < 8 cm）、检查点沿路线有序且都落在路面上并一直盖到终点、导入模型仍能加载、**重建路面与原模型路面高度一致（逐点比对，误差 ≤ 5 cm）**、**路线两端之外的原路面要留下**（起点线前 / 终点线后）、**路线底下的原路面要被替换**、**另一层（立交上下）的路面要留下** |
+| `test_track_yaml.mjs` | 赛道编译（手写描述 → 赛道数据，纯 Node）：YAML 读取器读得对（嵌套 / 流式 / 标量 / 注释，重复键和制表符缩进要报错）、样条量出的弧长对（四分之一圆接近真值）、**烘焙出来的采样点沿弧长均匀**（不是等参数）、编译出来的模型就是描述说的（采样点间隔精确、横截面的材质带首尾相接、路宽跟着路线变、起跑线落在采样点上、终点线是路线末端、检查点有序且在路线上、小地图的路点跟着路线走） |
 | `smoke_realtime.gd` | 不锁帧率跑一段驾驶，统计平均 FPS 与最差帧，截图存证（不是门禁，看性能用） |
 | `bench_perf.gd` | 动力基准：在平直路面全油门，量每台车的 0-100 / 0-200 / 0-300 与极速，用来核对 `car_specs.gd` 的扭矩 / 齿比 / 风阻（不是门禁，是调参工具） |
 

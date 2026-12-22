@@ -99,3 +99,15 @@ jobs:
             fi
             echo "::endgroup::"
           done
+
+      - name: 门禁（赛道编译）
+        # 手写赛道描述 → 赛道数据的一致性：YAML 读取器 / 样条 / 编译出来的
+        # 模型。纯 Node，跑在 Godot 门禁前面 —— 数据错了，后面的门禁只会
+        # 把错数据当成真的来测。
+        run: |
+          set -euo pipefail
+          node tools/test_track_yaml.mjs 2>&1 | tee /tmp/test_track_yaml.log
+          if grep -qE "FAIL|Error" /tmp/test_track_yaml.log; then
+            echo "::error::赛道编译门禁没过，详见上面的日志"
+            exit 1
+          fi

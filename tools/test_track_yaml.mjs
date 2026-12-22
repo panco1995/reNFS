@@ -1,0 +1,255 @@
+#!/usr/bin/env node
+// The consistency test of the track compiler.
+//
+//   node tools/test_track_yaml.mjs
+//
+// What it checks:
+//   * the YAML reader reads the subset the descriptions use
+//   * the spline measures the route it is given and bakes it into samples
+//     that are evenly spaced along it
+//   * the compiled track model is what the description says: the samples are
+//     where the description puts them, the cross-section tiles the width, the
+//     checkpoints sit on the route, and the minimap follows the route
+//
+// The other half of the test is on the Godot side (tools/test_track.gd): the
+// road the runtime rebuilds from the model has to sit on the route, without
+// a hole in it.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseYaml } from './lib/yaml.mjs';
+import { Spline } from './lib/spline.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+let failed = 0;
+
+function ok(cond, msg) {
+  if (cond) {
+    console.log(`[TRACK-YAML] ok: ${msg}`);
+  } else {
+    failed += 1;
+    console.log(`[TRACK-YAML] FAIL: ${msg}`);
+  }
+}
+
+function near(a, b, tol, msg) {
+  ok(Math.abs(a - b) <= tol, `${msg} (${a.toFixed(4)} vs ${b.toFixed(4)}, 容差 ${tol})`);
+}
+
+// ---------------------------------------------------------------- the reader
+
+console.log('[TRACK-YAML] === YAML 读取器 ===');
+{
+  const doc = parseYaml([
+    '# 注释',
+    'id: straight_test',
+    'spacing: 2.0',
+    'closed: false',
+    'nothing: null',
+    'name: "带 空格 的名字"',
+    "quoted: '另一个'",
+    'materials:',
+    '  - { name: asphalt, tex: "res://a/b.png", u_scale: 0.1667 }',
+    '  - name: gravel',
+    '    tex: "res://c/d.png"',
+    '    u_scale: 0.25',
+    'routes:',
+    '  - id: main',
+    '    control_points:',
+    '      - { pos: [0.0, 0.0, 0.0], width: 9.0 }',
+    '      - { pos: [0.0, 0.0, 120.0], width: 9.0 }',
+  ].join('\n'));
+
+  ok(doc.id === 'straight_test', '读出标量');
+  near(doc.spacing, 2.0, 1e-9, '读出数字');
+  ok(doc.closed === false, '读出布尔');
+  ok(doc.nothing === null, '读出 null');
+  ok(doc.name === '带 空格 的名字', '读出双引号字符串');
+  ok(doc.quoted === '另一个', '读出单引号字符串');
+  ok(doc.materials.length === 2, '读出流式列表');
+  ok(doc.materials[0].name === 'asphalt' && doc.materials[0].u_scale === 0.1667, '读出流式映射');
+  ok(doc.materials[1].name === 'gravel' && doc.materials[1].u_scale === 0.25, '读出多行的列表项');
+  ok(doc.routes[0].control_points.length === 2, '读出嵌套列表');
+  ok(doc.routes[0].control_points[1].pos[2] === 120.0, '读出嵌套列表里的流式映射');
+}
+{
+  let threw = false;
+  try {
+    parseYaml('a: 1\na: 2');
+  } catch {
+    threw = true;
+  }
+  ok(threw, '重复的键会报错');
+}
+{
+  let threw = false;
+  try {
+    parseYaml('a:\n\tb: 1');
+  } catch {
+    threw = true;
+  }
+  ok(threw, '制表符缩进会报错');
+}
+
+// ---------------------------------------------------------------- the spline
+
+console.log('[TRACK-YAML] === 样条与等弧长烘焙 ===');
+{
+  const line = new Spline([{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 240 }]);
+  near(line.length, 240, 1e-6, '直线的弧长就是两点距离');
+  const at = line.at(100);
+  near(at.z, 100, 1e-6, '直线上的采样点落在弧长上');
+  near(Math.hypot(at.tx, at.tz), 1, 1e-9, '切线是单位向量');
+}
+{
+  // A quarter circle of radius 10: the spline through the points has to
+  // measure about a quarter of the circumference.
+  const r = 10;
+  const pts = [];
+  for (let i = 0; i <= 3; i++) {
+    const a = (i / 3) * (Math.PI / 2);
+    pts.push({ x: r * Math.cos(a), y: 0, z: r * Math.sin(a) });
+  }
+  const arc = new Spline(pts);
+  const exact = (Math.PI * r) / 2;
+  ok(Math.abs(arc.length - exact) / exact < 0.01,
+    `四分之一圆的弧长接近真值 (${arc.length.toFixed(3)} vs ${exact.toFixed(3)})`);
+}
+{
+  // The samples have to be evenly spaced **along the road**, not evenly spaced
+  // in the spline parameter — that is the whole point of the arc-length
+  // table.  The length of the curve between two baked samples has to come out
+  // as the nominal spacing.
+  const R = 40;
+  const pts = [];
+  for (let i = 0; i <= 8; i++) {
+    const a = (i / 8) * Math.PI;
+    pts.push({ x: R * Math.cos(a), y: 0, z: R * Math.sin(a) });
+  }
+  const arc = new Spline(pts);
+  const spacing = 5;
+  let worst = 0;
+  let prev = arc.at(0);
+  for (let s = spacing; s <= arc.length - 1e-6; s += spacing) {
+    const p = arc.at(s);
+    const l = arc.arcBetween(prev.u, p.u);
+    worst = Math.max(worst, Math.abs(l - spacing));
+    prev = p;
+  }
+  ok(worst < 0.01, `烘焙出来的采样点沿弧长均匀（最大偏差 ${(worst * 1000).toFixed(2)} mm）`);
+}
+
+// ---------------------------------------------------------------- the model
+
+console.log('[TRACK-YAML] === 编译出来的赛道模型 ===');
+{
+  const file = path.join(ROOT, 'source', 'tracks', 'straight_test.yaml');
+  ok(fs.existsSync(file), '直线测试赛道的描述存在');
+  const modelPath = path.join(ROOT, 'generated', 'tracks', 'straight_test.json');
+  ok(fs.existsSync(modelPath), '编译产物存在（先跑 make tracks-yaml）');
+  if (fs.existsSync(modelPath)) {
+    const d = JSON.parse(fs.readFileSync(modelPath, 'utf8'));
+    const HEAD = 8;
+    const stride = d.stride;
+    const count = d.samples.length / (HEAD + stride * 3);
+    ok(count > 100, `${count} 个采样点`);
+    near(d.length, 400, 0.2, '路线长度');
+
+    const sample = (i) => {
+      const o = i * (HEAD + stride * 3);
+      const segs = d.samples[o + 7];
+      const bands = [];
+      for (let k = 0; k < segs; k++) {
+        const b = o + HEAD + k * stride;
+        bands.push({
+          mat: d.samples[b], dL: d.samples[b + 1], dR: d.samples[b + 2],
+          yL: d.samples[b + 3], yR: d.samples[b + 4],
+        });
+      }
+      return {
+        s: d.samples[o], x: d.samples[o + 1], y: d.samples[o + 2], z: d.samples[o + 3],
+        tx: d.samples[o + 4], tz: d.samples[o + 5], hw: d.samples[o + 6], bands,
+      };
+    };
+
+    // The samples are evenly spaced and the route is straight.
+    let worstStep = 0;
+    let worstX = 0;
+    for (let i = 1; i < count; i++) {
+      const a = sample(i - 1);
+      const b = sample(i);
+      worstStep = Math.max(worstStep, Math.abs((b.s - a.s) - d.sample_spacing));
+      worstX = Math.max(worstX, Math.abs(b.x - a.x));
+    }
+    ok(worstStep < 1e-6, `采样点的弧长间隔都是 ${d.sample_spacing} m（最大偏差 ${worstStep.toFixed(6)}）`);
+    ok(worstX < 1e-6, '路线是直的（横向偏移 0）');
+
+    // The cross-section tiles the width of the road: the bands touch, and
+    // the road spans the whole width.
+    let gaps = 0;
+    let wrongWidth = 0;
+    // The description: 9 m wide up to s = 200, then down to 7 m at s = 400.
+    const expectWidth = (s) => (s <= 200 ? 9.0 : 9.0 - (2.0 * (s - 200)) / 200);
+    for (let i = 0; i < count; i++) {
+      const sm = sample(i);
+      for (let k = 1; k < sm.bands.length; k++) {
+        if (Math.abs(sm.bands[k - 1].dR - sm.bands[k].dL) > 1e-6) gaps += 1;
+      }
+      const span = sm.bands[sm.bands.length - 1].dR - sm.bands[0].dL;
+      const asphalt = sm.bands.find((b) => b.mat === 0);
+      if (!asphalt) wrongWidth += 1;
+      // The compiler rounds the band edges to the centimetre, so the width is
+      // only exact to that.
+      else if (Math.abs(asphalt.dR - asphalt.dL - expectWidth(sm.s)) > 0.02) wrongWidth += 1;
+      if (Math.abs(span - 10) > 0.02) wrongWidth += 1;
+    }
+    ok(gaps === 0, `横截面的材质带首尾相接（${gaps} 处断开）`);
+    ok(wrongWidth === 0, '路宽沿着路线从 9 m 收到 7 m，横截面跟着变');
+
+    // The start line sits on a sample, the finish line is the end.
+    const first = sample(0);
+    const last = sample(count - 1);
+    const startIdx = Math.min(Math.round(d.start_s / d.sample_spacing), count - 1);
+    const startSample = sample(startIdx);
+    near(Math.hypot(d.start.x - startSample.x, d.start.z - startSample.z), 0, 0.01, '起跑线落在采样点上');
+    near(Math.hypot(d.finish.x - last.x, d.finish.z - last.z), 0, 1e-6, '终点线就是路线的末端');
+    near(d.start_s, 20, 0.1, '起跑线在 20 m 处');
+
+    // The checkpoints are on the route and in order.
+    let ordered = true;
+    let offRoute = 0;
+    let prevS = -1;
+    for (const cp of d.checkpoints) {
+      if (cp.s < prevS) ordered = false;
+      prevS = cp.s;
+      const idx = Math.round(cp.s / d.sample_spacing);
+      const sm = sample(Math.min(idx, count - 1));
+      if (Math.hypot(cp.x - sm.x, cp.z - sm.z) > 0.05) offRoute += 1;
+    }
+    ok(ordered, '检查点沿着路线排好序');
+    ok(offRoute === 0, '检查点都落在采样点上');
+    ok(d.checkpoints.length >= 2, `${d.checkpoints.length} 个检查点`);
+    ok(d.checkpoints[d.checkpoints.length - 1].s > d.length * 0.9, '检查点一直铺到终点');
+
+    // The minimap follows the route.
+    const miniPath = path.join(ROOT, 'generated', 'minimap', 'straight_test.json');
+    ok(fs.existsSync(miniPath), '小地图路网存在');
+    if (fs.existsSync(miniPath)) {
+      const mini = JSON.parse(fs.readFileSync(miniPath, 'utf8'));
+      const pts = mini.chains[0].pts;
+      let worst = 0;
+      for (const p of pts) {
+        const s = p[1];
+        const sm = sample(Math.min(Math.round(s / d.sample_spacing), count - 1));
+        worst = Math.max(worst, Math.hypot(p[0] - sm.x, p[1] - sm.z));
+      }
+      ok(worst < 0.6, `小地图的路点跟着路线走（最大偏差 ${worst.toFixed(3)} m）`);
+      ok(pts.length > 10, `${pts.length} 个路点`);
+    }
+  }
+}
+
+console.log(`[TRACK-YAML] ${failed} failures`);
+process.exit(failed > 0 ? 1 : 0);

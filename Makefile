@@ -38,7 +38,7 @@ NO_SHOTS ?= $(RENFS_TEST_NO_SHOTS)
 FAST_AUTO_FLAGS := $(if $(filter 1,$(NO_SHOTS)),--disable-render-loop,)
 
 .DEFAULT_GOAL := help
-.PHONY: help assets vehicles art menu-bars gaps minimap-data tracks import run test test-camera test-suspension test-paint test-minimap test-dial test-audio test-track test-tracks test-auto smoke bench probe screenshots export clean
+.PHONY: help assets vehicles art menu-bars gaps minimap-data tracks tracks-yaml import run test test-camera test-suspension test-paint test-minimap test-dial test-audio test-track test-track-yaml test-tracks test-auto smoke bench probe screenshots export clean
 
 help: ## 显示这份帮助
 	@echo reNFS 常用命令：
@@ -49,6 +49,7 @@ help: ## 显示这份帮助
 	@echo   make gaps            重新实测各车轮拱余量（写回 generated/arch_gaps.json）
 	@echo   make minimap-data    从地图几何重新提取小地图路网（generated/minimap/*.json）
 	@echo   make tracks         从地图几何提取赛道数据（generated/tracks/*.json，需先 make assets）
+	@echo   make tracks-yaml    从手写赛道描述编译赛道数据（source/tracks/*.yaml → generated/tracks/*.json）
 	@echo   make import          导入资源（首次拉仓库后跑一次）
 	@echo   make run             启动游戏
 	@echo   make test            跑全部门禁（无截图快速模式，~20s）
@@ -59,6 +60,7 @@ help: ## 显示这份帮助
 	@echo   make test-dial       只跑速度表盘门禁
 	@echo   make test-audio      只跑音频门禁
 	@echo   make test-track      只跑赛道模型门禁
+	@echo   make test-track-yaml 只跑赛道编译门禁（YAML → 赛道数据的一致性）
 	@echo   make test-tracks     全赛道批量验证（无头，~5s）
 	@echo   make test-auto       端到端测试（开窗口，要截图；NO_SHOTS=1 快 4 倍）
 	@echo   make smoke           只跑实时冒烟测试（统计 FPS）
@@ -92,6 +94,9 @@ minimap-data: ## 从地图几何重新提取小地图路网 → generated/minima
 tracks: ## 从地图几何提取赛道数据 → generated/tracks/*.json（需先 make assets）
 	$(NODE) tools/build_track.mjs
 
+tracks-yaml: ## 从手写赛道描述编译赛道数据 → generated/tracks/*.json + generated/minimap/*.json
+	$(NODE) tools/compile_tracks.mjs
+
 import: ## 导入资源（首次拉仓库后跑一次）
 	$(GODOT) --headless --path . --import
 
@@ -119,6 +124,9 @@ test-audio: ## 音频门禁（无头可跑）
 test-track: ## 赛道模型门禁（路线 / 重建路面 / 检查点，无头可跑）
 	$(GODOT) --headless --fixed-fps 60 --path . --script res://tools/test_track.gd
 
+test-track-yaml: ## 赛道编译门禁（YAML 读取器 / 样条 / 编译出来的模型）
+	$(NODE) tools/test_track_yaml.mjs
+
 test-tracks: ## 全赛道批量验证（无头，~5s；要出截图去 docs/testing.md 看窗口跑法）
 	$(GODOT) --headless --fixed-fps 60 --path . --script res://tools/verify_tracks.gd
 
@@ -135,7 +143,7 @@ probe: ## 操控手感探针（量化直行噪声 / 转向响应 / 定舵滑梯 
 	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/probe_handling.gd
 
 test: ## 跑全部门禁（无截图快速模式，~25s；要看截图单独跑 make test-auto）
-	$(MAKE) NO_SHOTS=1 test-camera test-suspension test-paint test-minimap test-dial test-audio test-track test-tracks test-auto
+	$(MAKE) NO_SHOTS=1 test-camera test-suspension test-paint test-minimap test-dial test-audio test-track test-track-yaml test-tracks test-auto
 
 screenshots: ## 重新生成 README 的交付截图（docs/screenshots/，需开窗口）
 	$(GODOT) --path . --resolution 1280x720 --position $(GUI_POS) --fixed-fps 60 --script res://tools/capture_docs.gd

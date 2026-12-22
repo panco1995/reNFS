@@ -1,0 +1,55 @@
+# 直线测试赛道 —— 自研地图管线的第一条赛道（M0）
+#
+# 这条赛道是**手写的**：路线由控制点定义，运行时由 tools/compile_tracks.mjs
+# 编译成 generated/tracks/straight_test.json，路面由 scripts/game/track_builder.gd
+# 从那份数据重建。它没有导入模型 —— 地形和布景是 M1 以后的活。
+#
+# 格式说明（完整的字段列表见 tools/compile_tracks.mjs 的注释）：
+#
+#   id                赛道 id，必须和文件名一致
+#   display           选图页显示的名字
+#   spacing           中线采样间距（m）
+#   checkpoint_spacing 检查点之间的间距（m）
+#   start_s           起跑线在路线上的位置（m），起跑线之前要有路，车才有地方退
+#   materials         路面材质：名字、贴图、贴图密度
+#   cross_section     路面的横截面，从左边缘到右边缘
+#   routes            路线：控制点的位置和路宽
+
+id: straight_test
+display: 直线测试道
+
+# 中线每 2 m 一个采样；检查点每 50 m 一个；起跑线在 20 m 处。
+spacing: 2.0
+checkpoint_spacing: 50.0
+start_s: 20.0
+closed: false
+
+# 路面材质。贴图先借用 NFS5 高速的那两张（自研贴图是 M5 的活）。
+# u_scale 是「贴图单位 / 米」：0.1667 意味着一张贴图横向铺 6 m。
+materials:
+  - name: asphalt
+    tex: "res://assets/NFS5_export/maps/autobahn/textures/rdhg.png"
+    u_scale: 0.1667
+  - name: gravel
+    tex: "res://assets/NFS5_export/maps/autobahn/textures/rdhs.png"
+    u_scale: 0.25
+
+# 横截面：从左边缘扫到右边缘，材质带必须首尾相接（中间留缝的话车会掉下去）。
+# from / to 是离中线的横向距离（米，朝行驶方向的右边为正），
+# 也可以写 left_edge / right_edge —— 这两个跟着该处路宽走。
+# dz 是这条带**左边缘**相对路面的高度偏移（米），dz_to 是**右边缘**的偏移
+# （不给就整条平的）。路肩给两个值就能斜着接上沥青，路面上不会留竖着的裂缝。
+cross_section:
+  - { mat: gravel,  from: -5.0,       to: left_edge,  dz: -0.15, dz_to: 0.0 }
+  - { mat: asphalt, from: left_edge,  to: right_edge, dz: 0.0 }
+  - { mat: gravel,  from: right_edge, to: 5.0,        dz: 0.0, dz_to: -0.15 }
+
+# 路线：控制点。pos 是 [x, y, z]（Y 朝上），width 是该处的路宽（米）。
+# 三个点都在同一条直线上，路面宽度从 9 m 收到 7 m —— 直线也要把宽度插值
+# 跑一遍，弯道和分叉才是 M1 以后的事。
+routes:
+  - id: main
+    control_points:
+      - { pos: [0.0, 0.0,   0.0], width: 9.0 }
+      - { pos: [0.0, 0.0, 200.0], width: 9.0 }
+      - { pos: [0.0, 0.0, 400.0], width: 7.0 }
