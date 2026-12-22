@@ -46,6 +46,7 @@ static func build(track: TrackData) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _seed(track.id)
 
+	var branches: Array = track.branch_routes() if track.has_branches() else []
 	var instances: Dictionary = {}
 	var count := 0
 	for side in ["left", "right"]:
@@ -70,8 +71,8 @@ static func build(track: TrackData) -> Dictionary:
 			var biome := track.biome_at(float(a.s))
 			for k in range(ba.size() - 1):
 				for what in KINDS.keys():
-					_scatter_band(track, instances, rng, scales, models, biome, what, side,
-						i, i + 1, a, b, ba, bb, k, step)
+					_scatter_band(track, branches, instances, rng, scales, models, biome,
+						what, side, i, i + 1, a, b, ba, bb, k, step)
 	# The count is the sum of the lists.
 	for key in instances.keys():
 		count += (instances[key] as Array).size()
@@ -79,8 +80,9 @@ static func build(track: TrackData) -> Dictionary:
 
 
 ## Scatters one kind of vegetation over one band of the ground.
-static func _scatter_band(track: TrackData, instances: Dictionary, rng: RandomNumberGenerator,
-		scales: Dictionary, models: Dictionary, biome: Dictionary, what: String, side: String,
+static func _scatter_band(track: TrackData, branches: Array, instances: Dictionary,
+		rng: RandomNumberGenerator, scales: Dictionary, models: Dictionary, biome: Dictionary,
+		what: String, side: String,
 		ia: int, ib: int, a: Dictionary, b: Dictionary, ba: Array, bb: Array, k: int,
 		step: float) -> void:
 	var density := float(biome.get(what, 0.0))
@@ -127,6 +129,10 @@ static func _scatter_band(track: TrackData, instances: Dictionary, rng: RandomNu
 		if track.terrain_slope_at(s_point, out, side) > float(rule.max_slope):
 			continue
 		var pos := _point(track, ia, ib, a, b, side, out, t)
+		# Nothing grows on a branch road either: a branch is a road like the
+		# route, and the plants keep the same margin from its edge.
+		if _on_branch(branches, pos, float(rule.margin)):
+			continue
 		var size := float(scales.get(model_id, 1.0))
 		if size <= 0.0:
 			size = 1.0
@@ -143,6 +149,22 @@ static func _scatter_band(track: TrackData, instances: Dictionary, rng: RandomNu
 		if not instances.has(model_id):
 			instances[model_id] = []
 		(instances[model_id] as Array).append(instance)
+
+
+## Whether a point lies on (or within `margin` of) a branch road.
+static func _on_branch(branches: Array, pos: Vector3, margin: float) -> bool:
+	for b in branches:
+		var bt: TrackData = b
+		var pr := bt.project(pos)
+		if pr.is_empty():
+			continue
+		if pr.get("on_road", false):
+			return true
+		var ext := bt.road_extent(int(pr.index))
+		var lat := float(pr.lateral)
+		if lat >= ext.x - margin and lat <= ext.y + margin:
+			return true
+	return false
 
 
 ## The point of the ground: `out` metres from the edge of the road, at the

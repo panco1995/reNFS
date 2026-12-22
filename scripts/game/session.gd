@@ -260,9 +260,29 @@ func _build_map_from_track(td: TrackData) -> bool:
 		lmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(lmi)
 
+	# --- the branches: roads that leave the route and join it again
+	#
+	# A branch is a road like the route, so its collision goes into the same
+	# road body: the tyres feel asphalt on it.  The road sits a hair above
+	# the route where they overlap (see TrackBranches.BRANCH_LIFT).
+	var road_faces: PackedVector3Array = road.faces
+	var branch_items: Array = TrackBranches.build(td)
+	for bi in branch_items:
+		var bd: Dictionary = bi
+		var bmeshes: Array = bd.meshes
+		for i in bmeshes.size():
+			var bmi := MeshInstance3D.new()
+			bmi.name = "BranchMesh%d" % i
+			bmi.mesh = bmeshes[i]
+			bmi.position = Vector3(0.0, TrackBranches.BRANCH_LIFT, 0.0)
+			bmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			add_child(bmi)
+		for f in bd.faces:
+			road_faces.append(f)
+
 	var rshape := ConcavePolygonShape3D.new()
 	rshape.backface_collision = true
-	rshape.set_faces(road.faces)
+	rshape.set_faces(road_faces)
 	var rcol := CollisionShape3D.new()
 	rcol.name = "RoadShape"
 	rcol.shape = rshape
