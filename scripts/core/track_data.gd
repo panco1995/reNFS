@@ -45,6 +45,10 @@ var structures: Array = []
 ## The biomes along the route: { blend, kinds, models, segments }.
 ## Empty when the track has no biomes.
 var biomes: Dictionary = {}
+## The features the road runs through: bridges and tunnels.
+## Each one is { type, from_s, to_s, ... } — a bridge carries its piers,
+## a tunnel its lights.  Empty when the track has none.
+var features: Array = []
 ## Distance between two centerline samples.
 var sample_spacing := 2.0
 ## Numbers per road segment inside the sample array.
@@ -110,6 +114,7 @@ static func _from_dict(track_id: String, d: Dictionary) -> TrackData:
 	t.terrain = d.get("terrain", {})
 	t.structures = d.get("structures", [])
 	t.biomes = d.get("biomes", {})
+	t.features = d.get("features", [])
 
 	var st: Dictionary = d.get("start", {})
 	t.start_point = Vector3(float(st.get("x", 0.0)), float(st.get("y", 0.0)), float(st.get("z", 0.0)))
@@ -550,7 +555,11 @@ func has_terrain() -> bool:
 ## starts, how high it is relative to the road, and which material it is.
 ##
 ## Where two segments meet, the ground blends from one profile to the other
-## over `blend` metres — break by break, so the transition has no step in it.
+## over `blend` metres centred on the boundary — break by break, so the
+## transition has no step in it.  Both segments have to agree at the boundary
+## itself: each one blends halfway into the other there (a segment that blended
+## all the way to the neighbour would meet the neighbour blending all the way
+## back, and the ground would jump across the seam).
 func terrain_at(s: float) -> Dictionary:
 	if not has_terrain():
 		return {}
@@ -572,20 +581,22 @@ func terrain_at(s: float) -> Dictionary:
 	var left := _profile(profiles, str(seg.get("left", "")))
 	var right := _profile(profiles, str(seg.get("right", "")))
 
-	# Blend into the next segment near its start.
-	if idx + 1 < segs.size():
-		var next: Dictionary = segs[idx + 1]
-		var t := clampf((s - (s1 - blend)) / blend, 0.0, 1.0)
-		if t > 0.0:
-			left = _lerp_profile(left, _profile(profiles, str(next.get("left", ""))), t)
-			right = _lerp_profile(right, _profile(profiles, str(next.get("right", ""))), t)
-	# Blend into the previous one near its end.
+	# Blend at the start of the segment: the previous profile before the
+	# boundary, this one after it.
 	if idx > 0:
-		var prev: Dictionary = segs[idx - 1]
-		var t2 := clampf(1.0 - (s - s0) / blend, 0.0, 1.0)
-		if t2 > 0.0:
-			left = _lerp_profile(left, _profile(profiles, str(prev.get("left", ""))), t2)
-			right = _lerp_profile(right, _profile(profiles, str(prev.get("right", ""))), t2)
+		var w := clampf((s - (s0 - blend * 0.5)) / blend, 0.0, 1.0)
+		if w < 1.0:
+			var prev: Dictionary = segs[idx - 1]
+			left = _lerp_profile(_profile(profiles, str(prev.get("left", ""))), left, w)
+			right = _lerp_profile(_profile(profiles, str(prev.get("right", ""))), right, w)
+	# Blend at the end of the segment: this profile before the boundary, the
+	# next one after it.
+	if idx + 1 < segs.size():
+		var w2 := clampf((s - (s1 - blend * 0.5)) / blend, 0.0, 1.0)
+		if w2 > 0.0:
+			var next: Dictionary = segs[idx + 1]
+			left = _lerp_profile(left, _profile(profiles, str(next.get("left", ""))), w2)
+			right = _lerp_profile(right, _profile(profiles, str(next.get("right", ""))), w2)
 
 	return {"left": left, "right": right}
 
@@ -710,6 +721,65 @@ func ground_y_at(s: float, out: float, side: String) -> float:
 	return lerpf(ya, yb, float(br.t)) + terrain_surface_height(s, out, side)
 
 
+## Whether the track has features — the stretches the road runs through.
+func has_features() -> bool:
+	return not features.is_empty()
+
+
+## The feature that covers an arc length s, or {} when none does.
+##
+## A feature owns the stretch [from_s, to_s): at the very end of the route a
+## feature that runs to the finish still ends at to_s, which is the last
+## sample.
+func feature_at(s: float) -> Dictionary:
+	for f in features:
+		if s >= float(f.get("from_s", 0.0)) and s < float(f.get("to_s", 0.0)):
+			return f
+	return {}
+
+
+## Whether one feature covers s: is it a bridge, a tunnel, or nothing?
+func feature_type_at(s: float) -> String:
+	return str(feature_at(s).get("type", ""))
+
+
+## The features of one type, in the order they run along the route.
+func features_of(type: String) -> Array:
+	var out: Array = []
+	for f in features:
+		if str(f.get("type", "")) == type:
+			out.append(f)
+	return out
+
+
+## The height of the ground **across the road** at arc length s: the first
+## slope break of the left profile at the left edge of the road, the first
+## slope break of the right profile at its right edge, interpolated in between.
+##
+## The corridor leaves the road's own span open — on both sides of the road
+## there is ground, under the road there is none.  This is the height that
+## closes that gap: under a bridge deck it is the floor of the valley the
+## bridge crosses, and it is where the piers land.  The terrain builds the
+## same strip, so the piers stand on the ground the player sees.
+func across_road_y_at(s: float, lateral: float) -> float:
+	var br := bracket_at(s)
+	if br.is_empty():
+		return 0.0
+	var ia := int(br.ia)
+	var ib := int(br.ib)
+	var road_y := lerpf(float(sample(ia).y), float(sample(ib).y), float(br.t))
+	if not has_terrain():
+		return road_y
+	var left := road_y + terrain_surface_height(s, 0.0, "left")
+	var right := road_y + terrain_surface_height(s, 0.0, "right")
+	var ext := road_extent(ia)
+	var span := ext.y - ext.x
+	if span < 1e-6:
+		return (left + right) * 0.5
+	var t := clampf((lateral - ext.x) / span, 0.0, 1.0)
+	return lerpf(left, right, t)
+
+
 ## Whether the track has biomes — the kinds of ground and what grows in them.
 func has_biomes() -> bool:
 	return not biomes.is_empty() and not biomes.get("segments", []).is_empty()
@@ -719,7 +789,8 @@ func has_biomes() -> bool:
 ##
 ## { kind: String, trees: float, bushes: float, rocks: float, grass: float }
 ## The densities are per hectare.  They blend at the boundary between two
-## biomes, the way the terrain blends.
+## biomes, the way the terrain blends: over `blend` metres centred on the
+## boundary, each side halfway into the other at the boundary itself.
 func biome_at(s: float) -> Dictionary:
 	if not has_biomes():
 		return {}
@@ -739,22 +810,26 @@ func biome_at(s: float) -> Dictionary:
 	var kind := str(seg.get("kind", ""))
 
 	var density := _density(kinds, kind)
-	# Blend into the next biome near its start.
-	if idx + 1 < segs.size():
-		var next: Dictionary = segs[idx + 1]
-		var t := clampf((s - (s1 - blend)) / blend, 0.0, 1.0)
-		if t > 0.0:
-			density = _lerp_density(density, _density(kinds, str(next.get("kind", ""))), t)
-			if t >= 0.5:
-				kind = str(next.get("kind", kind))
-	# Blend into the previous one near its end.
+	# Blend at the start of the segment: the previous biome before the
+	# boundary, this one after it.
 	if idx > 0:
-		var prev: Dictionary = segs[idx - 1]
-		var t2 := clampf(1.0 - (s - s0) / blend, 0.0, 1.0)
-		if t2 > 0.0:
-			density = _lerp_density(density, _density(kinds, str(prev.get("kind", ""))), t2)
-			if t2 > 0.5:
-				kind = str(prev.get("kind", kind))
+		var w := clampf((s - (s0 - blend * 0.5)) / blend, 0.0, 1.0)
+		if w < 1.0:
+			var prev: Dictionary = segs[idx - 1]
+			var prev_kind := str(prev.get("kind", ""))
+			density = _lerp_density(_density(kinds, prev_kind), density, w)
+			if w < 0.5:
+				kind = prev_kind
+	# Blend at the end of the segment: this biome before the boundary, the
+	# next one after it.
+	if idx + 1 < segs.size():
+		var w2 := clampf((s - (s1 - blend * 0.5)) / blend, 0.0, 1.0)
+		if w2 > 0.0:
+			var next: Dictionary = segs[idx + 1]
+			var next_kind := str(next.get("kind", ""))
+			density = _lerp_density(density, _density(kinds, next_kind), w2)
+			if w2 >= 0.5:
+				kind = next_kind
 
 	return {"kind": kind, "trees": density.trees, "bushes": density.bushes,
 		"rocks": density.rocks, "grass": density.grass}
