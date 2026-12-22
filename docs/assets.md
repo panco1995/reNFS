@@ -124,6 +124,33 @@ make tracks    # 等价于 node tools/build_track.mjs（--all 跑全部 9 条）
 
 迁移范围：**9 条赛道全部迁到赛道数据**（`build_track.mjs` 里的 `MIGRATED`），`generated/tracks/*.json` 是路面与路线的唯一来源，导入模型退成景观层。
 
+### 自研赛道（YAML 描述 → 赛道数据）
+
+上面这条管线是**从模型反推数据**：数据是派生物，资产一动就得重跑提取。自研赛道把方向反过来 —— **数据是事实来源**：`source/tracks/<id>.yaml` 是手写的，编译出来的 `generated/tracks/<id>.json` 只是它的产物。
+
+```bash
+make tracks-yaml      # source/tracks/*.yaml → generated/tracks/*.json + generated/minimap/*.json
+make test-track-yaml # 编译侧一致性门禁
+```
+
+- **描述格式**：`id` / `spacing` / `checkpoint_spacing` / `start_s` / `materials` /
+  `cross_section` / `routes[].control_points[]`。完整字段见 `tools/compile_tracks.mjs`
+  的注释和 `docs/track-generator.md` §3.5。
+- **YAML 读取器**：`tools/lib/yaml.mjs` —— 仓库不引第三方依赖，Node 也不自带 YAML，
+  所以自己写了一个子集读取器（嵌套映射 / 流式集合 / 标量 / 注释；锚点、别名、
+  块标量不支持，遇到了报错而不是默默丢掉）。
+- **样条**：`tools/lib/spline.mjs` —— 向心 Catmull-Rom（alpha = 0.5，均匀参数化在
+  急弯上会冲出控制点）+ 弧长表 + 等弧长烘焙（牛顿迭代对到真实弧长）。
+- **编译出的数据格式和反推出来的完全一样**，所以 `track_data.gd` / `track_builder.gd`
+  一行没改，两条来源的赛道在运行时走的是同一条路。
+- **没有导入模型的赛道**：`CarSpecs.TRACKS[<id>]` 里没有 `map_bin` 的赛道，
+  `session.gd` 的 `_has_imported_model()` 为假 → 只建路面，不建景观（地形是 M1
+  的活）。缩略图由 `tools/render_art.gd` 从赛道数据画（底下垫一块地面板占位）。
+- **第一条自研赛道**：`straight_test`（`source/tracks/straight_test.yaml`）——
+  400 m 直道，路面宽度从 9 m 收到 7 m，沥青 + 碎石路肩，起跑线在 20 m 处。
+  门禁查的是：路面重建出来 1600 个三角、路线下无洞、起跑线 / 终点线的格子带
+  画在路面上、8 个检查点都在路面上、缩略图和端到端驾驶都正常。
+
 ### 车辆
 
 五辆车都来自上一级仓库 `../reNFS-assets` 的程序化 PBR 模型，以 GLB 形式入库（`assets/vehicles/<资产>/exports/*.glb`）。**车模唯一来源是 `reNFS-assets`** —— 以后新增或替换车模也从那里导出，不在本仓库直接建模：

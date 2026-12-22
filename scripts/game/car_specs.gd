@@ -335,6 +335,30 @@ const TRACKS := {
 		"fog_density": 0.00040,
 		"exposure": 0.92,
 	},
+	# 自研赛道：路线由 source/tracks/straight_test.yaml 编译而来（make tracks-yaml），
+	# 没有导入模型 —— 路面完全由赛道数据重建，地形和布景是 M1 以后的活。
+	# 出生点 / 朝向只是「没有赛道数据时」的兜底，实际读的是赛道数据里的 start。
+	"straight_test": {
+		"id": "straight_test",
+		"display": "TEST TRACK",
+		"cn": "直线测试道",
+		"tagline": "自研管线测试 · 240 m 直道",
+		"surface": "沥青路面",
+		"thumb": "res://generated/ui/map_straight_test.png",
+		"game_spawn": Vector3(0.0, 0.0, 20.0),
+		"game_yaw": -3.14159,
+		"sky_top": Color(0.11, 0.30, 0.68),
+		"sky_horizon": Color(0.62, 0.76, 0.90),
+		"ground_horizon": Color(0.46, 0.49, 0.45),
+		"ground_bottom": Color(0.14, 0.15, 0.12),
+		"sun_rot": Vector3(-44.0, -38.0, 0.0),
+		"sun_color": Color(1.0, 0.95, 0.86),
+		"sun_energy": 1.05,
+		"ambient": 0.75,
+		"fog_color": Color(0.66, 0.77, 0.88),
+		"fog_density": 0.00022,
+		"exposure": 0.88,
+	},
 }
 
 const CAR_ORDER := ["gt1", "996", "f40", "model_y", "santana"]
@@ -696,6 +720,9 @@ const CARS := {
 const TRACK_ORDER := [
 	"autobahn", "alps", "canyon", "castle", "coastal", "farmland", "foothills",
 	"forest", "industrial",
+	# 自研赛道（source/tracks/straight_test.yaml）：没有导入模型，路面由赛道
+	# 数据生成。放在最后，不影响原来的九条赛道的顺序。
+	"straight_test",
 ]
 
 const STAT_NAMES := ["动力", "操控", "极速"]

@@ -279,57 +279,73 @@ func _build_map_from_track(td: TrackData) -> bool:
 	# The road past the ends of the route, the side roads and the roads on
 	# another level (a road under an overpass) stay. They are still asphalt,
 	# so they get the same surface parameters as the rebuilt road.
-	var kept_road: Dictionary = RenfsMesh.build_map(str(track.map_bin), TrackBuilder.road_filter(td))
-	if not kept_road.is_empty():
-		var kept_meshes: Array = kept_road.meshes
-		for i in kept_meshes.size():
-			var rmi := MeshInstance3D.new()
-			rmi.name = "ImportedRoadMesh%d" % i
-			rmi.mesh = kept_meshes[i]
-			rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			add_child(rmi)
-		var krshape := ConcavePolygonShape3D.new()
-		krshape.backface_collision = true
-		krshape.set_faces(kept_road.collision_faces)
-		var krcol := CollisionShape3D.new()
-		krcol.name = "ImportedRoadShape"
-		krcol.shape = krshape
-		var kept := StaticBody3D.new()
-		kept.name = "ImportedRoadBody"
-		kept.collision_layer = 1
-		kept.collision_mask = 0
-		kept.add_to_group(ROAD_GROUP)
-		kept.add_child(krcol)
-		add_child(kept)
+	#
+	# A track written by hand has no imported model: the road it describes is
+	# the whole level for now, and the terrain around it comes later (M1).
+	if _has_imported_model():
+		var kept_road: Dictionary = RenfsMesh.build_map(str(track.map_bin), TrackBuilder.road_filter(td))
+		if not kept_road.is_empty():
+			var kept_meshes: Array = kept_road.meshes
+			for i in kept_meshes.size():
+				var rmi := MeshInstance3D.new()
+				rmi.name = "ImportedRoadMesh%d" % i
+				rmi.mesh = kept_meshes[i]
+				rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				add_child(rmi)
+			var krshape := ConcavePolygonShape3D.new()
+			krshape.backface_collision = true
+			krshape.set_faces(kept_road.collision_faces)
+			var krcol := CollisionShape3D.new()
+			krcol.name = "ImportedRoadShape"
+			krcol.shape = krshape
+			var kept := StaticBody3D.new()
+			kept.name = "ImportedRoadBody"
+			kept.collision_layer = 1
+			kept.collision_mask = 0
+			kept.add_to_group(ROAD_GROUP)
+			kept.add_child(krcol)
+			add_child(kept)
 
-	# --- the scenery: everything of the imported model that is not road
-	var built: Dictionary = RenfsMesh.build_map(str(track.map_bin), TrackBuilder.scenery_filter(td))
-	if built.is_empty():
-		return false
-	var scenery_meshes: Array = built.meshes
-	for i in scenery_meshes.size():
-		var smi := MeshInstance3D.new()
-		smi.name = "SceneryMesh%d" % i
-		smi.mesh = scenery_meshes[i]
-		smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		add_child(smi)
+		# --- the scenery: everything of the imported model that is not road
+		var built: Dictionary = RenfsMesh.build_map(str(track.map_bin), TrackBuilder.scenery_filter(td))
+		if built.is_empty():
+			return false
+		var scenery_meshes: Array = built.meshes
+		for i in scenery_meshes.size():
+			var smi := MeshInstance3D.new()
+			smi.name = "SceneryMesh%d" % i
+			smi.mesh = scenery_meshes[i]
+			smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			add_child(smi)
 
-	var sshape := ConcavePolygonShape3D.new()
-	sshape.backface_collision = true
-	sshape.set_faces(built.collision_faces)
-	var scol := CollisionShape3D.new()
-	scol.name = "SceneryShape"
-	scol.shape = sshape
-	var scenery := StaticBody3D.new()
-	scenery.name = "SceneryBody"
-	scenery.collision_layer = 1
-	scenery.collision_mask = 0
-	scenery.add_to_group(SCENERY_GROUP)
-	scenery.add_child(scol)
-	add_child(scenery)
+		var sshape := ConcavePolygonShape3D.new()
+		sshape.backface_collision = true
+		sshape.set_faces(built.collision_faces)
+		var scol := CollisionShape3D.new()
+		scol.name = "SceneryShape"
+		scol.shape = sshape
+		var scenery := StaticBody3D.new()
+		scenery.name = "SceneryBody"
+		scenery.collision_layer = 1
+		scenery.collision_mask = 0
+		scenery.add_to_group(SCENERY_GROUP)
+		scenery.add_child(scol)
+		add_child(scenery)
 
 	_build_checkpoints(td)
 	return true
+
+
+## Whether this level has an imported model.
+##
+## The levels that came from NFS5 do; the tracks written by hand (the ones
+## compiled from source/tracks/*.yaml) do not — their road is generated from
+## the track data alone, and the terrain around it comes later.
+func _has_imported_model() -> bool:
+	var map_bin := str(track.get("map_bin", ""))
+	if map_bin == "":
+		return false
+	return FileAccess.file_exists(map_bin)
 
 
 ## The checkpoint gates along the route. They are the anchors the lap logic
