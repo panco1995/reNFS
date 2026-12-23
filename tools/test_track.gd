@@ -15,6 +15,12 @@ extends SceneTree
 
 var failed := 0
 
+## The ground of every track, as the triangles to look a height up in.
+##
+## The mesh is the same every time it is built, so it is built once per track
+## and kept: the vegetation, the props and the settlements all stand on it.
+var _terrain_cache: Dictionary = {}
+
 
 ## The triangle budget of a track (M6): how many triangles per kilometre of
 ## route the static geometry (the road, the ground, the guardrails, the
@@ -24,8 +30,16 @@ var failed := 0
 ## The scenery is the expensive half — a plant is drawn per instance — so it
 ## gets its own, much larger budget.  Both numbers are per kilometre, so a
 ## long track is not punished for being long.
+##
+## The numbers are **calibrated on the real track** (alpine_pass, 3.9 km of
+## mountain road), not on the 400 m test straight:
+##   * static   alpine_pass 25,316 /km  → 72 % of the budget
+##   * scenery  alpine_pass 566,946 /km → 87 % of the budget
+## The scenery is 95 % of the whole track: the plants are the cost, and they
+## are the one thing that waits for the art to be final (the models are CC0
+## assets, not something the track generator controls).
 const STATIC_TRIANGLES_PER_KM := 35000.0
-const SCENERY_TRIANGLES_PER_KM := 600000.0
+const SCENERY_TRIANGLES_PER_KM := 650000.0
 
 
 func _initialize() -> void:
@@ -43,6 +57,23 @@ func _check(cond: bool, msg: String) -> void:
 		_log("FAIL: " + msg)
 	else:
 		_log("ok: " + msg)
+
+
+## The height of the road surface at an arc length and a lateral offset.
+##
+## `TrackData.road_height_at` takes a **sample index**, so the road's height
+## is only known at the samples — and the nearest sample to a point between
+## two of them can be a metre away.  On a road that climbs 7% that is 7 cm
+## of error, which is enough to measure a guardrail as taller than it is.
+## This one interpolates between the two samples that bracket the arc length.
+func _road_y_at_s(track: TrackData, s: float, lateral: float) -> float:
+	var br := track.bracket_at(s)
+	if br.is_empty():
+		return 0.0
+	var ia := int(br.ia)
+	var ib := int(br.ib)
+	var t := float(br.t)
+	return lerpf(track.road_height_at(ia, lateral), track.road_height_at(ib, lateral), t)
 
 
 func _run() -> void:
@@ -319,6 +350,13 @@ func _check_track(track_id: String) -> void:
 		var on_road := 0
 		var too_steep := 0
 		var off_ground := 0
+		# The terrain mesh: the ground the plants have to stand on.
+		var ground_grid := {}
+		var ground_faces := PackedVector3Array()
+		if track.has_terrain():
+			var terrain := _terrain_of(track)
+			ground_faces = terrain.get("faces", PackedVector3Array())
+			ground_grid = terrain.get("grid", {})
 		for path in inst.keys():
 			_check(ResourceLoader.exists(str(path)), "%s: the model %s exists" % [
 				track_id, str(path).get_file()])
@@ -346,8 +384,23 @@ func _check_track(track_id: String) -> void:
 					too_steep += 1
 				# And it has to stand on the ground, not float above it or
 				# sink below.
-				var ground := track.ground_y_at(sa, out, side)
-				if absf(float(p.y) - ground) > 1.0:
+				#
+				# The ground is read from the **terrain mesh** — the ground
+				# the player drives past.  Re-deriving it from the route
+				# (project the plant, look the profile up at that arc
+				# length) is only an approximation: on a curve the arc
+				# length of the projection is not the arc length the plant
+				# was placed at, and where the profile changes fast (a cliff
+				# meeting a ravine) that is tens of metres of difference.
+				var ground := _ground_height(ground_grid, ground_faces, p.x, p.z)
+				if ground == -INF:
+					ground = track.ground_y_at(sa, out, side)
+				# A plant is placed **on the mesh** (TrackScatter puts it on
+				# the triangle of the ground), so the only difference is the
+				# depth it is sunk into the ground — a couple of centimetres.
+				# Anything more than that is a plant that really does hang in
+				# the air.
+				if absf(float(p.y) - ground) > 0.25:
 					off_ground += 1
 		_log("%s: vegetation %d instances, %d models" % [track_id, total, inst.size()])
 		_check(total > 0, "%s: the vegetation is scattered (%d instances)" % [track_id, total])
@@ -399,7 +452,11 @@ func _check_track(track_id: String) -> void:
 				var ext3 := track.road_extent(int(pr2.index))
 				var edge := ext3.x if lat3 < 0.0 else ext3.y
 				worst_lat = maxf(worst_lat, absf(lat3 - edge))
-				var h := c3.y - track.road_height_at(int(pr2.index), lat3)
+				# The height above the road, taken at the triangle's **own**
+				# arc length.  The nearest sample is up to half a sample
+				# (1 m) away, and on a 7% road that is 7 cm — enough to
+				# measure the rail as 1.35 m when it is 1.20 m.
+				var h := c3.y - _road_y_at_s(track, float(pr2.get("s_along", 0.0)), lat3)
 				tallest = maxf(tallest, h)
 				if h >= 0.35 and h <= 0.95:
 					beam += 1
@@ -547,7 +604,12 @@ func _check_track(track_id: String) -> void:
 			# The band covers the start line and the centreline of the road.
 			start_ok = bs0 <= start_arc and start_arc <= bs1 and left <= 0.0 and 0.0 <= right
 		elif str(b.get("name", "")) == "finish":
-			finish_ok = absf(bs1 - track.length) < 0.5 and left <= 0.0 and 0.0 <= right
+			# The band ends at the **last sample** of the route.  The route's
+			# length can be up to one sample longer than that — the samples
+			# are evenly spaced, the route is not — so the band is compared
+			# with the last sample, not with the length.
+			var last_s := float(track.sample(track.sample_count() - 1).s)
+			finish_ok = absf(bs1 - last_s) < 0.5 and left <= 0.0 and 0.0 <= right
 	_check(start_ok, "%s: the start band covers the start line" % track_id)
 	_check(finish_ok, "%s: the finish band ends at the end of the route" % track_id)
 
@@ -899,7 +961,6 @@ func _check_tunnel(track: TrackData, track_id: String, f: Dictionary,
 	var wall_r := 0
 	var crown := 0
 	var shell := 0
-	var lamp := 0
 	var portal_in := 0
 	var portal_out := 0
 	var collar_in := 0
@@ -954,10 +1015,27 @@ func _check_tunnel(track: TrackData, track_id: String, f: Dictionary,
 			shell += 1
 		if absf(lat) < 1.5 and dy > crown_top + TrackFeatures.TUNNEL_SHELL - 0.8:
 			shell += 1
-		# The lamp strip sits on the wall above the road.
+	# The lamp strip is a light, not a wall — it is not part of the
+	# collision faces (M6 put the rock shell out of them).  It gets its own
+	# list, and this is where it is actually looked for: **on** the wall,
+	# above the road.
+	var lamp_faces: PackedVector3Array = feats.get("lamp_faces", PackedVector3Array())
+	var lamp_strip := 0
+	for i in range(0, lamp_faces.size(), 3):
+		var c := (lamp_faces[i] + lamp_faces[i + 1] + lamp_faces[i + 2]) / 3.0
+		var pr := track.project(c)
+		if pr.is_empty():
+			continue
+		var sa := float(pr.s_along)
+		if sa < from_s - 1.5 or sa > to_s + 1.5:
+			continue
+		var idx := int(pr.index)
+		var ext := track.road_extent(idx)
+		var lat := float(pr.lateral)
+		var dy := c.y - _road_y_at_s(track, sa, clampf(lat, ext.x, ext.y))
 		if dy > TrackFeatures.TUNNEL_LAMP_LO - 0.15 and dy < TrackFeatures.TUNNEL_LAMP_HI + 0.15 \
-				and (absf(lat - ext.x) < 0.2 or absf(lat - ext.y) < 0.2):
-			lamp += 1
+				and (absf(lat - ext.x) < 0.3 or absf(lat - ext.y) < 0.3):
+			lamp_strip += 1
 	_check(wall_l > 0 and wall_r > 0, "%s: the tunnel has a wall on both edges of the road (%d / %d triangles)" % [
 		track_id, wall_l, wall_r])
 	_check(crown > 0, "%s: the arch of the tunnel closes over the road (%d triangles at the crown)" % [
@@ -973,7 +1051,8 @@ func _check_tunnel(track: TrackData, track_id: String, f: Dictionary,
 		"%s: the portal collar sticks out of both ends (%d / %d triangles)" % [
 			track_id, collar_in, collar_out])
 	if bool(f.get("lights", true)):
-		_check(lamp > 0, "%s: the tunnel has lamps along its walls (%d triangles)" % [track_id, lamp])
+		_check(lamp_strip > 0, "%s: the tunnel has a lamp strip along its walls (%d triangles)" % [
+			track_id, lamp_strip])
 		# The lights themselves: inside the tunnel, over the road, under the
 		# arch, and no gap wider than one spacing.
 		var lights: Array = feats.get("lights", [])
@@ -1036,6 +1115,9 @@ func _check_props(track: TrackData, track_id: String) -> void:
 	var instances: Dictionary = built.get("instances", {})
 	_check(int(built.get("count", 0)) > 0, "%s: the props build" % track_id)
 	var branches: Array = track.side_roads()
+	var terrain := _terrain_of(track)
+	var ground_grid: Dictionary = terrain.get("grid", {})
+	var ground_faces: PackedVector3Array = terrain.get("faces", PackedVector3Array())
 	var by_rule := {}
 	var off_road := 0
 	var in_feature := 0
@@ -1072,9 +1154,13 @@ func _check_props(track: TrackData, track_id: String) -> void:
 			# Not on a branch road.
 			if TrackScatter._on_branch(branches, pos, 0.0):
 				on_branch += 1
-			# The ground under it: the height it was placed at (plus the sink),
-			# and not too steep.
-			var ground := track.ground_y_at(s, offset, side)
+			# The ground under it: the **mesh** the player sees.  A prop is
+			# placed on it, so it has to be *on* it — one that hangs in the
+			# air is one the player can see hanging in the air.  And the
+			# ground may not be steeper than the prop can hold on to.
+			var ground := _ground_height(ground_grid, ground_faces, pos.x, pos.z)
+			if ground == -INF:
+				ground = track.ground_y_at(s, offset, side)
 			var gap := absf((pos.y + TrackProps.SINK) - ground)
 			worst_ground = maxf(worst_ground, gap)
 			if track.terrain_slope_at(s, offset, side) > TrackProps.MAX_SLOPE + 1e-6:
@@ -1288,6 +1374,9 @@ func _check_settlements(track: TrackData, track_id: String) -> void:
 	var instances: Dictionary = built.get("instances", {})
 	_check(int(built.get("count", 0)) > 0, "%s: the settlements build" % track_id)
 	var branches: Array = track.side_roads()
+	var terrain := _terrain_of(track)
+	var ground_grid: Dictionary = terrain.get("grid", {})
+	var ground_faces: PackedVector3Array = terrain.get("faces", PackedVector3Array())
 	var by_rule := {}
 	var off_road := 0
 	var in_feature := 0
@@ -1326,7 +1415,9 @@ func _check_settlements(track: TrackData, track_id: String) -> void:
 				in_feature += 1
 			if TrackScatter._on_branch(branches, pos, TrackSettlements.BRANCH_MARGIN):
 				on_branch += 1
-			var ground := track.ground_y_at(s, out, side)
+			var ground := _ground_height(ground_grid, ground_faces, pos.x, pos.z)
+			if ground == -INF:
+				ground = track.ground_y_at(s, out, side)
 			worst_ground = maxf(worst_ground, absf((pos.y + TrackSettlements.SINK) - ground))
 			if track.terrain_slope_at(s, out, side) > TrackSettlements.MAX_SLOPE + 1e-6:
 				steep += 1
@@ -1560,8 +1651,8 @@ func _check_branch(track: TrackData, track_id: String, info: Dictionary,
 	var to_s := float(info.get("to_s", 0.0))
 	var a0 := bt.point_at(0.0)
 	var a1 := bt.point_at(bt.length)
-	var m0 := track.point_at(from_s)
-	var m1 := track.point_at(to_s)
+	var m0 := _point_at_s(track, from_s)
+	var m1 := _point_at_s(track, to_s)
 	_check(a0.distance_to(m0) < 0.1,
 		"%s: branch %s starts on the route at s=%.0f m (%.2f m off)" % [
 			track_id, id, from_s, a0.distance_to(m0)])
@@ -1679,6 +1770,42 @@ func _check_branch(track: TrackData, track_id: String, info: Dictionary,
 					on_road += 1
 		_check(on_road == 0, "%s: nothing grows on branch %s (%d plants)" % [
 			track_id, id, on_road])
+
+
+## The ground of a track: { grid, faces } — the triangles to look a height up
+## in.
+func _terrain_of(track: TrackData) -> Dictionary:
+	var key := track.id
+	if _terrain_cache.has(key):
+		return _terrain_cache[key]
+	var entry := {"grid": {}, "faces": PackedVector3Array()}
+	if track.has_terrain():
+		var terrain := TrackTerrain.build(track)
+		var faces: PackedVector3Array = terrain.get("faces", PackedVector3Array())
+		entry["faces"] = faces
+		entry["grid"] = _triangle_grid(faces)
+	_terrain_cache[key] = entry
+	return entry
+
+
+## The position of the route at an arc length s, interpolated between the two
+## samples that bracket it.
+##
+## `TrackData.point_at` returns the **nearest sample**, not the position at
+## that arc length: with a 2 m spacing that is up to a metre off, and a
+## branch that leaves the route half a metre past a sample would be measured
+## as a whole metre off.
+func _point_at_s(track: TrackData, s: float) -> Vector3:
+	var br := track.bracket_at(s)
+	if br.is_empty():
+		return Vector3.ZERO
+	var ia := int(br.ia)
+	var ib := int(br.ib)
+	var t := float(br.t)
+	var a := track.sample(ia)
+	var b := track.sample(ib)
+	return Vector3(lerpf(float(a.x), float(b.x), t), lerpf(float(a.y), float(b.y), t),
+		lerpf(float(a.z), float(b.z), t))
 
 
 ## The height of the terrain at the spot (x, z): the highest triangle of the

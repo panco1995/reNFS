@@ -38,7 +38,7 @@ NO_SHOTS ?= $(RENFS_TEST_NO_SHOTS)
 FAST_AUTO_FLAGS := $(if $(filter 1,$(NO_SHOTS)),--disable-render-loop,)
 
 .DEFAULT_GOAL := help
-.PHONY: help assets vehicles art menu-bars gaps minimap-data tracks tracks-yaml import run test test-camera test-suspension test-paint test-minimap test-dial test-audio test-track test-track-yaml test-tracks track-stats test-chunks test-auto smoke bench probe screenshots export clean
+.PHONY: help assets vehicles art menu-bars gaps minimap-data tracks tracks-yaml import run test test-camera test-suspension test-paint test-minimap test-dial test-audio test-track test-track-yaml test-tracks track-stats test-chunks preview-track test-auto smoke bench probe screenshots export clean
 
 help: ## 显示这份帮助
 	@echo reNFS 常用命令：
@@ -68,6 +68,7 @@ help: ## 显示这份帮助
 	@echo   make probe           跑操控手感探针（量化抖动 / 转向拖沓 / 轮胎模型）
 	@echo   make screenshots     重新生成 README 的交付截图
 	@echo   make track-stats     赛道的三角面预算（TRACK=straight_test）
+	@echo   make preview-track  预览自研赛道（TRACK=alpine_pass MODE=top|eye）
 	@echo   make test-chunks     分块剔除门禁（远处的 chunk 关碰撞 / 关阴影）
 	@echo   make export          导出 Windows 版到 build/
 	@echo   make clean           删掉构建产物
@@ -138,6 +139,10 @@ test-track-yaml: ## 赛道编译门禁（YAML 读取器 / 样条 / 编译出来�
 
 track-stats: ## 赛道的三角面预算：各子系统多少三角、几个 draw call（TRACK=straight_test）
 	$(GODOT) --headless --fixed-fps 60 --path . --script res://tools/track_stats.gd -- $(or $(TRACK),straight_test)
+
+preview-track: ## 预览自研赛道：TRACK=alpine_pass MODE=top|eye [S=100] OUT=tools/shots/x.png（要开窗口）
+	$(GODOT) --path . --resolution 1600x900 --position $(GUI_POS) --script res://tools/preview_track.gd -- \
+		$(or $(TRACK),alpine_pass) $(or $(MODE),top) $(or $(OUT),tools/shots/preview.png) $(or $(S),0)
 
 test-chunks: ## 分块剔除门禁（远处的 chunk 关碰撞 / 关阴影、车流在跑，无头可跑）
 	$(GODOT) --headless --fixed-fps 60 --path . --script res://tools/test_chunks.gd -- $(or $(TRACK),straight_test)
