@@ -86,6 +86,75 @@ static func _across(track: TrackData, i: int, ta: Dictionary, tb: Dictionary,
 	_strip(buckets, int(la[0].mat), p0, p1, p2, p3)
 
 
+## The point of the **ground mesh** at an arc length s, `out` metres from the
+## edge of the road.
+##
+## This is the surface the player sees and drives on.  It is not the same as
+## the profile the ground is written in: the profile blends the slope breaks
+## of the two samples by their own fractions, while the mesh blends their
+## **corners** in world space.  Wherever the width of a band changes between
+## the two samples the two surfaces part company — a cliff meeting a ravine
+## is metres apart — so anything that stands on the ground has to be placed on
+## this one.
+static func surface_point(track: TrackData, s: float, out: float, side: String) -> Vector3:
+	var br := track.bracket_at(s)
+	if br.is_empty():
+		return Vector3.ZERO
+	var ia := int(br.ia)
+	var ib := int(br.ib)
+	var t := float(br.t)
+	var ba: Array = track.terrain_at(float(track.sample(ia).s)).get(side, [])
+	var bb: Array = track.terrain_at(float(track.sample(ib).s)).get(side, [])
+	if ba.size() < 2 or bb.size() < 2:
+		return Vector3.ZERO
+	var k := _band_index(ba, bb, t, out)
+	if k < 0:
+		# Past the last break there is no ground left to stand on.
+		return Vector3.ZERO
+	return band_point(track, ia, ib, ba, bb, k, out, side, t)
+
+
+## The band a point falls in: the one whose two breaks hold `out` between
+## them.  -1 when the point is past the last break.
+static func _band_index(ba: Array, bb: Array, t: float, out: float) -> int:
+	var last := mini(ba.size(), bb.size())
+	for k in range(last - 1):
+		var o0 := lerpf(float(ba[k].out), float(bb[k].out), t)
+		var o1 := lerpf(float(ba[k + 1].out), float(bb[k + 1].out), t)
+		if out >= o0 and out <= o1:
+			return k
+	return -1
+
+
+## The point of the ground mesh on the band `k` between the samples `ia` and
+## `ib`: `out` metres from the edge of the road, at the fraction `t` of the
+## step between the two samples.
+##
+## The band between two samples is the quad (p0, p1, p2, p3) of the mesh, cut
+## along p1–p3 into the triangles (p0, p1, p3) and (p1, p2, p3).  The point is
+## put on one of the two by its barycentric weights, so it lies **on** the
+## ground rather than on an approximation of it.
+static func band_point(track: TrackData, ia: int, ib: int, ba: Array, bb: Array,
+		k: int, out: float, side: String, t: float) -> Vector3:
+	# Where the point falls across the band, at the fraction t of the step.
+	var o0 := lerpf(float(ba[k].out), float(bb[k].out), t)
+	var o1 := lerpf(float(ba[k + 1].out), float(bb[k + 1].out), t)
+	var u := 0.0
+	if o1 - o0 > 0.0001:
+		u = clampf((out - o0) / (o1 - o0), 0.0, 1.0)
+
+	# The four corners of the quad — the corners the mesh is built from.
+	var p0 := _point(track, ia, ba[k], side)
+	var p1 := _point(track, ia, ba[k + 1], side)
+	var p2 := _point(track, ib, bb[k + 1], side)
+	var p3 := _point(track, ib, bb[k], side)
+
+	# The half of the quad near the first sample, or the one near the second.
+	if u + t <= 1.0:
+		return p0 * (1.0 - u - t) + p1 * u + p3 * t
+	return p1 * (1.0 - t) + p3 * (1.0 - u) + p2 * (u + t - 1.0)
+
+
 ## A point of the ground: out metres from the edge of the road, dz relative to
 ## the road surface.
 static func _point(track: TrackData, index: int, band: Dictionary, side: String) -> Vector3:

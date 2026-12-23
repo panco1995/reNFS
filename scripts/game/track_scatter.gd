@@ -136,7 +136,7 @@ static func _scatter_band(track: TrackData, branches: Array, instances: Dictiona
 		var s_point := lerpf(float(a.s), float(b.s), t)
 		if track.terrain_slope_at(s_point, out, side) > float(rule.max_slope):
 			continue
-		var pos := _point(track, ia, ib, a, b, side, out, t)
+		var pos := _point(track, ia, ib, ba, bb, k, side, out, t)
 		# Nothing grows on a branch road either: a branch is a road like the
 		# route, and the plants keep the same margin from its edge.
 		if _on_branch(branches, pos, float(rule.margin)):
@@ -181,34 +181,18 @@ static func _on_branch(branches: Array, pos: Vector3, margin: float) -> bool:
 ## The point of the ground: `out` metres from the edge of the road, at the
 ## fraction `t` of the step between the two samples.
 ##
-## The height is the height of the **mesh**: the ground between two samples is
-## the surface stitched from the breaks of the two, so it is asked of the
-## track rather than computed here.
-static func _point(track: TrackData, ia: int, ib: int, a: Dictionary, b: Dictionary,
+## The plant is placed on the **ground mesh**: the four corners of the band
+## between the two samples are the corners of one quad of the terrain, and the
+## plant is put on one of the two triangles of that quad.  Placing it from the
+## profile instead (the slope breaks blended by their own fraction) would put
+## it above or below the ground the player sees wherever the width of the band
+## changes between the two samples — a cliff meeting a ravine is metres
+## apart.
+static func _point(track: TrackData, ia: int, ib: int, ba: Array, bb: Array, k: int,
 		side: String, out: float, t: float) -> Vector3:
-	var s := lerpf(float(a.s), float(b.s), t)
-	# The road, at that fraction of the step.
-	var px := lerpf(float(a.x), float(b.x), t)
-	var pz := lerpf(float(a.z), float(b.z), t)
-	var tx := lerpf(float(a.tx), float(b.tx), t)
-	var tz := lerpf(float(a.tz), float(b.tz), t)
-	var len := sqrt(tx * tx + tz * tz)
-	if len < 0.0001:
-		len = 1.0
-	tx /= len
-	tz /= len
-
-	# The lateral axis points to the right of the driving direction.
-	var nx := -tz
-	var nz := tx
-	var ext_a := track.road_extent(ia)
-	var ext_b := track.road_extent(ib)
-	var edge_a := absf(ext_a.x) if side == "left" else ext_a.y
-	var edge_b := absf(ext_b.x) if side == "left" else ext_b.y
-	var half := lerpf(edge_a, edge_b, t)
-	var lateral := (half + out) * (-1.0 if side == "left" else 1.0)
-	var y := track.ground_y_at(s, out, side) - SINK
-	return Vector3(px + nx * lateral, y, pz + nz * lateral)
+	var pos := TrackTerrain.band_point(track, ia, ib, ba, bb, k, out, side, t)
+	pos.y -= SINK
+	return pos
 
 
 ## The seed of a track: the same track always grows the same forest.

@@ -359,6 +359,30 @@ const TRACKS := {
 		"fog_density": 0.00022,
 		"exposure": 0.88,
 	},
+	# 自研赛道：路线由 source/tracks/alpine_pass.yaml 编译而来（make tracks-yaml），
+	# 没有导入模型 —— 路面完全由赛道数据重建。
+	# 出生点 / 朝向只是「没有赛道数据时」的兜底，实际读的是赛道数据里的 start。
+	"alpine_pass": {
+		"id": "alpine_pass",
+		"display": "ALPINE PASS",
+		"cn": "云岭盘山道",
+		"tagline": "回头弯 · 峡谷桥 · 穿山隧道",
+		"surface": "沥青路面",
+		"thumb": "res://generated/ui/map_alpine_pass.png",
+		"game_spawn": Vector3(0.0, 0.87, 30.0),
+		"game_yaw": -3.14159,
+		"sky_top": Color(0.10, 0.28, 0.66),
+		"sky_horizon": Color(0.68, 0.79, 0.92),
+		"ground_horizon": Color(0.48, 0.52, 0.50),
+		"ground_bottom": Color(0.16, 0.18, 0.16),
+		"sun_rot": Vector3(-46.0, -34.0, 0.0),
+		"sun_color": Color(1.0, 0.96, 0.88),
+		"sun_energy": 1.05,
+		"ambient": 0.78,
+		"fog_color": Color(0.70, 0.79, 0.90),
+		"fog_density": 0.00026,
+		"exposure": 0.88,
+	},
 }
 
 const CAR_ORDER := ["gt1", "996", "f40", "model_y", "santana"]
@@ -720,9 +744,9 @@ const CARS := {
 const TRACK_ORDER := [
 	"autobahn", "alps", "canyon", "castle", "coastal", "farmland", "foothills",
 	"forest", "industrial",
-	# 自研赛道（source/tracks/straight_test.yaml）：没有导入模型，路面由赛道
-	# 数据生成。放在最后，不影响原来的九条赛道的顺序。
-	"straight_test",
+	# 自研赛道（source/tracks/*.yaml）：没有导入模型，路面由赛道数据生成。
+	# 放在最后，不影响原来的九条赛道的顺序。
+	"straight_test", "alpine_pass",
 ]
 
 const STAT_NAMES := ["动力", "操控", "极速"]

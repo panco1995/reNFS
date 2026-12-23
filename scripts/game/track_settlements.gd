@@ -93,8 +93,6 @@ static func _place(track: TrackData, branches: Array, k: int, models: Array,
 	var t := float(br.t)
 	var sa := track.sample(ia)
 	var sb := track.sample(ib)
-	var cx := lerpf(float(sa.x), float(sb.x), t)
-	var cz := lerpf(float(sa.z), float(sb.z), t)
 	var tx := lerpf(float(sa.tx), float(sb.tx), t)
 	var tz := lerpf(float(sa.tz), float(sb.tz), t)
 	var tl := sqrt(tx * tx + tz * tz)
@@ -102,14 +100,13 @@ static func _place(track: TrackData, branches: Array, k: int, models: Array,
 		return {}
 	tx /= tl
 	tz /= tl
-	var ea := track.road_extent(ia)
-	var eb := track.road_extent(ib)
-	var ex := lerpf(ea.x, eb.x, t)
-	var ey := lerpf(ea.y, eb.y, t)
-	var lateral := (ex - out) if side == "left" else (ey + out)
-	var px := cx + (-tz) * lateral
-	var pz := cz + tx * lateral
-	var pos := Vector3(px, track.ground_y_at(s, out, side) - SINK, pz)
+	# The ground the house stands on: the **mesh**, the surface the player
+	# sees — not the profile it is written in, which is a different surface
+	# wherever the width of a band changes between the two samples.
+	var sp := TrackTerrain.surface_point(track, s, out, side)
+	if sp == Vector3.ZERO:
+		return {}
+	var pos := sp - Vector3(0.0, SINK, 0.0)
 	if TrackScatter._on_branch(branches, pos, BRANCH_MARGIN):
 		return {}
 	return {

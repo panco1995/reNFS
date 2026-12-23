@@ -141,8 +141,6 @@ static func _place(track: TrackData, branches: Array, k: int, path: String,
 	var t := float(br.t)
 	var sa := track.sample(ia)
 	var sb := track.sample(ib)
-	var cx := lerpf(float(sa.x), float(sb.x), t)
-	var cz := lerpf(float(sa.z), float(sb.z), t)
 	var tx := lerpf(float(sa.tx), float(sb.tx), t)
 	var tz := lerpf(float(sa.tz), float(sb.tz), t)
 	var tl := sqrt(tx * tx + tz * tz)
@@ -150,14 +148,14 @@ static func _place(track: TrackData, branches: Array, k: int, path: String,
 		return {}
 	tx /= tl
 	tz /= tl
-	var ea := track.road_extent(ia)
-	var eb := track.road_extent(ib)
-	var ex := lerpf(ea.x, eb.x, t)
-	var ey := lerpf(ea.y, eb.y, t)
-	var lateral := (ex - offset) if side == "left" else (ey + offset)
-	var px := cx + (-tz) * lateral
-	var pz := cz + tx * lateral
-	var pos := Vector3(px, track.ground_y_at(s, offset, side) - SINK, pz)
+	# The ground the prop stands on: the **mesh**, the surface the player
+	# sees.  The profile it is written in is a different surface wherever the
+	# width of a band changes between the two samples, and a lamp that hangs
+	# in the air is a lamp the player can see hanging in the air.
+	var sp := TrackTerrain.surface_point(track, s, offset, side)
+	if sp == Vector3.ZERO:
+		return {}
+	var pos := sp - Vector3(0.0, SINK, 0.0)
 	if TrackScatter._on_branch(branches, pos, BRANCH_MARGIN):
 		return {}
 	var yaw := _yaw(tx, tz, side, facing) + extra_yaw

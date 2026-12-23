@@ -63,6 +63,7 @@ static func build(track: TrackData) -> Dictionary:
 	var lights: Array = []
 	var meshes: Array = []
 	var faces := PackedVector3Array()
+	var lamp_faces := PackedVector3Array()
 	var parts := {}
 	var surfaces := 0
 	# Every feature is a chunk of its own: a bridge is drawn as one mesh, a
@@ -85,6 +86,8 @@ static func build(track: TrackData) -> Dictionary:
 			meshes.append(m)
 		for face in built.faces:
 			faces.append(face)
+		for face in built.lamp_faces:
+			lamp_faces.append(face)
 		surfaces += int(built.surfaces)
 		# The parts add up: a track has a bridge and a tunnel, and both of
 		# them have a concrete part.
@@ -95,6 +98,7 @@ static func build(track: TrackData) -> Dictionary:
 	return {
 		"meshes": meshes,
 		"faces": faces,
+		"lamp_faces": lamp_faces,
 		"surfaces": surfaces,
 		"parts": parts,
 		"lights": lights,
@@ -681,6 +685,7 @@ static func _finish(buckets: Dictionary, track: TrackData) -> Dictionary:
 	var mesh := ArrayMesh.new()
 	var cache := {}
 	var faces := PackedVector3Array()
+	var lamp_faces := PackedVector3Array()
 	var parts := {}
 	var surfaces := 0
 	for key in buckets.keys():
@@ -699,16 +704,29 @@ static func _finish(buckets: Dictionary, track: TrackData) -> Dictionary:
 		surfaces += 1
 		parts[str(key)] = indices.size() / 3
 		# The collision is only what the driver can run into: the walls of
-		# the tunnel, the deck and the piers of the bridge.  The rock shell
-		# around a tunnel is a mountain — nothing drives into it, and its
-		# triangles are half of the tunnel's (M6).
+		# the tunnel, the deck, the piers and the abutments of a bridge.  The
+		# rock shell around a tunnel is a mountain — nothing drives into it,
+		# and its triangles are half of the tunnel's (M6).
+		#
+		# The lamp strip is a light, not a wall: it is not a collision either
+		# — but the gate wants to see **where** it stands, so it gets a list
+		# of its own instead of hiding inside the collision faces.
 		if str(key) in COLLIDING_PARTS:
 			for f in bucket["faces"]:
 				faces.append(f)
+		elif str(key) == "lamp":
+			for f in bucket["faces"]:
+				lamp_faces.append(f)
 	var meshes: Array = []
 	if surfaces > 0:
 		meshes.append(mesh)
-	return {"meshes": meshes, "faces": faces, "surfaces": surfaces, "parts": parts}
+	return {
+		"meshes": meshes,
+		"faces": faces,
+		"lamp_faces": lamp_faces,
+		"surfaces": surfaces,
+		"parts": parts,
+	}
 
 
 ## The material of a part: "lamp" is an emissive strip; the abutments and the

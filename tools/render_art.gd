@@ -11,12 +11,15 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
-	await _render_car("gt1", Vector2i(900, 520), Vector3(4.6, 1.75, -5.5), Vector3(0.0, 0.52, 0.0), 25.0)
-	await _render_car("996", Vector2i(900, 520), Vector3(4.7, 1.80, -5.6), Vector3(0.0, 0.55, 0.0), 25.0)
-	await _render_car("f40", Vector2i(900, 520), Vector3(4.5, 1.70, -5.4), Vector3(0.0, 0.50, 0.0), 25.0)
-	await _render_car("model_y", Vector2i(900, 520), Vector3(5.1, 2.00, -6.0), Vector3(0.0, 0.80, 0.0), 25.0)
-	await _render_car("santana", Vector2i(900, 520), Vector3(4.8, 1.90, -5.7), Vector3(0.0, 0.65, 0.0), 25.0)
-	if OS.get_cmdline_user_args().has("cars"):
+	var args := OS.get_cmdline_user_args()
+	var only_tracks := args.has("tracks")
+	if not only_tracks:
+		await _render_car("gt1", Vector2i(900, 520), Vector3(4.6, 1.75, -5.5), Vector3(0.0, 0.52, 0.0), 25.0)
+		await _render_car("996", Vector2i(900, 520), Vector3(4.7, 1.80, -5.6), Vector3(0.0, 0.55, 0.0), 25.0)
+		await _render_car("f40", Vector2i(900, 520), Vector3(4.5, 1.70, -5.4), Vector3(0.0, 0.50, 0.0), 25.0)
+		await _render_car("model_y", Vector2i(900, 520), Vector3(5.1, 2.00, -6.0), Vector3(0.0, 0.80, 0.0), 25.0)
+		await _render_car("santana", Vector2i(900, 520), Vector3(4.8, 1.90, -5.7), Vector3(0.0, 0.65, 0.0), 25.0)
+	if args.has("cars"):
 		quit()
 		return
 	for tid in CarSpecs.TRACK_ORDER:
@@ -109,6 +112,7 @@ func _render_map(id: String, size_px: Vector2i) -> void:
 	var meshes: Array = []
 	var mn := Vector3(INF, INF, INF)
 	var mx := Vector3(-INF, -INF, -INF)
+	var plate_y := INF
 
 	if map_bin != "":
 		var built: Dictionary = RenfsMesh.build_map(map_bin)
@@ -124,11 +128,12 @@ func _render_map(id: String, size_px: Vector2i) -> void:
 		mx = Vector3(header.road_bounds.max[0], header.road_bounds.max[1], header.road_bounds.max[2])
 	else:
 		# A track written by hand has no imported model: its road is generated
-		# from the track data, so the thumbnail is drawn from that road.
+		# from the track data, so the thumbnail is drawn from that road — and
+		# from the ground around it, which is generated the same way.
 		#
-		# There is no terrain around it yet, so the aerial view of the whole
-		# route is a hairline.  The thumbnail takes the first 150 m of the
-		# route instead — the road there is wide enough to read.
+		# The card shows the **whole** route, like the imported maps do: the
+		# road is a thin line across the picture, and the ground around it is
+		# what makes the shape of the track readable.
 		var td := TrackData.load(id)
 		if td == null:
 			print("no track data for ", id, ", skipped")
@@ -139,7 +144,16 @@ func _render_map(id: String, size_px: Vector2i) -> void:
 			print("no road for ", id, ", skipped")
 			vp.queue_free()
 			return
-		meshes = road.meshes
+		meshes = (road.meshes as Array).duplicate()
+		if td.has_terrain():
+			var ground := TrackTerrain.build(td)
+			for gm in ground.get("meshes", []):
+				meshes.append(gm)
+			# The ground drops tens of metres below the road (the cliffs, the
+			# gorge), so the plate under the card has to sit below all of it.
+			var faces: PackedVector3Array = ground.get("faces", PackedVector3Array())
+			for f in faces:
+				plate_y = minf(plate_y, f.y)
 		# Unshaded, like the imported maps: the card is a flat map, not a lit
 		# scene, and the viewport has no light in it.
 		for m in meshes:
@@ -148,11 +162,8 @@ func _render_map(id: String, size_px: Vector2i) -> void:
 				var mat := mesh.surface_get_material(surface)
 				if mat is StandardMaterial3D:
 					(mat as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		var reach := minf(td.length, 150.0)
 		for i in td.sample_count():
 			var sm := td.sample(i)
-			if float(sm.s) > reach:
-				break
 			var ext := td.road_extent(i)
 			var nx := -float(sm.tz)
 			var nz := float(sm.tx)
@@ -180,7 +191,7 @@ func _render_map(id: String, size_px: Vector2i) -> void:
 	ground.material = ground_mat
 	var gmi := MeshInstance3D.new()
 	gmi.mesh = ground
-	gmi.position = Vector3(center.x, mn.y - 0.15, center.z)
+	gmi.position = Vector3(center.x, minf(plate_y, mn.y) - 0.15, center.z)
 	world.add_child(gmi)
 
 	var cam := Camera3D.new()
