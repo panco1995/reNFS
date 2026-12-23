@@ -18,6 +18,7 @@ extends SceneTree
 ##   * the chunks fade out instead of popping out of the frame
 ##   * the background traffic drives
 ##   * a gantry has no collision body (it would be a wall across the road)
+##   * a plant's collision cylinder stays off the road (an invisible wall)
 
 var failed := 0
 
@@ -55,6 +56,41 @@ func _run() -> void:
 	_check(sess._vegetation_chunks.size() == chunk_nodes,
 		"%s: every chunk is known to the session (%d of %d)" % [
 			track_id, sess._vegetation_chunks.size(), chunk_nodes])
+
+	# --- a plant's collision cylinder stays off the road
+	#
+	# The cylinder is invisible: if it reaches the asphalt the car hits an
+	# invisible trunk in the middle of an empty lane.  It once did — the
+	# radius of TrackScatter.KINDS was multiplied by the model scale (a
+	# Kenney tree ×8: 1.4 m became 11.2 m), so half the forest stood on the
+	# road as far as physics was concerned.
+	var td: TrackData = sess.track_data
+	var into_road := 0
+	var cols_checked := 0
+	if td != null and td.has_biomes():
+		for c2 in sess.get_children():
+			if not str(c2.name).begins_with("VegetationBody_"):
+				continue
+			for child in c2.get_children():
+				if not (child is CollisionShape3D):
+					continue
+				var shape := (child as CollisionShape3D).shape
+				if not (shape is CylinderShape3D):
+					continue
+				cols_checked += 1
+				var cpos: Vector3 = (child as CollisionShape3D).position
+				var pr := td.project(cpos)
+				if pr.is_empty():
+					continue
+				var ext := td.road_extent(int(pr.index))
+				var lat := float(pr.lateral)
+				var edge := absf(ext.x) if lat < 0.0 else absf(ext.y)
+				if absf(lat) - (shape as CylinderShape3D).radius < edge - 0.05:
+					into_road += 1
+		_check(cols_checked > 0,
+			"%s: the plants have cylinder colliders (%d)" % [track_id, cols_checked])
+		_check(into_road == 0,
+			"%s: no plant collider reaches onto the road (%d do)" % [track_id, into_road])
 
 	# --- a gantry has no collision body
 	var gantry_body := false

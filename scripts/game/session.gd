@@ -620,9 +620,14 @@ func _build_vegetation(scatter: Dictionary) -> void:
 			b.add_to_group(SCENERY_GROUP)
 			add_child(b)
 			bodies[chunk2] = b
+		# The radius and the height of TrackScatter.KINDS are **metres at the
+		# final size** — the same unit as the road.  Multiplying them by the
+		# model scale (a Kenney tree is 1.43 units tall → ×8) made a tree a
+		# 11 m radius, 72 m tall cylinder: it reached across the road and the
+		# car hit an invisible trunk in the middle of an empty lane.
 		var shape := CylinderShape3D.new()
-		shape.radius = maxf(0.2, float(inst3.radius) * float(inst3.scale))
-		shape.height = maxf(0.5, float(inst3.height) * float(inst3.scale))
+		shape.radius = maxf(0.2, float(inst3.radius))
+		shape.height = maxf(0.5, float(inst3.height))
 		var col := CollisionShape3D.new()
 		col.shape = shape
 		col.position = Vector3(inst3.pos) + Vector3.UP * shape.height * 0.5

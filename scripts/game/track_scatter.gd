@@ -17,8 +17,9 @@ extends RefCounted
 ##   margin     how far from the edge of the road it starts to grow (m)
 ##   max_slope  the steepest ground it can stand on (rise over run)
 ##   solid      whether the car crashes into it
-##   radius     how wide it is, for the collision (m, at the model's own size)
-##   height     how tall it is, for the collision (m)
+##   radius     how wide it is, for the collision (m, at the final size — the
+##              runtime uses this number as it is, NOT multiplied by `scale`)
+##   height     how tall it is, for the collision (m, at the final size)
 const KINDS := {
 	"trees": {"margin": 3.0, "max_slope": 0.7, "solid": true, "radius": 1.4, "height": 9.0},
 	"bushes": {"margin": 2.0, "max_slope": 1.2, "solid": false, "radius": 0.9, "height": 1.2},
