@@ -224,8 +224,9 @@ biomes:
   kinds:
     # 悬崖边：只有裸岩和石头
     cliffside: { trees: 0, bushes: 15, rocks: 90, grass: 0 }
-    # 山林：树挨着树
-    forest: { trees: 120, bushes: 70, rocks: 15, grass: 180 }
+    # 山林：树挨着树。地被（草）少撒 —— 地面本身就是草皮贴图，一丛丛的草
+    # 只在近处看得见，却是三角面的大头（草比树还贵）。
+    forest: { trees: 120, bushes: 70, rocks: 15, grass: 60 }
   segments:
     - { s0: 0.0,   s1: 150.0, kind: cliffside }
     - { s0: 150.0, s1: 400.0, kind: forest }
