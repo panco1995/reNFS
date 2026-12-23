@@ -17,17 +17,31 @@ extends RefCounted
 ## The normals are flat, one per strip: the strips of a cliff meet at a sharp
 ## edge, and smoothing them over would round the edge off.
 
+## How many samples of the route one chunk of ground covers.  The chunk is
+## the unit the runtime drops: a piece of ground far from the player is not
+## drawn (M6).
+const CHUNK_SAMPLES := 25
+
 ## Builds the ground of a track.
 ## Returns { meshes: Array[ArrayMesh], faces: PackedVector3Array, surfaces: int }
+##
+## The ground is built **chunk by chunk** — one mesh per chunk of the route —
+## so that a piece of ground far away can be left out of the frame instead of
+## being drawn every frame.  The collision is one shape for the whole ground:
+## physics does not care where the triangles are.
 static func build(track: TrackData) -> Dictionary:
 	if track == null or not track.has_terrain():
 		return {}
-	var buckets := {}
+	var chunks := {}
 	for i in range(track.sample_count() - 1):
 		var a := track.sample(i)
 		var b := track.sample(i + 1)
 		var ta := track.terrain_at(float(a.s))
 		var tb := track.terrain_at(float(b.s))
+		var chunk := int(i / CHUNK_SAMPLES)
+		if not chunks.has(chunk):
+			chunks[chunk] = {}
+		var buckets: Dictionary = chunks[chunk]
 		for side in ["left", "right"]:
 			var ba: Array = ta.get(side, [])
 			var bb: Array = tb.get(side, [])
@@ -40,7 +54,7 @@ static func build(track: TrackData) -> Dictionary:
 				var p3 := _point(track, i + 1, bb[k], side)
 				_strip(buckets, int(ba[k].mat), p0, p1, p2, p3)
 		_across(track, i, ta, tb, buckets)
-	return _finish(buckets, track)
+	return _finish(chunks, track)
 
 
 ## Closes the gap the corridor leaves under a bridge deck: the valley floor.
@@ -137,57 +151,62 @@ static func _triangle(bucket: Dictionary, i0: int, i1: int, i2: int) -> void:
 	faces.append(positions[i2])
 
 
-## Turns the buckets into meshes and collision triangles.
-static func _finish(buckets: Dictionary, track: TrackData) -> Dictionary:
-	var surfaces: Array = []
-	var faces := PackedVector3Array()
-	for mat_id in buckets.keys():
-		var bucket: Dictionary = buckets[mat_id]
-		if bucket["indices"].is_empty():
-			continue
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(bucket["positions"])
-		arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array(bucket["normals"])
-		arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array(bucket["uvs"])
-		arrays[Mesh.ARRAY_INDEX] = PackedInt32Array(bucket["indices"])
-		var mi: Dictionary = {}
-		if mat_id >= 0 and mat_id < track.materials.size():
-			mi = track.materials[mat_id]
-		surfaces.append({
-			"arrays": arrays,
-			"rec": {
-				"name": str(mi.get("mat", "ground")),
-				"texture": str(mi.get("tex", "")),
-				"normal": str(mi.get("normal", "")),
-				"orm": str(mi.get("orm", "")),
-				"alpha": str(mi.get("alpha", "opaque")),
-				"missing": bool(mi.get("missing", true)),
-				"u_scale": float(mi.get("u_scale", 0.05)),
-			},
-		})
-		for f in bucket["faces"]:
-			faces.append(f)
-
+## Turns the chunks into meshes and collision triangles.
+##
+## Every chunk becomes a mesh of its own (a few surfaces, one per material),
+## so the runtime can drop the chunks that are far away.  The faces of all
+## chunks make one collision shape.
+static func _finish(chunks: Dictionary, track: TrackData) -> Dictionary:
 	var meshes: Array = []
-	var mesh := ArrayMesh.new()
-	var count := 0
-	for sd in surfaces:
-		if count >= TrackBuilder.MAX_SURFACES_PER_MESH:
-			meshes.append(mesh)
-			mesh = ArrayMesh.new()
-			count = 0
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, sd["arrays"])
-		# A cache of its own: the material carries the texture scale, and two
-		# materials of the same texture want different scales.  The ground is
-		# drawn triplanar (world space): a cliff face keeps the texture the
-		# same size as the flat ground instead of stretching the flat x/z UVs.
-		var mat := RenfsMesh.make_map_material(sd["rec"], {}, true)
-		if mat is StandardMaterial3D:
-			(mat as StandardMaterial3D).uv1_scale = Vector3.ONE * float(sd["rec"].get("u_scale", 0.05))
-		mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
-		count += 1
-	if count > 0:
+	var faces := PackedVector3Array()
+	var surface_total := 0
+	var keys: Array = chunks.keys()
+	keys.sort()
+	for chunk in keys:
+		var buckets: Dictionary = chunks[chunk]
+		var surfaces: Array = []
+		for mat_id in buckets.keys():
+			var bucket: Dictionary = buckets[mat_id]
+			if bucket["indices"].is_empty():
+				continue
+			var arrays := []
+			arrays.resize(Mesh.ARRAY_MAX)
+			arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(bucket["positions"])
+			arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array(bucket["normals"])
+			arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array(bucket["uvs"])
+			arrays[Mesh.ARRAY_INDEX] = PackedInt32Array(bucket["indices"])
+			var mi: Dictionary = {}
+			if mat_id >= 0 and mat_id < track.materials.size():
+				mi = track.materials[mat_id]
+			surfaces.append({
+				"arrays": arrays,
+				"rec": {
+					"name": str(mi.get("mat", "ground")),
+					"texture": str(mi.get("tex", "")),
+					"normal": str(mi.get("normal", "")),
+					"orm": str(mi.get("orm", "")),
+					"alpha": str(mi.get("alpha", "opaque")),
+					"missing": bool(mi.get("missing", true)),
+					"u_scale": float(mi.get("u_scale", 0.05)),
+				},
+			})
+			for f in bucket["faces"]:
+				faces.append(f)
+		if surfaces.is_empty():
+			continue
+		var mesh := ArrayMesh.new()
+		for sd in surfaces:
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, sd["arrays"])
+			# A cache of its own: the material carries the texture scale, and
+			# two materials of the same texture want different scales.  The
+			# ground is drawn triplanar (world space): a cliff face keeps the
+			# texture the same size as the flat ground instead of stretching
+			# the flat x/z UVs.
+			var mat := RenfsMesh.make_map_material(sd["rec"], {}, true)
+			if mat is StandardMaterial3D:
+				(mat as StandardMaterial3D).uv1_scale = Vector3.ONE * float(sd["rec"].get("u_scale", 0.05))
+			mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
 		meshes.append(mesh)
+		surface_total += surfaces.size()
 
-	return {"meshes": meshes, "faces": faces, "surfaces": surfaces.size()}
+	return {"meshes": meshes, "faces": faces, "surfaces": surface_total}

@@ -47,6 +47,11 @@ const ABUTMENT_BURY := 0.4
 const ABUTMENT_TOP := -0.05
 
 
+## The parts of a feature the car can crash into: the walls of a tunnel, the
+## deck, the piers and the abutments of a bridge.  The rock shell of a tunnel
+## is not one of them — it is a mountain.
+const COLLIDING_PARTS := ["concrete", "abutment", "portal"]
+
 ## Builds the features of a track.
 ## Returns { meshes: Array[ArrayMesh], faces: PackedVector3Array, surfaces: int,
 ##           parts: Dictionary, lights: Array } — `parts` is the triangle count
@@ -55,9 +60,16 @@ const ABUTMENT_TOP := -0.05
 static func build(track: TrackData) -> Dictionary:
 	if track == null or track.features.is_empty():
 		return {}
-	var buckets := {}
 	var lights: Array = []
+	var meshes: Array = []
+	var faces := PackedVector3Array()
+	var parts := {}
+	var surfaces := 0
+	# Every feature is a chunk of its own: a bridge is drawn as one mesh, a
+	# tunnel as another, so a stretch of road far away can be left out of the
+	# frame (M6).
 	for f in track.features:
+		var buckets := {}
 		var type := str(f.get("type", ""))
 		if type == "bridge":
 			_bridge(track, f, buckets)
@@ -65,11 +77,28 @@ static func build(track: TrackData) -> Dictionary:
 			_tunnel(track, f, buckets, lights)
 		elif type != "":
 			push_warning("TrackFeatures: 不认识的特征类型 \"%s\"" % type)
-	if buckets.is_empty():
+			continue
+		if buckets.is_empty():
+			continue
+		var built := _finish(buckets, track)
+		for m in built.meshes:
+			meshes.append(m)
+		for face in built.faces:
+			faces.append(face)
+		surfaces += int(built.surfaces)
+		# The parts add up: a track has a bridge and a tunnel, and both of
+		# them have a concrete part.
+		for key in built.parts.keys():
+			parts[str(key)] = int(parts.get(str(key), 0)) + int(built.parts[key])
+	if meshes.is_empty():
 		return {}
-	var out := _finish(buckets, track)
-	out["lights"] = lights
-	return out
+	return {
+		"meshes": meshes,
+		"faces": faces,
+		"surfaces": surfaces,
+		"parts": parts,
+		"lights": lights,
+	}
 
 
 # ---------------------------------------------------------------- the bridge
@@ -669,8 +698,13 @@ static func _finish(buckets: Dictionary, track: TrackData) -> Dictionary:
 		mesh.surface_set_material(mesh.get_surface_count() - 1, _material(track, str(key), cache))
 		surfaces += 1
 		parts[str(key)] = indices.size() / 3
-		for f in bucket["faces"]:
-			faces.append(f)
+		# The collision is only what the driver can run into: the walls of
+		# the tunnel, the deck and the piers of the bridge.  The rock shell
+		# around a tunnel is a mountain — nothing drives into it, and its
+		# triangles are half of the tunnel's (M6).
+		if str(key) in COLLIDING_PARTS:
+			for f in bucket["faces"]:
+				faces.append(f)
 	var meshes: Array = []
 	if surfaces > 0:
 		meshes.append(mesh)

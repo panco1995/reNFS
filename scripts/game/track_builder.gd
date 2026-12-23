@@ -18,6 +18,13 @@ extends RefCounted
 ## stitched as two triangles, so both material edges stay where they were.
 
 const MAX_SURFACES_PER_MESH := 256
+
+## How many samples of the route one chunk of road covers.  The chunk is the
+## unit the runtime drops: a piece of road far from the player is not drawn
+## (M6).  On a long track the road is far too big to submit in one go, and a
+## chunk that is behind the camera should not cost anything.
+const CHUNK_SAMPLES := 25
+
 ## How far the rebuilt road reaches beyond the scanned edge, so it covers the
 ## triangles of the imported model that it replaces.
 const EDGE_OVERLAP := 1.5
@@ -33,63 +40,80 @@ const LEVEL_TOLERANCE := 0.6
 
 
 ## Builds the road of a track.
-## Returns { meshes: Array[ArrayMesh], faces: PackedVector3Array, surfaces: int }
+## Returns { meshes: Array[ArrayMesh], faces: PackedVector3Array,
+##           chunk_faces: Array[PackedVector3Array], surfaces: int }
+##
+## The road is built **chunk by chunk** — one mesh per stretch of the route —
+## so that a piece of road far away from the player can be left out of the
+## frame instead of being drawn every frame (M6).  The collision follows the
+## chunks: `chunk_faces` holds the triangles of every chunk, so the physics
+## server works on the piece of road around the car and not on the whole track.
 static func build_road(track: TrackData) -> Dictionary:
 	if track == null or track.sample_count() < 2:
 		return {}
-	var buckets := _tile(track)
-	if buckets.is_empty():
+	var chunks := _tile(track)
+	if chunks.is_empty():
 		return {}
 
-	var surfaces: Array = []
-	var faces := PackedVector3Array()
-	for mat_id in buckets.keys():
-		var bucket: Dictionary = buckets[mat_id]
-		var indices: Array = bucket["indices"]
-		if indices.is_empty():
-			continue
-		var sd := _build_surface(track, int(mat_id), bucket)
-		if sd.is_empty():
-			continue
-		surfaces.append(sd)
-		var bf: Array = bucket["faces"]
-		for f in bf:
-			faces.append(f)
-
-	# Godot allows 256 surfaces per mesh; a long track has far more.
 	var meshes: Array = []
-	var mesh := ArrayMesh.new()
-	var count := 0
+	var chunk_faces: Array = []
+	var faces := PackedVector3Array()
+	var surfaces := 0
 	var mat_cache := {}
-	for sd in surfaces:
-		if count >= MAX_SURFACES_PER_MESH:
-			meshes.append(mesh)
-			mesh = ArrayMesh.new()
-			count = 0
-		var arrays: Array = sd["arrays"]
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		var mat := RenfsMesh.make_map_material(sd["rec"], mat_cache)
-		mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
-		count += 1
-	if count > 0:
+	var keys: Array = chunks.keys()
+	keys.sort()
+	for chunk_id in keys:
+		var buckets: Dictionary = chunks[chunk_id]
+		var mesh := ArrayMesh.new()
+		var mesh_faces := PackedVector3Array()
+		var count := 0
+		for mat_id in buckets.keys():
+			var bucket: Dictionary = buckets[mat_id]
+			var indices: Array = bucket["indices"]
+			if indices.is_empty():
+				continue
+			var sd := _build_surface(track, int(mat_id), bucket)
+			if sd.is_empty():
+				continue
+			if count >= MAX_SURFACES_PER_MESH:
+				# A chunk holds one surface per material, so this never happens
+				# on a real track — but the limit is a hard one.
+				break
+			var arrays: Array = sd["arrays"]
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			var mat := RenfsMesh.make_map_material(sd["rec"], mat_cache)
+			mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
+			count += 1
+			surfaces += 1
+			for f in bucket["faces"]:
+				mesh_faces.append(f)
+				faces.append(f)
+		if count == 0:
+			continue
 		meshes.append(mesh)
+		chunk_faces.append(mesh_faces)
 
-	return {"meshes": meshes, "faces": faces, "surfaces": surfaces.size()}
+	return {"meshes": meshes, "faces": faces, "chunk_faces": chunk_faces, "surfaces": surfaces}
 
 
 # ---------------------------------------------------------------- the tiling
 
-## Cuts the road of a track into slices and buckets them per material.
+## Cuts the road of a track into slices and buckets them per chunk and per
+## material.
 ##
 ## Every bucket holds the vertices of one material: positions, normals, uvs,
 ## indices, the collision triangles and the map that welds the vertices that
 ## sit at the same place.
 static func _tile(track: TrackData) -> Dictionary:
-	var buckets := {}
+	var chunks := {}
 	for i in range(1, track.sample_count()):
+		var chunk := int(i / CHUNK_SAMPLES)
+		if not chunks.has(chunk):
+			chunks[chunk] = {}
+		var buckets: Dictionary = chunks[chunk]
 		for slice in _slices(track, i - 1, i):
 			_emit(buckets, slice)
-	return buckets
+	return chunks
 
 
 ## The material bands of a sample, with the outermost ones reaching past the

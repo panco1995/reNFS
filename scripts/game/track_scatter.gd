@@ -35,6 +35,12 @@ const PER_HECTARE := 10000.0
 ## How deep a plant is pushed into the ground, so it does not float.
 const SINK := 0.08
 
+## How many samples of the route one chunk of vegetation covers.  The chunk
+## is the unit the runtime drops: a chunk far away is not drawn, has no
+## collision and casts no shadow — the frame cost then follows what the
+## player can see, not how long the track is.
+const CHUNK_SAMPLES := 25
+
 
 ## Scatters the vegetation of a track.
 ## Returns { instances: { model_id: Array }, count: int }
@@ -147,6 +153,9 @@ static func _scatter_band(track: TrackData, branches: Array, instances: Dictiona
 			"radius": float(rule.radius),
 			"height": float(rule.height),
 			"solid": bool(rule.solid),
+			# Which chunk of the route this plant belongs to: the runtime
+			# drops whole chunks that are far away.
+			"chunk": int(ia / CHUNK_SAMPLES),
 		}
 		if not instances.has(model_id):
 			instances[model_id] = []

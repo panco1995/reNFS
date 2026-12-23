@@ -24,22 +24,55 @@ const POST_SPACING := 4.0
 ## The size of a post: thin, and tall enough to hold the beam.
 const POST_SIZE := Vector3(0.09, 1.05, 0.09)
 
+## How many samples of the route one chunk of guardrail covers.  The chunk is
+## the unit the runtime drops: a piece of rail far from the player is not
+## drawn (M6).
+const CHUNK_SAMPLES := 25
+
+## The collision of a guardrail: a box every few metres, instead of the
+## triangles of the beam.
+##
+## A box is an **analytic** shape: the physics server answers a query about it
+## without walking a triangle mesh, and a rail of triangles is a mesh of a few
+## thousand thin quads that every ray of the car has to be tested against.  The
+## box is as wide as the rail and as tall as the posts, so the car still stops
+## where it used to.
+const BOX_SPACING := 4.0
+const BOX_THICKNESS := 0.14
+const BOX_HEIGHT := 0.95
+
 
 ## Builds the structures of a track.
-## Returns { meshes: Array[ArrayMesh], faces: PackedVector3Array }
+## Returns { meshes: Array[ArrayMesh], faces: PackedVector3Array,
+##           boxes: Array } — `meshes` holds one mesh per chunk of the route,
+## `faces` the triangles of all of them, and `boxes` the collision boxes
+## ({ center, size, yaw }) that stand in for the rail.
 static func build(track: TrackData) -> Dictionary:
 	if track == null:
 		return {}
-	var bucket := _bucket()
+	var chunks := {}
+	var boxes: Array = []
 	for st in track.structures:
 		var type := str(st.get("type", ""))
 		if type == "guardrail":
-			_guardrail(track, st, bucket)
+			_guardrail(track, st, chunks, boxes)
 		elif type != "":
 			push_warning("TrackStructures: 不认识的结构类型 \"%s\"" % type)
-	if bucket["indices"].is_empty():
+	var meshes: Array = []
+	var faces := PackedVector3Array()
+	var keys: Array = chunks.keys()
+	keys.sort()
+	for chunk_id in keys:
+		var bucket: Dictionary = chunks[chunk_id]
+		if bucket["indices"].is_empty():
+			continue
+		var built := _finish(bucket)
+		meshes.append(built.mesh)
+		for f in built.faces:
+			faces.append(f)
+	if meshes.is_empty() and boxes.is_empty():
 		return {}
-	return _finish(bucket)
+	return {"meshes": meshes, "faces": faces, "boxes": boxes}
 
 
 static func _bucket() -> Dictionary:
@@ -47,7 +80,8 @@ static func _bucket() -> Dictionary:
 
 
 ## The guardrail along one stretch of the road.
-static func _guardrail(track: TrackData, spec: Dictionary, bucket: Dictionary) -> void:
+static func _guardrail(track: TrackData, spec: Dictionary, chunks: Dictionary,
+		boxes: Array) -> void:
 	var from_s := float(spec.get("from_s", 0.0))
 	var to_s := float(spec.get("to_s", 0.0))
 	var side := str(spec.get("side", "left"))
@@ -67,21 +101,24 @@ static func _guardrail(track: TrackData, spec: Dictionary, bucket: Dictionary) -
 		return
 	var sides: Array = ["left", "right"] if side == "both" else [side]
 	for s in sides:
-		_beam(track, first, last, s, bucket)
-		_posts(track, first, last, s, bucket)
+		_beam(track, first, last, s, chunks)
+		_posts(track, first, last, s, chunks)
+		_boxes(track, first, last, s, boxes)
 
 
 ## The beam itself: the cross-section dragged along the route.
-static func _beam(track: TrackData, first: int, last: int, side: String, bucket: Dictionary) -> void:
+static func _beam(track: TrackData, first: int, last: int, side: String,
+		chunks: Dictionary) -> void:
 	for i in range(first, last):
 		var a := _section(track, i, side)
 		var b := _section(track, i + 1, side)
 		for k in range(BEAM.size() - 1):
-			_quad(bucket, a[k], a[k + 1], b[k + 1], b[k])
+			_quad(_chunk_bucket(chunks, i), a[k], a[k + 1], b[k + 1], b[k])
 
 
 ## A post every few metres.
-static func _posts(track: TrackData, first: int, last: int, side: String, bucket: Dictionary) -> void:
+static func _posts(track: TrackData, first: int, last: int, side: String,
+		chunks: Dictionary) -> void:
 	var next_s := -1.0
 	for i in range(first, last + 1):
 		var sm := track.sample(i)
@@ -101,7 +138,75 @@ static func _posts(track: TrackData, first: int, last: int, side: String, bucket
 			float(sm.x) + nx * lateral,
 			float(sm.y) + POST_SIZE.y * 0.5,
 			float(sm.z) + nz * lateral)
-		_box(bucket, centre, POST_SIZE, nx, nz)
+		_box(_chunk_bucket(chunks, i), centre, POST_SIZE, nx, nz)
+
+
+## The bucket of the chunk a sample belongs to.
+static func _chunk_bucket(chunks: Dictionary, index: int) -> Dictionary:
+	var chunk := int(index / CHUNK_SAMPLES)
+	if not chunks.has(chunk):
+		chunks[chunk] = _bucket()
+	return chunks[chunk]
+
+
+## The collision of the rail: a box every few metres, standing where the beam
+## and the posts stand.
+##
+## The boxes are laid out by arc length, not by sample, so the gap between two
+## of them is the same everywhere — a rail that is built from the samples
+## would leave a hole wherever the samples are far apart.
+static func _boxes(track: TrackData, first: int, last: int, side: String,
+		boxes: Array) -> void:
+	var from_s := float(track.sample(first).s)
+	var to_s := float(track.sample(last).s)
+	var s := from_s
+	while s <= to_s + 1e-6:
+		var box := _box_at(track, s, side)
+		if not box.is_empty():
+			boxes.append(box)
+		s += BOX_SPACING
+
+
+## One collision box of the rail, at the arc length s.
+static func _box_at(track: TrackData, s: float, side: String) -> Dictionary:
+	var br := track.bracket_at(s)
+	if br.is_empty():
+		return {}
+	var ia := int(br.ia)
+	var ib := int(br.ib)
+	var t := float(br.t)
+	var a := track.sample(ia)
+	var b := track.sample(ib)
+	var tx := lerpf(float(a.tx), float(b.tx), t)
+	var tz := lerpf(float(a.tz), float(b.tz), t)
+	var length := Vector2(tx, tz).length()
+	if length < 1e-6:
+		return {}
+	tx /= length
+	tz /= length
+	# The lateral axis points to the right of the driving direction.
+	var nx := -tz
+	var nz := tx
+	# The edge of the road at that point, interpolated between the two samples.
+	var ext_a := track.road_extent(ia)
+	var ext_b := track.road_extent(ib)
+	var edge := 0.0
+	if side == "left":
+		edge = lerpf(absf(ext_a.x), absf(ext_b.x), t)
+	else:
+		edge = lerpf(ext_a.y, ext_b.y, t)
+	var sign := -1.0 if side == "left" else 1.0
+	# The box sits on the edge of the road, its inner face flush with it.
+	var lateral := sign * (edge + BOX_THICKNESS * 0.5)
+	var centre := Vector3(
+		lerpf(float(a.x), float(b.x), t) + nx * lateral,
+		lerpf(float(a.y), float(b.y), t) + BOX_HEIGHT * 0.5,
+		lerpf(float(a.z), float(b.z), t) + nz * lateral)
+	return {
+		"center": centre,
+		"size": Vector3(BOX_THICKNESS, BOX_HEIGHT, BOX_SPACING),
+		"yaw": atan2(tx, tz),
+	}
 
 
 ## The cross-section of the beam at one sample of the route.
@@ -185,7 +290,7 @@ static func _triangle(bucket: Dictionary, p0: Vector3, p1: Vector3, p2: Vector3)
 	faces.append(p1)
 
 
-## Turns the bucket into a mesh and collision triangles.
+## Turns the bucket into a mesh and its triangles.
 static func _finish(bucket: Dictionary) -> Dictionary:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -206,4 +311,4 @@ static func _finish(bucket: Dictionary) -> Dictionary:
 	var faces := PackedVector3Array()
 	for f in bucket["faces"]:
 		faces.append(f)
-	return {"meshes": [mesh], "faces": faces}
+	return {"mesh": mesh, "faces": faces}

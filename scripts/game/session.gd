@@ -73,6 +73,38 @@ var _engine_vol := 0.0
 ## Each entry holds the highway's route and, per body colour, the MultiMesh
 ## and the cars drawn with it.
 var _traffic: Array = []
+## The vegetation chunks: one entry per (model, chunk) of plants, with the
+## chunk's centre, its MultiMesh and its collision body.  Chunks far from the
+## player are dropped: not drawn, no collision, no shadow.
+var _vegetation_chunks: Array = []
+## How far away a chunk of plants is still drawn (m).
+const VEGETATION_CULL := 600.0
+## How far away a chunk of ground is still drawn (m).  The ground reaches
+## 220 m to the side of the road, so it can be cut off further away than the
+## plants.
+const TERRAIN_CULL := 900.0
+## How far away a chunk of road is still drawn (m).  The road vanishes with
+## the ground it lies on, so the two have to go at the same distance — a road
+## that ends in mid-air looks like a bug.
+const ROAD_CULL := 900.0
+## How far away a chunk of guardrail is still drawn (m).  The rail stands on
+## the edge of the road, so it goes with the road.
+const STRUCTURE_CULL := 900.0
+## How far away a bridge or a tunnel is still drawn (m).
+const FEATURE_CULL := 900.0
+## How far a chunk fades out before it disappears (m).
+##
+## Without the fade the chunk would pop out of the frame: the edge of the
+## world would jump.  With it the chunk dissolves into the fog over the last
+## few hundred metres.
+const CHUNK_FADE_MARGIN := 150.0
+## How far away a chunk of plants still casts a shadow (m).
+const VEGETATION_SHADOW_CULL := 120.0
+## How far away a chunk of plants still has its collision (m).
+const VEGETATION_COLLISION_CULL := 200.0
+## How often the chunks are checked against the player (s).
+const CHUNK_UPDATE_INTERVAL := 0.25
+var _chunk_timer := 0.0
 var _skid_level := 0.0
 ## 撞车音效的冷却（跟镜头抖动分开：轻蹭不抖镜头，但也要有声音）
 var _crash_cd := 0.0
@@ -206,6 +238,19 @@ func apply_render_settings() -> void:
 
 # ---------------------------------------------------------------- map
 
+## Sets the distance at which a chunk of static geometry leaves the frame, and
+## the fade that dissolves it on the way out.
+##
+## The fade matters: a chunk that simply stops being drawn pops out of the
+## frame, and the edge of the world jumps.  Dissolving it over the last few
+## hundred metres turns the edge into a haze instead.
+func _cull_chunk(mi: GeometryInstance3D, distance: float) -> void:
+	mi.visibility_range_begin = 0.0
+	mi.visibility_range_end = distance
+	mi.visibility_range_end_margin = CHUNK_FADE_MARGIN
+	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+
+
 func _build_map(built: Dictionary) -> void:
 	# A level has one surface per material and Godot allows 256 surfaces per
 	# mesh, so big tracks are split over several mesh instances.
@@ -242,12 +287,16 @@ func _build_map_from_track(td: TrackData) -> bool:
 		return false
 
 	# --- the road, rebuilt from the route
+	#
+	# The road is built in chunks (M6): a stretch of road far from the player
+	# is left out of the frame instead of being drawn every frame.
 	var road_meshes: Array = road.meshes
 	for i in road_meshes.size():
 		var mi := MeshInstance3D.new()
 		mi.name = "RoadMesh%d" % i
 		mi.mesh = road_meshes[i]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		_cull_chunk(mi, ROAD_CULL)
 		add_child(mi)
 
 	# --- the background traffic on the highways
@@ -269,6 +318,9 @@ func _build_map_from_track(td: TrackData) -> bool:
 		lmi.name = "StartFinishMesh"
 		lmi.mesh = line_mesh
 		lmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# The band is paint on the road: it has to go away with the road, or
+		# it floats in mid-air where the road already ended.
+		_cull_chunk(lmi, ROAD_CULL)
 		add_child(lmi)
 
 	# --- the branches: roads that leave the route and join it again
@@ -276,7 +328,10 @@ func _build_map_from_track(td: TrackData) -> bool:
 	# A branch is a road like the route, so its collision goes into the same
 	# road body: the tyres feel asphalt on it.  The road sits a hair above
 	# the route where they overlap (see TrackBranches.BRANCH_LIFT).
-	var road_faces: PackedVector3Array = road.faces
+	#
+	# The faces of the route itself are already split into chunks, so only
+	# the branches and the highways go into one extra shape.
+	var extra_road_faces := PackedVector3Array()
 	var branch_items: Array = TrackBranches.build(td)
 	for bi in branch_items:
 		var bd: Dictionary = bi
@@ -287,9 +342,10 @@ func _build_map_from_track(td: TrackData) -> bool:
 			bmi.mesh = bmeshes[i]
 			bmi.position = Vector3(0.0, TrackBranches.BRANCH_LIFT, 0.0)
 			bmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			_cull_chunk(bmi, ROAD_CULL)
 			add_child(bmi)
 		for f in bd.faces:
-			road_faces.append(f)
+			extra_road_faces.append(f)
 
 	# --- the parallel highways: roads beside the route at a level of their own
 	#
@@ -306,9 +362,10 @@ func _build_map_from_track(td: TrackData) -> bool:
 			hmi.name = "HighwayRoadMesh%d" % i
 			hmi.mesh = hroad[i]
 			hmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			_cull_chunk(hmi, ROAD_CULL)
 			add_child(hmi)
 		for f in hd.get("road_faces", PackedVector3Array()):
-			road_faces.append(f)
+			extra_road_faces.append(f)
 		var hstruct: Array = []
 		hstruct.append_array(hd.get("deck_meshes", []))
 		hstruct.append_array(hd.get("pier_meshes", []))
@@ -320,6 +377,7 @@ func _build_map_from_track(td: TrackData) -> bool:
 			hsm.name = "HighwayStructMesh%d" % i
 			hsm.mesh = hstruct[i]
 			hsm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			_cull_chunk(hsm, FEATURE_CULL)
 			add_child(hsm)
 		# The sign arches over the highway: they stand on the deck, so they are
 		# built like the props (no collision box — the arch is over the road).
@@ -341,18 +399,35 @@ func _build_map_from_track(td: TrackData) -> bool:
 			hbody.add_child(hcol)
 			add_child(hbody)
 
-	var rshape := ConcavePolygonShape3D.new()
-	rshape.backface_collision = true
-	rshape.set_faces(road_faces)
-	var rcol := CollisionShape3D.new()
-	rcol.name = "RoadShape"
-	rcol.shape = rshape
+	# The collision of the road follows the chunks of the road: the physics
+	# server then works on the piece of road around the car and not on the
+	# whole track.  The branches and the highways drive on asphalt too, so
+	# their faces go into one more shape of the same body.
 	map_body = StaticBody3D.new()
 	map_body.name = "RoadBody"
 	map_body.collision_layer = 1
 	map_body.collision_mask = 0
 	map_body.add_to_group(ROAD_GROUP)
-	map_body.add_child(rcol)
+	var chunk_faces: Array = road.get("chunk_faces", [])
+	for i in chunk_faces.size():
+		var cf: PackedVector3Array = chunk_faces[i]
+		if cf.is_empty():
+			continue
+		var cshape := ConcavePolygonShape3D.new()
+		cshape.backface_collision = true
+		cshape.set_faces(cf)
+		var ccol := CollisionShape3D.new()
+		ccol.name = "RoadShape%d" % i
+		ccol.shape = cshape
+		map_body.add_child(ccol)
+	if not extra_road_faces.is_empty():
+		var rshape := ConcavePolygonShape3D.new()
+		rshape.backface_collision = true
+		rshape.set_faces(extra_road_faces)
+		var rcol := CollisionShape3D.new()
+		rcol.name = "RoadShapeExtra"
+		rcol.shape = rshape
+		map_body.add_child(rcol)
 	add_child(map_body)
 
 	# --- the ground around the road
@@ -367,6 +442,9 @@ func _build_map_from_track(td: TrackData) -> bool:
 				tmi.name = "TerrainMesh%d" % i
 				tmi.mesh = terrain.meshes[i]
 				tmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				# The ground is built chunk by chunk: a piece of it far from
+				# the player is left out of the frame.
+				_cull_chunk(tmi, TERRAIN_CULL)
 				add_child(tmi)
 			var tshape := ConcavePolygonShape3D.new()
 			tshape.backface_collision = true
@@ -385,6 +463,11 @@ func _build_map_from_track(td: TrackData) -> bool:
 			add_child(ground)
 
 	# --- the structures on the edge of the road
+	#
+	# The rail is built in chunks and its collision is a **box** every few
+	# metres instead of the triangles of the beam: a box is an analytic shape,
+	# so the physics server answers a query about it without walking a mesh of
+	# thin quads (M6).
 	var structures := TrackStructures.build(td)
 	if not structures.is_empty():
 		for i in structures.meshes.size():
@@ -392,19 +475,23 @@ func _build_map_from_track(td: TrackData) -> bool:
 			smi2.name = "StructureMesh%d" % i
 			smi2.mesh = structures.meshes[i]
 			smi2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			_cull_chunk(smi2, STRUCTURE_CULL)
 			add_child(smi2)
-		var stshape := ConcavePolygonShape3D.new()
-		stshape.backface_collision = true
-		stshape.set_faces(structures.faces)
-		var stcol := CollisionShape3D.new()
-		stcol.name = "StructureShape"
-		stcol.shape = stshape
 		var struct := StaticBody3D.new()
 		struct.name = "StructureBody"
 		struct.collision_layer = 1
 		struct.collision_mask = 0
 		struct.add_to_group(SCENERY_GROUP)
-		struct.add_child(stcol)
+		var boxes: Array = structures.get("boxes", [])
+		for bi in boxes.size():
+			var bd: Dictionary = boxes[bi]
+			var box := BoxShape3D.new()
+			box.size = bd["size"]
+			var stcol := CollisionShape3D.new()
+			stcol.name = "StructureBox%d" % bi
+			stcol.shape = box
+			stcol.transform = Transform3D(Basis(Vector3.UP, float(bd["yaw"])), bd["center"])
+			struct.add_child(stcol)
 		add_child(struct)
 
 	# --- the bridges and tunnels the road runs through
@@ -416,6 +503,7 @@ func _build_map_from_track(td: TrackData) -> bool:
 				fmi.name = "FeatureMesh%d" % i
 				fmi.mesh = feats.meshes[i]
 				fmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				_cull_chunk(fmi, FEATURE_CULL)
 				add_child(fmi)
 			var fshape := ConcavePolygonShape3D.new()
 			fshape.backface_collision = true
@@ -542,14 +630,20 @@ func _build_map_from_track(td: TrackData) -> bool:
 	return true
 
 
-## Builds the vegetation: one MultiMesh per model, and the collision of the
-## plants the car crashes into.
+## Builds the vegetation: one MultiMesh per model **and chunk of the route**,
+## and the collision of the plants the car crashes into.
 ##
 ## The MultiMesh needs the mesh of the model — the models are imported scenes,
 ## so they are opened, looked through for their mesh, and closed again.
+##
+## The chunk is what makes a long track affordable: a chunk far from the
+## player is not drawn at all, has no collision and casts no shadow.  Without
+## it every plant of the whole track would be drawn and collided with, no
+## matter how far away it is (M6).
 func _build_vegetation(scatter: Dictionary) -> void:
 	var instances: Dictionary = scatter.get("instances", {})
 	var solid: Array = []
+	var bodies := {}
 	for path in instances.keys():
 		var list: Array = instances[path]
 		if list.is_empty():
@@ -563,40 +657,107 @@ func _build_vegetation(scatter: Dictionary) -> void:
 		if mesh_instance == null:
 			node.queue_free()
 			continue
-		var multimesh := MultiMesh.new()
-		multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		multimesh.mesh = mesh_instance.mesh
-		multimesh.instance_count = list.size()
-		for i in list.size():
-			var inst: Dictionary = list[i]
-			var basis := Basis(Vector3.UP, float(inst.rot)).scaled(Vector3.ONE * float(inst.scale))
-			multimesh.set_instance_transform(i, Transform3D(basis, inst.pos))
+		var base_name := str(path).get_file().get_basename()
+		# The plants of one model, grouped by the chunk of the route they
+		# stand in.
+		var by_chunk := {}
+		for raw in list:
+			var inst: Dictionary = raw
+			var chunk := int(inst.get("chunk", 0))
+			if not by_chunk.has(chunk):
+				by_chunk[chunk] = []
+			(by_chunk[chunk] as Array).append(inst)
 			if bool(inst.get("solid", false)):
 				solid.append(inst)
 		node.queue_free()
-		var mmi := MultiMeshInstance3D.new()
-		mmi.name = "Vegetation_%s" % str(path).get_file().get_basename()
-		mmi.multimesh = multimesh
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		add_child(mmi)
-	if solid.is_empty():
-		return
+		for chunk in by_chunk.keys():
+			var group: Array = by_chunk[chunk]
+			var multimesh := MultiMesh.new()
+			multimesh.transform_format = MultiMesh.TRANSFORM_3D
+			multimesh.mesh = mesh_instance.mesh
+			multimesh.instance_count = group.size()
+			var centre := Vector3.ZERO
+			for i in group.size():
+				var inst2: Dictionary = group[i]
+				var basis := Basis(Vector3.UP, float(inst2.rot)).scaled(Vector3.ONE * float(inst2.scale))
+				multimesh.set_instance_transform(i, Transform3D(basis, inst2.pos))
+				centre += Vector3(inst2.pos)
+			centre /= float(group.size())
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "Vegetation_%s_c%d" % [base_name, int(chunk)]
+			mmi.multimesh = multimesh
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			# The engine drops the chunk when it is too far away.
+			_cull_chunk(mmi, VEGETATION_CULL)
+			add_child(mmi)
+			_vegetation_chunks.append({
+				"mmi": mmi,
+				"centre": centre,
+				"chunk": int(chunk),
+				"body": null,
+				"colliding": true,
+				"shadow": true,
+			})
 	# The collision: a cylinder per plant — a tree is a cylinder as far as the
-	# car is concerned, and a shape is a lot cheaper than a mesh.
-	var body := StaticBody3D.new()
-	body.name = "VegetationBody"
-	body.collision_layer = 1
-	body.collision_mask = 0
-	body.add_to_group(SCENERY_GROUP)
-	for inst in solid:
+	# car is concerned, and a shape is a lot cheaper than a mesh.  One body
+	# per chunk, so a chunk far away can be switched off whole.
+	for raw2 in solid:
+		var inst3: Dictionary = raw2
+		var chunk2 := int(inst3.get("chunk", 0))
+		if not bodies.has(chunk2):
+			var b := StaticBody3D.new()
+			b.name = "VegetationBody_c%d" % chunk2
+			b.collision_layer = 1
+			b.collision_mask = 0
+			b.add_to_group(SCENERY_GROUP)
+			add_child(b)
+			bodies[chunk2] = b
 		var shape := CylinderShape3D.new()
-		shape.radius = maxf(0.2, float(inst.radius) * float(inst.scale))
-		shape.height = maxf(0.5, float(inst.height) * float(inst.scale))
+		shape.radius = maxf(0.2, float(inst3.radius) * float(inst3.scale))
+		shape.height = maxf(0.5, float(inst3.height) * float(inst3.scale))
 		var col := CollisionShape3D.new()
 		col.shape = shape
-		col.position = Vector3(inst.pos) + Vector3.UP * shape.height * 0.5
-		body.add_child(col)
-	add_child(body)
+		col.position = Vector3(inst3.pos) + Vector3.UP * shape.height * 0.5
+		(bodies[chunk2] as StaticBody3D).add_child(col)
+	for raw3 in _vegetation_chunks:
+		var entry: Dictionary = raw3
+		if bodies.has(int(entry.chunk)):
+			entry["body"] = bodies[int(entry.chunk)]
+
+
+## Drops the vegetation chunks that are far from the player: the ones beyond
+## the collision range lose their collision, the ones beyond the shadow range
+## stop casting shadows.  The rendering is the engine's job (the visibility
+## range on the MultiMesh).
+func _update_vegetation_chunks(delta: float) -> void:
+	if _vegetation_chunks.is_empty():
+		return
+	_chunk_timer -= delta
+	if _chunk_timer > 0.0:
+		return
+	_chunk_timer = CHUNK_UPDATE_INTERVAL
+	var origin := Vector3.ZERO
+	if vehicle != null:
+		origin = vehicle.global_position
+	elif camera != null:
+		origin = camera.global_position
+	for raw in _vegetation_chunks:
+		var c: Dictionary = raw
+		var d := origin.distance_to(Vector3(c.centre))
+		var mmi: MultiMeshInstance3D = c.get("mmi", null)
+		if mmi != null:
+			var want_shadow := d <= VEGETATION_SHADOW_CULL
+			if bool(c.get("shadow", true)) != want_shadow:
+				c["shadow"] = want_shadow
+				mmi.cast_shadow = (GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+					if want_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		var body: StaticBody3D = c.get("body", null)
+		if body == null:
+			continue
+		var want_collide := d <= VEGETATION_COLLISION_CULL
+		if bool(c.get("colliding", true)) != want_collide:
+			c["colliding"] = want_collide
+			body.set_deferred("collision_layer", 1 if want_collide else 0)
 
 
 ## Splits the instances of the props into the ones that stand on the ground
@@ -661,19 +822,21 @@ func _build_scenery(instances: Dictionary, label: String) -> void:
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			add_child(mmi)
 		node.queue_free()
-		if body == null:
-			body = StaticBody3D.new()
-			body.name = "%sBody" % label
-			body.collision_layer = 1
-			body.collision_mask = 0
-			body.add_to_group(SCENERY_GROUP)
-			add_child(body)
 		for inst2 in list:
 			var d: Dictionary = inst2
 			# A gantry stands over the road: a box around it would be a wall
 			# across the carriageway.
 			if bool(d.get("no_collision", false)):
 				continue
+			# The body is made when the first shape goes in: a group of props
+			# that all stand over the road needs no body at all.
+			if body == null:
+				body = StaticBody3D.new()
+				body.name = "%sBody" % label
+				body.collision_layer = 1
+				body.collision_mask = 0
+				body.add_to_group(SCENERY_GROUP)
+				add_child(body)
 			var sc := float(d.scale)
 			var rot := Basis(Vector3.UP, float(d.yaw))
 			var box := BoxShape3D.new()
@@ -1389,6 +1552,7 @@ func _physics_process(_delta: float) -> void:
 func _process(delta: float) -> void:
 	# The background traffic drives on even when the player is not in the car.
 	_update_traffic(delta)
+	_update_vegetation_chunks(delta)
 	if not is_active or vehicle == null:
 		return
 	# 相机自己每帧算机位（CameraRig._process），这里只管镜头抖动。
