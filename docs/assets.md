@@ -135,7 +135,7 @@ make test-track-yaml # 编译侧一致性门禁
 
 - **描述格式**：`id` / `spacing` / `checkpoint_spacing` / `start_s` / `materials` /
   `cross_section` / `routes[].control_points[]` / `terrain` / `structures`。完整字段见
-  `tools/compile_tracks.mjs` 的注释和 `docs/track-generator.md` §3.5。
+  `tools/compile_tracks.mjs` 的注释和 `docs/track-generator.md` §3（YAML 参考）。
 - **YAML 读取器**：`tools/lib/yaml.mjs` —— 仓库不引第三方依赖，Node 也不自带 YAML，
   所以自己写了一个子集读取器（嵌套映射 / 流式集合 / 标量 / 注释；锚点、别名、
   块标量不支持，遇到了报错而不是默默丢掉）。
