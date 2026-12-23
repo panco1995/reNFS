@@ -179,8 +179,10 @@ static func _finish(buckets: Dictionary, track: TrackData) -> Dictionary:
 			count = 0
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, sd["arrays"])
 		# A cache of its own: the material carries the texture scale, and two
-		# materials of the same texture want different scales.
-		var mat := RenfsMesh.make_map_material(sd["rec"], {})
+		# materials of the same texture want different scales.  The ground is
+		# drawn triplanar (world space): a cliff face keeps the texture the
+		# same size as the flat ground instead of stretching the flat x/z UVs.
+		var mat := RenfsMesh.make_map_material(sd["rec"], {}, true)
 		if mat is StandardMaterial3D:
 			(mat as StandardMaterial3D).uv1_scale = Vector3.ONE * float(sd["rec"].get("u_scale", 0.05))
 		mesh.surface_set_material(mesh.get_surface_count() - 1, mat)

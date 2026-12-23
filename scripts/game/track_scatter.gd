@@ -46,7 +46,9 @@ static func build(track: TrackData) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _seed(track.id)
 
-	var branches: Array = track.branch_routes() if track.has_branches() else []
+	# Roads beside the route — the branches and the parallel highways: nothing
+	# grows on them (or right next to them).
+	var branches: Array = track.side_roads()
 	var instances: Dictionary = {}
 	var count := 0
 	for side in ["left", "right"]:

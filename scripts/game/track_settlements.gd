@@ -34,7 +34,8 @@ static func build(track: TrackData) -> Dictionary:
 	var count := 0
 	if track == null or not track.has_settlements() or not track.has_terrain():
 		return {"instances": instances, "count": 0}
-	var branches: Array = track.branch_routes() if track.has_branches() else []
+	# The branches and the parallel highways: no building stands on either road.
+	var branches: Array = track.side_roads()
 	for k in track.settlements.size():
 		var rule: Dictionary = track.settlements[k]
 		var models: Array = rule.get("models", [])

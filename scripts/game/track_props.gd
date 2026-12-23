@@ -17,6 +17,9 @@ extends RefCounted
 const MAX_SLOPE := 0.8
 ## How deep a prop is pushed into the ground, so it does not float.
 const SINK := 0.02
+## How deep a gantry's feet are pushed into the road, so they do not hover
+## over the shoulder.
+const GANTRY_SINK := 0.2
 ## The margin kept from a branch road (m): a prop does not stand on an arm of
 ## the fork.
 const BRANCH_MARGIN := 0.6
@@ -30,7 +33,8 @@ static func build(track: TrackData) -> Dictionary:
 	var count := 0
 	if track == null or not track.has_props() or not track.has_terrain():
 		return {"instances": instances, "count": 0}
-	var branches: Array = track.branch_routes() if track.has_branches() else []
+	# The branches and the parallel highways: nothing stands on either road.
+	var branches: Array = track.side_roads()
 	for k in track.props.size():
 		var rule: Dictionary = track.props[k]
 		var path := str(rule.get("path", ""))
@@ -45,20 +49,78 @@ static func build(track: TrackData) -> Dictionary:
 		var facing := str(rule.get("facing", "road"))
 		var extra_yaw := deg_to_rad(float(rule.get("yaw", 0.0)))
 		var scale_v := float(rule.get("scale", 1.0))
+		# `ground` props stand beside the road; a `gantry` stands over it.
+		var mount := str(rule.get("mount", "ground"))
 		var s := from_s
 		while s <= to_s + 1e-6:
-			for side_v in sides:
-				var side := str(side_v)
-				var inst := _place(track, branches, k, path, s, side, offset, facing,
-					extra_yaw, scale_v)
-				if inst.is_empty():
-					continue
-				if not instances.has(path):
-					instances[path] = []
-				(instances[path] as Array).append(inst)
-				count += 1
+			if mount == "gantry":
+				var gantry := gantry_at(track, s, extra_yaw, scale_v)
+				if not gantry.is_empty():
+					gantry["rule"] = k
+					gantry["mount"] = "gantry"
+					if not instances.has(path):
+						instances[path] = []
+					(instances[path] as Array).append(gantry)
+					count += 1
+			else:
+				for side_v in sides:
+					var side := str(side_v)
+					var inst := _place(track, branches, k, path, s, side, offset, facing,
+						extra_yaw, scale_v)
+					if inst.is_empty():
+						continue
+					if not instances.has(path):
+						instances[path] = []
+					(instances[path] as Array).append(inst)
+					count += 1
 			s += spacing
 	return {"instances": instances, "count": count}
+
+
+## The gantry at an arc length of a route: a sign arch that spans the
+## carriageway, standing on the road's centerline.
+##
+## The sign panel is the model's **local -X** face, so the model's local +X
+## points along the route: the panel then faces the traffic that comes towards
+## it.  The span (the model's local +Z) lies across the road.
+##
+## A gantry gets no collision box: the box around the model would be a wall
+## across the road.
+static func gantry_at(route: TrackData, s: float, extra_yaw: float, scale_v: float) -> Dictionary:
+	# No gantry in a tunnel: the shell of the tunnel covers the road there.
+	if route.feature_type_at(s) == "tunnel":
+		return {}
+	var br := route.bracket_at(s)
+	if br.is_empty():
+		return {}
+	var ia := int(br.ia)
+	var ib := int(br.ib)
+	var t := float(br.t)
+	var sa := route.sample(ia)
+	var sb := route.sample(ib)
+	var tx := lerpf(float(sa.tx), float(sb.tx), t)
+	var tz := lerpf(float(sa.tz), float(sb.tz), t)
+	var l := sqrt(tx * tx + tz * tz)
+	if l < 1e-6:
+		return {}
+	tx /= l
+	tz /= l
+	var x := lerpf(float(sa.x), float(sb.x), t)
+	var z := lerpf(float(sa.z), float(sb.z), t)
+	# It stands on the road surface, on the centerline.
+	var y := route.road_height_at(ia, 0.0)
+	return {
+		"pos": Vector3(x, y - GANTRY_SINK, z),
+		"yaw": atan2(-tz, tx) + extra_yaw,
+		"scale": scale_v,
+		"model": "",
+		"rule": -1,
+		"side": "center",
+		"s": s,
+		"offset": 0.0,
+		"mount": "gantry",
+		"no_collision": true,
+	}
 
 
 ## One prop, or {} when it does not stand here: the spot is on a bridge or in

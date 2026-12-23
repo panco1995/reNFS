@@ -75,7 +75,8 @@ static func build(track: TrackData) -> Dictionary:
 # ---------------------------------------------------------------- the bridge
 
 ## A bridge: the box girder under the deck, its piers, its parapets and the
-## abutments at both ends.
+## abutments at both ends.  `abutments: false` skips the end walls — a deck
+## that runs on piers into the distance (a viaduct) has no land to meet.
 static func _bridge(track: TrackData, f: Dictionary, buckets: Dictionary) -> void:
 	var range_samples := _range(track, float(f.get("from_s", 0.0)), float(f.get("to_s", 0.0)))
 	if range_samples.x < 0:
@@ -83,7 +84,8 @@ static func _bridge(track: TrackData, f: Dictionary, buckets: Dictionary) -> voi
 	_girder(track, range_samples.x, range_samples.y, buckets)
 	_parapets(track, f, range_samples.x, range_samples.y, buckets)
 	_piers(track, f, buckets)
-	_abutments(track, range_samples.x, range_samples.y, buckets)
+	if bool(f.get("abutments", true)):
+		_abutments(track, range_samples.x, range_samples.y, buckets)
 
 
 ## The abutments: the walls under the deck at both ends of the bridge.  The box

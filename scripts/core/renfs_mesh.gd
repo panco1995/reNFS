@@ -41,13 +41,22 @@ static func _surface_arrays(payload: PackedByteArray, rec: Dictionary) -> Array:
 	arrays[Mesh.ARRAY_INDEX] = idx
 	return arrays
 
-static func make_map_material(rec: Dictionary, cache: Dictionary) -> Material:
+## `triplanar` projects the textures from the three world axes instead of the
+## mesh UVs: the ground around the road is a steep, folded corridor whose UVs
+## (a flat x/z projection) stretch into streaks on a cliff — a triplanar
+## projection keeps the texture the same size on every face.  The road keeps
+## its UVs: the lane lines have to stay where the road builder put them.
+static func make_map_material(rec: Dictionary, cache: Dictionary, triplanar := false) -> Material:
 	var tex_path := str(rec.get("texture", "untextured"))
 	if tex_path == "":
 		tex_path = "untextured"
 	# The normal and the packed map are part of the identity of a material:
-	# the same albedo with another normal is another material.
-	var key := "%s|%s|%s" % [tex_path, str(rec.get("normal", "")), str(rec.get("orm", ""))]
+	# the same albedo with another normal is another material — and so is the
+	# same texture projected by UV or by triplanar.
+	var key := "%s|%s|%s%s" % [
+		tex_path, str(rec.get("normal", "")), str(rec.get("orm", "")),
+		"|tri" if triplanar else "",
+	]
 	if cache.has(key):
 		return cache[key]
 	var mat := StandardMaterial3D.new()
@@ -58,6 +67,13 @@ static func make_map_material(rec: Dictionary, cache: Dictionary) -> Material:
 	mat.roughness = 0.92
 	mat.metallic = 0.0
 	mat.metallic_specular = 0.18
+	if triplanar:
+		# World-space triplanar: the projection follows the world position, so
+		# neighbouring strips of the ground share the same texture space and
+		# the seams between them disappear.  uv1_scale still sets the tile size
+		# (the caller sets it right after this returns).
+		mat.uv1_triplanar = true
+		mat.uv1_world_triplanar = true
 	var missing := bool(rec.get("missing", false)) or tex_path == "untextured"
 	if missing:
 		mat.albedo_color = Color(0.24, 0.25, 0.27)

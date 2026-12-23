@@ -69,6 +69,10 @@ var _engine_on := true
 ## 轮胎 / 碰撞等车辆音效开关（AudioSettings.vehicle_enabled() 的缓存）
 var _vehicle_on := true
 var _engine_vol := 0.0
+## The background traffic on the highways: one entry per highway with cars.
+## Each entry holds the highway's route and, per body colour, the MultiMesh
+## and the cars drawn with it.
+var _traffic: Array = []
 var _skid_level := 0.0
 ## 撞车音效的冷却（跟镜头抖动分开：轻蹭不抖镜头，但也要有声音）
 var _crash_cd := 0.0
@@ -246,6 +250,13 @@ func _build_map_from_track(td: TrackData) -> bool:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		add_child(mi)
 
+	# --- the background traffic on the highways
+	#
+	# Cars driving along the highways, both ways.  They are scenery: no
+	# physics, no collision — the session moves them every frame.
+	if td.has_highways():
+		_build_traffic(td)
+
 	# --- the start line and the finish line
 	#
 	# The chequered band is paint on the road, not part of it: it is a
@@ -279,6 +290,56 @@ func _build_map_from_track(td: TrackData) -> bool:
 			add_child(bmi)
 		for f in bd.faces:
 			road_faces.append(f)
+
+	# --- the parallel highways: roads beside the route at a level of their own
+	#
+	# A highway is a route of its own, so its asphalt goes into the same road
+	# body as the route (the tyres would feel asphalt on it).  The box girder
+	# under the deck, the guard walls on its edges and the piers reaching down
+	# to the ground are concrete structure — not drivable, so into the scenery.
+	var highway_items: Array = TrackHighways.build(td)
+	for hi in highway_items:
+		var hd: Dictionary = hi
+		var hroad: Array = hd.get("road_meshes", [])
+		for i in hroad.size():
+			var hmi := MeshInstance3D.new()
+			hmi.name = "HighwayRoadMesh%d" % i
+			hmi.mesh = hroad[i]
+			hmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			add_child(hmi)
+		for f in hd.get("road_faces", PackedVector3Array()):
+			road_faces.append(f)
+		var hstruct: Array = []
+		hstruct.append_array(hd.get("deck_meshes", []))
+		hstruct.append_array(hd.get("pier_meshes", []))
+		var hfaces := PackedVector3Array()
+		hfaces.append_array(hd.get("deck_faces", PackedVector3Array()))
+		hfaces.append_array(hd.get("pier_faces", PackedVector3Array()))
+		for i in hstruct.size():
+			var hsm := MeshInstance3D.new()
+			hsm.name = "HighwayStructMesh%d" % i
+			hsm.mesh = hstruct[i]
+			hsm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			add_child(hsm)
+		# The sign arches over the highway: they stand on the deck, so they are
+		# built like the props (no collision box — the arch is over the road).
+		var gantry_instances: Dictionary = hd.get("gantries", {})
+		if not gantry_instances.is_empty():
+			_build_scenery(gantry_instances, "Gantry")
+		if not hfaces.is_empty():
+			var hshape := ConcavePolygonShape3D.new()
+			hshape.backface_collision = true
+			hshape.set_faces(hfaces)
+			var hcol := CollisionShape3D.new()
+			hcol.name = "HighwayShape"
+			hcol.shape = hshape
+			var hbody := StaticBody3D.new()
+			hbody.name = "HighwayBody"
+			hbody.collision_layer = 1
+			hbody.collision_mask = 0
+			hbody.add_to_group(SCENERY_GROUP)
+			hbody.add_child(hcol)
+			add_child(hbody)
 
 	var rshape := ConcavePolygonShape3D.new()
 	rshape.backface_collision = true
@@ -401,7 +462,13 @@ func _build_map_from_track(td: TrackData) -> bool:
 	if td.has_props():
 		var props := TrackProps.build(td)
 		if not props.is_empty():
-			_build_scenery(props.get("instances", {}), "Prop")
+			# The gantries stand over the road: they get their own group, so
+			# their nodes and their collision body are named apart.
+			var split := _split_by_mount(props.get("instances", {}))
+			if not (split.get("ground", {}) as Dictionary).is_empty():
+				_build_scenery(split.get("ground", {}), "Prop")
+			if not (split.get("gantry", {}) as Dictionary).is_empty():
+				_build_scenery(split.get("gantry", {}), "Gantry")
 
 	# --- the settlements: the buildings along the road
 	#
@@ -532,6 +599,22 @@ func _build_vegetation(scatter: Dictionary) -> void:
 	add_child(body)
 
 
+## Splits the instances of the props into the ones that stand on the ground
+## and the ones that stand over the road (the gantries).
+func _split_by_mount(instances: Dictionary) -> Dictionary:
+	var out := {"ground": {}, "gantry": {}}
+	for path in instances.keys():
+		for raw in instances[path]:
+			var inst: Dictionary = raw
+			var key := "gantry" if str(inst.get("mount", "ground")) == "gantry" else "ground"
+			var group: Dictionary = out[key]
+			if not group.has(path):
+				group[path] = []
+			(group[path] as Array).append(inst)
+			out[key] = group
+	return out
+
+
 ## Builds a group of scenery instances (the props, the buildings): one
 ## MultiMesh per part of the model per path, and a box of collision for every
 ## instance (the box is the model's own bounds, turned by its yaw).
@@ -587,6 +670,10 @@ func _build_scenery(instances: Dictionary, label: String) -> void:
 			add_child(body)
 		for inst2 in list:
 			var d: Dictionary = inst2
+			# A gantry stands over the road: a box around it would be a wall
+			# across the carriageway.
+			if bool(d.get("no_collision", false)):
+				continue
 			var sc := float(d.scale)
 			var rot := Basis(Vector3.UP, float(d.yaw))
 			var box := BoxShape3D.new()
@@ -598,6 +685,79 @@ func _build_scenery(instances: Dictionary, label: String) -> void:
 			col.shape = box
 			col.transform = Transform3D(rot, Vector3(d.pos) + rot * (bounds.get_center() * sc))
 			body.add_child(col)
+
+
+## Builds the background traffic on the highways: cars driving along them.
+##
+## One MultiMesh per body colour (a couple of draw calls for a whole highway
+## of traffic); the cars of a colour share one mesh, and the session moves
+## them every frame.
+func _build_traffic(td: TrackData) -> void:
+	for group in TrackTraffic.build(td):
+		var g: Dictionary = group
+		var route: TrackData = g.get("route", null)
+		if route == null:
+			continue
+		var cars: Array = g.get("cars", [])
+		if cars.is_empty():
+			continue
+		var by_color := {}
+		for raw in cars:
+			var car: Dictionary = raw
+			var ci := int(car.get("color", 0))
+			if not by_color.has(ci):
+				by_color[ci] = []
+			(by_color[ci] as Array).append(car)
+		var meshes := {}
+		for ci in by_color.keys():
+			var list: Array = by_color[ci]
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = TrackTraffic.car_mesh(TrackTraffic.COLORS[int(ci)])
+			mm.instance_count = list.size()
+			for i in list.size():
+				var car2: Dictionary = list[i]
+				mm.set_instance_transform(i, TrackTraffic.car_xform(route,
+					float(car2.get("s", 0.0)), float(car2.get("lane", 0.0)),
+					float(car2.get("dir", 1.0))))
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "Traffic_%s_c%d" % [str(g.get("id", "highway")), int(ci)]
+			mmi.multimesh = mm
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			add_child(mmi)
+			meshes[int(ci)] = {"mm": mm, "cars": list}
+		_traffic.append({
+			"route": route,
+			"length": float(g.get("length", 0.0)),
+			"meshes": meshes,
+		})
+
+
+## Moves the background traffic: every car drives along its highway at a
+## constant speed and wraps around at the end of it.
+func _update_traffic(delta: float) -> void:
+	for raw in _traffic:
+		var g: Dictionary = raw
+		var route: TrackData = g.get("route", null)
+		if route == null:
+			continue
+		var length := float(g.get("length", 0.0))
+		if length <= 0.0:
+			continue
+		var meshes: Dictionary = g.get("meshes", {})
+		for ci in meshes.keys():
+			var sub: Dictionary = meshes[ci]
+			var mm: MultiMesh = sub.get("mm", null)
+			if mm == null:
+				continue
+			var list: Array = sub.get("cars", [])
+			for i in list.size():
+				var car: Dictionary = list[i]
+				var dir := float(car.get("dir", 1.0))
+				var s := fposmod(float(car.get("s", 0.0)) + dir * float(car.get("speed", 0.0)) * delta, length)
+				car["s"] = s
+				mm.set_instance_transform(i, TrackTraffic.car_xform(route, s,
+					float(car.get("lane", 0.0)), dir))
 
 
 ## The transform of one prop: at its position, turned by its yaw, scaled.
@@ -1227,6 +1387,8 @@ func _physics_process(_delta: float) -> void:
 	_check_gear_shift()
 
 func _process(delta: float) -> void:
+	# The background traffic drives on even when the player is not in the car.
+	_update_traffic(delta)
 	if not is_active or vehicle == null:
 		return
 	# 相机自己每帧算机位（CameraRig._process），这里只管镜头抖动。
