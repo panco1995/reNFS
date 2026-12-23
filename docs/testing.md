@@ -32,6 +32,12 @@ godot --headless --fixed-fps 60 --path . -s res://tools/test_paint.gd
 # 小地图投影门禁
 godot --headless --fixed-fps 60 --path . -s res://tools/test_minimap.gd
 
+# 地图编辑器数据层门禁（按行改写 YAML、注释保住、撤销重做逐字还原，无头可跑）
+godot --headless --fixed-fps 60 --path . --script res://tools/test_editor_yaml.gd
+
+# 地图编辑器场景门禁（场景能起来 / 八个分类都能改 / 保存后读回来一样，无头可跑）
+godot --headless --fixed-fps 60 --path . --script res://tools/test_editor.gd
+
 # 速度表盘门禁
 godot --headless --fixed-fps 60 --path . -s res://tools/test_dial.gd
 
@@ -54,6 +60,9 @@ godot --path . --resolution 900x600 --fixed-fps 60 -s res://tools/preview_paint.
 
 # 车内视角目视复核（每辆车拍静止 / 左舵 / 右舵三张，需开窗口）
 godot --path . --resolution 1280x720 --fixed-fps 60 -s res://tools/preview_cockpit.gd
+
+# 地图编辑器目视复核（路线 / 近景 / 地形剖面 / 结构件 / 群系五张，需开窗口）
+godot --path . --resolution 1600x900 --fixed-fps 60 -s res://tools/preview_editor.gd
 
 # 拍照模式目视复核（提示条 / 相机绕车 / 俯拍 / 退出回车，需开窗口）
 godot --path . --resolution 1280x720 --fixed-fps 60 -s res://tools/preview_photo.gd

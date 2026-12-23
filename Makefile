@@ -37,7 +37,7 @@ NO_SHOTS ?= $(RENFS_TEST_NO_SHOTS)
 FAST_AUTO_FLAGS := $(if $(filter 1,$(NO_SHOTS)),--disable-render-loop,)
 
 .DEFAULT_GOAL := help
-.PHONY: help vehicles art menu-bars gaps tracks-yaml import run test test-camera test-suspension test-paint test-minimap test-dial test-audio test-track test-track-yaml test-tracks track-stats test-chunks preview-track test-auto smoke bench probe screenshots export clean
+.PHONY: help vehicles art menu-bars gaps tracks-yaml import run test test-camera test-suspension test-paint test-minimap test-dial test-audio test-track test-track-yaml test-tracks test-editor test-editor-yaml track-stats test-chunks preview-track preview-editor test-auto smoke bench probe screenshots export clean
 
 help: ## 显示这份帮助
 	@echo reNFS 常用命令：
@@ -58,6 +58,8 @@ help: ## 显示这份帮助
 	@echo   make test-track      只跑赛道模型门禁
 	@echo   make test-track-yaml 只跑赛道编译门禁（YAML → 赛道数据的一致性）
 	@echo   make test-tracks     全赛道批量验证（无头，~5s）
+	@echo   make test-editor     地图编辑器门禁（场景加载 / 逐分类编辑 / 保存回读，无头可跑）
+	@echo   make test-editor-yaml 地图编辑器数据层门禁（按行改写 YAML，注释保住）
 	@echo   make test-auto       端到端测试（开窗口，要截图；NO_SHOTS=1 快 4 倍）
 	@echo   make smoke           只跑实时冒烟测试（统计 FPS）
 	@echo   make bench           跑动力基准（平直路面全油门，量 0-100 与极速）
@@ -65,6 +67,7 @@ help: ## 显示这份帮助
 	@echo   make screenshots     重新生成 README 的交付截图
 	@echo   make track-stats     赛道的三角面预算（TRACK=straight_test）
 	@echo   make preview-track  预览自研赛道（TRACK=alpine_pass MODE=top|eye）
+	@echo   make preview-editor 地图编辑器目视复核（输出 tools/shots/editor_*.png，要开窗口）
 	@echo   make test-chunks     分块剔除门禁（远处的 chunk 关碰撞 / 关阴影）
 	@echo   make export          导出 Windows 版到 build/
 	@echo   make clean           删掉构建产物
@@ -124,12 +127,21 @@ test-track: ## 赛道模型门禁（路线 / 重建路面 / 检查点，无头�
 test-track-yaml: ## 赛道编译门禁（YAML 读取器 / 样条 / 编译出来的模型）
 	$(NODE) tools/test_track_yaml.mjs
 
+test-editor: ## 地图编辑器门禁（场景能起来 / 八个分类都能改 / 保存后读回来一样，无头可跑）
+	$(GODOT) --headless --fixed-fps 60 --path . --script res://tools/test_editor.gd
+
+test-editor-yaml: ## 地图编辑器数据层门禁（按行改写 / 注释保住 / 撤销重做逐字还原）
+	$(GODOT) --headless --fixed-fps 60 --path . --script res://tools/test_editor_yaml.gd
+
 track-stats: ## 赛道的三角面预算：各子系统多少三角、几个 draw call（TRACK=straight_test）
 	$(GODOT) --headless --fixed-fps 60 --path . --script res://tools/track_stats.gd -- $(or $(TRACK),straight_test)
 
 preview-track: ## 预览自研赛道：TRACK=alpine_pass MODE=top|eye [S=100] OUT=tools/shots/x.png（要开窗口）
 	$(GODOT) --path . --resolution 1600x900 --position $(GUI_POS) --script res://tools/preview_track.gd -- \
 		$(or $(TRACK),alpine_pass) $(or $(MODE),top) $(or $(OUT),tools/shots/preview.png) $(or $(S),0)
+
+preview-editor: ## 地图编辑器目视复核（输出 tools/shots/editor_*.png，要开窗口）
+	$(GODOT) --path . --resolution 1600x900 --position $(GUI_POS) --fixed-fps 60 --script res://tools/preview_editor.gd
 
 test-chunks: ## 分块剔除门禁（远处的 chunk 关碰撞 / 关阴影、车流在跑，无头可跑）
 	$(GODOT) --headless --fixed-fps 60 --path . --script res://tools/test_chunks.gd -- $(or $(TRACK),straight_test)
@@ -150,7 +162,7 @@ probe: ## 操控手感探针（量化直行噪声 / 转向响应 / 定舵滑梯 
 	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/probe_handling.gd
 
 test: ## 跑全部门禁（无截图快速模式，~25s；要看截图单独跑 make test-auto）
-	$(MAKE) NO_SHOTS=1 test-camera test-suspension test-paint test-minimap test-dial test-audio test-track test-track-yaml test-tracks track-stats test-chunks test-auto
+	$(MAKE) NO_SHOTS=1 test-camera test-suspension test-paint test-minimap test-dial test-audio test-track test-track-yaml test-tracks test-editor test-editor-yaml track-stats test-chunks test-auto
 
 screenshots: ## 重新生成 README 的交付截图（docs/screenshots/，需开窗口）
 	$(GODOT) --path . --resolution 1280x720 --position $(GUI_POS) --fixed-fps 60 --script res://tools/capture_docs.gd

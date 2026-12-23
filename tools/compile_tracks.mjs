@@ -269,7 +269,40 @@ const GANTRY_MODEL = 'sign_highway';
 // ---------------------------------------------------------------- the main
 
 const args = process.argv.slice(2);
-const wanted = args.filter((a) => !a.startsWith('-'));
+
+// The editor (M8) compiles a **temporary** copy of the description it is
+// editing:  --in <yaml> --out <json>  compiles that one file to that one
+// file and writes no minimap.  Everything else is the normal build.
+const FLAGS = { in: null, out: null, quiet: false };
+for (let i = 0; i < args.length; i++) {
+  const a = args[i];
+  if (a === '--in') {
+    FLAGS.in = args[++i] ?? null;
+  } else if (a === '--out') {
+    FLAGS.out = args[++i] ?? null;
+  } else if (a === '--quiet') {
+    FLAGS.quiet = true;
+  }
+}
+const wanted = args.filter((a) => !a.startsWith('-') && a !== FLAGS.in && a !== FLAGS.out);
+
+if (FLAGS.in) {
+  // One file, one output: the editor's preview path.
+  const file = path.resolve(FLAGS.in);
+  if (!fs.existsSync(file)) {
+    console.error(`没有这个描述文件：${file}`);
+    process.exit(1);
+  }
+  const id = path.basename(file).replace(/\.ya?ml$/, '');
+  const out = path.resolve(FLAGS.out ?? path.join(TRACK_DIR, `${id}.json`));
+  try {
+    compile(id, file, out, null, FLAGS.quiet);
+  } catch (err) {
+    console.error(`${id}: ${err.message}`);
+    process.exit(1);
+  }
+  process.exit(0);
+}
 
 if (!fs.existsSync(SRC_DIR)) {
   console.error(`没有赛道描述目录：${path.relative(ROOT, SRC_DIR)}`);
@@ -300,14 +333,18 @@ process.exit(failed > 0 ? 1 : 0);
 
 // ---------------------------------------------------------------- compiling
 
-function compile(id, file) {
+function compile(id, file, outTrack = null, outMinimap = null, quiet = false) {
   const t0 = Date.now();
   const text = fs.readFileSync(file, 'utf8');
   const doc = parseYaml(text);
   const model = buildModel(id, doc, path.relative(ROOT, file));
 
-  fs.writeFileSync(path.join(TRACK_DIR, `${id}.json`), JSON.stringify(model.track));
-  fs.writeFileSync(path.join(MINIMAP_DIR, `${id}.json`), JSON.stringify(model.minimap));
+  fs.writeFileSync(outTrack ?? path.join(TRACK_DIR, `${id}.json`), JSON.stringify(model.track));
+  if (outMinimap !== null) {
+    fs.writeFileSync(outMinimap, JSON.stringify(model.minimap));
+  } else if (outTrack === null) {
+    fs.writeFileSync(path.join(MINIMAP_DIR, `${id}.json`), JSON.stringify(model.minimap));
+  }
 
   const t = model.track;
   const br = (t.branches || []);
@@ -326,17 +363,19 @@ function compile(id, file) {
     const list = hw.map((h) => `${h.id} ${h.length.toFixed(1)} m`).join('、');
     hwText = `  平行高速路 ${hw.length}（${list}）`;
   }
-  console.log(
-    `${id.padEnd(14)} 路线 ${t.length.toFixed(1).padStart(8)} m  ` +
-    `采样 ${String(t.samples.length / (8 + 8 * 3)).padStart(5)}  ` +
-    `检查点 ${String(t.checkpoints.length).padStart(3)}  ` +
-    `材质 ${String(t.materials.length).padStart(2)}` +
-    brText +
-    prText +
-    seText +
-    hwText +
-    `  ${Date.now() - t0} ms`
-  );
+  if (!quiet) {
+    console.log(
+      `${id.padEnd(14)} 路线 ${t.length.toFixed(1).padStart(8)} m  ` +
+      `采样 ${String(t.samples.length / (8 + 8 * 3)).padStart(5)}  ` +
+      `检查点 ${String(t.checkpoints.length).padStart(3)}  ` +
+      `材质 ${String(t.materials.length).padStart(2)}` +
+      brText +
+      prText +
+      seText +
+      hwText +
+      `  ${Date.now() - t0} ms`
+    );
+  }
 }
 
 /**

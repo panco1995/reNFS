@@ -6,6 +6,9 @@ extends SceneTree
 ##
 ## 用法：godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_docs.gd
 ## （必须开窗口：headless 模式下没有渲染帧，截不到图。）
+##
+## 只重拍主菜单（改了菜单项时用，省得把游戏内那两张也重拍一遍）：
+##   godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_docs.gd -- menu
 
 const OUT_DIR := "res://docs/screenshots/"
 const TRACK := "alpine_pass"
@@ -61,6 +64,13 @@ func _run() -> void:
 	get_root().add_child(main)
 	await _frames(60) # 等菜单入场动画与缩略图贴图就位
 	await _shot("menu.png")
+
+	# 只拍菜单就到此为止（改了菜单项的时候用）
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 0 and str(args[0]) == "menu":
+		print("[DOC] menu only")
+		quit(0)
+		return
 
 	main._on_start_requested(TRACK, CAR)
 	if not await _wait_driving():

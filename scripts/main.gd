@@ -52,6 +52,7 @@ func _build_ui() -> void:
 	add_child(main_menu)
 	main_menu.quick_race_requested.connect(_open_map_select)
 	main_menu.options_requested.connect(func(): _open_options("menu"))
+	main_menu.map_editor_requested.connect(_open_map_editor)
 	main_menu.quit_requested.connect(_quit_game)
 
 	car_select = CarSelectScript.new()
@@ -115,6 +116,12 @@ func _open_map_select() -> void:
 	map_select.selected_car = selected_car
 	map_select.refresh()
 	map_select.focus_selected.call_deferred()
+
+
+## 进可视化地图编辑器（M8）：换一个场景，编辑器自己管退出。
+func _open_map_editor() -> void:
+	AudioManager.play_menu_open()
+	get_tree().change_scene_to_file("res://scenes/editor.tscn")
 
 
 ## 进选车页（选地图页 → 下一步）：再挑车。

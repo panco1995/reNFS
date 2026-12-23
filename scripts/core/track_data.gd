@@ -107,6 +107,17 @@ static func load(track_id: String) -> TrackData:
 	var path := FILE_TEMPLATE % track_id
 	if not FileAccess.file_exists(path):
 		return null
+	var t := load_file(path, track_id)
+	if t != null:
+		_cache[track_id] = t
+	return t
+
+
+## Loads a track model from an arbitrary file (the editor loads the temporary
+## copy it just compiled).
+static func load_file(path: String, track_id: String) -> TrackData:
+	if not FileAccess.file_exists(path):
+		return null
 	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		push_error("TrackData: cannot open %s" % path)
@@ -116,9 +127,7 @@ static func load(track_id: String) -> TrackData:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		push_error("TrackData: bad track file %s" % path)
 		return null
-	var t := TrackData._from_dict(track_id, parsed)
-	_cache[track_id] = t
-	return t
+	return TrackData._from_dict(track_id, parsed)
 
 
 static func _from_dict(track_id: String, d: Dictionary) -> TrackData:

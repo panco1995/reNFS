@@ -15,6 +15,7 @@ extends Control
 
 signal quick_race_requested
 signal options_requested
+signal map_editor_requested
 signal quit_requested
 
 const TEX_BG := "res://assets/image/main_bg.png"
@@ -128,12 +129,14 @@ func _add_menu() -> void:
 	col.size = Vector2(ITEM_W, 0)
 	add_child(col)
 
-	# 五项。Career / Multiplayer 还没做 —— 置灰标 SOON，键鼠都跳过它们，
+	# 六项。Career / Multiplayer 还没做 —— 置灰标 SOON，键鼠都跳过它们，
 	# 避免玩家按了半天没反应。选车不再单列一项：快速游戏里走
 	# 「选地图 → 下一步 → 选车 → 开始游戏」。
+	# MapEditor 是可视化地图编辑器（M8）—— 改赛道的入口。
 	_add_item(col, "QuickRace", "menu.quick_race", true)
 	_add_item(col, "Career", "menu.career", false, "menu.soon")
 	_add_item(col, "Multiplayer", "menu.multiplayer", false, "menu.soon")
+	_add_item(col, "MapEditor", "menu.map_editor", true)
 	_add_item(col, "Options", "menu.options", true)
 	_add_item(col, "Quit", "menu.quit", true)
 
@@ -154,6 +157,8 @@ func _add_item(col: VBoxContainer, id: String, key: String, enabled: bool, tag_k
 		match id:
 			"QuickRace":
 				item.pressed.connect(func(): quick_race_requested.emit())
+			"MapEditor":
+				item.pressed.connect(func(): map_editor_requested.emit())
 			"Options":
 				item.pressed.connect(func(): options_requested.emit())
 			"Quit":
