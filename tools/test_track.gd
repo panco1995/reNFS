@@ -16,6 +16,18 @@ extends SceneTree
 var failed := 0
 
 
+## The triangle budget of a track (M6): how many triangles per kilometre of
+## route the static geometry (the road, the ground, the guardrails, the
+## bridges and tunnels, the branches, the highways) and the instanced scenery
+## (the plants, the props, the buildings) may use.
+##
+## The scenery is the expensive half — a plant is drawn per instance — so it
+## gets its own, much larger budget.  Both numbers are per kilometre, so a
+## long track is not punished for being long.
+const STATIC_TRIANGLES_PER_KM := 35000.0
+const SCENERY_TRIANGLES_PER_KM := 600000.0
+
+
 func _initialize() -> void:
 	WindowHelper.prepare_for_test()
 	_run()
@@ -369,7 +381,9 @@ func _check_track(track_id: String) -> void:
 		_check(not structures.is_empty(), "%s: the structures build" % track_id)
 		if not structures.is_empty():
 			var sf: PackedVector3Array = structures.faces
-			_log("%s: structures %d collision triangles" % [track_id, sf.size() / 3])
+			var sboxes: Array = structures.get("boxes", [])
+			_log("%s: structures %d triangles, %d collision boxes, %d meshes" % [
+				track_id, sf.size() / 3, sboxes.size(), (structures.get("meshes", []) as Array).size()])
 			# A guardrail stands on the edge of the road: neither in the road
 			# nor far away from it, and the beam has to be a metre above the
 			# asphalt — not lying on it, not as tall as a wall.
@@ -395,6 +409,28 @@ func _check_track(track_id: String) -> void:
 				track_id, beam])
 			_check(tallest < 1.3, "%s: the guardrail is not taller than 1.3 m (%.2f m)" % [
 				track_id, tallest])
+			# The collision of the rail is a box every few metres (M6): the
+			# boxes have to stand where the rail stands, or the car would
+			# drive through it.
+			_check(sboxes.size() > 0, "%s: the guardrail has its collision (%d boxes)" % [
+				track_id, sboxes.size()])
+			var worst_box := 0.0
+			var box_height := 0.0
+			for raw in sboxes:
+				var b: Dictionary = raw
+				var centre: Vector3 = b["center"]
+				var pr3 := track.project(centre)
+				if pr3.is_empty():
+					continue
+				var lat4 := float(pr3.lateral)
+				var ext4 := track.road_extent(int(pr3.index))
+				var edge4 := absf(ext4.x) if lat4 < 0.0 else ext4.y
+				worst_box = maxf(worst_box, absf(absf(lat4) - edge4))
+				box_height = maxf(box_height, float((b["size"] as Vector3).y))
+			_check(worst_box < 0.6, "%s: the collision boxes stand on the edge of the road (worst %.2f m off)" % [
+				track_id, worst_box])
+			_check(box_height > 0.5 and box_height < 1.3,
+				"%s: the collision boxes are as tall as the rail (%.2f m)" % [track_id, box_height])
 
 	# --- the features the road runs through: bridges and tunnels
 	if track.has_features():
@@ -437,6 +473,9 @@ func _check_track(track_id: String) -> void:
 	# --- the background traffic on the highways
 	if track.has_highways():
 		_check_traffic(track, track_id)
+
+	# --- the triangle budget (M6)
+	_check_triangle_budget(track, track_id)
 
 	# --- the start line
 	#
@@ -660,6 +699,88 @@ func _check_track(track_id: String) -> void:
 		_check(worst_h < 0.05,
 			"%s: the rebuilt road matches the original road (worst %.3f m at s=%.0f)" % [
 				track_id, worst_h, worst_s])
+
+
+# --- the triangle budget
+
+## The gate of the triangle budget: the static geometry and the instanced
+## scenery each stay inside their budget per kilometre of route.
+##
+## The scenery is counted per instance: a plant is drawn as many times as it
+## is planted, so the number of triangles of the model times the number of
+## instances is what the GPU sees.
+func _check_triangle_budget(track: TrackData, track_id: String) -> void:
+	var km := maxf(track.length / 1000.0, 0.001)
+	var static_tris := 0
+
+	var road := TrackBuilder.build_road(track)
+	static_tris += (road.get("faces", PackedVector3Array()) as PackedVector3Array).size() / 3
+	if track.has_terrain():
+		var terrain := TrackTerrain.build(track)
+		static_tris += (terrain.get("faces", PackedVector3Array()) as PackedVector3Array).size() / 3
+	var structures := TrackStructures.build(track)
+	static_tris += (structures.get("faces", PackedVector3Array()) as PackedVector3Array).size() / 3
+	if track.has_features():
+		var feats := TrackFeatures.build(track)
+		static_tris += (feats.get("faces", PackedVector3Array()) as PackedVector3Array).size() / 3
+	if track.has_branches():
+		for b in TrackBranches.build(track):
+			static_tris += ((b as Dictionary).get("faces", PackedVector3Array()) as PackedVector3Array).size() / 3
+	if track.has_highways():
+		for h in TrackHighways.build(track):
+			var hd: Dictionary = h
+			static_tris += (hd.get("road_faces", PackedVector3Array()) as PackedVector3Array).size() / 3
+			static_tris += (hd.get("deck_faces", PackedVector3Array()) as PackedVector3Array).size() / 3
+			static_tris += (hd.get("pier_faces", PackedVector3Array()) as PackedVector3Array).size() / 3
+
+	var scenery_tris := 0
+	var scenery_count := 0
+	var groups: Array = []
+	if track.has_biomes():
+		groups.append(TrackScatter.build(track).get("instances", {}))
+	if track.has_props():
+		groups.append(TrackProps.build(track).get("instances", {}))
+	if track.has_settlements():
+		groups.append(TrackSettlements.build(track).get("instances", {}))
+	for group in groups:
+		var instances: Dictionary = group
+		for path in instances.keys():
+			var list: Array = instances[path]
+			scenery_count += list.size()
+			scenery_tris += list.size() * _model_triangles(str(path))
+
+	_log("%s: %d static triangles, %d scenery triangles (%d instances, %.2f km)" % [
+		track_id, static_tris, scenery_tris, scenery_count, km])
+	var static_budget := STATIC_TRIANGLES_PER_KM * km
+	var scenery_budget := SCENERY_TRIANGLES_PER_KM * km
+	_check(static_tris <= static_budget,
+		"%s: the static geometry is inside the budget (%d of %d triangles)" % [
+			track_id, static_tris, int(static_budget)])
+	_check(scenery_tris <= scenery_budget,
+		"%s: the scenery is inside the budget (%d of %d triangles)" % [
+			track_id, scenery_tris, int(scenery_budget)])
+
+
+## The triangles of a model scene: every mesh part of the imported scene.
+func _model_triangles(path: String) -> int:
+	var packed := load(path) as PackedScene
+	if packed == null:
+		return 0
+	var node := packed.instantiate()
+	var tris := 0
+	var stack: Array = [node]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D:
+			var mi := n as MeshInstance3D
+			var mesh := mi.mesh
+			if mesh != null:
+				for i in mesh.get_surface_count():
+					tris += int(mesh.surface_get_array_len(i) / 3)
+		for c in n.get_children():
+			stack.append(c)
+	node.free()
+	return tris
 
 
 # --- the features

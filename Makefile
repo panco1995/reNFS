@@ -38,7 +38,7 @@ NO_SHOTS ?= $(RENFS_TEST_NO_SHOTS)
 FAST_AUTO_FLAGS := $(if $(filter 1,$(NO_SHOTS)),--disable-render-loop,)
 
 .DEFAULT_GOAL := help
-.PHONY: help assets vehicles art menu-bars gaps minimap-data tracks tracks-yaml import run test test-camera test-suspension test-paint test-minimap test-dial test-audio test-track test-track-yaml test-tracks test-auto smoke bench probe screenshots export clean
+.PHONY: help assets vehicles art menu-bars gaps minimap-data tracks tracks-yaml import run test test-camera test-suspension test-paint test-minimap test-dial test-audio test-track test-track-yaml test-tracks track-stats test-chunks test-auto smoke bench probe screenshots export clean
 
 help: ## 显示这份帮助
 	@echo reNFS 常用命令：
@@ -67,6 +67,8 @@ help: ## 显示这份帮助
 	@echo   make bench           跑动力基准（平直路面全油门，量 0-100 与极速）
 	@echo   make probe           跑操控手感探针（量化抖动 / 转向拖沓 / 轮胎模型）
 	@echo   make screenshots     重新生成 README 的交付截图
+	@echo   make track-stats     赛道的三角面预算（TRACK=straight_test）
+	@echo   make test-chunks     分块剔除门禁（远处的 chunk 关碰撞 / 关阴影）
 	@echo   make export          导出 Windows 版到 build/
 	@echo   make clean           删掉构建产物
 
@@ -134,6 +136,12 @@ test-track: ## 赛道模型门禁（路线 / 重建路面 / 检查点，无头�
 test-track-yaml: ## 赛道编译门禁（YAML 读取器 / 样条 / 编译出来的模型）
 	$(NODE) tools/test_track_yaml.mjs
 
+track-stats: ## 赛道的三角面预算：各子系统多少三角、几个 draw call（TRACK=straight_test）
+	$(GODOT) --headless --fixed-fps 60 --path . --script res://tools/track_stats.gd -- $(or $(TRACK),straight_test)
+
+test-chunks: ## 分块剔除门禁（远处的 chunk 关碰撞 / 关阴影、车流在跑，无头可跑）
+	$(GODOT) --headless --fixed-fps 60 --path . --script res://tools/test_chunks.gd -- $(or $(TRACK),straight_test)
+
 test-tracks: ## 全赛道批量验证（无头，~5s；要出截图去 docs/testing.md 看窗口跑法）
 	$(GODOT) --headless --fixed-fps 60 --path . --script res://tools/verify_tracks.gd
 
@@ -150,7 +158,7 @@ probe: ## 操控手感探针（量化直行噪声 / 转向响应 / 定舵滑梯 
 	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/probe_handling.gd
 
 test: ## 跑全部门禁（无截图快速模式，~25s；要看截图单独跑 make test-auto）
-	$(MAKE) NO_SHOTS=1 test-camera test-suspension test-paint test-minimap test-dial test-audio test-track test-track-yaml test-tracks test-auto
+	$(MAKE) NO_SHOTS=1 test-camera test-suspension test-paint test-minimap test-dial test-audio test-track test-track-yaml test-tracks track-stats test-chunks test-auto
 
 screenshots: ## 重新生成 README 的交付截图（docs/screenshots/，需开窗口）
 	$(GODOT) --path . --resolution 1280x720 --position $(GUI_POS) --fixed-fps 60 --script res://tools/capture_docs.gd
