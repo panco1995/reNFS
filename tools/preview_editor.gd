@@ -101,6 +101,12 @@ func _run() -> void:
 	await _frames(6)
 	await _shot(OUT_DIR + "editor_materials.png")
 
+	# 新建地图对话框
+	ed._toolbar("NEW")
+	await _frames(6)
+	await _shot(OUT_DIR + "editor_new_map.png")
+	ed._close_new_dialog()
+
 	print("[EDPREVIEW] done")
 	quit()
 

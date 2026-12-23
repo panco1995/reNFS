@@ -64,8 +64,14 @@
 横截面和材质不是沿路的区间，选这两个分类时下面那一栏（时间轴）不显示；
 新建 / 删除带子或材质条目还要手改 YAML。
 
-顶栏的四个按钮：
+顶栏的按钮：
 
+- **新建** —— 填一个 id，按 `source/templates/minimal.yaml` 往
+  `source/tracks/<id>.yaml` 写一份骨架（400 m 直道 + 路面 + 地形 + 群系 + 护栏，
+  每个分类各一条，新图在编辑器里每个分类页都有的改），并编译出 `generated/` 下的
+  赛道与小地图 JSON。**写盘前先拿临时文件试编译一遍**，编不过就什么都不写；id
+  只能是小写字母开头、字母 / 数字 / 下划线（文件名 = id）。新图**不会自动进选图页** ——
+  要在 `scripts/game/car_specs.gd` 的 `TRACKS` / `TRACK_ORDER` 里登记（见 §1.5）。
 - **撤销 / 重做** —— 每次改动前存一份行快照，最多 64 步。
 - **保存** —— 写回 `source/tracks/<id>.yaml`，然后把真的那条赛道也编译一遍
   （`generated/tracks/<id>.json` + 小地图）。
@@ -164,11 +170,18 @@ export GODOT="/Applications/Godot.app/Contents/MacOS/Godot"
 
 **① 建文件**（`id` 必须和文件名一致）：
 
+最省事的是在编辑器里点顶栏的「新建」填一个 id —— 它按 `source/templates/minimal.yaml`
+生成骨架（400 m 直道，地形 / 群系 / 护栏各一条）并顺手编译好。手抄也行：
+
 ```bash
-cp source/tracks/alpine_pass.yaml source/tracks/my_pass.yaml
+cp source/templates/minimal.yaml source/tracks/my_pass.yaml
 ```
 
-然后改掉 `id:` / `display:`，把下面几段的数字全换掉。
+然后把里面 `id: __ID__` / `display: __DISPLAY__` 两个占位符换成 `my_pass`。想要更复杂
+的起点也可以从现有赛道拷（`cp source/tracks/alpine_pass.yaml ...`），但记得改 `id:`。
+
+> 新图编出来还**不在选图页**里：要在 `scripts/game/car_specs.gd` 的 `TRACKS`
+> （显示名、缩略图、天空、太阳、雾的一整块配置）和 `TRACK_ORDER` 里登记。
 
 **② 算路线**
 

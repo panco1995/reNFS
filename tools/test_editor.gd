@@ -221,6 +221,9 @@ func _run() -> void:
 	# --- 横截面和材质：编辑器里能改，改完还编得过
 	await _check_cross_and_materials(ed)
 
+	# --- 新建地图：模板编得过、非法 id 不落盘、合法 id 走完整条流程
+	await _check_new_track(ed)
+
 	# --- 本轮审查发现的那批问题的回归用例
 	await _check_editor_fixes(ed)
 
@@ -309,6 +312,107 @@ func _check_cross_and_materials(ed) -> void:
 		"the u_scale edit reached the document")
 	ed._toolbar("UNDO")
 	await _frames(3)
+
+
+## 新建地图：模板真编得过、非法 id 不落盘、合法 id 走完
+## 「写源文件 → 编译 → 刷新下拉 → 打开」。
+func _check_new_track(ed) -> void:
+	# --- 模板门禁：套上 id 之后编译器要收（模板和编译器规则漂移会在这里红）
+	var tpl_f := FileAccess.open("res://source/templates/minimal.yaml", FileAccess.READ)
+	_check(tpl_f != null, "the new-track template is readable")
+	if tpl_f != null:
+		var tpl := tpl_f.get_as_text()
+		tpl_f.close()
+		_check(tpl.contains("__ID__") and tpl.contains("__DISPLAY__"),
+			"the template has its placeholders")
+		var probe := tpl.replace("__ID__", "gate_tpl").replace("__DISPLAY__", "gate_tpl")
+		_check(_compile_template(probe, "gate_tpl") == "", "the template compiles after filling the id")
+
+	# 上一次中断留下的文件先清掉（不然「已有同名赛道」会先拦下来）
+	_cleanup_new_track_files("gate_new")
+
+	# --- 对话框从顶栏按钮打开
+	ed._toolbar("NEW")
+	await _frames(3)
+	_check(ed._new_dialog.visible, "the new-track dialog opens from the toolbar")
+	_check(not ed.cam.is_processing_unhandled_input(),
+		"the dialog turns the camera input off")
+
+	# --- 非法 id：不写盘、对话框不关、有错误提示
+	for bad in ["", "1pass", "bad id", "alpine_pass"]:
+		ed._new_id_edit.text = bad
+		ed._on_new_track_confirm()
+		await _frames(2)
+		_check(ed._new_dialog.visible, "the dialog stays open for \"%s\"" % bad)
+		_check(str(ed._new_error_label.text) != "",
+			"an error is shown for \"%s\" (%s)" % [bad, str(ed._new_error_label.text)])
+	_check(not FileAccess.file_exists("res://source/tracks/1pass.yaml"), "an invalid id writes no file")
+
+	# --- 合法 id（带空格和大写，应当被规范化成 gate_new）
+	ed._new_id_edit.text = " Gate_New "
+	ed._on_new_track_confirm()
+	await _frames(3)
+	_check(not ed._new_dialog.visible, "the dialog closes after creating")
+	_check(FileAccess.file_exists("res://source/tracks/gate_new.yaml"),
+		"the new track description is written")
+	_check(str(ed.doc.track_id) == "gate_new", "the editor opened the new track (%s)" % str(ed.doc.track_id))
+	_check(ed.doc.route_points().size() == 3,
+		"the new route has 3 control points (%d)" % ed.doc.route_points().size())
+	_check(ed.doc.cross_section().size() == 3,
+		"the new cross-section has 3 bands (%d)" % ed.doc.cross_section().size())
+	_check(ed.doc.materials().size() == 3,
+		"the new material table has 3 materials (%d)" % ed.doc.materials().size())
+	_check(ed.doc.terrain_profiles().size() >= 1,
+		"the new track has a terrain profile (%d)" % ed.doc.terrain_profiles().size())
+	_check(ed.doc.biome_kinds().size() >= 1,
+		"the new track has a biome kind (%d)" % ed.doc.biome_kinds().size())
+	_check(ed.doc.rules(["structures"]).size() >= 1, "the new track has a guardrail")
+	_check(FileAccess.file_exists("res://generated/tracks/gate_new.json"), "the new track is compiled")
+	_check(FileAccess.file_exists("res://generated/minimap/gate_new.json"),
+		"the new minimap is compiled")
+	var listed := false
+	for i in ed._track_picker.item_count:
+		if str(ed._track_picker.get_item_text(i)) == "gate_new":
+			listed = true
+	_check(listed, "the track picker lists the new track (%d items)" % ed._track_picker.item_count)
+	await _wait_compile(ed)
+	_check(ed.track_data != null and str(ed.track_data.id) == "gate_new",
+		"the viewport built the new track (%s)" % (
+			str(ed.track_data.id) if ed.track_data != null else "null"))
+
+	# --- 收拾：删掉临时赛道（源文件 + 两份 json），回到 alpine_pass
+	_cleanup_new_track_files("gate_new")
+	ed._refresh_track_picker("alpine_pass")
+	ed._open_track("alpine_pass")
+	await _wait_compile(ed)
+	_check(str(ed.doc.track_id) == "alpine_pass", "the editor is back on alpine_pass")
+
+
+## 删掉新建测试留下的文件（源文件 + 编译产物）
+func _cleanup_new_track_files(id: String) -> void:
+	for p in ["res://source/tracks/%s.yaml" % id,
+			"res://generated/tracks/%s.json" % id,
+			"res://generated/minimap/%s.json" % id]:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+
+
+## 拿一段 YAML 文本去编译（文件名 = track_id，编译器要求 id 和文件名一致）
+func _compile_template(text: String, track_id: String) -> String:
+	var tmp := "user://editor_gate/%s.yaml" % track_id
+	DirAccess.make_dir_recursive_absolute("user://editor_gate")
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+	var out: Array = []
+	var code := OS.execute("node", [
+		ProjectSettings.globalize_path("res://tools/compile_tracks.mjs"),
+		"--in", ProjectSettings.globalize_path(tmp),
+		"--out", ProjectSettings.globalize_path("user://editor_gate/%s.json" % track_id),
+		"--quiet"], out, true)
+	var msg := "\n".join(PackedStringArray(out)).strip_edges()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
+	return "" if code == 0 else msg
 
 
 ## 这一组是「代码审查」挖出来的问题的回归用例 —— 每条都对应一个具体的坑。

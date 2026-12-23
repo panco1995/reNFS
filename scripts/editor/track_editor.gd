@@ -22,6 +22,10 @@ const SceneryClass := preload("res://scripts/game/track_scenery.gd")
 
 const COMPILER := "res://tools/compile_tracks.mjs"
 const TMP_DIR := "user://editor_tmp"
+## 赛道描述目录与新建地图用的骨架模板（模板放仓库里、门禁也编它 ——
+## 埋在脚本字符串里的模板会在编译器加校验之后悄悄过期）。
+const TRACK_DIR := "res://source/tracks"
+const TEMPLATE_PATH := "res://source/templates/minimal.yaml"
 ## 停手多久之后才重编译预览（秒）。路面和地形的重建要几百毫秒，
 ## 拖动的时候每一帧都重建会卡得没法用。
 const PREVIEW_DEBOUNCE := 0.3
@@ -86,6 +90,9 @@ var _timeline: EditorTimeline
 var _profile_view: EditorProfile
 var _tab_buttons: Array = []
 var _track_picker: OptionButton
+var _new_dialog: Control
+var _new_id_edit: LineEdit
+var _new_error_label: Label
 
 
 func _ready() -> void:
@@ -106,7 +113,7 @@ func _ready() -> void:
 
 func _track_ids() -> Array:
 	var ids: Array = []
-	var dir := DirAccess.open("res://source/tracks")
+	var dir := DirAccess.open(TRACK_DIR)
 	if dir == null:
 		return ids
 	for f in dir.get_files():
@@ -215,7 +222,7 @@ func _build_ui() -> void:
 
 	bar.add_child(RenfsUI.make_label("　", 14))
 
-	for spec: Array in [["UNDO", "撤销"], ["REDO", "重做"], ["SAVE", "保存"], ["COMPILE", "编译"], ["RELOAD", "重载"], ["EXIT", "退出"]]:
+	for spec: Array in [["NEW", "新建"], ["UNDO", "撤销"], ["REDO", "重做"], ["SAVE", "保存"], ["COMPILE", "编译"], ["RELOAD", "重载"], ["EXIT", "退出"]]:
 		var b := Button.new()
 		b.text = str(spec[1])
 		b.add_theme_font_size_override("font_size", 13)
@@ -315,11 +322,202 @@ func _build_ui() -> void:
 		11, RenfsUI.C_DIM, 500)
 	bottom_box.add_child(_hint_label)
 
+	_build_new_dialog(root)
+
+
+# ---------------------------------------------------------------- 新建地图
+
+## 「新建地图」的模态框：压暗全屏 + 居中面板 + 一个 id 输入框。
+func _build_new_dialog(root: Control) -> void:
+	_new_dialog = Control.new()
+	_new_dialog.name = "NewDialog"
+	_new_dialog.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_new_dialog.mouse_filter = Control.MOUSE_FILTER_STOP
+	_new_dialog.visible = false
+	root.add_child(_new_dialog)
+
+	var dim := ColorRect.new()
+	dim.color = Color(0.0, 0.0, 0.0, 0.62)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_new_dialog.add_child(dim)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_new_dialog.add_child(center)
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(400, 0)
+	panel.add_theme_stylebox_override("panel", RenfsUI.flat_box(
+		Color("0b0f13"), Color("2f3c47"), 0, 0, Vector4(16, 14, 16, 14)))
+	center.add_child(panel)
+
+	var box := RenfsUI.vbox(8)
+	panel.add_child(box)
+	box.add_child(RenfsUI.make_label("新建地图", 16, RenfsUI.C_ACCENT, 900))
+	var info := RenfsUI.make_label(
+		"会写入 source/tracks/<id>.yaml（400 m 直道 + 路面 + 地形 + 群系 + 护栏），并编译 generated/ 下的赛道与小地图 JSON。",
+		11, RenfsUI.C_MUTED, 500)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(info)
+	_new_id_edit = LineEdit.new()
+	_new_id_edit.placeholder_text = "赛道 id（小写字母 / 数字 / 下划线，如 my_pass）"
+	_new_id_edit.add_theme_font_size_override("font_size", 13)
+	_new_id_edit.text_submitted.connect(func(_t: String): _on_new_track_confirm())
+	box.add_child(_new_id_edit)
+	_new_error_label = RenfsUI.make_label("", 11, Color("ff8c7a"), 500)
+	_new_error_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(_new_error_label)
+
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_theme_constant_override("separation", 8)
+	box.add_child(row)
+	var cancel := Button.new()
+	cancel.text = "取消"
+	cancel.custom_minimum_size = Vector2(64, 26)
+	cancel.add_theme_font_size_override("font_size", 13)
+	cancel.pressed.connect(func(): _close_new_dialog())
+	row.add_child(cancel)
+	var create := Button.new()
+	create.text = "创建"
+	create.custom_minimum_size = Vector2(64, 26)
+	create.add_theme_font_size_override("font_size", 13)
+	create.pressed.connect(func(): _on_new_track_confirm())
+	row.add_child(create)
+
+
+func _open_new_dialog() -> void:
+	if _new_dialog == null:
+		return
+	_new_id_edit.text = ""
+	_new_error_label.text = ""
+	_new_dialog.visible = true
+	_new_id_edit.grab_focus()
+	# 对话框开着的时候别让相机吃键盘 —— 在输入框里打 wasd 不该让相机乱飞
+	if cam != null:
+		cam.set_process_unhandled_input(false)
+		cam._keys.clear()
+
+
+func _close_new_dialog() -> void:
+	if _new_dialog == null:
+		return
+	_new_dialog.visible = false
+	_new_id_edit.release_focus()
+	if cam != null:
+		cam.set_process_unhandled_input(true)
+
+
+func _new_dialog_open() -> bool:
+	return _new_dialog != null and bool(_new_dialog.visible)
+
+
+## 赛道 id 合不合法：小写字母开头，只含小写字母 / 数字 / 下划线，最长 32。
+## 文件名 = id，编译器要求 YAML 里的 id 和文件名一致。
+func _valid_track_id(id: String) -> bool:
+	if id.length() < 1 or id.length() > 32:
+		return false
+	var first: String = id[0]
+	if first < "a" or first > "z":
+		return false
+	for i in range(1, id.length()):
+		var ch: String = id[i]
+		if (ch < "a" or ch > "z") and (ch < "0" or ch > "9") and ch != "_":
+			return false
+	return true
+
+
+## 对话框里点了「创建」（或按回车）：校验 → 造文件 → 编译 → 刷新下拉 → 打开
+func _on_new_track_confirm() -> void:
+	var id := _new_id_edit.text.strip_edges().to_lower()
+	if id == "":
+		_new_error_label.text = "先填一个赛道 id"
+		return
+	if not _valid_track_id(id):
+		_new_error_label.text = "id 只能用小写字母开头、字母 / 数字 / 下划线，最长 32 个字符"
+		return
+	if FileAccess.file_exists("%s/%s.yaml" % [TRACK_DIR, id]):
+		_new_error_label.text = "已经有一条叫 %s 的赛道了" % id
+		return
+	var err := _create_track(id)
+	if err != "":
+		_new_error_label.text = err
+		return
+	_close_new_dialog()
+	_refresh_track_picker(id)
+	_open_track(id)
+	_status = "已新建 %s（还没登记 car_specs.gd，选图页看不到）" % id
+
+
+## 按模板造一条新赛道。返回空串 = 成功，否则是给用户看的错误。
+##
+## **先拿临时文件试编译**：模板套出来的东西编不过（模板和编译器规则漂移了）就
+## 什么也不写 —— source/tracks/ 下不留半成品。
+func _create_track(id: String) -> String:
+	var f := FileAccess.open(TEMPLATE_PATH, FileAccess.READ)
+	if f == null:
+		return "读不到模板 %s" % TEMPLATE_PATH
+	var text := f.get_as_text()
+	f.close()
+	text = text.replace("__ID__", id).replace("__DISPLAY__", id)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(TMP_DIR))
+	var tmp_yaml := "%s/%s.yaml" % [TMP_DIR, id]
+	var tmp_json := "%s/%s.json" % [TMP_DIR, id]
+	var tf := FileAccess.open(tmp_yaml, FileAccess.WRITE)
+	if tf == null:
+		return "临时文件写不了（%s）" % tmp_yaml
+	tf.store_string(text)
+	tf.close()
+	var out: Array = []
+	var code := OS.execute("node", [ProjectSettings.globalize_path(COMPILER),
+		"--in", ProjectSettings.globalize_path(tmp_yaml),
+		"--out", ProjectSettings.globalize_path(tmp_json),
+		"--quiet"], out, true)
+	var output := "\n".join(PackedStringArray(out)).strip_edges()
+	if code != 0:
+		return "骨架编译失败：%s" % (_last_line(output) if output != "" else "（看终端）")
+	var src := "%s/%s.yaml" % [TRACK_DIR, id]
+	var wf := FileAccess.open(src, FileAccess.WRITE)
+	if wf == null:
+		return "写不进 %s（导出包里源文件是只读的）" % src
+	wf.store_string(text)
+	wf.close()
+	# 正式编译：产出 generated/tracks/<id>.json + generated/minimap/<id>.json
+	var real_out: Array = []
+	var real_code := OS.execute("node", [ProjectSettings.globalize_path(COMPILER), id], real_out, true)
+	var real_msg := "\n".join(PackedStringArray(real_out)).strip_edges()
+	if real_code != 0:
+		# 写进去的文件删掉，别在仓库里留下一条编不过的赛道
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(src))
+		for p in ["res://generated/tracks/%s.json" % id, "res://generated/minimap/%s.json" % id]:
+			if FileAccess.file_exists(p):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+		return "编译失败：%s" % (_last_line(real_msg) if real_msg != "" else "（看终端）")
+	_compile_msg = ""
+	return ""
+
+
+## 重填顶栏的赛道下拉（新建之后要能看到新 id）
+func _refresh_track_picker(select_id := "") -> void:
+	if _track_picker == null:
+		return
+	_track_picker.clear()
+	var ids := _track_ids()
+	for id in ids:
+		_track_picker.add_item(str(id))
+	var idx := ids.find(select_id)
+	if idx >= 0:
+		_track_picker.select(idx)
+
 
 # ---------------------------------------------------------------- 工具条
 
 func _toolbar(key: String) -> void:
 	match key:
+		"NEW":
+			_open_new_dialog()
 		"UNDO":
 			if doc.undo():
 				_after_edit()
@@ -1403,7 +1601,19 @@ func _process(_delta: float) -> void:
 				doc.track_id, track_data.length, _route_points.size()]
 
 
+## 对话框开着的时候 Esc 关掉（输入框自己不吃 Esc）
+func _input(event: InputEvent) -> void:
+	if not _new_dialog_open():
+		return
+	if event.is_action_pressed("ui_cancel"):
+		_close_new_dialog()
+		get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	# 新建对话框开着：F / Delete / Insert 这些快捷键别响应
+	if _new_dialog_open():
+		return
 	if event is InputEventKey:
 		var k := event as InputEventKey
 		if not k.pressed:
