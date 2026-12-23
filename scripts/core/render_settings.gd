@@ -1,6 +1,6 @@
 class_name RenderSettings
 extends RefCounted
-## 画面设置：辉光开关（以后 SSAO、体积雾、昼夜预设都往这里放）。
+## 画面设置：辉光、屏幕空间反射、环境光遮蔽、柔和阴影、抗锯齿。
 ##
 ## 跟 LookSettings 分开：那边管的是「怎么看」（镜头、鼠标视角），这边管的是
 ## 「画面本身长什么样」。
@@ -12,19 +12,43 @@ extends RefCounted
 
 const SECTION := "render"
 
-enum Opt { GLOW }
+enum Opt { GLOW, SSR, SSAO, SOFT_SHADOW, ANTIALIASING }
 
 ## 每一项：
 ##   id       存进设置文件的键名
 ##   label    这一项的名字（暂停菜单里显示）
-##   values   可选值（按这个顺序循环切换）
+##   values   可选值（按这个顺序循环切换）—— 写的是 **i18n 键**，面板按键取文案
 ##   default  默认下标
+##
+## 默认值全是「效果开着」：反射 / 遮蔽 / 柔影 / 4× 抗锯齿都是画面观感的一部分，
+## 关掉只留给跑不动的人（老机器、集显）。想要省性能再逐项关。
 const OPTIONS := [
 	{
 		"id": "glow", "label": "辉光",
 		# 辉光默认开着 —— 它的阈值卡得很紧，只有真正过曝的东西会发光
 		# （太阳圆盘、刹车灯、镜面高光），路面和天空都不会被带亮。
-		"values": ["开", "关"], "default": 0,
+		"values": ["common.on", "common.off"], "default": 0,
+	},
+	{
+		"id": "ssr", "label": "屏幕空间反射",
+		# 车漆的清漆层、玻璃、镀铬件靠它映出路面和景物 —— 只反程序化天空的
+		# 话，车身是平的，像塑料。
+		"values": ["common.on", "common.off"], "default": 0,
+	},
+	{
+		"id": "ssao", "label": "环境光遮蔽",
+		# 轮拱、车底、部件之间的接触阴影；没有它车是浮在路面上的。
+		"values": ["common.on", "common.off"], "default": 0,
+	},
+	{
+		"id": "soft_shadow", "label": "柔和阴影",
+		# 太阳的半影（light_angular_distance）：硬边阴影在低模场景里很假。
+		"values": ["common.on", "common.off"], "default": 0,
+	},
+	{
+		"id": "antialiasing", "label": "抗锯齿",
+		# 车缘、灯带、格栅的锯齿。
+		"values": ["value.msaa_4x", "value.msaa_2x", "common.off"], "default": 0,
 	},
 ]
 
@@ -62,6 +86,9 @@ static func value_of(idx: int) -> int:
 
 
 ## 值下标 -> 显示文案
+##
+## values 里存的是 i18n 键（"common.on" / "value.msaa_4x"），这里原样返回，
+## 由界面层去 I18n.t() 翻译 —— 设置层不碰界面语言。
 static func label_of(idx: int, v: int) -> String:
 	var arr: Array = option(idx)["values"]
 	return str(arr[clampi(v, 0, arr.size() - 1)])
@@ -89,3 +116,30 @@ static func cycle(idx: int) -> void:
 ## 辉光开着吗
 static func glow_enabled() -> bool:
 	return value_of(Opt.GLOW) == 0
+
+
+## 屏幕空间反射开着吗
+static func ssr_enabled() -> bool:
+	return value_of(Opt.SSR) == 0
+
+
+## 环境光遮蔽开着吗
+static func ssao_enabled() -> bool:
+	return value_of(Opt.SSAO) == 0
+
+
+## 柔和阴影开着吗
+static func soft_shadow_enabled() -> bool:
+	return value_of(Opt.SOFT_SHADOW) == 0
+
+
+## 抗锯齿档位 → Viewport 的 MSAA 档
+## 0 = 4×、1 = 2×、2 = 关
+static func msaa_level() -> int:
+	match value_of(Opt.ANTIALIASING):
+		0:
+			return Viewport.MSAA_4X
+		1:
+			return Viewport.MSAA_2X
+		_:
+			return Viewport.MSAA_DISABLED

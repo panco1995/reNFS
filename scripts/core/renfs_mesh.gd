@@ -40,6 +40,11 @@ static func make_map_material(rec: Dictionary, cache: Dictionary, triplanar := f
 		# (the caller sets it right after this returns).
 		mat.uv1_triplanar = true
 		mat.uv1_world_triplanar = true
+		# 地形是**一条没有底面的带子**：双面渲染时，从下方看会看到整片地面
+		# 翻到天上（实测是路左 340 m 外那块 450×79×55 m 的地形带，在天空里
+		# 挂着一块半透明的大板）。地形的三角形朝向是一致的，剔背面即可 ——
+		# 从下往上看会「透」过去，但那种视角本来就该看到天。
+		mat.cull_mode = BaseMaterial3D.CULL_BACK
 	var missing := bool(rec.get("missing", false)) or tex_path == "untextured"
 	if missing:
 		mat.albedo_color = Color(0.24, 0.25, 0.27)

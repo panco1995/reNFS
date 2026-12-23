@@ -301,6 +301,24 @@ func _run() -> void:
 	_check(v.global_position.distance_to(s.spawn_point) < 3.0, "car stays near spawn while idle (dist=%.2f)" % v.global_position.distance_to(s.spawn_point))
 	await _shot("test_auto_idle.png")
 
+	# --- 画质设置真的落到环境里
+	#
+	# 菜单上写着「开」、画面里没有 —— 这是最容易被忽略的一类坏：设置项接上了，
+	# 但环境没跟着变（或者环境被别的 WorldEnvironment 抢了）。这里逐项核对。
+	var we := s.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	_check(we != null and we.environment != null, "the session has an environment")
+	if we != null and we.environment != null:
+		_check(we.environment.ssr_enabled == RenderSettings.ssr_enabled(),
+			"the screen-space reflections follow the setting (%s)" % str(we.environment.ssr_enabled))
+		_check(we.environment.ssao_enabled == RenderSettings.ssao_enabled(),
+			"the ambient occlusion follows the setting (%s)" % str(we.environment.ssao_enabled))
+		_check(we.environment.glow_enabled == RenderSettings.glow_enabled(),
+			"the glow follows the setting (%s)" % str(we.environment.glow_enabled))
+		_check(we.environment.background_mode == Environment.BG_SKY,
+			"the sky is the background (%d)" % int(we.environment.background_mode))
+	_check(get_root().msaa_3d == RenderSettings.msaa_level(),
+		"the anti-aliasing follows the setting (%d)" % int(get_root().msaa_3d))
+
 	Input.action_press("throttle")
 	var peak_speed := 0.0
 	for i in 6:

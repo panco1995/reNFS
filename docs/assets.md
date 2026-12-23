@@ -118,6 +118,7 @@ make vehicles    # 等价于 Blender -b --python tools/export_vehicles.py
 - **驾驶侧**：车内视角的驾驶位**从方向盘位置反推**（`scripts/game/car_interior.gd`）—— 车模里座椅叫 `Interior_Seat_L_*` / `Seat_R_*`，但 L / R 只是标签，资产把五车从右舵改成左舵时方向盘连同座椅搬了家、名字没变。写死 `Seat_L` 的话哪天资产再改一次方向盘方向，眼点就会坐到副驾去，而游戏里看得很正常。
 - **车内眼点**：驾驶位眼点 = **座椅推算基准 + 逐车微调**。基准由 `scripts/game/car_interior.gd` 按座椅靠背算（横向跟着方向盘那一侧走，资产换手不用改），微调量在 `CarSpecs.CARS[car].cockpit_eye` 里逐车给（只调前后 / 上下）。微调是**手调的**：资产侧给的机位是**参考渲染**用的取景，照着摆并不合驾驶用途。资产仓库 2026-12-22 重做五车驾驶位（靠背按肩线、GT1 / F40 抬高温室）后基准整体上移，五个车的微调量都重调过一轮。改完用 `tools/preview_cockpit.gd` 出图目视。
 - **车漆**：`Paint_` 前缀材质每个实例复制一份，换色只改副本的 `albedo_color`；glTF 导入不带清漆层，复制时补上 `clearcoat_enabled / clearcoat 1.0 / clearcoat_roughness 0.02`。
+- **清漆层**：Godot 的 glTF 导入器**不带** `KHR_materials_clearcoat` —— 五辆车共 50 多个材质（碳纤维尾翼 1/0.25、车窗玻璃 1/0.01、灯罩 0.6、卡钳 0.9、内饰皮 0.1 …）在 GLB 里写了清漆，导进来全是「无清漆」。`CarModel._restore_clearcoat()` 直接读 **GLB 的 JSON 块**把原值补回材质（不手抄表，资产改了自动跟上），补完每车 10~12 个材质带上原值清漆。`KHR_materials_transmission`（灯罩折射）导入器同样不带，玻璃目前只是 alpha 透明。
 
 ### 菜单缩略图
 

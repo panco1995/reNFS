@@ -6,7 +6,7 @@ extends RefCounted
 ## 都是带语义名字的 MeshInstance3D）。后续做转向灯、刹车灯、卡钳、车门这些
 ## 细节时，直接按节点名 get_node 即可。
 ##
-## 加载时只做三件事，不改模型本身：
+## 加载时只做四件事，不改模型本身：
 ## 1. 朝向：glTF 是 +Z 车头、+Y 向上；Godot 车辆前进方向是 -Z，给模型套一层
 ##    Y 轴 180° 的 wrapper（车体几何、零件名、层级都不动）。
 ## 2. 轮组：把 4 个 `Wheel_xx_Root` 子树从车身里拆出来，各自包一层居中节点交给
@@ -16,6 +16,8 @@ extends RefCounted
 ##    副本的 albedo_color —— 材质资源在实例之间是共享的，直接改会把别的车也染了。
 ##    同时记下每份副本复制时的原始 albedo_color（"paint_originals"），供「原厂配色」
 ##    方案还原 GLB 车模自带的车漆色（apply_paint 的 {"factory": true}）。
+## 4. 清漆层：Godot 的 glTF 导入器不带 KHR_materials_clearcoat，这里读 GLB 的
+##    JSON 块把原值补回材质（玻璃 / 镀铬 / 碳纤维 / 灯罩 / 卡钳）。
 
 const WHEEL_TAGS := ["FL", "FR", "RL", "RR"]
 ## 车头 +Z（glTF / Godot 导入后）→ 车头 -Z（Godot 车辆前进方向）
@@ -65,6 +67,7 @@ static func build(glb_path: String) -> Dictionary:
 	var paint_materials: Array = []
 	var paint_originals: Array = []
 	_collect_paint_materials(body, paint_materials, paint_originals)
+	_restore_clearcoat(body, glb_path)
 
 	return {
 		"body": body,
@@ -163,6 +166,76 @@ static func _subtree_aabb(node: Node, xf: Transform3D) -> AABB:
 
 static func _body_bounds(scene_root: Node3D) -> AABB:
 	return _subtree_aabb(scene_root, Transform3D.IDENTITY)
+
+
+## 把 GLB 里的清漆层（KHR_materials_clearcoat）补回导入后的材质。
+##
+## Godot 的 glTF 导入器**不带**这个扩展：实测五辆车共 50 多个材质在 GLB 里
+## 写了清漆（碳纤维尾翼 1/0.25、车窗玻璃 1/0.01、灯罩 0.6、卡钳 0.9、
+## 内饰皮 0.1 …），导进来全是 clearcoat_enabled = false —— 除了车漆
+## （Paint_ 前缀，CarModel 另外补了 Coat 1.0 / 0.02）。少了这层清漆，
+## 玻璃、镀铬、碳纤维就没有那层「漆面上再刷一层透明胶」的高光。
+##
+## 直接读 GLB 的 JSON 块拿原值，不手抄表 —— 资产改了这里自动跟上。
+static func _restore_clearcoat(node: Node, glb_path: String) -> void:
+	var coats := _glb_clearcoat(glb_path)
+	if coats.is_empty():
+		return
+	for c in node.get_children():
+		if c is MeshInstance3D:
+			var mi := c as MeshInstance3D
+			if mi.mesh != null:
+				for s in mi.mesh.get_surface_count():
+					var mat := mi.mesh.surface_get_material(s)
+					if not (mat is StandardMaterial3D):
+						continue
+					var std := mat as StandardMaterial3D
+					var v: Vector2 = coats.get(std.resource_name, Vector2.ZERO)
+					if v == Vector2.ZERO:
+						continue
+					std.clearcoat_enabled = true
+					std.clearcoat = v.x
+					std.clearcoat_roughness = v.y
+		_restore_clearcoat(c, glb_path)
+
+
+## 读 GLB 里的 JSON 块，返回 { 材质名: Vector2(清漆强度, 清漆粗糙度) }。
+##
+## GLB 容器：12 字节头，第 0 个 chunk 是 JSON（长度在 12~16，类型在 16~20）。
+static func _glb_clearcoat(glb_path: String) -> Dictionary:
+	var out := {}
+	var f := FileAccess.open(glb_path, FileAccess.READ)
+	if f == null:
+		return out
+	var head := f.get_buffer(20)
+	if head.size() < 20:
+		f.close()
+		return out
+	var json_len := head.decode_u32(12)
+	var chunk_type := head.slice(16, 20).get_string_from_ascii()
+	if chunk_type != "JSON":
+		f.close()
+		return out
+	var text := f.get_buffer(json_len).get_string_from_utf8()
+	f.close()
+	var parsed: Variant = JSON.parse_string(text)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return out
+	var mats: Array = (parsed as Dictionary).get("materials", [])
+	for m in mats:
+		if typeof(m) != TYPE_DICTIONARY:
+			continue
+		var mat := m as Dictionary
+		var exts: Dictionary = mat.get("extensions", {})
+		var cc: Dictionary = exts.get("KHR_materials_clearcoat", {})
+		if cc.is_empty():
+			continue
+		var name := str(mat.get("name", ""))
+		if name == "":
+			continue
+		out[name] = Vector2(float(cc.get("clearcoatFactor", 1.0)),
+			float(cc.get("clearcoatRoughnessFactor", 0.0)))
+	return out
 
 
 ## 车身里名字以 Paint_ 开头的材质：每个实例复制一份并收进 out，

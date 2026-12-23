@@ -80,6 +80,11 @@ func _on_visibility_changed() -> void:
 
 func _build_viewport() -> void:
 	_viewport = SubViewport.new()
+	# 独立 World3D：SubViewport 默认和主视口共用同一个世界 —— 它的
+	# WorldEnvironment（清屏色背景、没有天空 / 辉光 / 雾）、两盏方向光和展台
+	# 里的车模会一起进到赛道世界里，抢掉 RaceSession 的环境（实测主视口的
+	# World3D.environment 变成了这里这个，天空整个消失）。必须自己一份世界。
+	_viewport.own_world_3d = true
 	_viewport.transparent_bg = true
 	_viewport.handle_input_locally = false
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -91,6 +96,41 @@ func _build_viewport() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.52, 0.60, 0.74)
 	env.ambient_light_energy = 0.85
+	# 影棚天空：背景仍然是透明的（车浮在页面上），但**反射**用它。
+	#
+	# 不给反射源的话，金属件（镀铬、后视镜、轮毂）和车漆的清漆层没有可反
+	# 的东西 —— 画面上只有两盏方向光的直射高光，车看着像塑料。给一份影棚
+	# 式的天地渐变，车漆上就有了从地平线到天顶的连续高光带。
+	var sky := Sky.new()
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.55, 0.62, 0.72)
+	sky_mat.sky_horizon_color = Color(0.86, 0.89, 0.94)
+	sky_mat.sky_curve = 0.12
+	sky_mat.ground_horizon_color = Color(0.42, 0.43, 0.45)
+	sky_mat.ground_bottom_color = Color(0.18, 0.18, 0.19)
+	sky_mat.ground_curve = 0.12
+	sky_mat.sun_angle_max = 8.0
+	sky_mat.sun_curve = 0.1
+	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_256
+	env.sky = sky
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	# 色调映射跟赛道一致（默认是 Linear，平得不像照片）。
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.0
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.06
+	env.adjustment_saturation = 1.1
+	# 接触阴影：轮拱、车底、部件之间的遮蔽。
+	env.ssao_enabled = RenderSettings.ssao_enabled()
+	if env.ssao_enabled:
+		env.ssao_radius = 0.8
+		env.ssao_intensity = 1.6
+		env.ssao_power = 1.5
+		env.ssao_detail = 0.5
+		env.ssao_horizon = 0.06
+		env.ssao_sharpness = 0.98
+		env.ssao_light_affect = 0.2
 	var we := WorldEnvironment.new()
 	we.environment = env
 	_viewport.add_child(we)

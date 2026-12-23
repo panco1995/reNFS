@@ -12,7 +12,8 @@ extends Control
 ## 真接上的只有这些（其余全灰）：
 ## - Audio：Master / Music / Sound Effects（音量档位）、UI Sounds / Engine /
 ##   Tire & Crash（开关）
-## - Video：Glow（画面辉光）、Camera View（镜头视角）
+## - Video：Glow（画面辉光）、SSR（屏幕空间反射）、SSAO（环境光遮蔽）、
+##   Soft Shadows（柔和阴影）、Anti-Aliasing（抗锯齿）、Camera View（镜头视角）
 ## - Controls：Mouse Look / Sensitivity / Auto Recenter
 ## - Keys：每个动作 × 2 个键位格 + RESET KEYS（这一页是后加的，设计稿上只有
 ##   四个分类 —— 键位塞不进 Controls 那 4 行里，索性单开一页）
@@ -92,7 +93,7 @@ const TABS := [
 ##
 ## bind 为空 = 还没实现，置灰。bind 有值 = 真接上的设置：
 ##   "look:<Opt>"   → LookSettings.Opt 的名字
-##   "render:<Opt>" → RenderSettings.Opt 的名字
+##   "render:<Opt>" → RenderSettings.Opt 的名字（辉光 / 反射 / 遮蔽 / 柔影 / 抗锯齿）
 ##   "i18n:lang"    → 界面语言（OptionsPanel 自己处理）
 ##
 ## 文案全部走 key（locales/*.json）：name_key / value_key / title_key。
@@ -125,9 +126,12 @@ const PAGES := {
 		"title_key": "options.page.video",
 		"rows": [
 			{"name_key": "options.row.glow", "bind": "render:glow"},
+			{"name_key": "options.row.ssr", "bind": "render:ssr"},
+			{"name_key": "options.row.ssao", "bind": "render:ssao"},
+			{"name_key": "options.row.soft_shadow", "bind": "render:soft_shadow"},
+			{"name_key": "options.row.antialiasing", "bind": "render:antialiasing"},
 			{"name_key": "options.row.camera_view", "bind": "look:view"},
 			{"name_key": "options.row.resolution", "value": "1280 x 720", "bind": ""},
-			{"name_key": "options.row.antialiasing", "value_key": "common.on", "bind": ""},
 		],
 	},
 	"controls": {
@@ -536,8 +540,17 @@ func _look_opt(name: String) -> int:
 
 
 func _render_opt(name: String) -> int:
-	if name == "glow":
-		return RenderSettings.Opt.GLOW
+	match name:
+		"glow":
+			return RenderSettings.Opt.GLOW
+		"ssr":
+			return RenderSettings.Opt.SSR
+		"ssao":
+			return RenderSettings.Opt.SSAO
+		"soft_shadow":
+			return RenderSettings.Opt.SOFT_SHADOW
+		"antialiasing":
+			return RenderSettings.Opt.ANTIALIASING
 	return 0
 
 
@@ -580,8 +593,14 @@ func _look_value_text(opt: int) -> String:
 	return str(v)
 
 
+## 画面设置的值文案。
+##
+## 值是 i18n 键（"common.on" / "value.msaa_4x"）：两档的项显示开 / 关，
+## 抗锯齿是三档（4× / 2× / 关），各显示各的键。
 func _render_value_text(opt: int) -> String:
-	return I18n.t("common.on") if RenderSettings.value_of(opt) == 0 else I18n.t("common.off")
+	var vals: Array = RenderSettings.option(opt)["values"]
+	var v: int = clampi(RenderSettings.value_of(opt), 0, vals.size() - 1)
+	return I18n.t(str(vals[v]))
 
 
 ## 视角 id 表（按 CameraRig.VIEWS 的顺序）

@@ -72,6 +72,9 @@ var _engine_vol := 0.0
 ## Each entry holds the highway's route and, per body colour, the MultiMesh
 ## and the cars drawn with it.
 var _traffic: Array = []
+## 赛道的太阳（方向光）。留着引用：玩家在设置里改「柔和阴影」时，
+## 要能改它的半影半径。
+var _sun: DirectionalLight3D = null
 ## The vegetation chunks: one entry per (model, chunk) of plants, with the
 ## chunk's centre, its MultiMesh and its collision body.  Chunks far from the
 ## player are dropped: not drawn, no collision, no shadow.
@@ -157,7 +160,9 @@ func _build_environment() -> void:
 	sky_mat.sun_angle_max = 10.0
 	sky_mat.sun_curve = 0.1
 	sky.sky_material = sky_mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_128
+	# 256 而不是 128：天空是车漆清漆、玻璃、镀铬件唯一的反射源，反射图
+	# 越糊，车越像塑料。
+	sky.radiance_size = Sky.RADIANCE_SIZE_256
 	env.sky = sky
 
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -219,10 +224,43 @@ func _build_environment() -> void:
 	sun.directional_shadow_blend_splits = true
 	sun.shadow_bias = 0.08
 	sun.shadow_normal_bias = 1.6
+	# 半影：低模场景里硬边阴影很假（车底的影子像刀切出来的）。
+	# light_angular_distance 是太阳的角直径 —— 0 就是硬边。
+	sun.light_angular_distance = 0.7 if RenderSettings.soft_shadow_enabled() else 0.0
 	add_child(sun)
+	_sun = sun
+
+	# 画质项：屏幕空间反射 / 环境光遮蔽 / 抗锯齿（都在设置里，默认开）。
+	_apply_quality(env)
+	var vp := get_viewport()
+	if vp != null:
+		vp.msaa_3d = RenderSettings.msaa_level()
 
 
-## 把画面设置应用到已经建好的环境（暂停菜单里改了辉光开关时调）。
+## 把画质设置写进环境。
+##
+## 反射（SSR）与遮蔽（SSAO）是**整个场景**的画质项，不是车的特效：
+## SSR 让车漆清漆、玻璃、镀铬映出路面和景物；SSAO 给轮拱、车底、部件
+## 之间的接触处补上遮蔽阴影。参数是 Godot 默认值附近的一组实测值。
+func _apply_quality(env: Environment) -> void:
+	env.ssr_enabled = RenderSettings.ssr_enabled()
+	if env.ssr_enabled:
+		env.ssr_max_steps = 64
+		env.ssr_fade_in = 0.15
+		env.ssr_fade_out = 2.0
+		env.ssr_depth_tolerance = 2.0
+	env.ssao_enabled = RenderSettings.ssao_enabled()
+	if env.ssao_enabled:
+		env.ssao_radius = 1.2
+		env.ssao_intensity = 2.0
+		env.ssao_power = 1.5
+		env.ssao_detail = 0.5
+		env.ssao_horizon = 0.06
+		env.ssao_sharpness = 0.98
+		env.ssao_light_affect = 0.2
+
+
+## 把画面设置应用到已经建好的环境（暂停菜单里改了辉光 / 反射 / 遮蔽时调）。
 ##
 ## 必须立刻生效：菜单上写着「关」、画面里还有辉光，玩家会以为这个开关没用。
 func apply_render_settings() -> void:
@@ -230,6 +268,12 @@ func apply_render_settings() -> void:
 	if we == null or we.environment == null:
 		return
 	we.environment.glow_enabled = RenderSettings.glow_enabled()
+	_apply_quality(we.environment)
+	if _sun != null:
+		_sun.light_angular_distance = 0.7 if RenderSettings.soft_shadow_enabled() else 0.0
+	var vp := get_viewport()
+	if vp != null:
+		vp.msaa_3d = RenderSettings.msaa_level()
 
 # ---------------------------------------------------------------- map
 

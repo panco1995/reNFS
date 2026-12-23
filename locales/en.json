@@ -95,6 +95,9 @@
   "options.row.glow": "Glow",
   "options.row.camera_view": "Camera View",
   "options.row.resolution": "Resolution",
+  "options.row.ssr": "Screen-Space Reflections",
+  "options.row.ssao": "Ambient Occlusion",
+  "options.row.soft_shadow": "Soft Shadows",
   "options.row.antialiasing": "Anti-Aliasing",
   "options.row.mouse_look": "Mouse Look",
   "options.row.sensitivity": "Sensitivity",
@@ -106,6 +109,8 @@
   "value.arcade": "Arcade",
   "value.automatic": "Automatic",
   "value.keyboard": "Keyboard",
+  "value.msaa_4x": "4×",
+  "value.msaa_2x": "2×",
 
   "look.sensitivity.0": "Very Slow",
   "look.sensitivity.1": "Slow",

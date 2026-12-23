@@ -95,6 +95,9 @@
   "options.row.glow": "画面辉光",
   "options.row.camera_view": "镜头视角",
   "options.row.resolution": "分辨率",
+  "options.row.ssr": "屏幕空间反射",
+  "options.row.ssao": "环境光遮蔽",
+  "options.row.soft_shadow": "柔和阴影",
   "options.row.antialiasing": "抗锯齿",
   "options.row.mouse_look": "鼠标视角",
   "options.row.sensitivity": "视角灵敏度",
@@ -106,6 +109,8 @@
   "value.arcade": "街机",
   "value.automatic": "自动",
   "value.keyboard": "键盘",
+  "value.msaa_4x": "4×",
+  "value.msaa_2x": "2×",
 
   "look.sensitivity.0": "很慢",
   "look.sensitivity.1": "慢",
