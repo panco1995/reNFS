@@ -4,12 +4,13 @@
 > 分叉路线、隧道、大桥、半山腰（悬崖）、左右两侧地形不同（一边悬崖 / 一边山体 /
 > 一边护栏），赛道两侧布景涵盖树林、房子、城市、高速公路等多元场景。
 >
-> 状态：**M0 + M1 + M2 + M3 + M4 已实现，M5 进行中（M5a 沿路小件、M5b 建筑群已做）**（2026-12-22）——
+> 状态：**M0 + M1 + M2 + M3 + M4 已实现，M5 已做完（M5a 沿路小件、M5b 建筑群、M5c 平行高速路 + triplanar、M5d 跨路龙门架 + 高速车流）**（2026-12-22）——
 > 手写 YAML 描述 → 样条求值 → 等弧长烘焙 → 编译成赛道数据 → 运行时重建路面 +
-> 走廊带地形 + 护栏 + 生物群系与植被散布 + 桥（谷底 / 箱梁 / 桥墩 / 防撞墙 / 桥台）+
-> 隧道（拱形洞身 / 外壳 / 洞门环 / 套环 / 灯带 / 洞内光源）+ 分叉支线 +
-> 沿路小件（路灯 / 路牌 / 隔离墩 / 围挡 / 路锥）+ 建筑群（郊区房 / 商业楼 / 厂房），
-> 跑通并有门禁守着。M5c（平行高速路 / triplanar）起。
+> 走廊带地形（世界空间 triplanar 材质）+ 护栏 + 生物群系与植被散布 + 桥（谷底 / 箱梁 /
+> 桥墩 / 防撞墙 / 桥台）+ 隧道（拱形洞身 / 外壳 / 洞门环 / 套环 / 灯带 / 洞内光源）+
+> 分叉支线 + 沿路小件（路灯 / 路牌 / 隔离墩 / 围挡 / 路锥）+ 建筑群（郊区房 / 商业楼 /
+> 厂房）+ 平行高速路（高架：路面 / 箱梁 / 混凝土护栏 / 桥墩 + 背景车流 + 跨路龙门架），
+> 跑通并有门禁守着。M6（性能）起。
 
 ## 0. 先说结论
 
@@ -254,8 +255,8 @@ make test-track       # 运行时门禁（路面 / 起跑线 / 检查点）
   （目前的小件都是单部件，dumpster 是 3 个），避免一件一个节点。
 
 **M5a 没做的**：建筑群（郊区房 / 商业楼 / 厂房，M5b）、平行高速公路、地形材质
-triplanar（M5c）；跨越路面的龙门架牌（`sign_highway` 需要跨路中心线，现在的 offset
-从路缘算，暂未用）；树干 / 路灯上没有影子投放优化。
+triplanar（M5c）—— 后两项已在 M5b / M5c 补上；跨越路面的龙门架牌（`sign_highway`
+需要跨路中心线，现在的 offset 从路缘算，暂未用）；树干 / 路灯上没有影子投放优化。
 
 ### M5 做完了什么（M5b：建筑群）
 
@@ -289,6 +290,83 @@ triplanar（M5c）；跨越路面的龙门架牌（`sign_highway` 需要跨路�
 **M5b 没做的**：城市街区规划（贴路成一排的沿街面、路口转角、围墙 / 停车场 /
 `fence_wood` 这类围栏摆件）、夜间窗户自发光、建筑与地形的「基础 / 裙脚」（坡地上
 仍靠 `MAX_SLOPE` 直接跳过）；工业厂房还没有进测试道（素材在 `industrial/` 20 个）。
+
+### M5 做完了什么（M5c：平行高速路 + 地形 triplanar）
+
+**平行高速路（`highways`）**：另写一条和主线平行、架在不同高度的路 —— 照着主线的
+样条走，偏离中线 `lateral` 米、高（或低）`height` 米，桥面下挂箱梁、两侧混凝土护栏，
+比地面高的地方每 `pier_spacing` 米一对桥墩落到地面。**地形材质改世界空间 triplanar**：
+悬崖、斜坡上的贴图不再被平面投影拉成条纹。
+
+| 文件 | 干什么 |
+| --- | --- |
+| `tools/compile_tracks.mjs` | 新增 `highways` 段并校验（`id` 非空且不重复、`side` ∈ left/right、范围在路线内、至少 40 m、不能和隧道重叠、`lateral > 0` 且离主线最近边缘 ≥ 1 m、`width > 1`、`height` 是数字、`railings` ∈ both/left/right/none、`pier_spacing ≥ 6 m`）；把高速路烘成自己的采样 + 横截面（`flattenSamples`），写进赛道数据；摘要打印高速路条数 |
+| `scripts/core/track_data.gd` | `highways` 解码；`has_highways()`、`highway_routes()`（和支线一样包成小 `TrackData`）、`side_roads()`（支线 + 高速路，给避让查询用） |
+| `scripts/game/track_highways.gd` | 新文件：`TrackHighways.build(track)` —— 每条高速路铺路面（`TrackBuilder.build_road`）+ 桥面箱梁与混凝土护栏（`TrackFeatures`，`abutments: false` 不建桥台）+ 每 `pier_spacing` 一根双柱桥墩（落到主线地形 `ground_y_at`，沉 `PIER_SINK = 0.3 m`，高 < 0.5 m 不建）；返回路面 / 桥面 / 桥墩各自的 meshes + faces |
+| `scripts/game/track_features.gd` | 桥的特征加 `abutments: false` 选项（高架两头不落地，不建桥台墙） |
+| `scripts/core/renfs_mesh.gd` | `make_map_material(rec, cache, triplanar := false)`：`uv1_triplanar` + `uv1_world_triplanar`（世界空间三向投影，`uv1_scale` 仍是 1/m 的密度）；材质缓存键带上是否 triplanar |
+| `scripts/game/track_terrain.gd` | 地形材质传 `triplanar = true`；路面继续 UV（车道线要对位） |
+| `scripts/game/session.gd` | 装配高速路：路面网格 `HighwayRoadMesh*`，faces 并进 `RoadBody`（`Road` 组，能开）；箱梁 / 护栏 / 桥墩 `HighwayStructMesh*`，faces 进 `HighwayBody`（`Scenery` 组） |
+| `scripts/game/track_scatter.gd` / `track_props.gd` / `track_settlements.gd` | 避让改用 `track.side_roads()`：植被、小件、建筑都不落在高速路（及其余量）上 |
+| `source/tracks/straight_test.yaml` | 左侧 `highway_left`：0~280 m，离中线 60 m，宽 8 m，高 12 m（高过左侧房顶），护栏 both，每 25 m 一根桥墩（11 站 × 2 柱 = 22 根） |
+| `tools/test_track_yaml.mjs` | 编译侧：高速路字段合法、不与隧道重叠、采样横向 = ±lateral（±0.05 m）/ 高度 = 主线 + height（±0.05 m）/ 在指定一侧、带首尾相接、步长 = spacing、末采样与 length 一致；测试道上有带护栏的高速路 |
+| `tools/test_track.gd` | 运行时 `_check_highways`：能建出来、路面 / 桥面有面、桥墩柱数 > 0、采样离主线 lateral 且不压主线（`on_road` 为 0）、采样高度 = 主线表面 + height（≤ 0.05 m）、桥面高于地面（最小净空 > 0.5 m）、路面盖住自己的中线（0 洞）、**植被不长在高速路上**（0 株）、护栏高出桥面且 < 1.3 m、每根墩柱是整箱、**墩脚落在主线地形上**（沉 `PIER_SINK`、误差 < 0.15 m）、**墩顶接到箱梁底**（误差 < 0.2 m） |
+
+**M5c 的几条定下来的规矩**：
+
+- **高速路 = 一条独立路线**（和支线同一种东西）：采样从主线的样条偏移
+  `lateral` / `height` 烘出来，带自己的横截面与材质带；运行时用同一个 `TrackBuilder` 铺。
+- **高度是相对主线路面的**（`height` 可负 = 在主线下面的一层）；桥墩的高度不是写的，
+  是拿主线走廊地形在该横向位置的**真实地面**（`ground_y_at`）算出来的。
+- **高架的结构面用桥的那一套**（箱梁 + 混凝土护栏）；不叠加 W 型护栏，也不建桥台。
+- **不能压在主线上**（离主线最宽处的边缘至少 1 m），**不能和隧道重叠**（会被埋进山体）；
+  宽度沿用同一条 `cross_section`（两侧固定 5 m 边），所以宽 < 10 m 才合法。
+- **静物都要避让它**：植被 / 沿路小件 / 建筑群把高速路当支线一样避开
+  （`TrackData.side_roads()`）。
+- **地形 triplanar 是世界空间的**：贴图跟着世界坐标走，相邻条带之间没有 UV 接缝，
+  悬崖立面上贴图也不会被拉长；路面仍用 UV（顺路平铺）。
+
+**M5c 没做的**：高速路上的车流 / 路灯 / 龙门架 / 服务区 —— 车流与龙门架已在 M5d 补上，
+路灯与服务区仍没有；高速路不能跨越主线（只能在某一侧平行，立交留给以后）；高速路和
+支线 / 建筑的交叉；高速路面没有自己的车道线贴图（和主线共用沥青 + 碎石路肩横截面）。
+
+### M5 做完了什么（M5d：跨路龙门架 + 高速路车流）
+
+**跨路龙门架**：`props` 的规则加 `mount: gantry`，模型就**跨在路中线上方**而不是立在
+路边（`sign_highway` 本身就是门架：两根柱子 + 横梁 + 两块绿牌）。牌面朝着开过来的
+车，不给碰撞盒（不然就是路中间的一堵墙）。高速路上也能挂龙门架（`highways.gantries`），
+它们站在自己的桥面上。
+
+**高速路车流**：`highways` 的规则加 `traffic`，高速路上就有车在跑 —— 恒速、双向
+（右侧通行：顺行的车在右道、逆行的车在左道），到头循环。纯装饰：无碰撞、无 AI，
+每帧只改 MultiMesh 的实例变换。
+
+| 文件 | 干什么 |
+| --- | --- |
+| `tools/compile_tracks.mjs` | `props` 加 `mount` 字段（`ground` / `gantry`，默认 ground）；`highways` 加 `traffic`（`count` / `speed` / `lane_offset` / `direction`，车必须留在沥青上：`lane ≤ 宽/2 − 1.5`）与 `gantries`（`from_s` / `to_s` / `spacing` / `yaw`，范围不能超出高速路本身）；龙门架模型固定是清单里的 `sign_highway` |
+| `scripts/game/track_props.gd` | 新增 `gantry_at(route, s, yaw, scale)`：站在路线中线上、脚下是路面、牌面朝来车（面板是模型的**本地 −X** 面，所以模型的本地 +X 指向行车方向）、实例带 `no_collision`（不给碰撞盒）；隧道里不放 |
+| `scripts/game/track_highways.gd` | 新增 `_gantries()`：把 `highways.gantries` 的规则摆到高速路**自己的**路线上（站在桥面上，不是桥下的地面上），返回给 session 摆 |
+| `scripts/game/track_traffic.gd` | 新文件：`TrackTraffic.build(track)` 给出每条高速路的车流（`{s, lane, dir, speed, color}`，确定性摆放：种子 = 高速路 id）；`car_xform(route, s, lane, dir)` 算出车在路线上的位置与朝向；`car_mesh(color)` 程序化拼一辆方块车（车身 / 座舱玻璃 / 4 个轮子 / 红色尾灯 / 白色大灯） |
+| `scripts/game/session.gd` | 摆车流：每种车漆颜色一个 MultiMesh（每条高速路 3~5 个 draw call）；`_update_traffic(delta)` 每帧推进并回写实例变换；`_split_by_mount()` 把龙门架和路边小件分成两组（节点名与碰撞体分开）；`_build_scenery` 跳过带 `no_collision` 的实例 |
+| `source/tracks/straight_test.yaml` | 主线两座龙门架（60 m、250 m，`mount: gantry`）；高速路 `traffic`（6 辆、24 m/s、车道 2.4 m、双向）+ `gantries`（20~260 m 每 60 m 一座） |
+| `tools/test_track_yaml.mjs` | 编译侧：prop 的 `mount` 合法、测试道上有龙门架；高速路的 `traffic`（辆数 / 速度 / 车道在沥青内 / 方向）与 `gantries`（范围在高速路内 / 间距 / yaw / 模型路径）合法；测试道上有车流与龙门架 |
+| `tools/test_track.gd` | 运行时 `_check_gantries`：龙门架站在**中线**上、脚下是路面（沉 0.2 m）、**牌面朝来车**（yaw 与 `atan2(-tz, tx)` 一致）、不在隧道里、**没有碰撞盒**、同一条规则按 spacing 排开；`_check_traffic`：车都在自己的高速路上（`on_road`）、在**自己的车道**里（横向误差 < 0.05 m）、**站在路面上**、**不在比赛主线上**、**每辆车都在动**、**每次摆出来一样** |
+
+**M5d 的几条定下来的规矩**：
+
+- **龙门架不站在路边**：它跨在路上，所以 `side` / `offset` 对它没有意义（编译器仍按
+  默认值接受），位置由弧长算，落在中线上。
+- **牌面朝来车**：模型 `sign_highway` 的牌面在**本地 −X**，所以模型的本地 +X 指向
+  行车方向，`yaw = atan2(-tz, tx) + 规则里的 yaw`（想给对面来车看就 +180）。
+- **龙门架没有碰撞**：横梁在头顶、柱子在路肩外，一个包住模型的盒子会把整条路封死。
+- **车流是装饰**：没有碰撞、没有 AI，车恒速行驶，到高速路尽头循环；因此玩家撞不到
+  它们，也不需要它们的碰撞体。
+- **车流确定性**：种子是高速路 id，同一条赛道永远是同一批车、同一批位置。
+
+**M5d 没做的**：车流没有刹车 / 变道 / 速度差（只有恒速与 ±8% 的小抖动），没有车灯
+照路面，没有声音；方块车不是真车模（等 M6 的实例化方案统一了再换）；龙门架上没有
+自己的文字贴图（用的是素材自带的绿牌）；主线上的龙门架还不能按车道分（它总在
+中线上）。
 
 ## 1. 现状：管线长什么样
 
@@ -471,7 +549,7 @@ scenery:
 上面 §3.1~3.4 是**目标**格式。M0 做了其中能独立成立的部分：路线（控制点 + 宽度
 + 横截面）；M1 加上了地形带与护栏；M2 加上了生物群系与植被散布；M3 加上了特征段
 （桥 / 隧道）；M4 加上了支线（`branches`）；M5a 加上了沿路小件（`props`）；M5b
-加上了建筑群（`settlements`）。
+加上了建筑群（`settlements`）；M5c 加上了平行高速路（`highways`）。
 
 `source/tracks/straight_test.yaml`（真实文件，删节）：
 
@@ -558,6 +636,34 @@ settlements:
     spacing: 22.0
     offset: [24.0, 40.0]
     facing: road
+
+# 跨路龙门架（M5d）：不用 side / offset，它跨在路中线上方，牌面朝着来车
+props:
+  - { model: sign_highway, mount: gantry, from_s: 60.0, to_s: 60.0, spacing: 30.0, yaw: 0.0 }
+
+# 平行高速路（M5c）：另一条平行于主线、有自己高度的路（高架 / 低一层）
+highways:
+  - id: highway_left
+    side: left              # 在主线的哪一侧
+    from_s: 0.0
+    to_s: 280.0
+    lateral: 60.0           # 离主线中线的横向距离（m）
+    width: 8.0              # 路宽（m，沿用同一套 cross_section）
+    height: 12.0            # 相对主线路面的高度（m，负 = 在下面）
+    railings: both          # 混凝土护栏：both / left / right / none
+    pier_spacing: 25.0      # 桥墩间距（m）
+    # 背景车流（M5d）：恒速、双向（右侧通行）
+    traffic:
+      count: 6
+      speed: 24.0           # m/s
+      lane_offset: 2.4      # 离中线多少米（车得留在沥青上）
+      direction: both       # both / forward / backward
+    # 跨路龙门架（M5d）：站在高速路自己的桥面上
+    gantries:
+      from_s: 20.0
+      to_s: 260.0
+      spacing: 60.0
+      yaw: 0.0
 ```
 
 几个定下来的规矩：
@@ -601,6 +707,15 @@ settlements:
   组里），`spacing ≥ 8 m`，`offset` 是数字或 `[最小, 最大]`（离路缘往外的米数，
   最小 ≥ 5 m）。每格按确定性随机挑模型与偏移；桥隧、支线 10 m 内、坡度 > 0.3 的
   格直接跳过。
+- **沿路小件的 `mount`**：`ground`（默认，立在路边）或 `gantry`（跨在路上）。龙门架
+  不用 `side` / `offset`：位置由弧长算，落在中线上，牌面朝来车，也没有碰撞盒。
+- **平行高速路写在 `highways`**：每条 `{ id, side, from_s, to_s, lateral, width,
+  height, railings, pier_spacing, traffic, gantries }` —— `side` ∈ `left / right`（只在主线一侧平行），
+  `lateral` 是离主线中线的横向距离（要离主线边缘 ≥ 1 m），`height` 是相对主线路面的
+  高度（高架为正，低一层为负），`railings` ∈ `both / left / right / none`，
+  `pier_spacing ≥ 6 m`，至少 40 m 长，不能和隧道重叠。它被烘成自己的采样 +
+  横截面（和支线同一份 `flattenSamples`），运行时铺路 + 箱梁 + 护栏 + 桥墩（墩子
+  落到主线地形上）。
 
 ## 4. 运行时生成
 
@@ -693,7 +808,17 @@ settlements:
 - 房子 / 建筑 → 模块化拼装（体块 + 贴图），按街区成批实例化（M5b）：`scripts/game/track_settlements.gd`
   按 `settlements` 规则排格选模型，`session._build_scenery(instances, "Building")` 负责
   MultiMesh 与 `BoxShape3D` 碰撞（与 M5a 的小件同一套渲染 / 碰撞代码）。
-- 地形材质用 **triplanar**（斜坡不拉伸），路面继续用 UV 平铺（车道线要能对位）（M5c）。
+- **M5c 的平行高速路**（`scripts/game/track_highways.gd`）：每条高速路是烘好的独立
+  路线，路面用 `TrackBuilder` 铺；桥面下挂箱梁、两侧混凝土护栏（`TrackFeatures` 的
+  桥几何，去掉桥台），比地面高的地方双柱桥墩落到主线地形（`ground_y_at`）。装配时
+  路面并进 `RoadBody`（`Road` 组），结构并进 `HighwayBody`（`Scenery` 组）。
+- **M5d 的跨路龙门架**（`props` 的 `mount: gantry` + `highways.gantries`）：模型
+  `sign_highway` 站在路中线上方，牌面朝来车（面板是模型的本地 −X 面），不给碰撞盒；
+  高速路上的龙门架站在桥面自己的路线上。
+- **M5d 的高速路车流**（`scripts/game/track_traffic.gd`）：程序化的方块车，每种车漆
+  一个 MultiMesh，`session._update_traffic()` 每帧推进；恒速、双向、到头循环，无碰撞。
+- **地形材质用 triplanar（世界空间）**（M5c，`RenfsMesh.make_map_material(..., true)`）：
+  悬崖 / 斜坡不拉伸，相邻条带没有 UV 接缝；路面继续用 UV 平铺（车道线要能对位）。
 - 静态批处理按 chunk 切分，隧道 / 桥单独成 chunk（M6）。
 
 ## 5. 工具链
@@ -886,6 +1011,39 @@ M5b 加进 `tools/test_track.gd` 的断言（`_check_settlements`，有 `settlem
 `scale > 0`、`side` / `facing` 合法、范围在路线内、`spacing ≥ 8`、`offset_min ≥ 5`、
 `offset_max ≥ offset_min`、`yaw` 是数字；测试道上有郊区房、有商业楼，并打印每条规则。
 
+M5c 加进 `tools/test_track.gd` 的断言（`_check_highways`，有 `highways` 就查每条）：
+
+- 高速路**能建出来**、路面（> 100 三角）与桥面（> 100 三角）都有面、**桥墩柱数 > 0**
+- 采样**在指定一侧**、离主线中线 = `lateral`（< 0.2 m）、**不压在主线上**
+  （`on_road` 为 0）、高度 = 主线表面 + `height`（< 0.05 m）
+- **桥面高于地面**（最小净空 > 0.5 m，采样点处）
+- 路面**盖住自己的中线**（0 洞）
+- **植被不长在高速路上**（实例投影落在高速路面 / 0.5 m 内 = 0 株）
+- 护栏**高出桥面**（0.6~1.25 m 有面；路肩下沉 0.15 m 所以墙顶读到 1.10 m）且最高 < 1.3 m
+- **每根墩柱是整箱**（12 个三角一块）、**墩脚落在主线地形上**（沉 `PIER_SINK`
+  误差 < 0.15 m）、**墩顶接到箱梁底**（误差 < 0.2 m）
+
+编译侧 `tools/test_track_yaml.mjs` 也加了：`highways` 是列表且非空、id / side /
+范围 / 长度 ≥ 40 / `lateral > 0` / `width > 1` / `height` 是数字 / `railings` 合法 /
+`pier_spacing ≥ 6` / 不与隧道重叠；采样步长 = spacing、带首尾相接、横向偏移 =
+`lateral` 且符号对侧、高度 = 主线 + `height`、末采样与 `length` 一致；测试道上有
+带护栏的高速路，并打印每条路。
+
+M5d 加进 `tools/test_track.gd` 的断言：
+
+- `_check_gantries`（有 `mount: gantry` 的 prop 就查）：站在**中线**上（横向偏差
+  < 0.2 m）、脚下是**路面**（沉 0.2 m，误差 < 0.05 m）、**牌面朝来车**（yaw 与
+  `atan2(-tz, tx) + 规则的 yaw` 差 < 0.02 rad）、**不在隧道里**、**没有碰撞盒**、
+  同一条规则按 spacing 排开
+- `_check_traffic`：车**都在自己的高速路上**（投影 `on_road`）、在**自己的车道**里
+  （横向误差 < 0.05 m）、**站在路面上**（< 0.05 m）、**没有一辆跑到比赛主线上**、
+  **每辆车都在动**（1 秒后位置变了 > 1 m）、**每次摆出来一样**（逐辆比 `s`）
+
+编译侧 `tools/test_track_yaml.mjs` 也加了：prop 的 `mount` ∈ ground / gantry、测试道
+上有龙门架；高速路的 `traffic`（辆数 0~64 的整数、速度 0~60 m/s、车道 0 < lane ≤
+宽/2 − 1.5、方向 ∈ both / forward / backward）与 `gantries`（范围在高速路内、间距
+≥ 2 m、yaw 是数字、模型在 structures 组）；测试道上有车流与龙门架。
+
 ## 8. 里程碑
 
 | 阶段 | 内容                                                             | 产出                 | 状态                                                                  |
@@ -895,7 +1053,7 @@ M5b 加进 `tools/test_track.gd` 的断言（`_check_settlements`，有 `settlem
 | M2   | 左右不对称剖面 + 悬崖 + 生物群系 + 植被散布                      | 悬崖山道             | **已做**（2026-12-22，测试道左悬崖 / 右山坡 + 两段群系 + 4822 株植被；素材换成自研 CC0 套） |
 | M3   | 隧道 + 桥                                                        | 加隧道与高架桥       | **已做**（2026-12-22，测试道 80~200 m 峡谷高架桥 4 个桥墩 + 290~350 m 隧道；拱形洞身 / 外壳 / 洞门环 / 灯带） |
 | M4   | 分叉 junction（支线）                                             | 带分叉的赛道         | **已做**（2026-12-22，测试道 200~270 m `bypass` 支线 75.3 m / 39 采样；路由「各自铺 + 重叠片抬高 2 cm」的土办法，TIN 留给以后） |
-| M5   | 布景：房子 → 城市街区 → 平行高速路；自研贴图 + triplanar       | 多元场景             | **进行中**（M5a 已做：沿路小件 `props` —— 路灯 / 路牌 / 隔离墩 / 围挡 / 路锥，测试道 62 件 + 碰撞；M5b 已做：建筑群 `settlements` —— 郊区房 / 商业楼 / 厂房池，测试道 8 栋 + 碰撞；M5c 平行高速路 / triplanar 待做） |
+| M5   | 布景：房子 → 城市街区 → 平行高速路；自研贴图 + triplanar       | 多元场景             | **已做**（M5a 沿路小件 `props`：路灯 / 路牌 / 隔离墩 / 围挡 / 路锥，测试道 62 件 + 碰撞；M5b 建筑群 `settlements`：郊区房 / 商业楼 / 厂房池，测试道 8 栋 + 碰撞；M5c 平行高速路 `highways`：左侧 0~280 m 高架（离中线 60 m、高 12 m、22 根墩柱）+ 地形材质世界空间 triplanar；M5d 跨路龙门架（主线 2 座 + 高速路 5 座）+ 高速路背景车流 6 辆；城市街区规划（沿街面 / 路口转角 / 围墙）留给以后） |
 | M6   | 性能：分块 LOD、碰撞网格简化、MultiMesh、静态批处理              | 三角面预算达标       |                                                                       |
 | M7   | 下线导入地图（`generated/*.map.bin` 与 build_assets 一并退役） | 9 条赛道全部自研     |                                                                       |
 | M8   | 可视化地图编辑器：支持路线、布景、结构件等支持的格式和资产       | 扩展地图             |                                                                       |

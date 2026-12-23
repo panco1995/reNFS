@@ -174,6 +174,16 @@
 
 **防复发**：任何取图的地方都别死等 `frame_post_draw`；要用就加超时兜底。`tools/verify_tracks.gd` 里那套「有界帧等待」是现成的写法。
 
+### 悬崖 / 斜坡上的地形贴图被拉成条纹
+
+**现象**：地形贴着路面的平地段看着正常，一到悬崖、峡谷侧壁这类陡面上，贴图沿坡面被拉长，密度也和地面不一致。
+
+**根因**：`TrackTerrain` 给地形写的 UV 是平面 `(x, z)` 投影 —— 竖直面等于只沿横向投影，坡度多陡就拉多长。
+
+**做法**：`RenfsMesh.make_map_material(rec, cache, triplanar := false)` 加第三个参数，地形材质传 `true`，开 `uv1_triplanar + uv1_world_triplanar`（世界空间三向投影，`uv1_scale` 仍是 1/m 的密度，相邻条带之间也没有 UV 接缝）；路面继续用 UV 平铺，车道线才能对位。材质缓存键带上是否 triplanar，同贴图的两种投影不会互用。
+
+**防复发**：预览图（`tools/shots/m5c_terrain_cliff.png`）；材质投影是纯外观，不进无头门禁。
+
 ## 测量方法本身出错
 
 ### 把合法的重叠当成穿模
