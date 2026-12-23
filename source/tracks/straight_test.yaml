@@ -220,7 +220,7 @@ biomes:
     trees: [tree_spruce_a, tree_pine_a, tree_oak]
     bushes: [bush_a, bush_b]
     rocks: [rock_a, rock_b]
-    grass: [grass_a, grass_b]
+    grass: [grass_a]
   kinds:
     # 悬崖边：只有裸岩和石头
     cliffside: { trees: 0, bushes: 15, rocks: 90, grass: 0 }

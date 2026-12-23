@@ -66,6 +66,26 @@
   这是赛道本身的硬约束（见[编辑指南 §7.1](track-generator.md#71-路线的两条硬约束toolsgen_routemjs-会替你查)），
   不是编辑器能自动补的。
 
+### 布景素材正在换成 BlendKit
+
+植被里的 `tree_palm`（棕榈树）和 `grass_a`（一丛草）已经换成用户挑的 BlendKit 素材，
+其余树 / 灌木 / 石头 / 建筑 / 道具还是 Kenney 的低模。新素材从 `bk_assets/` 导入
+（`make scenery-bk`，见 [`assets/scenery/README.md`](../assets/scenery/README.md)）。还没办完的：
+
+- **BlendKit 的许可证原文还没放进 `assets/scenery/licenses/`**：清单里先写着
+  `license: "BlendKit（用户提供）"`，原文要按购买时的授权补进来。
+- **`bk_assets/` 是仓库根目录的暂存目录，还没入库**（`MANIFEST.json` 的 `upstream`
+  指向它）：重跑 `tools/import_bk_assets.mjs` 需要它在本机。游戏本身不读它 ——
+  导入后的 GLB 已经在 `assets/scenery/models/` 里。
+- **棕榈的 4 个材质都是 glTF `alphaMode: BLEND`**（连树干也是，Godot 导入成
+  depth-pre-pass 透明材质，双面）。现在没有哪条赛道的群系用棕榈，只是清单里可用；
+  真把它放进 `biomes.models` 后如果出现树皮排序 / 边缘发虚，得在导入前把树皮材质
+  改回不透明。它的高度系数 0.8 是对着被替掉的 Kenney 棕榈（12.1 m）定的，
+  `TrackScatter.KINDS["trees"]` 的碰撞圆柱还是 1.4 m 半径 / 9 m 高，偏细偏矮。
+- **草丛一个 1088 三角**（旧 Kenney 的是 132）：草现在只在离路缘 40 m 内长
+  （`TrackScatter.KINDS["grass"].max_out`），再往外就不撒了 —— 40 m 外看不见，
+  却是布景三角面的大头。
+
 ### 冲出路面会掉出世界
 
 碰撞**不只**覆盖路面：路面、走廊带地形、护栏（解析盒）、可撞的树石、桥隧结构都在碰撞里，只是没做「掉出世界后的自动兜底」。地形本身是有起伏的，**冲出路面滚下坡谷会掉出世界** —— 游戏不会自动复位（判据是出生点高度，会被谷底 / 桥下误触发），只提示按 `R` 回到出发点。

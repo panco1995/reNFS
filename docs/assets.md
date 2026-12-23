@@ -5,7 +5,7 @@
 | 来源 | 内容 | 位置 | 备注 |
 | --- | --- | --- | --- |
 | **自研赛道描述** | 赛道的手写描述（YAML） | `source/tracks/`（入库） | **赛道的唯一事实来源**；怎么改见[赛道编辑指南](track-generator.md) |
-| **自研赛道素材** | CC0 PBR 贴图 + 低模模型 | `assets/scenery/`（入库） | 逐文件的来源、许可证与缩放系数见 `assets/scenery/MANIFEST.json` |
+| **自研赛道素材** | CC0 PBR 贴图 + 低模模型；植被里的棕榈 / 草是 BlendKit 素材（用户提供） | `assets/scenery/`（入库） | 逐文件的来源、许可证与缩放系数见 `assets/scenery/MANIFEST.json` |
 | **reNFS-assets 车模** | 五辆程序化 PBR 车辆的 GLB（保留完整零件树） | `assets/vehicles/`（入库） | 911 GT1 / 996 Turbo / F40 / Model Y / 桑塔纳 2003（车模唯一来源）；源工程在上一级仓库 `../reNFS-assets`，详见 `assets/vehicles/README.md` |
 | **第三方库** | 车辆物理 GEVP（MIT） | `addons/gevp/`（入库） | 含多处 reNFS 补丁，见[车辆物理与配色](vehicle-physics.md) |
 | **字体** | UI 字体（英文 / 简体中文 / 日文） | `assets/fonts/`（入库） | 开源 **SIL OFL 1.1**：Anton（拉丁展示）+ Noto Sans SC / JP 可变字重（`wght` 轴）；许可全文随文件（`*-OFL.txt`） |
@@ -68,31 +68,34 @@ generated/
 
 ### 赛道素材（`assets/scenery`）
 
-自研赛道的素材：**21 套 CC0 PBR 贴图 + 100 个低模模型**。逐文件的来源、许可证、
+自研赛道的素材：**21 套 CC0 PBR 贴图 + 99 个模型**（Kenney 低模 + 2 个 BlendKit 植被）。逐文件的来源、许可证、
 SHA-256 和缩放系数记在 [`assets/scenery/MANIFEST.json`](../assets/scenery/MANIFEST.json)，
 说明在 [`assets/scenery/README.md`](../assets/scenery/README.md)。
 
 ```bash
 make scenery         # 拉素材（Poly Haven 贴图 + Kenney 素材包）+ 挑模型入库，幂等
 make scenery-models  # 只从已下载的包里重新挑模型（不动网络）
+make scenery-bk      # 把 bk_assets/ 里挑好的 BlendKit 模型导入（不动网络）
 ```
 
 - **贴图**：Poly Haven（CC0），每套 1024² 三张 —— `albedo` / `normal`（OpenGL 约定）/
   `orm`（ARM 打包：AO / 粗糙度 / 金属度）。落在 `assets/scenery/textures/<名字>/`，
   名字就是赛道描述里的材质名。
-- **模型**：Kenney 的五个包（CC0）—— Nature Kit（树 / 灌木 / 草 / 石头 / 枯木 / 花）、
+- **模型**：Kenney 的五个包（CC0）—— Nature Kit（树 / 灌木 / 石头 / 枯木 / 花）、
   City Kit Roads（隔离墩 / 护栏段 / 围挡 / 路锥 / 路灯 / 路牌 / 桥墩 / 电杆 / 交通灯）、
-  City Kit Commercial / Suburban / Industrial（商业楼 14 + 高层 5 / 郊区房 21 / 工业建筑 20）。
+  City Kit Commercial / Suburban / Industrial（商业楼 14 + 高层 5 / 郊区房 21 / 工业建筑 20）；
+  另有两件**用户挑的 BlendKit 素材**：`tree_palm`（棕榈树）和 `grass_a`（一丛草），
+  来自 `bk_assets/` 暂存目录，由 `tools/import_bk_assets.mjs` 导入（GLB 贴图内嵌）。
   落在 `assets/scenery/models/<组>/`，组是 `vegetation` / `structures` / `buildings` /
   `houses` / `industrial`。
-- **尺度不是米制的**：Kenney 的包每个都自带缩放，`MANIFEST.json` 的 `scale` 是换算成
-  米的系数（City Kit 10、Nature Kit 的树 8 / 灌木 3 / 草 2.5 / 石 4 / 枯木 3）。散布时
-  乘上去，所以改模型不用改代码。
+- **尺度不是米制的**：`MANIFEST.json` 的 `scale` 是换算成米的系数（City Kit 10、
+  Nature Kit 的树 8 / 灌木 3 / 石 4 / 枯木 3、BlendKit 棕榈 0.8 / 草 4.8）。散布时乘上去，
+  所以改模型不用改代码。
 - **还缺什么**（没有 CC0 现成源，打算自研）：隧道洞门 / 洞内灯槽、桥箱梁 / 桥台 / 栏杆、
   里程碑 / 里程桩 / 排水沟盖板、水面、枯树（现在用老树桩 + 倒木顶替）。清单在
   `assets/scenery/README.md` 的「还缺什么」。
-- **看得见的局限**：Kenney 的树是它自己的青绿色调（低模玩具风），写实配色要等 M5
-  自研贴图那一步整体调。
+- **看得见的局限**：植被正在换成用户挑的美术素材（棕榈树和草已经是 BlendKit 的），
+  其余树 / 灌木 / 石头还是 Kenney 的低模玩具风（青绿色调）。
 
 ### 车辆
 

@@ -586,11 +586,11 @@ func _build_map_from_track(td: TrackData) -> bool:
 	return true
 
 
-## Builds the vegetation: one MultiMesh per model **and chunk of the route**,
-## and the collision of the plants the car crashes into.
+## Builds the vegetation: one MultiMesh per part of the model **and chunk of
+## the route**, and the collision of the plants the car crashes into.
 ##
-## The MultiMesh needs the mesh of the model — the models are imported scenes,
-## so they are opened, looked through for their mesh, and closed again.
+## The vegetations are imported scenes, so they are looked through for their
+## mesh parts (a palm is a canopy and a trunk) — see TrackScenery.parts.
 ##
 ## The chunk is what makes a long track affordable: a chunk far from the
 ## player is not drawn at all, has no collision and casts no shadow.  Without
@@ -604,8 +604,8 @@ func _build_vegetation(scatter: Dictionary) -> void:
 		var list: Array = instances[path]
 		if list.is_empty():
 			continue
-		var mesh := SceneryClass.first_mesh(str(path))
-		if mesh == null:
+		var model_parts := SceneryClass.parts(str(path))
+		if model_parts.is_empty():
 			continue
 		var base_name := str(path).get_file().get_basename()
 		# The plants of one model, grouped by the chunk of the route they
@@ -621,32 +621,34 @@ func _build_vegetation(scatter: Dictionary) -> void:
 				solid.append(inst)
 		for chunk in by_chunk.keys():
 			var group: Array = by_chunk[chunk]
-			var multimesh := MultiMesh.new()
-			multimesh.transform_format = MultiMesh.TRANSFORM_3D
-			multimesh.mesh = mesh
-			multimesh.instance_count = group.size()
 			var centre := Vector3.ZERO
-			for i in group.size():
-				var inst2: Dictionary = group[i]
-				var basis := Basis(Vector3.UP, float(inst2.rot)).scaled(Vector3.ONE * float(inst2.scale))
-				multimesh.set_instance_transform(i, Transform3D(basis, inst2.pos))
-				centre += Vector3(inst2.pos)
+			for rawc in group:
+				centre += Vector3((rawc as Dictionary).pos)
 			centre /= float(group.size())
-			var mmi := MultiMeshInstance3D.new()
-			mmi.name = "Vegetation_%s_c%d" % [base_name, int(chunk)]
-			mmi.multimesh = multimesh
-			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			# The engine drops the chunk when it is too far away.
-			_cull_chunk(mmi, VEGETATION_CULL)
-			add_child(mmi)
-			_vegetation_chunks.append({
-				"mmi": mmi,
-				"centre": centre,
-				"chunk": int(chunk),
-				"body": null,
-				"colliding": true,
-				"shadow": true,
-			})
+			for pi in model_parts.size():
+				var part: Dictionary = model_parts[pi]
+				var multimesh := MultiMesh.new()
+				multimesh.transform_format = MultiMesh.TRANSFORM_3D
+				multimesh.mesh = part.mesh
+				multimesh.instance_count = group.size()
+				for i in group.size():
+					var instc: Dictionary = group[i]
+					multimesh.set_instance_transform(i, SceneryClass.plant_xform(instc) * part.xform)
+				var mmi := MultiMeshInstance3D.new()
+				mmi.name = "Vegetation_%s_d%d_c%d" % [base_name, pi, int(chunk)]
+				mmi.multimesh = multimesh
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				# The engine drops the chunk when it is too far away.
+				_cull_chunk(mmi, VEGETATION_CULL)
+				add_child(mmi)
+				_vegetation_chunks.append({
+					"mmi": mmi,
+					"centre": centre,
+					"chunk": int(chunk),
+					"body": null,
+					"colliding": true,
+					"shadow": true,
+				})
 	# The collision: a cylinder per plant — a tree is a cylinder as far as the
 	# car is concerned, and a shape is a lot cheaper than a mesh.  One body
 	# per chunk, so a chunk far away can be switched off whole.

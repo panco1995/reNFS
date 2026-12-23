@@ -22,8 +22,6 @@ const SCENERY_GROUP := "Grass"
 
 ## path -> [{ mesh, xform }] —— 模型场景的网格部件和它们的局部变换
 static var _parts_cache: Dictionary = {}
-## path -> Mesh —— 模型场景的第一个网格（植物只画这一个部件）
-static var _first_cache: Dictionary = {}
 
 
 ## 模型场景的网格部件，每个带上相对于根节点的局部变换。按路径缓存。
@@ -41,25 +39,6 @@ static func parts(path: String) -> Array:
 	node.queue_free()
 	_parts_cache[path] = out
 	return out
-
-
-## 模型场景的第一个网格 —— 植物只用这一个部件。按路径缓存。
-static func first_mesh(path: String) -> Mesh:
-	if _first_cache.has(path):
-		return _first_cache[path]
-	var mesh: Mesh = null
-	var packed := load(path) as PackedScene
-	if packed == null:
-		push_warning("植被模型 \"%s\" 加载不了" % path)
-		_first_cache[path] = null
-		return null
-	var node := packed.instantiate()
-	var mi := _find_mesh(node)
-	if mi != null:
-		mesh = mi.mesh
-	node.queue_free()
-	_first_cache[path] = mesh
-	return mesh
 
 
 ## 把道具 / 建筑的实例装成节点：模型的一个部件一个 MultiMesh。
@@ -125,32 +104,35 @@ static func build(instances: Dictionary, label: String, parent: Node,
 			body.add_child(col)
 
 
-## 把群系的植物装成节点：一个模型一个 MultiMesh。
+## 把群系的植物装成节点：模型有几个网格部件就几个 MultiMesh（棕榈树是树冠 +
+## 树干两个部件 —— 只画第一个会剩下一半树）。
 ##
 ## 比赛那边还要按赛道分段（远处的整段关掉），所以它自己装 —— 见
 ## RaceSession._build_vegetation。编辑器不分段：相机在哪儿都得看得见，
-## 一个模型一个 MultiMesh 就够了。
+## 一个模型的每个部件一个 MultiMesh 就够了。
 static func build_vegetation(instances: Dictionary, parent: Node) -> void:
 	for path in instances.keys():
 		var list: Array = instances[path]
 		if list.is_empty():
 			continue
-		var mesh := first_mesh(str(path))
-		if mesh == null:
+		var model_parts := parts(str(path))
+		if model_parts.is_empty():
 			continue
-		var multimesh := MultiMesh.new()
-		multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		multimesh.mesh = mesh
-		multimesh.instance_count = list.size()
-		for i in list.size():
-			var inst: Dictionary = list[i]
-			var basis := Basis(Vector3.UP, float(inst.rot)).scaled(Vector3.ONE * float(inst.scale))
-			multimesh.set_instance_transform(i, Transform3D(basis, Vector3(inst.pos)))
-		var mmi := MultiMeshInstance3D.new()
-		mmi.name = "Vegetation_%s" % str(path).get_file().get_basename()
-		mmi.multimesh = multimesh
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		parent.add_child(mmi)
+		var base_name := str(path).get_file().get_basename()
+		for pi in model_parts.size():
+			var part: Dictionary = model_parts[pi]
+			var multimesh := MultiMesh.new()
+			multimesh.transform_format = MultiMesh.TRANSFORM_3D
+			multimesh.mesh = part.mesh
+			multimesh.instance_count = list.size()
+			for i in list.size():
+				var inst: Dictionary = list[i]
+				multimesh.set_instance_transform(i, plant_xform(inst) * part.xform)
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "Vegetation_%s_d%d" % [base_name, pi]
+			mmi.multimesh = multimesh
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			parent.add_child(mmi)
 
 
 ## 把道具分成「站在地上的」和「跨在路上的」（龙门架）。
@@ -174,6 +156,12 @@ static func prop_xform(inst: Dictionary) -> Transform3D:
 	return Transform3D(basis, Vector3(inst.pos))
 
 
+## 一株植物的变换：在它的位置上，转过 rot，再缩放。
+static func plant_xform(inst: Dictionary) -> Transform3D:
+	var basis := Basis(Vector3.UP, float(inst.rot)).scaled(Vector3.ONE * float(inst.scale))
+	return Transform3D(basis, Vector3(inst.pos))
+
+
 ## 收集模型场景里的网格部件，每个带上相对于根节点的局部变换。
 static func _mesh_parts(node: Node, xform: Transform3D, out: Array) -> void:
 	var next := xform
@@ -185,17 +173,6 @@ static func _mesh_parts(node: Node, xform: Transform3D, out: Array) -> void:
 			out.append({"mesh": mi.mesh, "xform": next})
 	for child in node.get_children():
 		_mesh_parts(child, next, out)
-
-
-## 场景里的第一个 MeshInstance3D（往深处找）。
-static func _find_mesh(node: Node) -> MeshInstance3D:
-	if node is MeshInstance3D:
-		return node as MeshInstance3D
-	for child in node.get_children():
-		var found := _find_mesh(child)
-		if found != null:
-			return found
-	return null
 
 
 ## 网格的包围盒，被变换搬过之后 —— 八个角搬一遍再装一次。

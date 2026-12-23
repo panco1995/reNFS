@@ -4,7 +4,7 @@
 > 改地图 = 改 YAML → 编译 → 预览 → 门禁，四条命令。
 >
 > - **怎么改** → §1（含可视化地图编辑器）
-> - **能放什么** → §2（贴图 21 套、模型 100 个，还有十几样不用素材就生成的）
+> - **能放什么** → §2（贴图 21 套、模型 99 个，还有十几样不用素材就生成的）
 > - **字段定义** → §3。权威来源是 [`tools/compile_tracks.mjs`](../tools/compile_tracks.mjs)
 >   顶部的注释 —— 那里比这里细
 > - **为什么是这样设计的** → [自研地图：开发日志](track-history.md)（M0~M7 踩过的坑）
@@ -307,15 +307,16 @@ R / G / B）。路径是 `res://assets/scenery/textures/<组>/<组>_<通道>.jpg
 > 护栏的材质是**程序化**的（金属度 0.75 / 粗糙度 0.38，没有贴图），所以 `metal`
 > 这套贴图目前没人用。
 
-### 2.3 模型：100 个 / 5 组
+### 2.3 模型：99 个 / 5 组
 
-来源是 CC0 素材（Poly Haven 贴图 + Kenney 模型），逐文件的来源、许可、SHA-256
+来源是 CC0 素材（Kenney 模型）加两件**用户挑的 BlendKit 素材**（`tree_palm`、`grass_a`），
+逐文件的来源、许可、SHA-256
 与缩放系数记在 [`assets/scenery/MANIFEST.json`](../assets/scenery/MANIFEST.json)，
 说明在 [`assets/scenery/README.md`](../assets/scenery/README.md)。
 
 | 组 | 数量 | 缩放 | **能放在哪** | 名字 |
 | --- | ---: | --- | --- | --- |
-| `vegetation` | 22 | 树 8 / 灌木 3 / 草 2.5 / 石 4 / 花 2 / 木 3 | `biomes.models` 的四类 | tree_autumn, tree_broad_a, tree_broad_b, tree_oak, tree_palm, tree_palm_bend, tree_pine_a, tree_pine_b, tree_spruce_a, tree_spruce_b, bush_a, bush_b, bush_c, grass_a, grass_b, rock_a, rock_b, rock_c, flower_a, flower_b, wood_log, wood_stump |
+| `vegetation` | 21 | 树 8（棕榈 0.8）/ 灌木 3 / 草 4.8 / 石 4 / 花 2 / 木 3 | `biomes.models` 的四类 | tree_autumn, tree_broad_a, tree_broad_b, tree_oak, tree_palm（BlendKit）, tree_palm_bend, tree_pine_a, tree_pine_b, tree_spruce_a, tree_spruce_b, bush_a, bush_b, bush_c, grass_a（BlendKit）, rock_a, rock_b, rock_c, flower_a, flower_b, wood_log, wood_stump |
 | `structures` | 15 | 10 | `props[].model`（龙门架固定 `sign_highway`） | barrier_curve, barrier_new_jersey, barrier_straight, bridge_pier, bridge_pier_wide, cone, dumpster, fence_construction, lamp_curved, lamp_square, pole, sign_highway, sign_stop, sign_warning, traffic_light |
 | `houses` | 24 | 10 | `settlements[].models` | fence_wood, house_01 … house_21, tree_village_large, tree_village_small |
 | `buildings` | 19 | 10 | `settlements[].models` | building_01 … building_14, tower_01 … tower_05 |
@@ -343,7 +344,8 @@ R / G / B）。路径是 `res://assets/scenery/textures/<组>/<组>_<通道>.jpg
 | --- | --- |
 | 重新拉一遍全部素材 | `make scenery`（**要联网**） |
 | 只重新挑一遍模型（不联网） | `make scenery-models` |
-| 换掉某个模型的**外观**（名字不变） | 替换文件 → 改 `MANIFEST.json` 里的 `sha256` / `bytes` → YAML 不用动 |
+| 换掉某个模型的**外观**（名字不变） | 替换文件 → 改 `MANIFEST.json` 里的 `sha256` / `bytes` → YAML 不用动（BlendKit 模型走 `make scenery-bk`，别手改清单） |
+| 加一个 BlendKit 素材 | 下载放进 `bk_assets/` → 在 `tools/import_bk_assets.mjs` 的表里加一行（`slug` / `id` / `group` / `kind` / 量出来的 `scale`）→ `make scenery-bk`（顶掉同名旧 id、写清单） |
 | 换掉某个模型的**大小** | 改 `MANIFEST.json` 里的 `scale` → 重新编译赛道（缩放系数会被写进赛道数据，运行时不再读清单） |
 | 换掉某个模型的**名字** | 改 `MANIFEST.json` 的 `id` → 同步改 YAML 里的 `props.model` / `settlements.models` / `biomes.models` → 重新编译 |
 | 换贴图 | 改 `materials[].tex` / `normal` / `orm` → `u_scale` 按新贴图的物理尺寸调 |
@@ -463,7 +465,7 @@ biomes:
     trees:  [tree_spruce_a, tree_pine_a, tree_oak, tree_pine_b]
     bushes: [bush_a, bush_b, bush_c]
     rocks:  [rock_a, rock_b, rock_c]
-    grass:  [grass_a, grass_b]
+    grass:  [grass_a]
   kinds:
     forest:    { trees: 120, bushes: 70, rocks: 15, grass: 60 }
     cliffside: { trees: 0,   bushes: 15, rocks: 90, grass: 0 }
@@ -474,12 +476,16 @@ biomes:
 
 - 密度是**每公顷株数**。四类植物各自的生长规则（运行时按这个走）：
 
-| 类 | 离路缘最少 | 最陡坡度 | 可撞 | 碰撞半径 |
-| --- | ---: | ---: | --- | ---: |
-| `trees` | 3.0 m | 0.7 | 是 | 1.4 m |
-| `bushes` | 2.0 m | 1.2 | 否 | 0.9 m |
-| `rocks` | 1.5 m | 1.6 | 是 | 1.2 m |
-| `grass` | 0.6 m | 2.5 | 否 | — |
+| 类 | 离路缘最少 | 离路缘最多 | 最陡坡度 | 可撞 | 碰撞半径 |
+| --- | ---: | ---: | ---: | --- | ---: |
+| `trees` | 3.0 m | 整片 | 0.7 | 是 | 1.4 m |
+| `bushes` | 2.0 m | 整片 | 1.2 | 否 | 0.9 m |
+| `rocks` | 1.5 m | 整片 | 1.6 | 是 | 1.2 m |
+| `grass` | 0.6 m | **40 m** | 2.5 | 否 | — |
+
+> 草只长在离路缘 40 m 以内：0.6 m 高的一丛草在 40 m 外只有几个像素，可 BlendKit
+> 的草一丛 1088 个三角（比一棵 Kenney 树还贵 8 倍）—— 放开整片 220 m 时两条赛道的
+> 布景三角面顶到预算的 124 % / 106 %，收进 40 m 后回到 89 % / 81 %。
 
 - 散布是**确定性**的：种子来自赛道 id 的哈希 —— 同一条赛道每次长出来的是同一片
   林子。

@@ -19,6 +19,8 @@ extends SceneTree
 ##   * the background traffic drives
 ##   * a gantry has no collision body (it would be a wall across the road)
 ##   * a plant's collision cylinder stays off the road (an invisible wall)
+##   * a plant model of several mesh parts is drawn whole (one MultiMesh per
+##     part, in the session and in the editor) — a palm is a canopy and a trunk
 
 var failed := 0
 
@@ -292,7 +294,52 @@ func _run() -> void:
 	_check(back > 0, "%s: the collision comes back near the player (%d bodies)" % [
 		track_id, back])
 
+	# --- a plant of several mesh parts is drawn whole
+	_check_multipart_vegetation()
+
 	_finish()
+
+
+## A plant whose model is more than one mesh part — the palm is a canopy and a
+## trunk in two nodes of one scene — has to be drawn whole.  Building the
+## vegetation around the first mesh of the scene lost half the model without a
+## word.  Both places that build plants (the session and the editor) are
+## checked.
+func _check_multipart_vegetation() -> void:
+	var palm := "res://assets/scenery/models/vegetation/tree_palm.glb"
+	var parts: Array = TrackScenery.parts(palm)
+	_check(parts.size() == 2, "the palm has its 2 mesh parts (%d)" % parts.size())
+	if parts.size() != 2:
+		return
+	var inst := {"pos": Vector3(1.0, 2.0, 3.0), "rot": 0.5, "scale": 0.8, "chunk": 0}
+	# the session: a MultiMesh per part and chunk
+	var s := RaceSession.new()
+	s._build_vegetation({"instances": {palm: [inst]}})
+	_check_plant_parts(s, "session")
+	s.free()
+	# the editor: a MultiMesh per part
+	var ed_root := Node3D.new()
+	TrackScenery.build_vegetation({palm: [inst]}, ed_root)
+	_check_plant_parts(ed_root, "editor")
+	ed_root.free()
+
+
+func _check_plant_parts(root: Node, where: String) -> void:
+	var meshes := {}
+	var count := 0
+	for c in root.get_children():
+		if not str(c.name).begins_with("Vegetation_"):
+			continue
+		var mmi := c as MultiMeshInstance3D
+		if mmi == null or mmi.multimesh == null or mmi.multimesh.mesh == null:
+			continue
+		count += 1
+		meshes[mmi.multimesh.mesh.get_instance_id()] = true
+		_check(mmi.multimesh.instance_count == 1,
+			"%s: %s holds the one plant (%d)" % [where, str(c.name), mmi.multimesh.instance_count])
+	_check(count == 2, "%s: the 2 parts of the palm are 2 MultiMeshes (%d)" % [where, count])
+	_check(meshes.size() == 2,
+		"%s: the 2 MultiMeshes draw 2 different meshes (%d)" % [where, meshes.size()])
 
 
 func _check(cond: bool, msg: String) -> void:

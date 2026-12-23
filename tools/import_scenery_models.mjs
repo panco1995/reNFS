@@ -51,14 +51,14 @@ const NATURE = [
   ['tree_oak', 'tree_oak', 'tree', 8],
   ['tree_detailed', 'tree_broad_a', 'tree', 8],
   ['tree_tall', 'tree_broad_b', 'tree', 8],
-  ['tree_palm', 'tree_palm', 'tree', 8],
+  // tree_palm is a BlendKit model now (tools/import_bk_assets.mjs): the Kenney
+  // palm and the small grass tuft are gone from this table, and grass_b with
+  // them — the grass pool is one model.
   ['tree_palmBend', 'tree_palm_bend', 'tree', 8],
   ['tree_default_fall', 'tree_autumn', 'tree', 8],
   ['plant_bush', 'bush_a', 'bush', 3],
   ['plant_bushDetailed', 'bush_b', 'bush', 3],
   ['plant_bushLarge', 'bush_c', 'bush', 3],
-  ['grass', 'grass_a', 'grass', 2.5],
-  ['grass_large', 'grass_b', 'grass', 2.5],
   ['rock_largeA', 'rock_a', 'rock', 4],
   ['rock_smallA', 'rock_b', 'rock', 4],
   ['rock_tallA', 'rock_c', 'rock', 4],
@@ -197,7 +197,11 @@ const manifestPath = path.join(OUT, 'MANIFEST.json');
 const manifest = fs.existsSync(manifestPath)
   ? JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
   : { license: 'CC0 1.0', entries: [] };
-const kept = manifest.entries.filter((e) => e.kind !== 'model');
+// The BlendKit models (tools/import_bk_assets.mjs) are kept: this script only
+// owns the Kenney ones.
+const kept = manifest.entries.filter(
+  (e) => e.kind !== 'model' || String(e.upstream || '').startsWith('bk_assets/'),
+);
 manifest.entries = [...kept, ...entries].sort((a, b) => a.name.localeCompare(b.name));
 fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 

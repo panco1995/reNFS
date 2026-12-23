@@ -97,6 +97,9 @@ scenery: ## 拉取自研赛道的素材（Poly Haven 贴图 + Kenney 模型，CC
 scenery-models: ## 只从已下载的素材包里重新挑模型（不动网络）
 	$(NODE) tools/import_scenery_models.mjs
 
+scenery-bk: ## 把 bk_assets/ 里挑好的 BlendKit 模型导入素材目录（不动网络）
+	$(NODE) tools/import_bk_assets.mjs
+
 import: ## 导入资源（首次拉仓库后跑一次）
 	$(GODOT) --headless --path . --import
 

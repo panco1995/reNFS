@@ -798,3 +798,50 @@ WorldEnvironment 抢走」的。
 塞 `W` / `D` 调一次 `_process`，验 `target` 的位移方向和视线的水平投影 / 屏幕右
 的点积 > 0.99 —— 方向写反会**静悄悄**地不红，只能靠这条盯住。
 
+
+### 植被只画了模型的一个网格部件
+
+**现象**：换成 BlendKit 的棕榈树之后，树只出来一半 —— 场景里两个网格节点
+（`Palm Tree_M_01_L` 树冠 13801 三角、`Palm Tree_M_01_T` 树干 2050 三角）只建了
+一个 MultiMesh。Kenney 的低模一个模型只有一个 mesh，所以一直没暴露。
+
+**根因**：`TrackScenery.first_mesh()` 只取场景里**第一个** `MeshInstance3D`，编辑器
+的 `build_vegetation` 和比赛的 `RaceSession._build_vegetation` 都只用它 —— 道具 / 建筑
+早就走 `TrackScenery.parts()` 按部件建 MultiMesh，只有植被为了省事用了单 mesh。
+
+**做法**：两条路都改用 `parts()`：模型有几个部件就几个 MultiMesh，命名加 `_d<部件号>`
+（比赛那边是 `Vegetation_<模型>_d<部件>_c<chunk>`），实例变换是
+`TrackScenery.plant_xform(inst) * part.xform`（`plant_xform` 抽出来给两边共用，`yaw`
+换成植物的 `rot`）。`first_mesh` / `_first_cache` / `_find_mesh` 删掉。
+比赛那边 `_vegetation_chunks` 每个 MultiMesh 记一条（`body` 还是按 chunk 共用），
+所以 `test_chunks.gd` 里「chunk 节点数 == 记的条数」照样成立。
+
+**防复发**：`tools/test_chunks.gd` 的 `_check_multipart_vegetation` 拿棕榈验：
+`parts()` 是 2 个部件 → session 和编辑器两条路各建出 2 个 MultiMesh、各画 2 个不同的
+mesh、每个 MultiMesh 的实例数是 1。只画第一个部件会静悄悄地少半个模型，没有这条
+门禁就只能靠眼睛看。
+
+### 换成高模草之后两条赛道的布景三角面超预算
+
+**现象**：`test-track` 的三角面预算门禁两条赛道都红：alpine_pass 风景
+6,382,342 / 2,554,890（250 %），straight_test 484,003 / 260,065（186 %）。
+
+**根因**：BlendKit 的一丛草是 **1088 三角**，旧的 Kenney 草是 132 —— 8.2 倍。而
+`TrackScatter` 按密度把草撒满整条地面带（最远 220 m）：alpine_pass 6878 株、
+straight_test 455 株，草一项就占 4.97M / 0.33M 三角。摊开量之后 70 % 以上的草在离
+路缘 80 m 以外 —— 0.6 m 高的一丛草在那儿只有几个像素。
+
+**做法**：给 `TrackScatter.KINDS` 加 `max_out`（离路缘最远多少米还长，没写就是长满
+整片），草的 `max_out` 定 **40 m**，树 / 灌木 / 石头不动。alpha 与预算试算：
+
+| max_out | straight_test | alpine_pass |
+| --- | ---: | ---: |
+| 整片（改前） | 186 % | 250 % |
+| 80 m | 106 % | 124 % |
+| 50 m | 85 % | 97 % |
+| **40 m** | **81 %**（2332 株） | **89 %**（20087 株） |
+
+草：alpine_pass 6878 → 1185 株、straight_test 455 → 87 株。
+
+**防复发**：`test_track.gd` 的预算门禁本来就红，不用新加；`docs/testing.md` 里
+alpine_pass 的标定数跟着改成 89 %。草的三角面数写在 `track_scatter.gd` 的注释里。

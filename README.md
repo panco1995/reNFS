@@ -1,6 +1,6 @@
 # reNFS — 经典竞速游戏
 
-在 **Godot 4.8** 里搭的可驾驶原型：选赛道、选车、选车身配色，开车。赛道是**自研管线**生成的（一份 YAML 描述编译成路线、地形、桥隧与布景，素材是 CC0 的贴图与模型）；车辆是 `reNFS-assets` 里的五辆程序化 PBR 车型（保留完整零件树的 GLB）。
+在 **Godot 4.8** 里搭的可驾驶原型：选赛道、选车、选车身配色，开车。赛道是**自研管线**生成的（一份 YAML 描述编译成路线、地形、桥隧与布景，素材以 CC0 的贴图与低模为主，植被里的棕榈和草是用户挑的 BlendKit 素材）；车辆是 `reNFS-assets` 里的五辆程序化 PBR 车型（保留完整零件树的 GLB）。
 
 车辆物理接入开源库 **Godot Easy Vehicle Physics（GEVP，MIT）**，不是自写的简化运动学。
 赛道起跑线的位置与行车方向写在赛道描述里，不是靠眼睛猜的。
@@ -249,8 +249,8 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 
 | 文档 | 内容 |
 | --- | --- |
-| [资源与资产流水线](docs/assets.md) | 素材来源清单（reNFS-assets 车模 / CC0 贴图与模型）、赛道描述 → 赛道数据的编译与自研素材的拉取、车辆 GLB 导出 |
-| [自研地图：编辑指南与资产目录](docs/track-generator.md) | **怎么改地图**（可视化地图编辑器 / 改 YAML → 编译 → 预览 → 门禁）、**地图能放哪些资产**（21 套贴图 / 100 个模型 / 程序化生成的桥隧护栏）、YAML 字段参考 |
+| [资源与资产流水线](docs/assets.md) | 素材来源清单（reNFS-assets 车模 / CC0 贴图与模型 / BlendKit 植被）、赛道描述 → 赛道数据的编译与自研素材的拉取、车辆 GLB 导出 |
+| [自研地图：编辑指南与资产目录](docs/track-generator.md) | **怎么改地图**（可视化地图编辑器 / 改 YAML → 编译 → 预览 → 门禁）、**地图能放哪些资产**（21 套贴图 / 99 个模型 / 程序化生成的桥隧护栏）、YAML 字段参考 |
 | [自研地图：开发日志 M0~M8](docs/track-history.md) | 自研赛道的开发过程：每个里程碑定了哪些规矩、踩过哪些坑、为什么是这样设计的 |
 | [车辆物理与车身配色](docs/vehicle-physics.md) | GEVP 接入方式与对上游的修正、悬挂行程与穿模的解耦、Paint_ 车漆换色机制 |
 | [测试与验证](docs/testing.md) | 门禁清单：每条查什么、怎么跑、哪些必须开窗口 |
@@ -265,5 +265,5 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 - 字体（均 **SIL Open Font License 1.1**，许可全文随文件放在 `assets/fonts/`）：
   - [**Anton**](https://fonts.google.com/specimen/Anton) —— 拉丁展示字（英文界面、LOGO 旁的品牌字、版本号、赛道 / 车型名）
   - [**Noto Sans SC**](https://fonts.google.com/noto/specimen/Noto+Sans+SC) / [**Noto Sans JP**](https://fonts.google.com/noto/specimen/Noto+Sans+JP) —— 简体中文 / 日文正文与标题，可变字重（`wght` 轴）
-- 赛道素材：`assets/scenery/` 的贴图与模型全部是 **CC0**（Poly Haven 贴图 + Kenney 模型），逐文件的来源与许可见 `assets/scenery/MANIFEST.json`。
+- 赛道素材：`assets/scenery/` 以 **CC0** 为主（Poly Haven 贴图 + Kenney 模型）；植被里的 `tree_palm` / `grass_a` 是用户提供的 **BlendKit** 素材（许可证原文待补到 `assets/scenery/licenses/`）。逐文件的来源与许可见 `assets/scenery/MANIFEST.json`。
 - 车辆模型：由上一级仓库 `../reNFS-assets` 程序化建模导出的 GLB（无品牌标识）。

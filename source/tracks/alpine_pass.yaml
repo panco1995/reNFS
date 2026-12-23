@@ -390,7 +390,7 @@ biomes:
     trees: [tree_spruce_a, tree_pine_a, tree_oak, tree_pine_b]
     bushes: [bush_a, bush_b, bush_c]
     rocks: [rock_a, rock_b, rock_c]
-    grass: [grass_a, grass_b]
+    grass: [grass_a]
   kinds:
     # 谷底农田：稀稀拉拉几棵树
     farmland: { trees: 8, bushes: 14, rocks: 4, grass: 45 }

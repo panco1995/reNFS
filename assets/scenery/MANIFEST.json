@@ -1,5 +1,5 @@
 {
-  "license": "CC0 1.0",
+  "license": "逐条见 entries[].license —— 贴图与 Kenney 模型 CC0 1.0，BlendKit 模型为用户提供的素材",
   "entries": [
     {
       "kind": "texture",
@@ -1673,23 +1673,11 @@
       "name": "vegetation/grass_a.glb",
       "group": "vegetation",
       "model_kind": "grass",
-      "scale": 2.5,
-      "upstream": "nature_kit/Models/GLTF format/grass.glb",
-      "license": "CC0 1.0 (Kenney)",
-      "bytes": 11496,
-      "sha256": "260e41d3e5f2472492ed7b475c5b92a30b13ce2bad408535b5ff50574d4575e7"
-    },
-    {
-      "kind": "model",
-      "id": "grass_b",
-      "name": "vegetation/grass_b.glb",
-      "group": "vegetation",
-      "model_kind": "grass",
-      "scale": 2.5,
-      "upstream": "nature_kit/Models/GLTF format/grass_large.glb",
-      "license": "CC0 1.0 (Kenney)",
-      "bytes": 18504,
-      "sha256": "af49a595624abca7249824eeefb944d4baf974abeeb5b16110d175da3563d6cd"
+      "scale": 4.8,
+      "upstream": "bk_assets/models/uncut-summer-grass-for-scettering/uncut-summer-grass-for-scettering_gltf_godot.glb",
+      "license": "BlendKit（用户提供）",
+      "bytes": 423320,
+      "sha256": "a3eded2a509dbcb61b6d44c031e1a1a57e49c45d5a88cc122fb09b05b5be828c"
     },
     {
       "kind": "model",
@@ -1793,11 +1781,11 @@
       "name": "vegetation/tree_palm.glb",
       "group": "vegetation",
       "model_kind": "tree",
-      "scale": 8,
-      "upstream": "nature_kit/Models/GLTF format/tree_palm.glb",
-      "license": "CC0 1.0 (Kenney)",
-      "bytes": 13616,
-      "sha256": "27bbb23d26ed788d84de6df2f7fab0acc3fe0ff16c7d08cdcfa1fffcb11de324"
+      "scale": 0.8,
+      "upstream": "bk_assets/models/palm-tree-medium-dense/palm-tree-medium-dense_gltf_godot.glb",
+      "license": "BlendKit（用户提供）",
+      "bytes": 5368192,
+      "sha256": "c5e519b6882d34c0a9b7305136d434783744a124045b8719fe267c0269ef218b"
     },
     {
       "kind": "model",

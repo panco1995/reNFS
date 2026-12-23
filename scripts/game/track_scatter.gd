@@ -15,16 +15,24 @@ extends RefCounted
 
 ## How each kind of vegetation behaves.
 ##   margin     how far from the edge of the road it starts to grow (m)
+##   max_out    how far from the edge of the road it stops growing (m); no
+##              entry means it grows over the whole ground
 ##   max_slope  the steepest ground it can stand on (rise over run)
 ##   solid      whether the car crashes into it
 ##   radius     how wide it is, for the collision (m, at the final size — the
 ##              runtime uses this number as it is, NOT multiplied by `scale`)
 ##   height     how tall it is, for the collision (m, at the final size)
+##
+## Grass stops at 40 m: further out a 0.6 m tuft is a couple of pixels nobody
+## sees, and the BlendKit tuft is 1088 triangles — eight times a Kenney tree —
+## so it was the most expensive thing on the track for the least of it.  Over
+## the whole 220 m of ground the two tracks came to 124 % / 106 % of the
+## scenery budget; inside 40 m they are back at 89 % / 81 %.
 const KINDS := {
 	"trees": {"margin": 3.0, "max_slope": 0.7, "solid": true, "radius": 1.4, "height": 9.0},
 	"bushes": {"margin": 2.0, "max_slope": 1.2, "solid": false, "radius": 0.9, "height": 1.2},
 	"rocks": {"margin": 1.5, "max_slope": 1.6, "solid": true, "radius": 1.2, "height": 1.5},
-	"grass": {"margin": 0.6, "max_slope": 2.5, "solid": false, "radius": 0.0, "height": 0.6},
+	"grass": {"margin": 0.6, "max_out": 40.0, "max_slope": 2.5, "solid": false, "radius": 0.0, "height": 0.6},
 }
 
 ## How much the size of a plant varies.
@@ -112,6 +120,8 @@ static func _scatter_band(track: TrackData, branches: Array, instances: Dictiona
 	# Nothing grows right next to the road.
 	var lo := maxf(maxf(o0a, o0b), float(rule.margin))
 	var hi := minf(o1a, o1b)
+	if rule.has("max_out"):
+		hi = minf(hi, float(rule.max_out))
 	if hi <= lo:
 		return
 
