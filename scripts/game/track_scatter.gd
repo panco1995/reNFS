@@ -68,8 +68,8 @@ static func build(track: TrackData) -> Dictionary:
 			if track.feature_type_at(float(a.s)) == "tunnel" \
 					or track.feature_type_at(float(b.s)) == "tunnel":
 				continue
-			var pa := track.terrain_at(float(a.s))
-			var pb := track.terrain_at(float(b.s))
+			var pa := track.sample_terrain(i)
+			var pb := track.sample_terrain(i + 1)
 			var ba: Array = pa.get(side, [])
 			var bb: Array = pb.get(side, [])
 			if ba.size() < 2 or bb.size() < 2:
@@ -167,13 +167,14 @@ static func _scatter_band(track: TrackData, branches: Array, instances: Dictiona
 static func _on_branch(branches: Array, pos: Vector3, margin: float) -> bool:
 	for b in branches:
 		var bt: TrackData = b
-		var pr := bt.project(pos)
-		if pr.is_empty():
+		# 轻量的投影：只要横向距离和采样点，不要一整个字典 ——
+		# 这个函数每撒一棵树就得问一次。
+		var pr := bt.project_lean(pos)
+		var index := int(pr.y)
+		if index < 0:
 			continue
-		if pr.get("on_road", false):
-			return true
-		var ext := bt.road_extent(int(pr.index))
-		var lat := float(pr.lateral)
+		var ext := bt.road_extent(index)
+		var lat := pr.x
 		if lat >= ext.x - margin and lat <= ext.y + margin:
 			return true
 	return false

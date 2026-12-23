@@ -57,7 +57,10 @@ const COLLIDING_PARTS := ["concrete", "abutment", "portal"]
 ##           parts: Dictionary, lights: Array } — `parts` is the triangle count
 ## per part ("concrete", "rock", "lamp", "abutment", "portal"); `lights` is a
 ## list of { pos, color, range, energy } for the lights the tunnels call for.
-static func build(track: TrackData) -> Dictionary:
+##
+## with_collision = false skips the triangle lists: they are the collision of
+## the bridge and the tunnel, and the map editor has no car to hit them.
+static func build(track: TrackData, with_collision: bool = true) -> Dictionary:
 	if track == null or track.features.is_empty():
 		return {}
 	var lights: Array = []
@@ -84,10 +87,11 @@ static func build(track: TrackData) -> Dictionary:
 		var built := _finish(buckets, track)
 		for m in built.meshes:
 			meshes.append(m)
-		for face in built.faces:
-			faces.append(face)
-		for face in built.lamp_faces:
-			lamp_faces.append(face)
+		if with_collision:
+			for face in built.faces:
+				faces.append(face)
+			for face in built.lamp_faces:
+				lamp_faces.append(face)
 		surfaces += int(built.surfaces)
 		# The parts add up: a track has a bridge and a tunnel, and both of
 		# them have a concrete part.

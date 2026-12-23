@@ -34,10 +34,8 @@ static func build(track: TrackData) -> Dictionary:
 		return {}
 	var chunks := {}
 	for i in range(track.sample_count() - 1):
-		var a := track.sample(i)
-		var b := track.sample(i + 1)
-		var ta := track.terrain_at(float(a.s))
-		var tb := track.terrain_at(float(b.s))
+		var ta := track.sample_terrain(i)
+		var tb := track.sample_terrain(i + 1)
 		var chunk := int(i / CHUNK_SAMPLES)
 		if not chunks.has(chunk):
 			chunks[chunk] = {}
@@ -103,8 +101,8 @@ static func surface_point(track: TrackData, s: float, out: float, side: String) 
 	var ia := int(br.ia)
 	var ib := int(br.ib)
 	var t := float(br.t)
-	var ba: Array = track.terrain_at(float(track.sample(ia).s)).get(side, [])
-	var bb: Array = track.terrain_at(float(track.sample(ib).s)).get(side, [])
+	var ba: Array = track.sample_terrain(ia).get(side, [])
+	var bb: Array = track.sample_terrain(ib).get(side, [])
 	if ba.size() < 2 or bb.size() < 2:
 		return Vector3.ZERO
 	var k := _band_index(ba, bb, t, out)

@@ -47,7 +47,11 @@ const BOX_HEIGHT := 0.95
 ##           boxes: Array } — `meshes` holds one mesh per chunk of the route,
 ## `faces` the triangles of all of them, and `boxes` the collision boxes
 ## ({ center, size, yaw }) that stand in for the rail.
-static func build(track: TrackData) -> Dictionary:
+##
+## with_collision = false skips the collision boxes and the triangle list: the
+## map editor only wants to *see* the rail, and the rail of a long track is a
+## lot of triangles to gather up for nothing.
+static func build(track: TrackData, with_collision: bool = true) -> Dictionary:
 	if track == null:
 		return {}
 	var chunks := {}
@@ -55,7 +59,7 @@ static func build(track: TrackData) -> Dictionary:
 	for st in track.structures:
 		var type := str(st.get("type", ""))
 		if type == "guardrail":
-			_guardrail(track, st, chunks, boxes)
+			_guardrail(track, st, chunks, boxes, with_collision)
 		elif type != "":
 			push_warning("TrackStructures: 不认识的结构类型 \"%s\"" % type)
 	var meshes: Array = []
@@ -68,8 +72,9 @@ static func build(track: TrackData) -> Dictionary:
 			continue
 		var built := _finish(bucket)
 		meshes.append(built.mesh)
-		for f in built.faces:
-			faces.append(f)
+		if with_collision:
+			for f in built.faces:
+				faces.append(f)
 	if meshes.is_empty() and boxes.is_empty():
 		return {}
 	return {"meshes": meshes, "faces": faces, "boxes": boxes}
@@ -81,7 +86,7 @@ static func _bucket() -> Dictionary:
 
 ## The guardrail along one stretch of the road.
 static func _guardrail(track: TrackData, spec: Dictionary, chunks: Dictionary,
-		boxes: Array) -> void:
+		boxes: Array, with_collision: bool = true) -> void:
 	var from_s := float(spec.get("from_s", 0.0))
 	var to_s := float(spec.get("to_s", 0.0))
 	var side := str(spec.get("side", "left"))
@@ -103,7 +108,8 @@ static func _guardrail(track: TrackData, spec: Dictionary, chunks: Dictionary,
 	for s in sides:
 		_beam(track, first, last, s, chunks)
 		_posts(track, first, last, s, chunks)
-		_boxes(track, first, last, s, boxes)
+		if with_collision:
+			_boxes(track, first, last, s, boxes)
 
 
 ## The beam itself: the cross-section dragged along the route.

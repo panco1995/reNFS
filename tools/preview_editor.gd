@@ -37,9 +37,9 @@ func _run() -> void:
 		print("[EDPREVIEW] 编辑器没打开赛道")
 		quit(1)
 		return
-	print("[EDPREVIEW] 赛道 %s　控制点 %d　预览长度 %.0f m　路面网格 %d　地形网格 %d" % [
+	print("[EDPREVIEW] 赛道 %s　控制点 %d　预览长度 %.0f m　视口节点 %d（植被 %d）" % [
 		str(ed.doc.track_id), ed._route_points.size(), ed.track_data.length if ed.track_data != null else 0.0,
-		ed._road_root.get_child_count(), ed._road_root.get_child_count()])
+		ed._road_root.get_child_count(), ed._vegetation_root.get_child_count()])
 	print("[EDPREVIEW] 圆点层=%s 圆点数=%d" % [
 		str(ed._overlay != null), ed._overlay.points.size() if ed._overlay != null else 0])
 
@@ -54,6 +54,15 @@ func _run() -> void:
 		await _frames(8)
 		await _shot(OUT_DIR + "editor_closeup.png")
 		await _shot(DOC_DIR + "editor-closeup.png")
+		ed.cam.fit_points(ed._route_points)
+		await _frames(6)
+
+	# 布景近景：路灯那一段（道具）和村子那一段（建筑群）。
+	# 视口里有没有房子和路灯，就看这两张。
+	if ed.track_data != null:
+		await _scenery_shot(ed, 120.0, 70.0, OUT_DIR + "editor_props.png")
+		await _scenery_shot(ed, 3600.0, 150.0, OUT_DIR + "editor_village.png")
+		await _scenery_shot(ed, 3600.0, 150.0, DOC_DIR + "editor-village.png")
 		ed.cam.fit_points(ed._route_points)
 		await _frames(6)
 
@@ -85,6 +94,14 @@ func _run() -> void:
 func _frames(n: int) -> void:
 	for i in n:
 		await process_frame
+
+
+## 把相机放到赛道弧长 s 上拍一张 —— 布景（路灯、房子）只能这么看得到。
+func _scenery_shot(ed, s: float, dist: float, out: String) -> void:
+	var p: Vector3 = ed.track_data.point_at(s)
+	ed.cam.focus_on(p, dist)
+	await _frames(8)
+	await _shot(out)
 
 
 ## 等几帧再截图。死等 frame_post_draw 是个陷阱：窗口被盖住时它永远不触发。

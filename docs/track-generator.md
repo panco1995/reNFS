@@ -31,8 +31,22 @@
 ![地图编辑器](../docs/screenshots/editor.png)
 
 左边是分类和条目，右边是属性表单，底下是时间轴（规则类）或地形剖面图（地形类），
-中间是 3D 视口 —— 视口里的路面和地形用的是游戏那套构建代码
-（`TrackBuilder.build_road` / `TrackTerrain.build`），所以**看到的就是游戏里跑出来的那张图**。
+中间是 3D 视口 —— 视口里的**路面、地形和全部布景**用的都是游戏那套构建代码
+（`TrackBuilder.build_road` / `TrackTerrain.build` / `TrackStructures` /
+`TrackFeatures` / `TrackProps` / `TrackSettlements` / `TrackScatter`），所以
+**看到的就是游戏里跑出来的那张图**：护栏、桥、隧道（连隧道灯）、路灯标牌、房子、
+树，全都长在该在的地方，编辑器里不另画一份近似图。
+
+布景的节点构建统一走 `TrackScenery`（`scripts/game/track_scenery.gd`）—— 比赛和
+编辑器共用同一份代码，只是编辑器传 `with_collision = false`（那儿没有车要撞）。
+所以模型部件按路径缓存、MultiMesh 的分组方式，两边永远是同一套。
+
+![编辑器里的村子：房子、厂房、路灯、树都在视口里](../docs/screenshots/editor-village.png)
+
+> 改了道具 / 护栏 / 桥隧 / 建筑群，视口重搭约 0.3 秒；拖了控制点或者改了地形 /
+> 群系，要重撒植被，约 0.8 秒。植被的落点只跟着**地面**（路面 + 地形 + 群系 +
+> 支线）走，地面没动时上一轮的树原样留着 —— 细节和怎么量的见
+> [solved.md](solved.md#编辑器视口加布景后改一个数字要卡两秒)。
 
 | 分类 | 能改什么 |
 | --- | --- |
@@ -81,7 +95,7 @@ YAML 写进 `user://editor_tmp/`，用 `node tools/compile_tracks.mjs --in … -
 
 ```bash
 make test-editor-yaml   # 数据层：按行改写、注释保住、撤销重做
-make test-editor        # 编辑器场景：加载、逐个分类走一遍、保存回读
+make test-editor        # 编辑器场景：加载、逐个分类走一遍、保存回读、视口里的布景数对上规则
 ```
 
 目视复核（要开窗口，输出到 `tools/shots/editor_*.png`）：
@@ -89,6 +103,9 @@ make test-editor        # 编辑器场景：加载、逐个分类走一遍、保
 ```bash
 godot --path . --resolution 1600x900 --fixed-fps 60 -s res://tools/preview_editor.gd
 ```
+
+其中 `editor_village.png`（村子的房子）和 `editor_props.png`（路灯那一段）是看
+**布景**用的 —— 视口里有没有房子和路灯，看这两张。
 
 ### 1.3 编辑循环（四条命令）
 

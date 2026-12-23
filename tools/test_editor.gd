@@ -16,6 +16,8 @@ extends SceneTree
 ##   * the terrain profile drag rewrites out / dz
 ##   * saving writes a file that reads back identical
 ##   * the preview compile never fails
+##   * the viewport really holds the scenery — guardrail, bridge / tunnel,
+##     lamps, houses, plants — and as many of them as the rules ask for
 
 var failed := 0
 
@@ -23,6 +25,13 @@ var failed := 0
 var _ed = null
 
 const DocumentClass := preload("res://scripts/editor/editor_document.gd")
+## 布景的摆位规则（和游戏共用同一套）。用绝对路径引用，不依赖全局 class_name
+## 的注册缓存 —— 门禁要能在刚改完文件、还没重新导入项目的时候跑。
+const PropsClass := preload("res://scripts/game/track_props.gd")
+const SettlementsClass := preload("res://scripts/game/track_settlements.gd")
+const StructuresClass := preload("res://scripts/game/track_structures.gd")
+const FeaturesClass := preload("res://scripts/game/track_features.gd")
+const ScatterClass := preload("res://scripts/game/track_scatter.gd")
 
 const TMP_TRACK := "_gate_tmp"
 const TMP_PATH := "res://source/tracks/_gate_tmp.yaml"
@@ -64,6 +73,10 @@ func _run() -> void:
 	_check(not str(ed._status).contains("编译失败"), "the preview did not fail (%s)" % str(ed._status))
 	if ed.track_data != null:
 		_check(ed.track_data.length > 3000.0, "the preview track is %.0f m long" % ed.track_data.length)
+
+	# --- 视口里的布景
+	await _check_scenery(ed)
+	await _check_vegetation_reuse(ed)
 
 	# --- the route list
 	var pts: Array = ed._route_points
@@ -503,6 +516,125 @@ func _find_node(root: Node, node_name: String) -> Node:
 		if hit != null:
 			return hit
 	return null
+
+
+## 视口里的布景：护栏、桥隧、路灯、房子、树都得真的在，而且数量和规则
+## 算出来的一样（规则说该有几盏灯，视口里就得有几盏）。
+##
+## 这一条挡的是「接进来了一半」—— 比如道具忘了建，视口里静悄悄地什么
+## 都没有，门禁却看不出来。
+func _check_scenery(ed) -> void:
+	if ed.track_data == null:
+		_check(false, "the viewport has a track to build scenery from")
+		return
+	var td: TrackData = ed.track_data
+	# 视口里的东西：MultiMesh 按名字前缀数实例，网格按名字前缀数节点。
+	# 植被挂在另一棵树下 —— 地面没动的时候它不重撒。
+	var instances := {}
+	var meshes := {}
+	for root in [ed._road_root, ed._vegetation_root]:
+		for child in root.get_children():
+			var node := child as Node3D
+			if node == null:
+				continue
+			var node_name := str(node.name)
+			if node is MultiMeshInstance3D:
+				var mmi := node as MultiMeshInstance3D
+				if mmi.multimesh == null:
+					continue
+				var key := node_name.get_slice("_", 0)
+				instances[key] = int(instances.get(key, 0)) + mmi.multimesh.instance_count
+			elif node is MeshInstance3D:
+				var key2 := _stem(node_name)
+				meshes[key2] = int(meshes.get(key2, 0)) + 1
+
+	# --- 道具（路灯、标牌、隔离墩……）：地面上的 + 跨在路上的
+	var props := PropsClass.build(td)
+	var prop_total := _instance_total(props.get("instances", {}))
+	_check(prop_total > 0, "the track has props to place (%d)" % prop_total)
+	var prop_shown := int(instances.get("Prop", 0)) + int(instances.get("Gantry", 0))
+	_check(prop_shown == prop_total,
+		"the viewport holds the %d props of the rules (it holds %d)" % [prop_total, prop_shown])
+
+	# --- 建筑群（房子）
+	var settlement := SettlementsClass.build(td)
+	var house_total := _instance_total(settlement.get("instances", {}))
+	_check(house_total > 0, "the track has houses to place (%d)" % house_total)
+	_check(int(instances.get("Building", 0)) == house_total,
+		"the viewport holds the %d houses of the rules (it holds %d)" % [
+			house_total, int(instances.get("Building", 0))])
+
+	# --- 群系的植物
+	var scatter := ScatterClass.build(td)
+	var plant_total := _instance_total(scatter.get("instances", {}))
+	_check(plant_total > 0, "the track has plants to scatter (%d)" % plant_total)
+	_check(int(instances.get("Vegetation", 0)) == plant_total,
+		"the viewport holds the %d plants of the biomes (it holds %d)" % [
+			plant_total, int(instances.get("Vegetation", 0))])
+
+	# --- 护栏和桥隧：扫出来的网格
+	var structures := StructuresClass.build(td)
+	var struct_total: int = (structures.get("meshes", []) as Array).size()
+	_check(struct_total > 0, "the track has a guardrail to sweep (%d meshes)" % struct_total)
+	_check(int(meshes.get("StructureMesh", 0)) == struct_total,
+		"the viewport holds the %d guardrail meshes (it holds %d)" % [
+			struct_total, int(meshes.get("StructureMesh", 0))])
+	var feats := FeaturesClass.build(td)
+	var feat_total: int = (feats.get("meshes", []) as Array).size()
+	_check(feat_total > 0, "the track has a bridge or a tunnel (%d meshes)" % feat_total)
+	_check(int(meshes.get("FeatureMesh", 0)) == feat_total,
+		"the viewport holds the %d bridge / tunnel meshes (it holds %d)" % [
+			feat_total, int(meshes.get("FeatureMesh", 0))])
+	# 隧道里的灯也得在（一条黑漆漆的隧道看不出是隧道）
+	var light_total: int = (feats.get("lights", []) as Array).size()
+	var light_shown := 0
+	for child in ed._road_root.get_children():
+		if child is OmniLight3D:
+			light_shown += 1
+	_check(light_shown == light_total,
+		"the viewport holds the %d tunnel lights (it holds %d)" % [light_total, light_shown])
+
+
+## 植被的落点只跟着**地面**走：地面没动，树就还在原地 —— 编辑器认得出
+## 这一点，才不会每改一个道具就把两万多棵树重撒一遍。
+##
+## 键比的是**值**：同一份数据算两次得一样，换一条赛道得不一样。
+func _check_vegetation_reuse(ed) -> void:
+	if ed.track_data == null:
+		return
+	var key: Array = ed._ground_key
+	_check(key.size() > 0, "the ground key has something in it (%d)" % key.size())
+	_check(ed._ground_key_of(ed.track_data) == key,
+		"the ground key of the same track is the same")
+	var other: TrackData = TrackData.load_file(
+		"res://generated/tracks/straight_test.json", "straight_test")
+	if other != null:
+		_check(ed._ground_key_of(other) != key,
+			"another track has another ground key")
+	else:
+		_check(false, "the other track loads")
+
+
+## 一组实例里的总数
+func _instance_total(instances) -> int:
+	var total := 0
+	if not (instances is Dictionary):
+		return 0
+	var dict: Dictionary = instances
+	for path in dict.keys():
+		total += (dict[path] as Array).size()
+	return total
+
+
+## "RoadMesh12" → "RoadMesh"（去掉末尾的数字）
+func _stem(node_name: String) -> String:
+	var out := node_name
+	while out.length() > 0:
+		var last := out.substr(out.length() - 1, 1)
+		if last < "0" or last > "9":
+			break
+		out = out.substr(0, out.length() - 1)
+	return out
 
 
 ## 菜单条上的文字（MenuItem 用的是单独摆的 Label 子节点，不是 Button.text）

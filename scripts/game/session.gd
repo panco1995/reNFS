@@ -9,11 +9,15 @@ signal photo_mode_changed(on: bool)
 ## 整个 HUD 藏起来 / 放出来（拍照模式里要一张干净画面时用）。
 signal hud_visibility_changed(hidden: bool)
 
+## 布景（道具 / 建筑 / 植物）的节点构建 —— 和地图编辑器共用同一套，
+## 所以编辑器里看到的布景就是比赛里跑出来的那一份。
+const SceneryClass := preload("res://scripts/game/track_scenery.gd")
+
 const ROAD_GROUP := "Road"
 ## The scenery (everything that is not the road of the race route) gets its
 ## own group, so the tyres know they left the road: GEVP reads the surface
 ## parameters from the first group of the body they touch.
-const SCENERY_GROUP := "Grass"
+const SCENERY_GROUP := SceneryClass.SCENERY_GROUP
 const GROUND_RAY_UP := 60.0
 const GROUND_RAY_DOWN := 180.0
 ## Measured wheel-arch clearances (see tools/measure_arch_gaps.mjs). Each entry
@@ -600,14 +604,8 @@ func _build_vegetation(scatter: Dictionary) -> void:
 		var list: Array = instances[path]
 		if list.is_empty():
 			continue
-		var packed := load(str(path)) as PackedScene
-		if packed == null:
-			push_warning("植被模型 \"%s\" 加载不了" % str(path))
-			continue
-		var node := packed.instantiate()
-		var mesh_instance := _first_mesh(node)
-		if mesh_instance == null:
-			node.queue_free()
+		var mesh := SceneryClass.first_mesh(str(path))
+		if mesh == null:
 			continue
 		var base_name := str(path).get_file().get_basename()
 		# The plants of one model, grouped by the chunk of the route they
@@ -621,12 +619,11 @@ func _build_vegetation(scatter: Dictionary) -> void:
 			(by_chunk[chunk] as Array).append(inst)
 			if bool(inst.get("solid", false)):
 				solid.append(inst)
-		node.queue_free()
 		for chunk in by_chunk.keys():
 			var group: Array = by_chunk[chunk]
 			var multimesh := MultiMesh.new()
 			multimesh.transform_format = MultiMesh.TRANSFORM_3D
-			multimesh.mesh = mesh_instance.mesh
+			multimesh.mesh = mesh
 			multimesh.instance_count = group.size()
 			var centre := Vector3.ZERO
 			for i in group.size():
@@ -720,17 +717,7 @@ func _update_vegetation_chunks(delta: float) -> void:
 ## Splits the instances of the props into the ones that stand on the ground
 ## and the ones that stand over the road (the gantries).
 func _split_by_mount(instances: Dictionary) -> Dictionary:
-	var out := {"ground": {}, "gantry": {}}
-	for path in instances.keys():
-		for raw in instances[path]:
-			var inst: Dictionary = raw
-			var key := "gantry" if str(inst.get("mount", "ground")) == "gantry" else "ground"
-			var group: Dictionary = out[key]
-			if not group.has(path):
-				group[path] = []
-			(group[path] as Array).append(inst)
-			out[key] = group
-	return out
+	return SceneryClass.split_by_mount(instances)
 
 
 ## Builds a group of scenery instances (the props, the buildings): one
@@ -742,69 +729,7 @@ func _split_by_mount(instances: Dictionary) -> Dictionary:
 ## closed again.  A model can have several parts (a dumpster is a body, a lid
 ## and wheels).
 func _build_scenery(instances: Dictionary, label: String) -> void:
-	var body: StaticBody3D = null
-	for path in instances.keys():
-		var list: Array = instances[path]
-		if list.is_empty():
-			continue
-		var packed := load(str(path)) as PackedScene
-		if packed == null:
-			push_warning("%s 的模型 \"%s\" 加载不了" % [label, str(path)])
-			continue
-		var node := packed.instantiate()
-		var parts: Array = []
-		_mesh_parts(node, Transform3D.IDENTITY, parts)
-		if parts.is_empty():
-			node.queue_free()
-			continue
-		# The bounds of the whole model, for the collision box.
-		var bounds := AABB()
-		for pi in parts.size():
-			var part: Dictionary = parts[pi]
-			var a := _bounds_in(part.xform, (part.mesh as Mesh).get_aabb())
-			bounds = a if pi == 0 else bounds.merge(a)
-		var base_name := str(path).get_file().get_basename()
-		for pi in parts.size():
-			var part: Dictionary = parts[pi]
-			var multimesh := MultiMesh.new()
-			multimesh.transform_format = MultiMesh.TRANSFORM_3D
-			multimesh.mesh = part.mesh
-			multimesh.instance_count = list.size()
-			for i in list.size():
-				var inst: Dictionary = list[i]
-				multimesh.set_instance_transform(i, _prop_xform(inst) * part.xform)
-			var mmi := MultiMeshInstance3D.new()
-			mmi.name = "%s_%s_d%d" % [label, base_name, pi]
-			mmi.multimesh = multimesh
-			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			add_child(mmi)
-		node.queue_free()
-		for inst2 in list:
-			var d: Dictionary = inst2
-			# A gantry stands over the road: a box around it would be a wall
-			# across the carriageway.
-			if bool(d.get("no_collision", false)):
-				continue
-			# The body is made when the first shape goes in: a group of props
-			# that all stand over the road needs no body at all.
-			if body == null:
-				body = StaticBody3D.new()
-				body.name = "%sBody" % label
-				body.collision_layer = 1
-				body.collision_mask = 0
-				body.add_to_group(SCENERY_GROUP)
-				add_child(body)
-			var sc := float(d.scale)
-			var rot := Basis(Vector3.UP, float(d.yaw))
-			var box := BoxShape3D.new()
-			box.size = Vector3(
-				maxf(bounds.size.x, 0.2),
-				maxf(bounds.size.y, 0.2),
-				maxf(bounds.size.z, 0.2)) * sc
-			var col := CollisionShape3D.new()
-			col.shape = box
-			col.transform = Transform3D(rot, Vector3(d.pos) + rot * (bounds.get_center() * sc))
-			body.add_child(col)
+	SceneryClass.build(instances, label, self, true)
 
 
 ## Builds the background traffic on the highways: cars driving along them.
@@ -878,51 +803,6 @@ func _update_traffic(delta: float) -> void:
 				car["s"] = s
 				mm.set_instance_transform(i, TrackTraffic.car_xform(route, s,
 					float(car.get("lane", 0.0)), dir))
-
-
-## The transform of one prop: at its position, turned by its yaw, scaled.
-static func _prop_xform(inst: Dictionary) -> Transform3D:
-	var basis := Basis(Vector3.UP, float(inst.yaw)).scaled(Vector3.ONE * float(inst.scale))
-	return Transform3D(basis, Vector3(inst.pos))
-
-
-## Collects the mesh parts of a model scene, each with its local transform
-## relative to the root.
-func _mesh_parts(node: Node, xform: Transform3D, out: Array) -> void:
-	var next := xform
-	if node is Node3D:
-		next = xform * (node as Node3D).transform
-	if node is MeshInstance3D:
-		var mi := node as MeshInstance3D
-		if mi.mesh != null:
-			out.append({"mesh": mi.mesh, "xform": next})
-	for child in node.get_children():
-		_mesh_parts(child, next, out)
-
-
-## The bounds of a mesh, moved by a transform: the eight corners of its AABB
-## carried over and boxed again.
-static func _bounds_in(xform: Transform3D, aabb: AABB) -> AABB:
-	var out := AABB()
-	for i in 8:
-		var corner := aabb.position + Vector3(
-			aabb.size.x * float(i & 1),
-			aabb.size.y * float((i >> 1) & 1),
-			aabb.size.z * float((i >> 2) & 1))
-		var p := xform * corner
-		out = AABB(p, Vector3.ZERO) if i == 0 else out.expand(p)
-	return out
-
-
-## The first mesh of a node, looked through in depth.
-func _first_mesh(node: Node) -> MeshInstance3D:
-	if node is MeshInstance3D:
-		return node as MeshInstance3D
-	for child in node.get_children():
-		var found := _first_mesh(child)
-		if found != null:
-			return found
-	return null
 
 
 ## The checkpoint gates along the route. They are the anchors the lap logic

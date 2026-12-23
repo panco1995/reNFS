@@ -16,6 +16,9 @@ extends Node
 const DocumentClass := preload("res://scripts/editor/editor_document.gd")
 const CameraClass := preload("res://scripts/editor/editor_camera.gd")
 const OverlayClass := preload("res://scripts/editor/editor_overlay.gd")
+## 布景（道具 / 建筑 / 植物）的节点构建 —— 和比赛共用同一套，
+## 所以编辑器里看到的布景就是游戏里跑出来的那一份。
+const SceneryClass := preload("res://scripts/game/track_scenery.gd")
 
 const COMPILER := "res://tools/compile_tracks.mjs"
 const TMP_DIR := "user://editor_tmp"
@@ -64,9 +67,12 @@ var _interval_snapshot_taken := false  ## 这一次拖时间轴压过撤销栈�
 
 var _world: Node3D
 var _road_root: Node3D
+var _vegetation_root: Node3D
 var _poly_mi: MeshInstance3D
 var _markers: Node3D
 var _overlay = null
+## 上一页的植被是撒在什么地面上的 —— 地面没动，树就还在原地。
+var _ground_key: Array = []
 
 var _ui: CanvasLayer
 var _status_label: Label
@@ -135,6 +141,12 @@ func _build_world() -> void:
 	_road_root = Node3D.new()
 	_road_root.name = "RoadRoot"
 	_world.add_child(_road_root)
+
+	# 植被单独一棵 —— 地面没动的时候不用重撒（撒一次半秒），
+	# 所以它不能跟着 _road_root 一起换掉。
+	_vegetation_root = Node3D.new()
+	_vegetation_root.name = "VegetationRoot"
+	_world.add_child(_vegetation_root)
 
 	# 控制点折线：实时更新，拖动时立刻看得出路线怎么变
 	_poly_mi = MeshInstance3D.new()
@@ -379,7 +391,7 @@ func _recompile_preview() -> void:
 	_compile_msg = ""
 	track_data = TrackData.load_file(tmp_json, doc.track_id)
 	_route_points = doc.route_points()
-	_rebuild_world_meshes()
+	_rebuild_view()
 	_build_poly_ribbon()
 	_build_handles()
 	_build_markers()
@@ -433,19 +445,25 @@ func _compile_real(saved: bool) -> void:
 
 # ---------------------------------------------------------------- 3D
 #
-# 视口里有三样东西：
+# 视口里有四样东西：
 #   * 真的路面和地形 —— 直接用游戏那套构建代码（TrackBuilder / TrackTerrain），
 #     所以编辑器里看到的就是游戏里跑出来的那张地图，不是另一张近似图。
+#   * 真的布景 —— 护栏、桥隧、路灯标牌、房子、树，也是游戏那套构建代码
+#     （TrackStructures / TrackFeatures / TrackProps / TrackSettlements /
+#     TrackScatter）。要看到房子和路灯，看的就是这一层。
 #   * 控制点的折线 —— 实时更新，拖动时立刻能看到路线怎么变。
 #   * 控制点的球 —— 屏幕恒定大小，远看整条赛道时也点得到。
 
-## 真的路面 + 地形。重编译之后调一次 —— 贵（几百毫秒），所以做了防抖。
-func _rebuild_world_meshes() -> void:
+## 视口里的全部内容。重编译之后调一次 —— 贵（几百毫秒），所以做了防抖。
+##
+## 布景**不建碰撞**：编辑器里没有车跑，碰撞只会白费时间。
+func _rebuild_view() -> void:
 	for c in _road_root.get_children():
 		_road_root.remove_child(c)
 		c.queue_free()
 	if track_data == null:
 		return
+	# --- 真的路面
 	var road: Dictionary = TrackBuilder.build_road(track_data)
 	var road_meshes: Array = road.get("meshes", [])
 	for i in road_meshes.size():
@@ -453,6 +471,7 @@ func _rebuild_world_meshes() -> void:
 		mi.name = "RoadMesh%d" % i
 		mi.mesh = road_meshes[i]
 		_road_root.add_child(mi)
+	# --- 真的地形
 	if track_data.has_terrain():
 		var terrain: Dictionary = TrackTerrain.build(track_data)
 		var ground_meshes: Array = terrain.get("meshes", [])
@@ -461,6 +480,73 @@ func _rebuild_world_meshes() -> void:
 			tmi.name = "TerrainMesh%d" % i
 			tmi.mesh = ground_meshes[i]
 			_road_root.add_child(tmi)
+	# --- 路边的结构件（护栏）
+	var structures := TrackStructures.build(track_data, false)
+	var struct_meshes: Array = structures.get("meshes", [])
+	for i in struct_meshes.size():
+		var smi := MeshInstance3D.new()
+		smi.name = "StructureMesh%d" % i
+		smi.mesh = struct_meshes[i]
+		_road_root.add_child(smi)
+	# --- 桥和隧道：路从它们中间穿过去
+	if track_data.has_features():
+		var feats := TrackFeatures.build(track_data, false)
+		var feat_meshes: Array = feats.get("meshes", [])
+		for i in feat_meshes.size():
+			var fmi := MeshInstance3D.new()
+			fmi.name = "FeatureMesh%d" % i
+			fmi.mesh = feat_meshes[i]
+			_road_root.add_child(fmi)
+		# 隧道里的灯 —— 一条亮着的隧道才看得出来是隧道
+		var light_index := 0
+		for li in feats.get("lights", []):
+			var ld: Dictionary = li
+			var light := OmniLight3D.new()
+			light.name = "FeatureLight%d" % light_index
+			light.position = ld.pos
+			light.light_color = ld.color
+			light.light_energy = float(ld.energy)
+			light.omni_range = float(ld.range)
+			light.omni_attenuation = 1.0
+			light.shadow_enabled = false
+			_road_root.add_child(light)
+			light_index += 1
+	# --- 道具：路灯、标牌、隔离墩、围挡、路锥
+	if track_data.has_props():
+		var props := TrackProps.build(track_data)
+		var split := SceneryClass.split_by_mount(props.get("instances", {}))
+		var ground: Dictionary = split.get("ground", {})
+		var gantry: Dictionary = split.get("gantry", {})
+		SceneryClass.build(ground, "Prop", _road_root, false)
+		SceneryClass.build(gantry, "Gantry", _road_root, false)
+	# --- 建筑群：沿路的房子
+	if track_data.has_settlements():
+		var settlement := TrackSettlements.build(track_data)
+		var houses: Dictionary = settlement.get("instances", {})
+		SceneryClass.build(houses, "Building", _road_root, false)
+	# --- 群系的植物：树、灌木、石头、草
+	#
+	# 撒一棵树要问一次「这儿斜不斜」，alpine_pass 上是两万多棵树 —— 半秒。
+	# 而这些树只在**地面**动了之后才需要重撒：改了道具、护栏、桥隧、建筑群，
+	# 地面一个字没动，树还在原地，把上一页的接着用就行。
+	var key := _ground_key_of(track_data)
+	if key != _ground_key:
+		_ground_key = key
+		for c in _vegetation_root.get_children():
+			_vegetation_root.remove_child(c)
+			c.queue_free()
+		if track_data.has_biomes():
+			var scatter := TrackScatter.build(track_data)
+			var plants: Dictionary = scatter.get("instances", {})
+			SceneryClass.build_vegetation(plants, _vegetation_root)
+
+
+## 植被是撒在什么地面上的：路面、地形、群系、支线。
+##
+## 这四样一样没动，树的落点就一模一样；动了才需要重撒。
+func _ground_key_of(td: TrackData) -> Array:
+	return [str(td.id), td.route_samples(), td.terrain, td.biomes,
+		td.branches, td.highways]
 
 
 ## 控制点折线：跟着控制点实时走，拖动时立刻看得出路线怎么变。

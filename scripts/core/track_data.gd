@@ -92,6 +92,15 @@ var _count := 0
 var _hash: Dictionary = {}
 ## The distance of the last projection search.
 var _last_distance := 0.0
+## The ground profile of a sample (left / right), by sample index.
+##
+## The profile of a track is written once and never changes, but the code that
+## asks about it asks a lot: scattering the plants of a biome asks "how steep
+## is the ground here?" once per candidate, and every one of those questions
+## used to rebuild the profile from scratch — a handful of dictionaries each.
+## On alpine_pass that was 25 739 plants and 1.4 seconds of nothing but
+## garbage.  Cached, the same question is a hash lookup.
+var _terrain_cache: Dictionary = {}
 
 
 static func exists(track_id: String) -> bool:
@@ -303,6 +312,16 @@ func sample(i: int) -> Dictionary:
 	}
 
 
+## The centerline samples, flat: { s, x, y, z, tx, tz, hw } per sample, with
+## the material segments behind them.
+##
+## The map editor uses it to tell whether the route moved: the plants of the
+## biomes stand on the ground along it, so a route that moved means the
+## forest has to be laid out again.
+func route_samples() -> PackedFloat32Array:
+	return _samples
+
+
 ## Number of material segments of sample i.
 func segment_count(i: int) -> int:
 	if i < 0 or i >= _count:
@@ -427,6 +446,29 @@ func project(pos: Vector3) -> Dictionary:
 		"hw": hw,
 		"distance": _last_distance,
 	}
+
+
+## The lateral distance of a world position from the centerline, the index of
+## the sample it belongs to and the distance to it: { lateral, index, distance },
+## packed into a Vector3.  The index is -1 when there is no route.
+##
+## The same as project() but without the five entries nobody looks at.  The
+## scatter of the plants asks this question once per plant — twenty-five
+## thousand plants on alpine_pass — and a dictionary per answer was the
+## second biggest cost of laying out a forest.
+func project_lean(pos: Vector3) -> Vector3:
+	if _count == 0:
+		return Vector3(0.0, -1.0, 0.0)
+	var best := _nearest_sample(pos)
+	if best < 0:
+		return Vector3(0.0, -1.0, 0.0)
+	var o := _offsets[best]
+	var sx := _samples[o + 1]
+	var sz := _samples[o + 3]
+	var tx := _samples[o + 4]
+	var tz := _samples[o + 5]
+	var lateral := (pos.x - sx) * -tz + (pos.z - sz) * tx
+	return Vector3(lateral, float(best), _last_distance)
 
 
 ## The left and the right offset of the cross-section that starts at `o`.
@@ -666,8 +708,26 @@ func _lerp_profile(a: Array, b: Array, t: float) -> Array:
 	return out
 
 
-## The two profiles the ground is stitched from at an arc length s.
-func _ground_profiles(s: float) -> Dictionary:
+## The ground profile of one sample: { left: Array, right: Array }.
+##
+## The profile of a track is written once and never changes, so it is worth
+## remembering.  Everything that asks about the ground asks it a lot — the
+## scatter of the plants asks "how steep is it here?" once per candidate, and
+## every one of those questions used to rebuild the profile from scratch.
+func sample_terrain(index: int) -> Dictionary:
+	if _terrain_cache.has(index):
+		return _terrain_cache[index]
+	var out := terrain_at(float(sample(index).s))
+	_terrain_cache[index] = out
+	return out
+
+
+## One side of the ground at an arc length s: the two profiles it is stitched
+## from, and where s sits between them.
+##
+## Only the side that is asked for is built — the other one would be a profile
+## nobody looks at.
+func _ground_profile(s: float, side: String) -> Dictionary:
 	var br := bracket_at(s)
 	if br.is_empty():
 		return {}
@@ -675,8 +735,8 @@ func _ground_profiles(s: float) -> Dictionary:
 	var ib := int(br.ib)
 	return {
 		"t": float(br.t),
-		"left": [terrain_at(float(sample(ia).s)).get("left", []), terrain_at(float(sample(ib).s)).get("left", [])],
-		"right": [terrain_at(float(sample(ia).s)).get("right", []), terrain_at(float(sample(ib).s)).get("right", [])],
+		"a": sample_terrain(ia).get(side, []),
+		"b": sample_terrain(ib).get(side, []),
 	}
 
 
@@ -688,15 +748,12 @@ func _ground_profiles(s: float) -> Dictionary:
 ## between them.  The road's own height is not part of this: it is the height
 ## relative to the road, the way the profiles are written.
 func terrain_surface_height(s: float, out: float, side: String) -> float:
-	var g := _ground_profiles(s)
+	var g := _ground_profile(s, side)
 	if g.is_empty():
 		return 0.0
 	var t := float(g.t)
-	var pair: Array = g.get(side, [])
-	if pair.size() < 2:
-		return 0.0
-	var ba: Array = pair[0]
-	var bb: Array = pair[1]
+	var ba: Array = g.get("a", [])
+	var bb: Array = g.get("b", [])
 	if ba.size() < 2 or bb.size() < 2:
 		return 0.0
 	var last := mini(ba.size(), bb.size())
@@ -720,15 +777,12 @@ func terrain_surface_height(s: float, out: float, side: String) -> float:
 ## This is the slope of the band the point falls in, not the average of the
 ## whole profile — a cliff is one steep band among gentle ones.
 func terrain_slope_at(s: float, out: float, side: String) -> float:
-	var g := _ground_profiles(s)
+	var g := _ground_profile(s, side)
 	if g.is_empty():
 		return 0.0
 	var t := float(g.t)
-	var pair: Array = g.get(side, [])
-	if pair.size() < 2:
-		return 0.0
-	var ba: Array = pair[0]
-	var bb: Array = pair[1]
+	var ba: Array = g.get("a", [])
+	var bb: Array = g.get("b", [])
 	if ba.size() < 2 or bb.size() < 2:
 		return 0.0
 	var last := mini(ba.size(), bb.size())
