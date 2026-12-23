@@ -43,7 +43,8 @@
 //   props          the small things standing along the road: lamps, signs,
 //                  barriers, cones, fences, poles — a model of the scenery
 //                  pack (group `structures`), a range, a spacing and how far
-//                  out from the road's edge it stands
+//                  out from the road's edge it stands.  `mount: gantry` puts
+//                  the model over the road instead (a sign arch)
 //   settlements    the buildings along the road: houses, commercial blocks,
 //                  factories — a pool of models placed every `spacing` metres
 //                  in a band `offset: [min, max]` metres from the road's edge
@@ -174,6 +175,47 @@
 // can not stand: on a bridge, in a tunnel, on a branch road, or on ground
 // steeper than the settlement slope limit (0.3).  The models have to be in the
 // `houses` / `buildings` / `industrial` groups of the scenery manifest.
+//
+// The highways:
+//
+//   highways:
+//     - id: highway_left
+//       side: left            # left / right — which side of the route it runs on
+//       from_s: 0.0
+//       to_s: 280.0
+//       lateral: 60.0         # metres from the route's centerline
+//       width: 8.0            # the road's own width (m)
+//       height: 8.0           # metres above the route's surface (negative = below)
+//       railings: both        # both / left / right / none
+//       pier_spacing: 25.0    # metres between two piers (where it is elevated)
+//
+// A highway is a road parallel to the route at its own level: it shadows the
+// route from from_s to to_s, centered `lateral` metres off the route's
+// centerline on the named side, `height` metres above the route's surface.
+// Its samples are baked like a route of its own (the same cross-section, the
+// same material bands), so the runtime tiles it with the road builder.  The
+// deck carries a box girder and concrete guard walls, and piers reach down to
+// the terrain wherever the deck is above the ground.  A highway may not
+// overlap a tunnel (it would be buried in the mountain) and has to clear the
+// route it runs beside by at least a metre.
+//
+// Two more things can hang on a highway:
+//
+//   traffic:
+//     count: 8            # how many cars drive on it
+//     speed: 24.0         # their speed (m/s)
+//     lane_offset: 2.4    # how far from the centerline they drive (m)
+//     direction: both     # both / forward / backward
+//
+//   gantries:
+//     from_s: 20.0        # the stretch of the highway they stand on
+//     to_s: 260.0
+//     spacing: 60.0       # metres between two gantries
+//     yaw: 0.0
+//
+// The traffic is scenery: the cars drive along the highway at a constant speed,
+// in both directions (or only one).  The gantries are sign arches over the
+// carriageway, the same model the `mount: gantry` prop uses.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -214,6 +256,15 @@ const MIN_PROP_SPACING = 2.0;
 // that puts two walls in each other.
 const MIN_SETTLEMENT_SPACING = 8.0;
 const MIN_SETTLEMENT_OFFSET = 5.0;
+// A parallel highway has to be long enough to read as a road, and it has to
+// clear the route it runs beside: the gap between the two edges is at least
+// this many metres.
+const MIN_HIGHWAY_LENGTH = 40.0;
+const MIN_HIGHWAY_CLEARANCE = 1.0;
+// The background traffic on a highway: how many cars at most.
+const MAX_TRAFFIC_CARS = 64;
+// The model of a gantry (a sign arch that spans the road).
+const GANTRY_MODEL = 'sign_highway';
 
 // ---------------------------------------------------------------- the main
 
@@ -269,6 +320,12 @@ function compile(id, file) {
   const prText = pr.length > 0 ? `  小件 ${pr.length} 条规则` : '';
   const se = (t.settlements || []);
   const seText = se.length > 0 ? `  建筑群 ${se.length} 条规则` : '';
+  const hw = (t.highways || []);
+  let hwText = '';
+  if (hw.length > 0) {
+    const list = hw.map((h) => `${h.id} ${h.length.toFixed(1)} m`).join('、');
+    hwText = `  平行高速路 ${hw.length}（${list}）`;
+  }
   console.log(
     `${id.padEnd(14)} 路线 ${t.length.toFixed(1).padStart(8)} m  ` +
     `采样 ${String(t.samples.length / (8 + 8 * 3)).padStart(5)}  ` +
@@ -277,6 +334,7 @@ function compile(id, file) {
     brText +
     prText +
     seText +
+    hwText +
     `  ${Date.now() - t0} ms`
   );
 }
@@ -420,6 +478,8 @@ function buildModel(id, doc, source) {
   const features = buildFeatures(doc.features, total);
   const branches = buildBranches(doc.branches, spline, total, spacing, widths,
     bands, materials, matIndex, features);
+  const highways = buildHighways(doc.highways, spline, total, spacing, bands,
+    materials, matIndex, features, widths);
   const props = buildProps(doc.props, total);
   const settlements = buildSettlements(doc.settlements, total);
 
@@ -487,6 +547,7 @@ function buildModel(id, doc, source) {
     biomes,
     features,
     branches,
+    highways,
     props,
     settlements,
     start: {
@@ -805,10 +866,18 @@ function buildProps(list, total) {
     }
     const yaw = num(p.yaw, 0);
     if (!Number.isFinite(yaw)) throw new Error(`${name} 的 yaw 不是数字`);
+    // How the prop stands: on the ground beside the road (`ground`), or over
+    // it as a gantry — an arch that spans the carriageway (a sign bridge).
+    // A gantry ignores `side` and `offset`: it stands on the centerline.
+    const mount = str(p.mount, 'ground');
+    if (!['ground', 'gantry'].includes(mount)) {
+      throw new Error(`${name} 的 mount="${mount}" 不在 ground / gantry 里`);
+    }
     out.push({
       model,
       path: info.path,
       scale: r(info.scale, 2),
+      mount,
       side,
       from_s: r(from, 2),
       to_s: r(to, 2),
@@ -1157,6 +1226,193 @@ function buildBranches(list, spline, total, spacing, widths, bands, materials, m
       from_s: r(from, 2),
       to_s: r(to, 2),
       length: r(blen, 1),
+      samples: flattenSamples(samples),
+    });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- the highways
+
+/**
+ * Compiles the parallel highways: roads running beside the route at a level
+ * of their own (a viaduct over the ground, a road in a cutting).
+ *
+ * A highway is written relative to the route: `side` names which side of the
+ * route it runs on, `lateral` how many metres from the route's centerline,
+ * `height` how many metres above the route's surface (negative = below), and
+ * from_s / to_s which stretch of the route it shadows.  Its samples are baked
+ * like a route of its own — the same cross-section, the same material bands —
+ * so the runtime tiles it with the road builder the route uses.
+ */
+function buildHighways(list, spline, total, spacing, bands, materials, matIndex, features, widths) {
+  if (list === undefined || list === null) return [];
+  if (!Array.isArray(list)) throw new Error('highways 必须是一个列表');
+  const out = [];
+  const ids = new Set();
+  for (const raw of list) {
+    const h = raw;
+    const id = str(h.id, '');
+    if (!id) throw new Error('highways 里有一条没有 id');
+    if (ids.has(id)) throw new Error(`高速路 id "${id}" 重复了`);
+    ids.add(id);
+    const name = `高速路 "${id}"`;
+    const side = str(h.side, '');
+    if (side !== 'left' && side !== 'right') {
+      throw new Error(`${name} 的 side 只能是 left / right（写了 "${side}"）`);
+    }
+    const from = num(h.from_s, 0);
+    const to = num(h.to_s, total);
+    if (to <= from) throw new Error(`${name} 的 from_s / to_s 是空的（${from}~${to} m）`);
+    if (from < -1e-6 || to > total + 0.5) {
+      throw new Error(`${name} ${from}~${to} m 超出了路线范围（0~${total.toFixed(1)} m）`);
+    }
+    if (to - from < MIN_HIGHWAY_LENGTH) {
+      throw new Error(`${name} ${from}~${to} m 太短了（至少要 ${MIN_HIGHWAY_LENGTH} m）`);
+    }
+    for (const f of features || []) {
+      if (f.type === 'tunnel' && from < f.to_s - 1e-6 && to > f.from_s + 1e-6) {
+        throw new Error(
+          `${name} ${from}~${to} m 和隧道 ${f.from_s}~${f.to_s} m 重叠了` +
+          '（高速路还不能穿过隧道所在的山体）'
+        );
+      }
+    }
+    const lateral = num(h.lateral, NaN);
+    if (!(lateral > 0)) throw new Error(`${name} 的 lateral 必须大于 0（离主线中线的米数）`);
+    const width = num(h.width, 8.0);
+    if (!(width > 1.0)) throw new Error(`${name} 的 width=${width} 不合法`);
+    // The highway can not sit on top of the route: its near edge has to
+    // clear the far edge of the widest stretch of the route it runs beside.
+    let widest = 0;
+    for (let s = from; s <= to + 1e-6; s += Math.min(spacing, 2.0)) {
+      widest = Math.max(widest, mainWidthAt(spline, widths, Math.min(s, total)));
+    }
+    const gap = lateral - width / 2 - widest / 2;
+    if (gap < MIN_HIGHWAY_CLEARANCE) {
+      throw new Error(
+        `${name} 离主线中线 ${lateral} m、宽 ${width} m，` +
+        `和主线（最宽 ${widest.toFixed(1)} m）只隔 ${gap.toFixed(2)} m` +
+        `（至少要 ${MIN_HIGHWAY_CLEARANCE} m）`
+      );
+    }
+    const height = num(h.height, 0);
+    const railings = str(h.railings, 'both');
+    if (!['both', 'left', 'right', 'none'].includes(railings)) {
+      throw new Error(`${name} 的 railings 只能是 both / left / right / none（写了 "${railings}"）`);
+    }
+    const pierSpacing = num(h.pier_spacing, DEFAULT_PIER_SPACING);
+    if (pierSpacing < MIN_PIER_SPACING) {
+      throw new Error(`${name} 的 pier_spacing=${pierSpacing} 太小了（至少要 ${MIN_PIER_SPACING} m）`);
+    }
+
+    const sign = side === 'left' ? -1 : 1;
+    const len = to - from;
+    const count = Math.floor(len / spacing) + 1;
+    const samples = [];
+    const pushSample = (mainS) => {
+      const at = spline.at(mainS);
+      const x = at.x + (-at.tz) * sign * lateral;
+      const z = at.z + at.tx * sign * lateral;
+      const y = at.y + height;
+      const local = mainS - from;
+      samples.push({
+        s: local, x, y, z, tx: at.tx, tz: at.tz, width,
+        bands: resolveBands(bands, width, y, local, materials, matIndex),
+      });
+    };
+    for (let i = 0; i < count; i++) pushSample(Math.min(from + i * spacing, to));
+    // The samples end on the end of the highway: rounding the count can leave
+    // a fraction of a metre short, so the end gets its own sample.
+    const last = samples[samples.length - 1];
+    if (len - last.s > 1e-6) pushSample(to);
+
+    // --- the traffic driving on it
+    let trafficOut = null;
+    if (h.traffic !== undefined && h.traffic !== null) {
+      const t = h.traffic;
+      if (typeof t !== 'object' || Array.isArray(t)) {
+        throw new Error(`${name} 的 traffic 必须是一个映射`);
+      }
+      const count = num(t.count, 0);
+      if (!Number.isInteger(count) || count < 0 || count > MAX_TRAFFIC_CARS) {
+        throw new Error(`${name} 的 traffic.count=${count} 不合法（0~${MAX_TRAFFIC_CARS} 辆）`);
+      }
+      const speed = num(t.speed, 22.0);
+      if (!(speed > 0) || speed > 60) {
+        throw new Error(`${name} 的 traffic.speed=${speed} 不合法（0~60 m/s）`);
+      }
+      const lane = num(t.lane_offset, 2.4);
+      // The car has to stay on the asphalt: its lane plus half a car has to
+      // fit inside the carriageway.
+      const laneMax = width / 2 - 1.5;
+      if (!(lane > 0) || lane > laneMax) {
+        throw new Error(
+          `${name} 的 traffic.lane_offset=${lane} 不合法` +
+          `（要 0 < lane ≤ ${laneMax.toFixed(2)} m：车得留在沥青上）`
+        );
+      }
+      const direction = str(t.direction, 'both');
+      if (!['both', 'forward', 'backward'].includes(direction)) {
+        throw new Error(`${name} 的 traffic.direction="${direction}" 不在 both / forward / backward 里`);
+      }
+      trafficOut = {
+        count: Math.round(count),
+        speed: r(speed, 2),
+        lane_offset: r(lane, 2),
+        direction,
+      };
+    }
+
+    // --- the gantries over it
+    let gantriesOut = null;
+    if (h.gantries !== undefined && h.gantries !== null) {
+      const g = h.gantries;
+      if (typeof g !== 'object' || Array.isArray(g)) {
+        throw new Error(`${name} 的 gantries 必须是一个映射`);
+      }
+      const gfrom = num(g.from_s, from);
+      const gto = num(g.to_s, to);
+      if (gto <= gfrom) {
+        throw new Error(`${name} 的 gantries 范围是空的（${gfrom}~${gto} m）`);
+      }
+      if (gfrom < from - 1e-6 || gto > to + 1e-6) {
+        throw new Error(`${name} 的 gantries 范围 ${gfrom}~${gto} m 超出了高速路本身`);
+      }
+      const gspacing = num(g.spacing, 60.0);
+      if (!(gspacing >= MIN_PROP_SPACING)) {
+        throw new Error(`${name} 的 gantries.spacing=${gspacing} 太小了（至少要 ${MIN_PROP_SPACING} m）`);
+      }
+      const gyaw = num(g.yaw, 0);
+      if (!Number.isFinite(gyaw)) throw new Error(`${name} 的 gantries.yaw 不是数字`);
+      const ginfo = sceneryModels().get(GANTRY_MODEL);
+      if (!ginfo) {
+        throw new Error(`素材清单里没有龙门架模型 "${GANTRY_MODEL}"`);
+      }
+      gantriesOut = {
+        model: GANTRY_MODEL,
+        path: ginfo.path,
+        scale: r(ginfo.scale, 2),
+        from_s: r(gfrom, 2),
+        to_s: r(gto, 2),
+        spacing: r(gspacing, 2),
+        yaw: r(gyaw, 2),
+      };
+    }
+
+    out.push({
+      id,
+      side,
+      from_s: r(from, 2),
+      to_s: r(to, 2),
+      lateral: r(lateral, 2),
+      width: r(width, 2),
+      height: r(height, 2),
+      railings,
+      pier_spacing: r(pierSpacing, 2),
+      traffic: trafficOut,
+      gantries: gantriesOut,
+      length: r(len, 1),
       samples: flattenSamples(samples),
     });
   }

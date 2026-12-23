@@ -54,6 +54,12 @@ var features: Array = []
 ## baked like the route's, so a branch is a small route of its own.
 ## Empty when the track has none.
 var branches: Array = []
+## The parallel highways: roads running beside the route at a level of their
+## own.  Each one is { id, side, from_s, to_s, lateral, width, height,
+## railings, pier_spacing, length, samples } — `samples` is baked like the
+## route's, so a highway is a small route of its own.  Empty when the track
+## has none.
+var highways: Array = []
 ## The props standing along the road: lamps, signs, barriers, cones, fences.
 ## Each one is a rule { model, path, scale, side, from_s, to_s, spacing,
 ## offset, facing, yaw }.  Empty when the track has none.
@@ -130,6 +136,7 @@ static func _from_dict(track_id: String, d: Dictionary) -> TrackData:
 	t.biomes = d.get("biomes", {})
 	t.features = d.get("features", [])
 	t.branches = d.get("branches", [])
+	t.highways = d.get("highways", [])
 	t.props = d.get("props", [])
 	t.settlements = d.get("settlements", [])
 
@@ -775,6 +782,11 @@ func has_branches() -> bool:
 	return not branches.is_empty()
 
 
+## Whether the track has parallel highways — roads running beside the route.
+func has_highways() -> bool:
+	return not highways.is_empty()
+
+
 ## Whether the track has props standing along the road (lamps, signs, ...).
 func has_props() -> bool:
 	return not props.is_empty()
@@ -813,6 +825,40 @@ func branch_routes() -> Array:
 			"samples": d.get("samples", []),
 		}
 		out.append(TrackData._from_dict(str(dict.id), dict))
+	return out
+
+
+## The parallel highways as TrackData objects, in the order of `highways`.
+##
+## A highway carries its own baked centerline and cross-section in the track
+## file — a road parallel to the route on a level of its own — so it is read
+## exactly like a branch: the road builder tiles it the same way, and its
+## samples can be queried without knowing the difference.
+func highway_routes() -> Array:
+	var out: Array = []
+	for h in highways:
+		var d: Dictionary = h
+		var dict := {
+			"id": "%s:%s" % [id, str(d.get("id", "highway"))],
+			"length": float(d.get("length", 0.0)),
+			"sample_spacing": sample_spacing,
+			"stride": stride,
+			"materials": materials,
+			"samples": d.get("samples", []),
+		}
+		out.append(TrackData._from_dict(str(dict.id), dict))
+	return out
+
+
+## The roads beside the route that the scenery has to keep clear of: the
+## branches and the parallel highways.  Both are baked like small routes of
+## their own, so the same "is this point on that road" query answers for both.
+func side_roads() -> Array:
+	var out: Array = []
+	if has_branches():
+		out.append_array(branch_routes())
+	if has_highways():
+		out.append_array(highway_routes())
 	return out
 
 

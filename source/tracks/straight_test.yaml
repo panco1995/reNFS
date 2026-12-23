@@ -5,8 +5,8 @@
 # 从那份数据重建，M1 加上了走廊带地形和护栏，M2 加上了左右不对称的剖面、
 # 悬崖和植被散布，M3 加上了桥（谷底 + 箱梁 + 桥墩 + 桥台）和隧道（拱形洞身 + 外壳 +
 # 洞门 + 套环 + 灯带 + 洞内光源），M4 加上了支线（分出去再并回主线的另一条路），
-# M5 先加上了沿路摆的小件（路灯 / 路牌 / 隔离墩 / 围挡 / 路锥）和建筑群
-# （郊区房 / 商业楼）。
+# M5 先加上了沿路摆的小件（路灯 / 路牌 / 隔离墩 / 围挡 / 路锥）、建筑群
+# （郊区房 / 商业楼），以及一条和主线平行的独立高速路（高架，带箱梁 / 护栏 / 桥墩）。
 #
 # 格式说明（完整的字段列表见 tools/compile_tracks.mjs 的注释）：
 #
@@ -25,6 +25,8 @@
 #   branches          分出去再并回主线的支线：相对主线的控制点
 #   props             沿路摆的小件：路灯、路牌、隔离墩、围挡、路锥…（模型 + 范围 + 间距 + 偏移 + 朝向）
 #   settlements       建筑群：郊区房 / 商业楼 / 厂房（模型池 + 侧 + 范围 + 间距 + 偏移带 + 朝向）
+#   highways          平行高速路：另一条平行于主线、可抬高（高架）或压低的路
+#                    （还可以带背景车流 traffic 和跨路龙门架 gantries）
 
 id: straight_test
 display: 直线测试道
@@ -249,6 +251,11 @@ props:
   - { model: fence_construction, side: left, from_s: 190.0, to_s: 280.0, spacing: 4.0, offset: 2.2, facing: along }
   # 平地段右侧沿路一排路锥（支线分出去的地方会自动跳过）
   - { model: cone, side: right, from_s: 195.0, to_s: 280.0, spacing: 12.0, offset: 0.55, facing: along }
+  # 龙门架（M5d）：跨在路中线上方的标志牌 —— 不用 side / offset，它站在路中间，
+  # 牌面朝着开过来的车（面板是模型的本地 -X 面），也不给碰撞盒（不然就是路中间
+  # 的一堵墙）。隧道里不放。
+  - { model: sign_highway, mount: gantry, from_s: 60.0, to_s: 60.0, spacing: 30.0, yaw: 0.0 }
+  - { model: sign_highway, mount: gantry, from_s: 250.0, to_s: 250.0, spacing: 30.0, yaw: 0.0 }
 
 # 建筑群（M5b）：沿路每隔 spacing 扎一栋，落在离路缘 offset 的带状范围里。
 #
@@ -272,3 +279,36 @@ settlements:
     spacing: 22.0
     offset: [26.0, 44.0]
     facing: road
+
+# 平行高速路（M5c）：一条和主线平行、架在 8 m 高处的独立道路（高架）。
+#
+# 它照着主线的样条走：side 是它在主线的哪一侧，lateral 离主线中线多少米，
+# height 相对主线路面高多少米（负 = 在主线下面），from_s~to_s 是它跟着主线的
+# 区段。路面用同一套横截面烘焙成一条自己的路线；桥面下挂箱梁、两侧混凝土护栏，
+# 比地面高的地方每 pier_spacing 一根双柱桥墩落到地面 —— 高出地面多少就长多高。
+highways:
+  # 主线左侧的高架：0~280 m，离中线 60 m，路面比主线高 12 m
+  # （0~190 m 在主线路崖和峡谷上方，桥墩 30 多米；平地段 12 米出头，高过
+  # 左侧那排郊区房的屋顶）
+  - id: highway_left
+    side: left
+    from_s: 0.0
+    to_s: 280.0
+    lateral: 60.0
+    width: 8.0
+    height: 12.0
+    railings: both
+    pier_spacing: 25.0
+    # 背景车流：6 辆车，24 m/s（约 86 km/h），走在离中线 2.4 m 的车道上，
+    # 顺行的车在右道、逆行的车在左道（右侧通行）。
+    traffic:
+      count: 6
+      speed: 24.0
+      lane_offset: 2.4
+      direction: both
+    # 高速路上的龙门架：每 60 m 一座，跨在高速路自己的路面上。
+    gantries:
+      from_s: 20.0
+      to_s: 260.0
+      spacing: 60.0
+      yaw: 0.0
