@@ -99,6 +99,61 @@ func _run() -> void:
 		doc.undo()
 		_check(int(doc.rules(["props"])[0]["line"]) == line, "undo restores the rule line")
 
+	# --- 横截面：改材质只动一行，改边界相邻带跟着走，dz_to 可加可删
+	var before_band := doc.text()
+	if doc.cross_section().size() == 3:
+		_check(doc.set_cross_section_value(0, "mat", "dirt"), "the band material is editable")
+		_check(str(doc.cross_section()[0]["mat"]) == "dirt", "the band material edit is readable back")
+		_check(_changed_line_count(before_band, doc.text()) == 1, "the band edit changes one line only")
+		_check(_count_comment_lines(doc.text()) == before_comments, "the band edit keeps the comments")
+		doc.undo()
+		_check(doc.text() == before_band, "undo restored the band")
+		# 相邻带必须首尾相接（编译器会拒「不接」），改一端另一端一起走
+		_check(doc.set_cross_section_value(0, "to", "-4.0"), "a band edge is editable")
+		var b2 := doc.cross_section()
+		_check(str(b2[0]["to"]) == "-4.0", "the band edge edit is readable back")
+		_check(str(b2[1]["from"]) == "-4.0", "the neighbour band followed the edge (%s)" % str(b2[1]["from"]))
+		doc.undo()
+		_check(doc.text() == before_band, "undo restored both ends of the seam")
+		# 编译器只认数字和 left_edge / right_edge
+		_check(not doc.set_cross_section_value(0, "to", "middle_edge"), "an invalid edge is refused")
+		_check(doc.text() == before_band, "a refused edge leaves the text alone")
+		# dz_to：原本没写的带上能加上；写空把它删掉
+		_check(doc.set_cross_section_value(1, "dz_to", "0.1"), "dz_to can be added")
+		_check(is_equal_approx(float(doc.cross_section()[1]["dz_to"]), 0.1),
+			"the added dz_to is readable back (%s)" % str(doc.cross_section()[1]["dz_to"]))
+		_check(doc.set_cross_section_value(1, "dz_to", ""), "dz_to can be removed")
+		_check(str(doc.cross_section()[1]["dz_to"]) == "", "the removed dz_to is gone")
+		doc.undo()
+		doc.undo()
+		_check(doc.text() == before_band, "undo restored the optional field")
+
+	# --- 材质：贴图集一次写三条、u_scale 写一行、缺的键能补
+	var before_mat := doc.text()
+	if doc.materials().size() == 7:
+		_check(doc.set_material_texture(0, "brick"), "the material texture set is editable")
+		var m0: Dictionary = doc.materials()[0]
+		_check(DocumentClass.material_sub_value(m0, "tex").ends_with("/brick/brick_albedo.jpg"),
+			"the texture set changed tex (%s)" % DocumentClass.material_sub_value(m0, "tex"))
+		_check(DocumentClass.material_sub_value(m0, "normal").ends_with("/brick/brick_normal.jpg"),
+			"the texture set changed the normal map")
+		_check(DocumentClass.material_sub_value(m0, "orm").ends_with("/brick/brick_orm.jpg"),
+			"the texture set changed the orm map")
+		_check(_changed_line_count(before_mat, doc.text()) == 3, "the texture set changes three lines")
+		doc.undo()
+		_check(doc.text() == before_mat, "undo restored the texture set")
+		_check(doc.set_material_sub(0, "u_scale", "0.5"), "the material u_scale is editable")
+		_check(DocumentClass.material_sub_value(doc.materials()[0], "u_scale") == "0.5",
+			"the u_scale edit is readable back")
+		_check(_changed_line_count(before_mat, doc.text()) == 1, "the u_scale edit changes one line only")
+		doc.undo()
+		_check(doc.text() == before_mat, "undo restored the u_scale")
+		_check(doc.set_material_sub(0, "v_scale", "0.3"), "a missing material key can be added")
+		_check(DocumentClass.material_sub_value(doc.materials()[0], "v_scale") == "0.3",
+			"the added key is readable back")
+		doc.undo()
+		_check(doc.text() == before_mat, "undo restored the added key")
+
 	print("[EDYAML] %d failures" % failed)
 	quit(1 if failed > 0 else 0)
 

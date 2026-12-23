@@ -26,7 +26,7 @@ const TMP_DIR := "user://editor_tmp"
 ## 拖动的时候每一帧都重建会卡得没法用。
 const PREVIEW_DEBOUNCE := 0.3
 
-enum Tab { ROUTE, TERRAIN, BIOMES, STRUCTURES, PROPS, FEATURES, BRANCHES, SETTLEMENTS }
+enum Tab { ROUTE, TERRAIN, BIOMES, STRUCTURES, PROPS, FEATURES, BRANCHES, SETTLEMENTS, CROSS_SECTION, MATERIALS }
 
 const TAB_NAMES := {
 	Tab.ROUTE: "路线",
@@ -37,6 +37,8 @@ const TAB_NAMES := {
 	Tab.FEATURES: "特征",
 	Tab.BRANCHES: "支线",
 	Tab.SETTLEMENTS: "建筑群",
+	Tab.CROSS_SECTION: "横截面",
+	Tab.MATERIALS: "材质",
 }
 
 var doc: EditorDocument = null
@@ -64,6 +66,7 @@ var _profile_snapshot_taken := false  ## 这一次拖动坡折点压过撤销栈
 var _num_ok := true              ## 上一次 _parse_num 解析成功没有
 var _field_types := {}          ## key -> "num" / "text" / "enum"（表单字段的类型）
 var _interval_snapshot_taken := false  ## 这一次拖时间轴压过撤销栈没有
+var _texture_sets_cache: Array = []    ## 素材库里有哪些贴图集（进编辑器扫一次）
 
 var _world: Node3D
 var _road_root: Node3D
@@ -244,7 +247,7 @@ func _build_ui() -> void:
 	tabs_grid.add_theme_constant_override("h_separation", 4)
 	tabs_grid.add_theme_constant_override("v_separation", 4)
 	left_box.add_child(tabs_grid)
-	for tab: int in [Tab.ROUTE, Tab.TERRAIN, Tab.BIOMES, Tab.STRUCTURES, Tab.PROPS, Tab.FEATURES, Tab.BRANCHES, Tab.SETTLEMENTS]:
+	for tab: int in [Tab.ROUTE, Tab.TERRAIN, Tab.BIOMES, Tab.STRUCTURES, Tab.PROPS, Tab.FEATURES, Tab.BRANCHES, Tab.SETTLEMENTS, Tab.CROSS_SECTION, Tab.MATERIALS]:
 		var tb := Button.new()
 		tb.text = str(TAB_NAMES[tab])
 		tb.add_theme_font_size_override("font_size", 12)
@@ -638,7 +641,8 @@ func _set_tab(tab: int) -> void:
 	# 再点「段 1」，右侧面板还是 kind 的字段，改「起点」改的是 kind。
 	_selected_kind = ""
 	_profile_view.visible = (tab == Tab.TERRAIN)
-	_timeline.visible = (tab != Tab.TERRAIN)
+	# 横截面和材质不是沿路的区间，时间轴上没有它们的区间可画
+	_timeline.visible = not (tab in [Tab.TERRAIN, Tab.CROSS_SECTION, Tab.MATERIALS])
 	_rebuild_items()
 	_refresh_intervals()
 	_refresh_form()
@@ -683,6 +687,20 @@ func _rebuild_items() -> void:
 					(bd["points"] as Array).size()], func(): _select_rule(Tab.BRANCHES, int(bd["index"])))
 		Tab.SETTLEMENTS:
 			_add_rules(Tab.SETTLEMENTS, ["settlements"], "建筑群")
+		Tab.CROSS_SECTION:
+			var bands := doc.cross_section()
+			for i in bands.size():
+				var band: Dictionary = bands[i]
+				_add_item_button("%d  %s  %s → %s" % [i, str(band["mat"]),
+					str(band["from"]), str(band["to"])],
+					func(): _select_rule(Tab.CROSS_SECTION, i))
+		Tab.MATERIALS:
+			var mats := doc.materials()
+			for i in mats.size():
+				var mat: Dictionary = mats[i]
+				var set_name := _texture_set_of(mat)
+				_add_item_button("%s  %s" % [str(mat["name"]), set_name if set_name != "" else "自定义"],
+					func(): _select_rule(Tab.MATERIALS, i))
 
 
 func _add_rules(tab: int, path: Array, label: String) -> void:
@@ -825,6 +843,32 @@ func _refresh_form() -> void:
 				{"key": "spacing", "label": "间距", "type": "num", "value": "%.1f" % float(st["spacing"])},
 				{"key": "side", "label": "侧", "type": "enum", "value": str(st["side"]), "options": ["left", "right", "both"]},
 			])
+		Tab.CROSS_SECTION:
+			var bands := doc.cross_section()
+			if _selected < 0 or _selected >= bands.size():
+				_set_form_fields([])
+				return
+			var band: Dictionary = bands[_selected]
+			var mats: Array = []
+			for m in doc.materials():
+				mats.append(str((m as Dictionary)["name"]))
+			# 材质名要是在材质表里找不到（手改 YAML 改坏了），
+			# 也得把它放进选项 —— 不然下拉框会显示成第一个材质，一看就错
+			if str(band["mat"]) != "" and not mats.has(str(band["mat"])):
+				mats.append(str(band["mat"]))
+			_set_form_fields([
+				{"key": "mat", "label": "材质", "type": "enum", "value": str(band["mat"]), "options": mats},
+				{"key": "from", "label": "左界", "type": "text", "value": str(band["from"])},
+				{"key": "to", "label": "右界", "type": "text", "value": str(band["to"])},
+				{"key": "dz", "label": "左高 dz", "type": "text", "value": str(band["dz"])},
+				{"key": "dz_to", "label": "右高 dz_to", "type": "text", "value": str(band["dz_to"])},
+			])
+		Tab.MATERIALS:
+			var mats2 := doc.materials()
+			if _selected < 0 or _selected >= mats2.size():
+				_set_form_fields([])
+				return
+			_set_form_fields(_material_fields(mats2[_selected]))
 		_:
 			_refresh_rule_form()
 
@@ -877,6 +921,74 @@ func _rule_path() -> Array:
 		Tab.FEATURES:
 			return ["features"]
 	return []
+
+
+## 材质表单：贴图集（一次写 tex / normal / orm 三条）+ u_scale，
+## 文件里另外写了什么（v_scale / alpha …）也照样列出来。
+##
+## 不显示 name —— 改名会牵动横截面和地形剖面里引用它的地方，
+## 编辑器不做这件事（手改 YAML 去改三个地方，比改完悄悄编不过强）。
+func _material_fields(entry: Dictionary) -> Array:
+	var sub: Dictionary = entry["sub"]
+	var cur := _texture_set_of(entry)
+	var options := _texture_sets().duplicate()
+	var shown := cur
+	if cur == "":
+		# 贴图路径不是素材库里的那一套：把原值挂到选项里，
+		# 别让下拉框显示成别的贴图集（看起来已经把材质换了）
+		shown = DocumentClass.material_sub_value(entry, "tex")
+		if shown == "":
+			shown = "（无）"
+		options.push_front(shown)
+	var fields: Array = [
+		{"key": "tex_set", "label": "贴图集", "type": "enum", "value": shown, "options": options},
+		{"key": "u_scale", "label": "u_scale", "type": "num",
+			"value": _sub_raw(sub, "u_scale") if sub.has("u_scale") else "0.1667"},
+	]
+	for k: String in sub.keys():
+		if k in ["tex", "normal", "orm", "u_scale"]:
+			continue
+		var raw := str((sub[k] as Dictionary)["value"]).strip_edges()
+		if k == "alpha":
+			fields.append({"key": k, "label": k, "type": "enum",
+				"value": DocumentClass.unquote(raw), "options": ["opaque", "cutout", "blend"]})
+		else:
+			fields.append({"key": k, "label": k,
+				"type": "num" if raw.is_valid_float() else "text",
+				"value": DocumentClass.unquote(raw)})
+	return fields
+
+
+## 材质某个子键的原始值（保留引号，和写回时的文本一致）
+func _sub_raw(sub: Dictionary, key: String) -> String:
+	if not sub.has(key):
+		return ""
+	return str((sub[key] as Dictionary)["value"]).strip_edges()
+
+
+## 素材库里的贴图集名字（assets/scenery/textures 下的子目录，扫一次记住）
+func _texture_sets() -> Array:
+	if not _texture_sets_cache.is_empty():
+		return _texture_sets_cache
+	var dir := DirAccess.open("res://assets/scenery/textures")
+	if dir == null:
+		return _texture_sets_cache
+	for d in dir.get_directories():
+		_texture_sets_cache.append(str(d))
+	_texture_sets_cache.sort()
+	return _texture_sets_cache
+
+
+## 这条材质用的是哪套贴图：tex 指向
+## `assets/scenery/textures/<set>/<set>_albedo.jpg` 就是 <set>；否则返回空串。
+func _texture_set_of(entry: Dictionary) -> String:
+	var tex := DocumentClass.material_sub_value(entry, "tex")
+	if tex == "":
+		return ""
+	for s: String in _texture_sets():
+		if tex.ends_with("/textures/%s/%s_albedo.jpg" % [s, s]):
+			return s
+	return ""
 
 
 func _on_field_changed(key: String, text: String) -> void:
@@ -988,6 +1100,47 @@ func _apply_field(key: String, text: String) -> void:
 			_after_edit()
 		Tab.SETTLEMENTS:
 			doc.set_settlement_value(_selected, key, text)
+			_after_edit()
+		Tab.CROSS_SECTION:
+			var bands := doc.cross_section()
+			if _selected < 0 or _selected >= bands.size():
+				return
+			var t := text.strip_edges()
+			if key == "from" or key == "to":
+				if not DocumentClass.valid_cross_edge(t):
+					_status = "「%s」只能是数字或 left_edge / right_edge" % t
+					return
+			elif key == "dz" or key == "dz_to":
+				# 写空 = 不要这个字段（dz_to 不给就整条平的）
+				if t != "" and not t.is_valid_float():
+					_status = "「%s」不是数字" % t
+					return
+			elif key == "mat":
+				if t == "":
+					_status = "材质不能是空的"
+					return
+			if not doc.set_cross_section_value(_selected, key, t):
+				return
+			_after_edit()
+		Tab.MATERIALS:
+			var mats := doc.materials()
+			if _selected < 0 or _selected >= mats.size():
+				return
+			if key == "tex_set":
+				# 下拉框里挂着的「当前自定义路径」不是素材库里的贴图集，选中它等于没改
+				if not _texture_sets().has(text):
+					return
+				if not doc.set_material_texture(_selected, text):
+					return
+				_after_edit()
+				return
+			var val := text.strip_edges()
+			if key == "u_scale" or key == "v_scale":
+				if not val.is_valid_float():
+					_status = "「%s」不是数字" % val
+					return
+			if not doc.set_material_sub(_selected, key, val):
+				return
 			_after_edit()
 		_:
 			var path := _rule_path()

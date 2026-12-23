@@ -3,8 +3,8 @@ extends SceneTree
 ##
 ##   godot --path . --resolution 1600x900 --fixed-fps 60 -s res://tools/preview_editor.gd
 ##
-## 拍四张：路线 / 地形剖面 / 结构件 / 群系 —— 每张都要能看出东西，
-## 不能是一片空白或者一个报错框。
+## 拍几张：路线 / 地形剖面 / 结构件 / 群系 / 横截面 / 材质 —— 每张都要能看
+## 出东西，不能是一片空白或者一个报错框。
 ##
 ## 必须开窗口 —— 无头模式下拿不到画面。
 
@@ -86,6 +86,20 @@ func _run() -> void:
 	ed._select_rule(2, 0)
 	await _frames(6)
 	await _shot(OUT_DIR + "editor_biomes.png")
+
+	# 横截面：选中间的沥青带
+	ed._set_tab(8)
+	await _frames(6)
+	ed._select_rule(8, 1)
+	await _frames(6)
+	await _shot(OUT_DIR + "editor_cross_section.png")
+
+	# 材质
+	ed._set_tab(9)
+	await _frames(6)
+	ed._select_rule(9, 0)
+	await _frames(6)
+	await _shot(OUT_DIR + "editor_materials.png")
 
 	print("[EDPREVIEW] done")
 	quit()

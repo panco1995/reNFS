@@ -127,7 +127,7 @@ test-track: ## 赛道模型门禁（路线 / 重建路面 / 检查点，无头�
 test-track-yaml: ## 赛道编译门禁（YAML 读取器 / 样条 / 编译出来的模型）
 	$(NODE) tools/test_track_yaml.mjs
 
-test-editor: ## 地图编辑器门禁（场景能起来 / 八个分类都能改 / 保存后读回来一样，无头可跑）
+test-editor: ## 地图编辑器门禁（场景能起来 / 各个分类（含横截面、材质）都能改 / 保存后读回来一样，无头可跑）
 	$(GODOT) --headless --fixed-fps 60 --path . --script res://tools/test_editor.gd
 
 test-editor-yaml: ## 地图编辑器数据层门禁（按行改写 / 注释保住 / 撤销重做逐字还原）

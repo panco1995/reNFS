@@ -85,27 +85,40 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	var dir := Vector3.ZERO
+	var move := 0.0
+	var strafe := 0.0
+	var climb := 0.0
 	if _keys.has(KEY_W):
-		dir += Vector3.FORWARD
+		move += 1.0
 	if _keys.has(KEY_S):
-		dir += Vector3.BACK
-	if _keys.has(KEY_A):
-		dir += Vector3.LEFT
+		move -= 1.0
 	if _keys.has(KEY_D):
-		dir += Vector3.RIGHT
+		strafe += 1.0
+	if _keys.has(KEY_A):
+		strafe -= 1.0
 	if _keys.has(KEY_E):
-		dir += Vector3.UP
+		climb += 1.0
 	if _keys.has(KEY_Q):
-		dir += Vector3.DOWN
-	if dir == Vector3.ZERO:
+		climb -= 1.0
+	if move == 0.0 and strafe == 0.0 and climb == 0.0:
 		return
-	var basis_yaw := Basis(Vector3.UP, yaw)
+	# 方向要按**相机自己的基底**算：-basis.z 是视线方向（W 往前走），
+	# basis.x 是屏幕右（D 往右走）。
+	# 以前是写死的 Vector3.FORWARD / RIGHT —— 但这台相机的视线是 +Z
+	# （位置在 target - dir * distance），屏幕右是 -X，所以 WASD 四个方向
+	# 全是反的：按 W 往后退、按 D 往左飘。
+	var fwd := -global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var right := global_transform.basis.x
+	right.y = 0.0
+	right = right.normalized()
+	var flat := fwd * move + right * strafe
+	if flat.length() > 0.0:
+		flat = flat.normalized()
 	var speed := SPEED * (FAST if _keys.has(KEY_SHIFT) else 1.0)
-	# 平移相对视线（水平），升降永远竖直
-	var flat := basis_yaw * Vector3(dir.x, 0.0, dir.z)
-	target += flat.normalized() * speed * delta * (flat.length() / maxf(0.001, dir.length()))
-	target += Vector3.UP * dir.y * speed * delta
+	target += flat * speed * delta
+	target += Vector3.UP * climb * speed * delta
 	_apply()
 
 

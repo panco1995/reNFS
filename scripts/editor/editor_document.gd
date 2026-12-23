@@ -581,6 +581,155 @@ func materials() -> Array:
 	return out
 
 
+## 横截面的边界（from / to）合不合法：数字或 left_edge / right_edge。
+## 编译器只收这三样（`edge()`），别的写进去就直接编不过。
+static func valid_cross_edge(text: String) -> bool:
+	var t := text.strip_edges()
+	return t == "left_edge" or t == "right_edge" or t.is_valid_float()
+
+
+## 边界的比较键：两个边缘标记按名字比，数字按数值比。
+## 编译器判「相邻带接没接」就是这么比的（`edgeKey()`）——
+## "-5.0" 和 "-5" 是同一个边界。
+static func _edge_key(text: String) -> String:
+	var t := text.strip_edges()
+	if t == "left_edge" or t == "right_edge":
+		return t
+	if t.is_valid_float():
+		return "n:%.6f" % t.to_float()
+	return t
+
+
+## 改横截面某一带的字段（mat / from / to / dz / dz_to）。
+##
+## **改边界时把相邻带的那一端一起改**：编译器要求相邻带首尾相接（留缝的话
+## 路面上有一道车能掉下去的裂缝），否则每次调一个边界都要改两处，中间还要
+## 经过一次编不过的状态。
+##
+## dz_to 这类可省略的字段：写空 = 把键删掉（回到默认），写数字 = 键不在就补上。
+##
+## 返回 false = 没改成（下标越界 / 值和原来一样 / 格式不对）。
+func set_cross_section_value(index: int, key: String, value_text: String, take_snapshot := true) -> bool:
+	var list := cross_section()
+	if index < 0 or index >= list.size():
+		return false
+	var band: Dictionary = list[index]
+	var line := int(band["line"])
+	var text := value_text.strip_edges()
+	match key:
+		"from", "to":
+			if not valid_cross_edge(text) or text == str(band[key]):
+				return false
+			if take_snapshot:
+				snapshot()
+			var old := _edge_key(str(band[key]))
+			if key == "to" and index + 1 < list.size():
+				var nxt: Dictionary = list[index + 1]
+				if _edge_key(str(nxt["from"])) == old:
+					yaml.set_flow_value(int(nxt["line"]), "from", text)
+			elif key == "from" and index > 0:
+				var prev: Dictionary = list[index - 1]
+				if _edge_key(str(prev["to"])) == old:
+					yaml.set_flow_value(int(prev["line"]), "to", text)
+			return yaml.set_flow_value(line, key, text)
+		"dz", "dz_to":
+			if text == "":
+				if str(band[key]) == "":
+					return false
+				if take_snapshot:
+					snapshot()
+				return yaml.remove_flow_value(line, key)
+			if not text.is_valid_float():
+				return false
+			if text == str(band[key]):
+				return false
+			var num_text := YamlClass.num(text.to_float())
+			if take_snapshot:
+				snapshot()
+			return yaml.set_flow_value_or_add(line, key, num_text)
+		"mat":
+			if text == "" or text == str(band["mat"]):
+				return false
+			var known := false
+			for m in materials():
+				if str((m as Dictionary)["name"]) == text:
+					known = true
+			if not known:
+				return false
+			if take_snapshot:
+				snapshot()
+			return yaml.set_flow_value(line, "mat", text)
+	return false
+
+
+## 去掉 YAML 标量外面的引号
+static func unquote(text: String) -> String:
+	var t := text.strip_edges()
+	if t.length() >= 2:
+		if (t.begins_with("\"") and t.ends_with("\"")) or (t.begins_with("'") and t.ends_with("'")):
+			return t.substr(1, t.length() - 2)
+	return t
+
+
+## 材质里某个缩进子键现在的值（去引号）；这个键没写就返回空串
+static func material_sub_value(entry: Dictionary, key: String) -> String:
+	var sub: Dictionary = entry.get("sub", {})
+	return unquote(str((sub.get(key, {}) as Dictionary).get("value", "")))
+
+
+## 改材质的一个缩进子键（u_scale / v_scale / alpha / tex …）。
+##
+## 文件里还没写这个键的话，照着相邻子键的缩进补一行 ——
+## 「改一个不存在的键」原来是直接返回 false 什么都不发生。
+func set_material_sub(index: int, key: String, value_text: String, take_snapshot := true) -> bool:
+	var list := materials()
+	if index < 0 or index >= list.size():
+		return false
+	var entry: Dictionary = list[index]
+	var sub: Dictionary = entry["sub"]
+	if sub.has(key):
+		if str(sub[key]["value"]) == value_text:
+			return false
+		if take_snapshot:
+			snapshot()
+		return yaml.set_line_value(int(sub[key]["line"]), key, value_text)
+	# 键不在：插在这条材质的最后一行后面，缩进抄现有子键（默认条目行 + 2）
+	var after := int(entry["line"])
+	var indent := YamlClass.indent_of(yaml.lines[after]) + 2
+	for k2 in sub.keys():
+		var l2 := int((sub[k2] as Dictionary)["line"])
+		if l2 > after:
+			after = l2
+			indent = YamlClass.indent_of(yaml.lines[l2])
+	if take_snapshot:
+		snapshot()
+	yaml.insert_line(after, "%s%s: %s" % [" ".repeat(indent), key, value_text])
+	return true
+
+
+## 换一整套贴图：tex / normal / orm 三条一起写。
+## 贴图集长这样：assets/scenery/textures/<set>/<set>_{albedo,normal,orm}.jpg
+func set_material_texture(index: int, set_name: String) -> bool:
+	var list := materials()
+	if index < 0 or index >= list.size():
+		return false
+	var entry: Dictionary = list[index]
+	var base := "res://assets/scenery/textures/%s/%s_%s.jpg"
+	var tex := base % [set_name, set_name, "albedo"]
+	var normal := base % [set_name, set_name, "normal"]
+	var orm := base % [set_name, set_name, "orm"]
+	# 已经是这套贴图就什么都不做（免得压一条空的撤销记录）
+	if material_sub_value(entry, "tex") == tex \
+			and material_sub_value(entry, "normal") == normal \
+			and material_sub_value(entry, "orm") == orm:
+		return false
+	snapshot()
+	set_material_sub(index, "tex", "\"%s\"" % tex, false)
+	set_material_sub(index, "normal", "\"%s\"" % normal, false)
+	set_material_sub(index, "orm", "\"%s\"" % orm, false)
+	return true
+
+
 ## 支线：[{ id, line, from_s, to_s, points: [{line, s, lateral}] }]
 func branches() -> Array:
 	var out: Array = []

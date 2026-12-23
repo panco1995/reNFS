@@ -35,7 +35,7 @@ godot --headless --fixed-fps 60 --path . -s res://tools/test_minimap.gd
 # 地图编辑器数据层门禁（按行改写 YAML、注释保住、撤销重做逐字还原，无头可跑）
 godot --headless --fixed-fps 60 --path . --script res://tools/test_editor_yaml.gd
 
-# 地图编辑器场景门禁（场景能起来 / 八个分类都能改 / 保存后读回来一样，无头可跑）
+# 地图编辑器场景门禁（场景能起来 / 各个分类（含横截面、材质）都能改 / 保存后读回来一样，无头可跑）
 godot --headless --fixed-fps 60 --path . --script res://tools/test_editor.gd
 
 # 速度表盘门禁

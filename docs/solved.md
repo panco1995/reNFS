@@ -779,3 +779,22 @@ WorldEnvironment 抢走」的。
 算一样、换条赛道不一样**（键比的是值不是内存地址，写错就会一直重撒或者一直不撒）。
 量开销用 `Time.get_ticks_msec()` 拆块量，别猜。
 
+### 编辑器相机的 WASD 四个方向全是反的
+
+**现象**：在编辑器里按 `W` 相机往后退，按 `D` 相机往左飘 —— `W/S` 和 `A/D` 两对
+方向全反。
+
+**根因**：相机是**绕着目标点**放的 —— `global_position = target - dir * distance`，
+`dir = basis_yaw * (0, sin(pitch), cos(pitch))`，所以 `yaw = 0` 时相机在目标的 `-Z`
+一侧、**视线朝 +Z**，`look_at` 出来的屏幕右是 **-X**。而 `_process()` 里写死了
+`Vector3.FORWARD`（0, 0, -1）和 `Vector3.RIGHT`（1, 0, 0）—— 正好是视线的反方向和
+屏幕左。编译、门禁都不会红，只是手摸着别扭。
+
+**做法**：方向按**相机自己的基底**算 —— `-global_transform.basis.z` 是视线方向
+（W 往前），`basis.x` 是屏幕右（D 往右）；两者都水平化（`y = 0`）再归一化，斜着
+走和单按一个键速度一样。升降（Q/E）仍走世界 `UP`。
+
+**防复发**：`tools/test_editor.gd` 的 `_check_camera_direction` 直接往 `_keys` 里
+塞 `W` / `D` 调一次 `_process`，验 `target` 的位移方向和视线的水平投影 / 屏幕右
+的点积 > 0.99 —— 方向写反会**静悄悄**地不红，只能靠这条盯住。
+

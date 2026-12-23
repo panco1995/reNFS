@@ -77,6 +77,7 @@ func _run() -> void:
 	# --- 视口里的布景
 	await _check_scenery(ed)
 	await _check_vegetation_reuse(ed)
+	await _check_camera_direction(ed)
 
 	# --- the route list
 	var pts: Array = ed._route_points
@@ -217,6 +218,9 @@ func _run() -> void:
 		_check(_comment_lines(d3.text()) == _comment_lines(original), "the saved file kept every comment")
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP_PATH))
 
+	# --- 横截面和材质：编辑器里能改，改完还编得过
+	await _check_cross_and_materials(ed)
+
 	# --- 本轮审查发现的那批问题的回归用例
 	await _check_editor_fixes(ed)
 
@@ -228,6 +232,83 @@ func _run() -> void:
 
 	print("[EDTOR] %d failures" % failed)
 	quit(1 if failed > 0 else 0)
+
+
+## 横截面和材质：编辑器里能改，改完文档合法（真编一遍）。
+##
+## 挡的是这两件事：
+##   * 改横截面的一个边界，相邻带的那一端没跟着走 —— 编译器直接拒「不接」，
+##     用户每调一次都要手工改两处。
+##   * 改材质只写回了 path 文本却没带引号 / 写进了不合法的值 —— YAML 被拆坏。
+func _check_cross_and_materials(ed) -> void:
+	# --- 横截面
+	ed._set_tab(8)  # Tab.CROSS_SECTION
+	await _frames(3)
+	_check(ed._item_box.get_child_count() == 3,
+		"the cross-section tab lists its 3 bands (%d)" % ed._item_box.get_child_count())
+	_check(not bool(ed._timeline.visible), "the cross-section tab hides the timeline")
+	ed._select_rule(8, 0)
+	await _frames(3)
+	var keys: Array = []
+	for k: String in ed._field_types.keys():
+		keys.append(k)
+	_check(keys.has("mat") and keys.has("from") and keys.has("to") and keys.has("dz"),
+		"the band form shows its fields (%s)" % str(keys))
+	var before_band := str(ed.doc.text())
+	ed._on_field_changed("to", "-4.0")
+	await _frames(3)
+	var bands: Array = ed.doc.cross_section()
+	_check(str(bands[0]["to"]) == "-4.0", "the band edge edit reached the document (%s)" % str(bands[0]["to"]))
+	_check(str(bands[1]["from"]) == "-4.0",
+		"the neighbour band followed the edge (%s)" % str(bands[1]["from"]))
+	var broken := _compile_text(str(ed.doc.text()))
+	_check(broken == "", "the description still compiles after a band edit (%s)" % broken)
+	var edited_band := str(ed.doc.text())
+	ed._on_field_changed("to", "somewhere")
+	await _frames(3)
+	_check(str(ed.doc.text()) == edited_band, "an invalid edge is not written into the YAML")
+	ed._toolbar("UNDO")
+	await _frames(3)
+	_check(str(ed.doc.text()) == before_band, "undo put the cross-section back")
+	ed._select_rule(8, 0)
+	await _frames(3)
+	ed._on_field_changed("mat", "dirt")
+	await _frames(3)
+	_check(str(ed.doc.cross_section()[0]["mat"]) == "dirt",
+		"the band material edit reached the document")
+	ed._toolbar("UNDO")
+	await _frames(3)
+
+	# --- 材质
+	ed._set_tab(9)  # Tab.MATERIALS
+	await _frames(3)
+	_check(ed._item_box.get_child_count() == ed.doc.materials().size(),
+		"the materials tab lists every material (%d)" % ed._item_box.get_child_count())
+	_check(not bool(ed._timeline.visible), "the materials tab hides the timeline")
+	ed._select_rule(9, 0)
+	await _frames(3)
+	var before_mat := str(ed.doc.text())
+	ed._on_field_changed("tex_set", "brick")
+	await _frames(3)
+	var m0: Dictionary = ed.doc.materials()[0]
+	_check(DocumentClass.material_sub_value(m0, "tex").ends_with("/brick/brick_albedo.jpg"),
+		"the texture set edit reached the document (%s)" % DocumentClass.material_sub_value(m0, "tex"))
+	broken = _compile_text(str(ed.doc.text()))
+	_check(broken == "", "the description still compiles after a texture set edit (%s)" % broken)
+	ed._toolbar("UNDO")
+	await _frames(3)
+	_check(str(ed.doc.text()) == before_mat, "undo put the textures back")
+	ed._select_rule(9, 0)
+	await _frames(3)
+	ed._on_field_changed("u_scale", "not_a_number")
+	await _frames(3)
+	_check(str(ed.doc.text()) == before_mat, "a non-numeric u_scale is not written into the YAML")
+	ed._on_field_changed("u_scale", "0.5")
+	await _frames(3)
+	_check(DocumentClass.material_sub_value(ed.doc.materials()[0], "u_scale") == "0.5",
+		"the u_scale edit reached the document")
+	ed._toolbar("UNDO")
+	await _frames(3)
 
 
 ## 这一组是「代码审查」挖出来的问题的回归用例 —— 每条都对应一个具体的坑。
@@ -613,6 +694,39 @@ func _check_vegetation_reuse(ed) -> void:
 			"another track has another ground key")
 	else:
 		_check(false, "the other track loads")
+
+
+## 视角：WASD 得跟着视线走。
+##
+## 这台相机站在 target 的**后面**（位置 = target - dir × distance），视线是
+## +Z、屏幕右是 -X —— 写死 Vector3.FORWARD / Vector3.RIGHT 的话四个方向
+## 全是反的（按 W 往后退、按 D 往左飘），而且编译、门禁一条都不会红。
+func _check_camera_direction(ed) -> void:
+	var cam = ed.cam
+	var home: Vector3 = cam.target
+	var fwd: Vector3 = -cam.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	cam._keys[KEY_W] = true
+	cam._process(0.1)
+	cam._keys.erase(KEY_W)
+	var moved: Vector3 = cam.target - home
+	_check(moved.length() > 0.01, "W moves the camera target (%s)" % str(moved))
+	_check(moved.normalized().dot(fwd) > 0.99,
+		"W moves along the view direction (%s vs %s)" % [str(moved.normalized()), str(fwd)])
+	var mid: Vector3 = cam.target
+	var right: Vector3 = cam.global_transform.basis.x
+	right.y = 0.0
+	right = right.normalized()
+	cam._keys[KEY_D] = true
+	cam._process(0.1)
+	cam._keys.erase(KEY_D)
+	moved = cam.target - mid
+	_check(moved.length() > 0.01 and moved.normalized().dot(right) > 0.99,
+		"D moves toward the screen right (%s)" % str(moved.normalized()))
+	# 放回原处 —— 后面的检查还要看视口
+	cam.target = home
+	cam._apply()
 
 
 ## 一组实例里的总数

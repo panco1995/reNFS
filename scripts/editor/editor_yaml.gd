@@ -404,6 +404,61 @@ func set_flow_value(line: int, key: String, value_text: String) -> bool:
 	return changed
 
 
+## 改一行 flow map 里的某个值；键不存在就补到末尾。
+##
+## `set_flow_value` 只改已有的键 —— 像横截面的 `dz_to` 这种可省略的字段，
+## 给一条原本没写它的带子加上时，那个函数会返回 false 什么都不干。
+func set_flow_value_or_add(line: int, key: String, value_text: String) -> bool:
+	if line < 0 or line >= lines.size():
+		return false
+	if set_flow_value(line, key, value_text):
+		return true
+	var text := lines[line]
+	var open := text.find("{")
+	var close := text.rfind("}")
+	if open < 0 or close <= open:
+		return false
+	var body := text.substr(open + 1, close - open - 1)
+	var core := body.strip_edges()
+	if core == "":
+		lines[line] = text.substr(0, open + 1) + " " + key + ": " + value_text + " " + text.substr(close)
+		return true
+	# 空格照现有写法抄：`{ a: 1, b: 2 }` 逗号后面有空格、大括号里有空格
+	var lead := " " if body.begins_with(" ") else ""
+	var trail := " " if body.ends_with(" ") else ""
+	var pad := ", " if lead != "" or core.contains(", ") else ","
+	lines[line] = text.substr(0, open + 1) + lead + core + pad + key + ": " + value_text + trail + text.substr(close)
+	return true
+
+
+## 从一行 flow map 里删掉一个键。可省略的字段清空 = 删掉它。
+func remove_flow_value(line: int, key: String) -> bool:
+	if line < 0 or line >= lines.size():
+		return false
+	var text := lines[line]
+	var open := text.find("{")
+	var close := text.rfind("}")
+	if open < 0 or close <= open:
+		return false
+	var prefix := text.substr(0, open + 1)
+	var body := text.substr(open + 1, close - open - 1)
+	var suffix := text.substr(close)
+	var rebuilt := PackedStringArray()
+	var removed := false
+	for part in split_top_level(body, ","):
+		var p: String = str(part)
+		var stripped := p.strip_edges()
+		var colon := _find_key_colon(stripped)
+		if colon >= 0 and stripped.substr(0, colon).strip_edges() == key:
+			removed = true
+			continue
+		rebuilt.append(p)
+	if not removed:
+		return false
+	lines[line] = prefix + ",".join(rebuilt) + suffix
+	return true
+
+
 ## 整行替换
 func replace_line(line: int, text: String) -> void:
 	if line < 0 or line >= lines.size():
