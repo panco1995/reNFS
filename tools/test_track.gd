@@ -430,6 +430,14 @@ func _check_track(track_id: String) -> void:
 	if track.has_settlements():
 		_check_settlements(track, track_id)
 
+	# --- the parallel highways: roads beside the route at their own level
+	if track.has_highways():
+		_check_highways(track, track_id)
+
+	# --- the background traffic on the highways
+	if track.has_highways():
+		_check_traffic(track, track_id)
+
 	# --- the start line
 	#
 	# The start line is a point *on the route*, not a coordinate the game data
@@ -906,7 +914,7 @@ func _check_props(track: TrackData, track_id: String) -> void:
 	var built := TrackProps.build(track)
 	var instances: Dictionary = built.get("instances", {})
 	_check(int(built.get("count", 0)) > 0, "%s: the props build" % track_id)
-	var branches: Array = track.branch_routes() if track.has_branches() else []
+	var branches: Array = track.side_roads()
 	var by_rule := {}
 	var off_road := 0
 	var in_feature := 0
@@ -914,10 +922,16 @@ func _check_props(track: TrackData, track_id: String) -> void:
 	var steep := 0
 	var worst_ground := 0.0
 	var total := 0
+	var gantries: Array = []
 	for path in instances.keys():
 		for raw in instances[path]:
 			var inst: Dictionary = raw
 			total += 1
+			# A gantry stands **over** the road: it has its own rules, the
+			# ground props below do not apply to it.
+			if str(inst.get("mount", "ground")) == "gantry":
+				gantries.append(inst)
+				continue
 			var k := int(inst.get("rule", -1))
 			if not by_rule.has(k):
 				by_rule[k] = []
@@ -948,7 +962,7 @@ func _check_props(track: TrackData, track_id: String) -> void:
 	_check(off_road == 0, "%s: no prop stands on the road (%d do)" % [track_id, off_road])
 	_check(in_feature == 0, "%s: no prop stands on a bridge or in a tunnel (%d do)" % [
 		track_id, in_feature])
-	_check(on_branch == 0, "%s: no prop stands on a branch road (%d do)" % [track_id, on_branch])
+	_check(on_branch == 0, "%s: no prop stands on a branch road or a highway (%d do)" % [track_id, on_branch])
 	_check(steep == 0, "%s: no prop stands on a steep slope (%d do)" % [track_id, steep])
 	_check(worst_ground < 0.05, "%s: every prop stands on the ground (worst %.3f m off)" % [
 		track_id, worst_ground])
@@ -987,6 +1001,158 @@ func _check_props(track: TrackData, track_id: String) -> void:
 	_check(bad_step == 0, "%s: the props come one spacing apart (%d bad steps)" % [
 		track_id, bad_step])
 	_check(bad_side == 0, "%s: each rule keeps to its sides (%d bad)" % [track_id, bad_side])
+	_check_gantries(track, track_id, gantries)
+
+
+## The gate of the gantries: each one stands on the centerline of the road, on
+## its surface, with the sign facing the traffic that comes towards it, and
+## without a collision box (a box around it would be a wall across the road).
+func _check_gantries(track: TrackData, track_id: String, gantries: Array) -> void:
+	if gantries.is_empty():
+		return
+	_log("%s: %d gantries" % [track_id, gantries.size()])
+	var off_center := 0
+	var off_surface := 0
+	var bad_yaw := 0
+	var in_tunnel := 0
+	var with_collision := 0
+	var by_rule := {}
+	for raw in gantries:
+		var inst: Dictionary = raw
+		var pos: Vector3 = inst.pos
+		var s := float(inst.get("s", 0.0))
+		var k := int(inst.get("rule", -1))
+		if not by_rule.has(k):
+			by_rule[k] = []
+		(by_rule[k] as Array).append(s)
+		# It stands on the centerline of the road.
+		var pr := track.project(pos)
+		if pr.is_empty() or absf(float(pr.get("lateral", 99.0))) > 0.2:
+			off_center += 1
+			continue
+		# Its feet are on the road surface: the height of the road at that
+		# arc length (the cross-section is flat at the centerline).
+		var br0 := track.bracket_at(s)
+		if not br0.is_empty():
+			var surface := lerpf(float(track.sample(int(br0.ia)).y),
+				float(track.sample(int(br0.ib)).y), float(br0.t))
+			if absf((pos.y + TrackProps.GANTRY_SINK) - surface) > 0.05:
+				off_surface += 1
+		# The sign faces the traffic that comes towards it: the model's local
+		# +X points along the route.
+		var br := track.bracket_at(s)
+		var yaw := float(inst.get("yaw", 0.0))
+		if not br.is_empty():
+			var ia := int(br.ia)
+			var ib := int(br.ib)
+			var t := float(br.t)
+			var tx := lerpf(float(track.sample(ia).tx), float(track.sample(ib).tx), t)
+			var tz := lerpf(float(track.sample(ia).tz), float(track.sample(ib).tz), t)
+			var want := atan2(-tz, tx)
+			if k >= 0 and k < track.props.size():
+				want += deg_to_rad(float(track.props[k].get("yaw", 0.0)))
+			var diff := absf(angle_difference(yaw, want))
+			if diff > 0.02:
+				bad_yaw += 1
+		if track.feature_type_at(s) == "tunnel":
+			in_tunnel += 1
+		if not bool(inst.get("no_collision", false)):
+			with_collision += 1
+	_check(off_center == 0, "%s: every gantry stands on the centerline (%d do not)" % [
+		track_id, off_center])
+	_check(off_surface == 0, "%s: every gantry stands on the road surface (%d do not)" % [
+		track_id, off_surface])
+	_check(bad_yaw == 0, "%s: every gantry faces the traffic (%d do not)" % [track_id, bad_yaw])
+	_check(in_tunnel == 0, "%s: no gantry stands in a tunnel (%d do)" % [track_id, in_tunnel])
+	_check(with_collision == 0, "%s: no gantry has a collision box (%d do)" % [
+		track_id, with_collision])
+	# Along a rule: one spacing apart, like the other props.
+	var bad_step := 0
+	for k in by_rule.keys():
+		var rule: Dictionary = track.props[k]
+		var spacing := float(rule.get("spacing", 30.0))
+		var ss: Array = by_rule[k]
+		ss.sort()
+		for i in range(1, ss.size()):
+			var delta := float(ss[i]) - float(ss[i - 1])
+			if delta < spacing - 1e-3:
+				bad_step += 1
+				continue
+			var n := roundf(delta / spacing)
+			if n < 1.0 or absf(delta - n * spacing) > 0.05:
+				bad_step += 1
+	_check(bad_step == 0, "%s: the gantries come one spacing apart (%d bad steps)" % [
+		track_id, bad_step])
+
+
+# --- the traffic
+
+## The gate of the background traffic: the cars stay on their highway, in
+## their lane, on the road surface; they never end up on the race route; and
+## they drive (their position changes with the time).
+func _check_traffic(track: TrackData, track_id: String) -> void:
+	var groups := TrackTraffic.build(track)
+	_check(groups.size() > 0, "%s: the traffic builds" % track_id)
+	if groups.is_empty():
+		return
+	var total := 0
+	var off_road := 0
+	var on_route := 0
+	var worst_lane := 0.0
+	var worst_height := 0.0
+	var moved := 0
+	var same := true
+	for group in groups:
+		var g: Dictionary = group
+		var route: TrackData = g.get("route", null)
+		var length := float(g.get("length", 0.0))
+		var cars: Array = g.get("cars", [])
+		total += cars.size()
+		for raw in cars:
+			var car: Dictionary = raw
+			var s := float(car.get("s", 0.0))
+			var lane := float(car.get("lane", 0.0))
+			var dir := float(car.get("dir", 1.0))
+			var xf := TrackTraffic.car_xform(route, s, lane, dir)
+			var pos: Vector3 = xf.origin
+			var pr := route.project(pos)
+			if pr.is_empty() or not bool(pr.get("on_road", false)):
+				off_road += 1
+				continue
+			worst_lane = maxf(worst_lane, absf(float(pr.lateral) - lane))
+			worst_height = maxf(worst_height,
+				absf(pos.y - route.road_height_at(int(pr.index), float(pr.lateral))))
+			# The car drives on the highway, not on the race route.
+			var pr2 := track.project(pos)
+			if not pr2.is_empty() and bool(pr2.get("on_road", false)):
+				on_route += 1
+			# And it drives: a second later it is somewhere else.
+			var ahead := TrackTraffic.car_xform(route, fposmod(s + dir * 10.0, length), lane, dir)
+			if ahead.origin.distance_to(pos) > 1.0:
+				moved += 1
+	# The traffic is deterministic: the same track always has the same cars.
+	var again := TrackTraffic.build(track)
+	for i in range(0, mini(groups.size(), again.size())):
+		var a: Array = (groups[i] as Dictionary).get("cars", [])
+		var b: Array = (again[i] as Dictionary).get("cars", [])
+		if a.size() != b.size():
+			same = false
+			continue
+		for j in range(0, a.size()):
+			var ca: Dictionary = a[j]
+			var cb: Dictionary = b[j]
+			if absf(float(ca.get("s", 0.0)) - float(cb.get("s", 0.0))) > 1e-6:
+				same = false
+	_log("%s: %d cars on the highways" % [track_id, total])
+	_check(total > 0, "%s: %d cars drive on the highway(s)" % [track_id, total])
+	_check(off_road == 0, "%s: every car stays on its highway (%d do not)" % [track_id, off_road])
+	_check(on_route == 0, "%s: no car drives on the race route (%d do)" % [track_id, on_route])
+	_check(worst_lane < 0.05, "%s: the cars stay in their lane (worst %.3f m off)" % [
+		track_id, worst_lane])
+	_check(worst_height < 0.05, "%s: the cars stand on the road (worst %.3f m off)" % [
+		track_id, worst_height])
+	_check(moved == total, "%s: every car moves (%d of %d)" % [track_id, moved, total])
+	_check(same, "%s: the traffic is the same every time it is built" % track_id)
 
 
 # --- the settlements
@@ -1000,7 +1166,7 @@ func _check_settlements(track: TrackData, track_id: String) -> void:
 	var built := TrackSettlements.build(track)
 	var instances: Dictionary = built.get("instances", {})
 	_check(int(built.get("count", 0)) > 0, "%s: the settlements build" % track_id)
-	var branches: Array = track.branch_routes() if track.has_branches() else []
+	var branches: Array = track.side_roads()
 	var by_rule := {}
 	var off_road := 0
 	var in_feature := 0
@@ -1009,10 +1175,16 @@ func _check_settlements(track: TrackData, track_id: String) -> void:
 	var out_of_band := 0
 	var worst_ground := 0.0
 	var total := 0
+	var gantries: Array = []
 	for path in instances.keys():
 		for raw in instances[path]:
 			var inst: Dictionary = raw
 			total += 1
+			# A gantry stands **over** the road: it has its own rules, the
+			# ground props below do not apply to it.
+			if str(inst.get("mount", "ground")) == "gantry":
+				gantries.append(inst)
+				continue
 			var k := int(inst.get("rule", -1))
 			if not by_rule.has(k):
 				by_rule[k] = []
@@ -1041,7 +1213,7 @@ func _check_settlements(track: TrackData, track_id: String) -> void:
 	_check(off_road == 0, "%s: no building stands on the road (%d do)" % [track_id, off_road])
 	_check(in_feature == 0, "%s: no building stands on a bridge or in a tunnel (%d do)" % [
 		track_id, in_feature])
-	_check(on_branch == 0, "%s: no building stands on a branch road (%d do)" % [track_id, on_branch])
+	_check(on_branch == 0, "%s: no building stands on a branch road or a highway (%d do)" % [track_id, on_branch])
 	_check(steep == 0, "%s: no building stands on a steep slope (%d do)" % [track_id, steep])
 	_check(out_of_band == 0, "%s: every building stands in its offset band (%d do not)" % [
 		track_id, out_of_band])
@@ -1080,6 +1252,179 @@ func _check_settlements(track: TrackData, track_id: String) -> void:
 		track_id, bad_step])
 	_check(bad_side == 0, "%s: each settlement rule keeps to its sides (%d bad)" % [
 		track_id, bad_side])
+
+
+# --- the parallel highways
+
+## The gate of the parallel highways: every highway builds its road, girder,
+## guard walls and piers; its samples sit beside the route on the named side
+## (`lateral` off the centerline, `height` above the surface) and never on the
+## route itself; the deck lies above the ground; the guard walls rise above the
+## deck; the road covers its own centerline; and every pier column reaches the
+## ground below.
+func _check_highways(track: TrackData, track_id: String) -> void:
+	var items: Array = TrackHighways.build(track)
+	_check(items.size() == track.highways.size(),
+		"%s: %d highway(s) build" % [track_id, items.size()])
+	if items.is_empty():
+		return
+	var routes: Array = track.highway_routes()
+	for k in items.size():
+		var it: Dictionary = items[k]
+		var info: Dictionary = track.highways[k]
+		var ht: TrackData = routes[k]
+		var hid := str(it.get("id", "?"))
+		var hname := "%s: highway %s" % [track_id, hid]
+		var rfaces: PackedVector3Array = it.get("road_faces", PackedVector3Array())
+		var dfaces: PackedVector3Array = it.get("deck_faces", PackedVector3Array())
+		var pfaces: PackedVector3Array = it.get("pier_faces", PackedVector3Array())
+		var pier_cols := int(it.get("piers", 0))
+		_log("%s: %d road tris, %d deck tris, %d pier columns (%d tris)" % [
+			hname, rfaces.size() / 3, dfaces.size() / 3, pier_cols, pfaces.size() / 3])
+		_check(rfaces.size() / 3 > 100,
+			"%s: the road has a surface (%d triangles)" % [hname, rfaces.size() / 3])
+		_check(dfaces.size() / 3 > 100,
+			"%s: the deck has a surface (%d triangles)" % [hname, dfaces.size() / 3])
+		_check(pier_cols > 0, "%s: %d pier columns stand under the deck" % [hname, pier_cols])
+
+		var side := str(info.get("side", "left"))
+		var lateral_rule := float(info.get("lateral", 0.0))
+		var height_rule := float(info.get("height", 0.0))
+		var from_s := float(info.get("from_s", 0.0))
+		var sign := -1.0 if side == "left" else 1.0
+		var worst_lat := 0.0
+		var worst_h := 0.0
+		var wrong_side := 0
+		var on_route := 0
+		var min_clear := INF
+		for i in ht.sample_count():
+			var sm := ht.sample(i)
+			var pr := track.project(Vector3(sm.x, sm.y, sm.z))
+			if pr.is_empty():
+				worst_lat = 9999.0
+				continue
+			var lat := float(pr.lateral)
+			worst_lat = maxf(worst_lat, absf(lat - sign * lateral_rule))
+			if sign * lat <= 0.0:
+				wrong_side += 1
+			if bool(pr.get("on_road", false)):
+				on_route += 1
+			# The height of the highway sample is the route's surface height at
+			# that arc length plus the highway's height.
+			var main_s := from_s + float(sm.s)
+			var br := track.bracket_at(main_s)
+			var main_y := 0.0
+			if not br.is_empty():
+				main_y = lerpf(float(track.sample(int(br.ia)).y), float(track.sample(int(br.ib)).y), float(br.t))
+			worst_h = maxf(worst_h, absf(float(sm.y) - (main_y + height_rule)))
+			var ext := track.road_extent(int(pr.index))
+			var edge := absf(ext.x) if side == "left" else ext.y
+			var out := maxf(absf(lat) - edge, 0.0)
+			min_clear = minf(min_clear, float(sm.y) - track.ground_y_at(float(pr.s_along), out, side))
+		_check(worst_lat < 0.2,
+			"%s: the highway runs %0.1f m off the route on its side (worst %.2f m off)" % [
+				hname, lateral_rule, worst_lat])
+		_check(wrong_side == 0, "%s: the highway stays on its side of the route (%d crossed)" % [
+			hname, wrong_side])
+		_check(on_route == 0, "%s: the highway never sits on the route (%d samples do)" % [
+			hname, on_route])
+		_check(worst_h < 0.05,
+			"%s: the highway runs %0.1f m above the route (worst %.3f m off)" % [
+				hname, height_rule, worst_h])
+		_check(min_clear > 0.5, "%s: the deck stays above the ground (min clearance %.2f m)" % [
+			hname, min_clear])
+
+		# The road covers its own centerline: no hole under the highway.
+		var grid := _triangle_grid(rfaces)
+		var holes := 0
+		for i in ht.sample_count():
+			var sm2 := ht.sample(i)
+			if not _covered(grid, rfaces, float(sm2.x), float(sm2.z)):
+				holes += 1
+		_check(holes == 0, "%s: the road is continuous under its centerline (%d holes)" % [
+			hname, holes])
+
+		# Nothing grows on the highway: the scatter keeps the same margin from
+		# its edge as from a branch road.
+		var scat: Dictionary = TrackScatter.build(track)
+		var on_hw := 0
+		for key in scat.get("instances", {}).keys():
+			for raw in scat.instances[key]:
+				var inst2: Dictionary = raw
+				var pr2 := ht.project(inst2.pos)
+				if pr2.is_empty():
+					continue
+				var ext2 := ht.road_extent(int(pr2.index))
+				var lat2 := float(pr2.lateral)
+				if lat2 >= ext2.x - 0.5 and lat2 <= ext2.y + 0.5:
+					on_hw += 1
+		_check(on_hw == 0, "%s: nothing grows on the highway (%d plants)" % [hname, on_hw])
+
+		# The deck: the guard walls rise above the road surface (at most a
+		# wall's height) and there is concrete below the deck (the girder).
+		var railings := str(info.get("railings", "both"))
+		if railings != "none":
+			var wall := 0
+			var tallest := 0.0
+			for i in range(0, dfaces.size(), 3):
+				for corner in [dfaces[i], dfaces[i + 1], dfaces[i + 2]]:
+					var p3: Vector3 = corner
+					var pr3 := ht.project(p3)
+					if pr3.is_empty():
+						continue
+					var h3 := ht.road_height_at(int(pr3.index), float(pr3.lateral))
+					var dh := p3.y - h3
+					tallest = maxf(tallest, dh)
+					# The shoulder drops 0.15 m at the edge, so the top of the
+					# wall (0.95 above the road) reads 1.10 above the edge.
+					if dh >= 0.6 and dh <= 1.25:
+						wall += 1
+			_check(wall > 0, "%s: the guard walls rise above the deck (%d wall samples)" % [
+				hname, wall])
+			_check(tallest < 1.3, "%s: the guard walls stay under 1.3 m (%.2f m)" % [hname, tallest])
+
+		# Every pier column runs from the girder down to the ground of the
+		# route below.  The builder emits the columns in order, a box of 12
+		# triangles each, so a column can be read whole: its foot sits
+		# PIER_SINK under the ground at the column centre, and its head just
+		# under the girder (GIRDER_TOP + GIRDER_DEPTH below the deck surface).
+		var cols_built := pfaces.size() / 3 / 12
+		_check(cols_built == pier_cols,
+			"%s: %d pier columns are whole boxes" % [hname, cols_built])
+		var worst_foot := 0.0
+		var worst_head := 0.0
+		for c in range(mini(cols_built, pier_cols)):
+			var base := c * 12 * 3
+			var bottom := INF
+			var top := -INF
+			var cx := 0.0
+			var cz := 0.0
+			for j in 36:
+				var pp: Vector3 = pfaces[base + j]
+				bottom = minf(bottom, pp.y)
+				top = maxf(top, pp.y)
+				cx += pp.x
+				cz += pp.z
+			cx /= 36.0
+			cz /= 36.0
+			var pr4 := track.project(Vector3(cx, bottom, cz))
+			if pr4.is_empty():
+				continue
+			var ext4 := track.road_extent(int(pr4.index))
+			var edge4 := absf(ext4.x) if side == "left" else ext4.y
+			var out4 := maxf(absf(float(pr4.lateral)) - edge4, 0.0)
+			var ground4 := track.ground_y_at(float(pr4.s_along), out4, side)
+			worst_foot = maxf(worst_foot, absf(bottom - (ground4 - TrackHighways.PIER_SINK)))
+			var prh := ht.project(Vector3(cx, top, cz))
+			if prh.is_empty():
+				continue
+			var deck_y := ht.road_height_at(int(prh.index), float(prh.lateral))
+			worst_head = maxf(worst_head,
+				absf((deck_y - top) - (TrackFeatures.GIRDER_TOP + TrackFeatures.GIRDER_DEPTH)))
+		_check(worst_foot < 0.15, "%s: every pier foot stands on the ground below (worst %.3f m off)" % [
+			hname, worst_foot])
+		_check(worst_head < 0.2, "%s: every pier head meets the girder (worst %.3f m off)" % [
+			hname, worst_head])
 
 
 # --- the branches

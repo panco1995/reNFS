@@ -455,12 +455,14 @@ console.log('[TRACK-YAML] === 编译出来的赛道模型 ===');
       if (!(p.spacing >= 2)) badProp += 1;
       if (!(p.offset >= 0)) badProp += 1;
       if (typeof p.yaw !== 'number' || !Number.isFinite(p.yaw)) badProp += 1;
+      if (!['ground', 'gantry'].includes(p.mount)) badProp += 1;
     }
-    ok(badProp === 0, '小件：模型在 structures 组且文件存在 / 范围 / 间距 / 偏移 / 朝向都合法');
+    ok(badProp === 0, '小件：模型在 structures 组且文件存在 / 范围 / 间距 / 偏移 / 朝向 / 架法都合法');
     const propModels = new Set((d.props || []).map((p) => p.model));
     for (const want of ['lamp_curved', 'sign_warning', 'barrier_new_jersey', 'fence_construction', 'cone']) {
       ok(propModels.has(want), `测试道上有 ${want}`);
     }
+    ok((d.props || []).some((p) => p.mount === 'gantry'), '测试道上有跨路龙门架');
     for (const p of d.props || []) {
       ok(true, `小件 ${p.model}：${p.side} ${p.from_s}~${p.to_s} m，每 ${p.spacing} m，` +
         `离路缘 ${p.offset} m，朝向 ${p.facing}${p.yaw ? ` + ${p.yaw}°` : ''}`);
@@ -498,6 +500,115 @@ console.log('[TRACK-YAML] === 编译出来的赛道模型 ===');
       ok(true, `建筑群 ${st.side} ${st.from_s}~${st.to_s} m，每 ${st.spacing} m，` +
         `离路缘 ${st.offset_min}~${st.offset_max} m，` +
         `${(st.models || []).map((m) => m.model).join(' / ')}，朝向 ${st.facing}`);
+    }
+
+    // The highways: the roads running beside the route at a level of their own.
+    ok(Array.isArray(d.highways) && d.highways.length > 0,
+      `${(d.highways || []).length} 条平行高速路`);
+    let badHighway = 0;
+    const hwStride = 8 + d.stride * 3;
+    for (const h of d.highways || []) {
+      if (typeof h.id !== 'string' || h.id.length === 0) badHighway += 1;
+      if (!['left', 'right'].includes(h.side)) badHighway += 1;
+      if (!(h.to_s > h.from_s)) badHighway += 1;
+      if (h.from_s < 0 || h.to_s > d.length + 1) badHighway += 1;
+      if (h.to_s - h.from_s < 40) badHighway += 1;
+      if (!(h.lateral > 0)) badHighway += 1;
+      if (!(h.width > 1)) badHighway += 1;
+      if (typeof h.height !== 'number' || !Number.isFinite(h.height)) badHighway += 1;
+      if (!['both', 'left', 'right', 'none'].includes(h.railings)) badHighway += 1;
+      if (!(h.pier_spacing >= 6)) badHighway += 1;
+      if (h.traffic) {
+        const t = h.traffic;
+        if (!Number.isInteger(t.count) || t.count < 0 || t.count > 64) badHighway += 1;
+        if (!(t.speed > 0) || t.speed > 60) badHighway += 1;
+        if (!(t.lane_offset > 0) || t.lane_offset > h.width / 2 - 1.5) badHighway += 1;
+        if (!['both', 'forward', 'backward'].includes(t.direction)) badHighway += 1;
+      }
+      if (h.gantries) {
+        const g = h.gantries;
+        if (!(g.to_s > g.from_s)) badHighway += 1;
+        if (g.from_s < h.from_s - 1e-6 || g.to_s > h.to_s + 1e-6) badHighway += 1;
+        if (!(g.spacing >= 2)) badHighway += 1;
+        if (typeof g.yaw !== 'number' || !Number.isFinite(g.yaw)) badHighway += 1;
+        if (typeof g.path !== 'string'
+          || !g.path.startsWith('res://assets/scenery/models/structures/')) badHighway += 1;
+      }
+      for (const f of d.features || []) {
+        if (f.type === 'tunnel' && h.from_s < f.to_s - 1e-6 && h.to_s > f.from_s + 1e-6) badHighway += 1;
+      }
+      const flat = h.samples || [];
+      if (flat.length === 0 || flat.length % hwStride !== 0) {
+        badHighway += 1;
+        continue;
+      }
+      const hn = flat.length / hwStride;
+      if (hn < 2) badHighway += 1;
+      const hsample = (i) => {
+        const o = i * hwStride;
+        const segs = flat[o + 7];
+        const bands = [];
+        for (let k = 0; k < segs; k++) {
+          const o2 = o + 8 + k * d.stride;
+          bands.push({ mat: flat[o2], dL: flat[o2 + 1], dR: flat[o2 + 2] });
+        }
+        return {
+          s: flat[o], x: flat[o + 1], y: flat[o + 2], z: flat[o + 3],
+          tx: flat[o + 4], tz: flat[o + 5], hw: flat[o + 6], bands,
+        };
+      };
+      let worstStep = 0;
+      let gaps = 0;
+      let offLateral = 0;
+      let offHeight = 0;
+      let wrongSide = 0;
+      for (let i = 0; i < hn; i++) {
+        const sm = hsample(i);
+        if (i > 0) {
+          const prev = hsample(i - 1);
+          if (i < hn - 1) worstStep = Math.max(worstStep, Math.abs((sm.s - prev.s) - d.sample_spacing));
+          if (sm.s < prev.s) gaps += 1;
+        }
+        for (let k = 1; k < sm.bands.length; k++) {
+          if (Math.abs(sm.bands[k - 1].dR - sm.bands[k].dL) > 0.02) gaps += 1;
+        }
+        // The sample sits beside the route: `lateral` metres off the main
+        // centerline on the named side, `height` above its surface.
+        const mainS = h.from_s + sm.s;
+        const ms = sample(Math.min(count - 1, Math.max(0, Math.round(mainS / d.sample_spacing))));
+        const dx = sm.x - ms.x;
+        const dz = sm.z - ms.z;
+        const lateral = Math.abs(-ms.tz * dx + ms.tx * dz);
+        if (Math.abs(lateral - h.lateral) > 0.05) offLateral += 1;
+        if (Math.abs((sm.y - ms.y) - h.height) > 0.05) offHeight += 1;
+        // The side: the offset along the right vector (-tz, tx) has the sign
+        // of the side.
+        const right = -ms.tz * dx + ms.tx * dz;
+        if ((h.side === 'right' ? 1 : -1) * right < 0) wrongSide += 1;
+      }
+      if (worstStep > 0.02) badHighway += 1;
+      if (gaps !== 0) badHighway += 1;
+      if (offLateral !== 0) badHighway += 1;
+      if (offHeight !== 0) badHighway += 1;
+      if (wrongSide !== 0) badHighway += 1;
+      if (Math.abs(hn * d.sample_spacing - d.sample_spacing - h.length) > 0.05) badHighway += 1;
+    }
+    ok(badHighway === 0,
+      '高速路：id / 侧 / 范围 / 宽度 / 离中线距离 / 高度 / 护栏 / 桥墩间距 / 采样位置都合法');
+    ok((d.highways || []).some((h) => h.railings !== 'none'), '测试道上高速路有护栏');
+    ok((d.highways || []).some((h) => h.traffic && h.traffic.count > 0), '测试道上高速路有车流');
+    ok((d.highways || []).some((h) => h.gantries), '测试道上高速路有龙门架');
+    for (const h of d.highways || []) {
+      const traffic = h.traffic
+        ? `，车流 ${h.traffic.count} 辆 ${h.traffic.speed} m/s 车道 ${h.traffic.lane_offset} m ${h.traffic.direction}`
+        : '，无车流';
+      const gantries = h.gantries
+        ? `，龙门架每 ${h.gantries.spacing} m`
+        : '，无龙门架';
+      ok(true, `平行高速路 ${h.id}：${h.side} 侧，主线 ${h.from_s}~${h.to_s} m，` +
+        `离中线 ${h.lateral} m，宽 ${h.width} m，高 ${h.height} m，` +
+        `${(h.samples || []).length / hwStride} 个采样，每 ${h.pier_spacing} m 一根桥墩，护栏 ${h.railings}` +
+        traffic + gantries);
     }
 
     // The biomes: what grows where.
