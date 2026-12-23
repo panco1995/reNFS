@@ -107,73 +107,56 @@ func _render_map(id: String, size_px: Vector2i) -> void:
 	var world := Node3D.new()
 	vp.add_child(world)
 
-	var spec: Dictionary = CarSpecs.TRACKS.get(id, {})
-	var map_bin := str(spec.get("map_bin", ""))
-	var meshes: Array = []
+	# The track is written by hand: its road is generated from the track data,
+	# so the thumbnail is drawn from that road — and from the ground around it,
+	# which is generated the same way.
+	#
+	# The card shows the **whole** route: the road is a thin line across the
+	# picture, and the ground around it is what makes the shape of the track
+	# readable.
+	var td := TrackData.load(id)
+	if td == null:
+		print("no track data for ", id, ", skipped")
+		vp.queue_free()
+		return
+	var road: Dictionary = TrackBuilder.build_road(td)
+	if road.is_empty():
+		print("no road for ", id, ", skipped")
+		vp.queue_free()
+		return
+	var meshes: Array = (road.meshes as Array).duplicate()
 	var mn := Vector3(INF, INF, INF)
 	var mx := Vector3(-INF, -INF, -INF)
 	var plate_y := INF
-
-	if map_bin != "":
-		var built: Dictionary = RenfsMesh.build_map(map_bin)
-		# Unshaded so the map reads like a clean aerial route map regardless of lighting.
-		for key in built.materials:
-			var mat = built.materials[key]
+	if td.has_terrain():
+		var ground := TrackTerrain.build(td)
+		for gm in ground.get("meshes", []):
+			meshes.append(gm)
+		# The ground drops tens of metres below the road (the cliffs, the
+		# gorge), so the plate under the card has to sit below all of it.
+		var faces: PackedVector3Array = ground.get("faces", PackedVector3Array())
+		for f in faces:
+			plate_y = minf(plate_y, f.y)
+	# Unshaded: the card is a flat map, not a lit scene, and the viewport has
+	# no light in it.
+	for m in meshes:
+		var mesh := m as Mesh
+		for surface in mesh.get_surface_count():
+			var mat := mesh.surface_get_material(surface)
 			if mat is StandardMaterial3D:
-				var sm := mat as StandardMaterial3D
-				sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		meshes = built.meshes
-		var header: Dictionary = built.header
-		mn = Vector3(header.road_bounds.min[0], header.road_bounds.min[1], header.road_bounds.min[2])
-		mx = Vector3(header.road_bounds.max[0], header.road_bounds.max[1], header.road_bounds.max[2])
-	else:
-		# A track written by hand has no imported model: its road is generated
-		# from the track data, so the thumbnail is drawn from that road — and
-		# from the ground around it, which is generated the same way.
-		#
-		# The card shows the **whole** route, like the imported maps do: the
-		# road is a thin line across the picture, and the ground around it is
-		# what makes the shape of the track readable.
-		var td := TrackData.load(id)
-		if td == null:
-			print("no track data for ", id, ", skipped")
-			vp.queue_free()
-			return
-		var road: Dictionary = TrackBuilder.build_road(td)
-		if road.is_empty():
-			print("no road for ", id, ", skipped")
-			vp.queue_free()
-			return
-		meshes = (road.meshes as Array).duplicate()
-		if td.has_terrain():
-			var ground := TrackTerrain.build(td)
-			for gm in ground.get("meshes", []):
-				meshes.append(gm)
-			# The ground drops tens of metres below the road (the cliffs, the
-			# gorge), so the plate under the card has to sit below all of it.
-			var faces: PackedVector3Array = ground.get("faces", PackedVector3Array())
-			for f in faces:
-				plate_y = minf(plate_y, f.y)
-		# Unshaded, like the imported maps: the card is a flat map, not a lit
-		# scene, and the viewport has no light in it.
-		for m in meshes:
-			var mesh := m as Mesh
-			for surface in mesh.get_surface_count():
-				var mat := mesh.surface_get_material(surface)
-				if mat is StandardMaterial3D:
-					(mat as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		for i in td.sample_count():
-			var sm := td.sample(i)
-			var ext := td.road_extent(i)
-			var nx := -float(sm.tz)
-			var nz := float(sm.tx)
-			mn = mn.min(Vector3(float(sm.x) + nx * ext.x, float(sm.y), float(sm.z) + nz * ext.x))
-			mn = mn.min(Vector3(float(sm.x) + nx * ext.y, float(sm.y), float(sm.z) + nz * ext.y))
-			mx = mx.max(Vector3(float(sm.x) + nx * ext.x, float(sm.y), float(sm.z) + nz * ext.x))
-			mx = mx.max(Vector3(float(sm.x) + nx * ext.y, float(sm.y), float(sm.z) + nz * ext.y))
-		if mn.x > mx.x:
-			mn = Vector3.ZERO
-			mx = Vector3.ZERO
+				(mat as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for i in td.sample_count():
+		var sm := td.sample(i)
+		var ext := td.road_extent(i)
+		var nx := -float(sm.tz)
+		var nz := float(sm.tx)
+		mn = mn.min(Vector3(float(sm.x) + nx * ext.x, float(sm.y), float(sm.z) + nz * ext.x))
+		mn = mn.min(Vector3(float(sm.x) + nx * ext.y, float(sm.y), float(sm.z) + nz * ext.y))
+		mx = mx.max(Vector3(float(sm.x) + nx * ext.x, float(sm.y), float(sm.z) + nz * ext.x))
+		mx = mx.max(Vector3(float(sm.x) + nx * ext.y, float(sm.y), float(sm.z) + nz * ext.y))
+	if mn.x > mx.x:
+		mn = Vector3.ZERO
+		mx = Vector3.ZERO
 
 	var center := (mn + mx) * 0.5
 	var span := mx - mn

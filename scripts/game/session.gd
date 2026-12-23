@@ -25,8 +25,7 @@ var map_id := ""
 var car_id := ""
 var track: Dictionary = {}
 var spec: Dictionary = {}
-## The track model of the level (route, road width, checkpoints). Null when
-## the level still runs on the imported model only.
+## The track data of the level (route, road width, checkpoints).
 var track_data: TrackData = null
 
 var vehicle: Vehicle
@@ -117,19 +116,15 @@ func build(p_track_id: String, p_car_id: String) -> bool:
 
 	_build_environment()
 
-	# A level with a track model is rebuilt from it: the road comes from the
-	# route the model describes, the imported model becomes scenery.
+	# The track is rebuilt from its data: the road comes from the route the
+	# description compiles to, the terrain and the scenery are generated.
 	track_data = TrackData.load(map_id)
-	if track_data != null:
-		if not _build_map_from_track(track_data):
-			push_error("RaceSession: failed to build track %s" % map_id)
-			return false
-	else:
-		var built: Dictionary = RenfsMesh.build_map(str(track.map_bin))
-		if built.is_empty():
-			push_error("RaceSession: failed to load map %s" % map_id)
-			return false
-		_build_map(built)
+	if track_data == null:
+		push_error("RaceSession: no track data for %s" % map_id)
+		return false
+	if not _build_map_from_track(track_data):
+		push_error("RaceSession: failed to build track %s" % map_id)
+		return false
 
 	# Let the physics server register the new concave body before probing the ground.
 	await get_tree().physics_frame
@@ -251,36 +246,8 @@ func _cull_chunk(mi: GeometryInstance3D, distance: float) -> void:
 	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
 
-func _build_map(built: Dictionary) -> void:
-	# A level has one surface per material and Godot allows 256 surfaces per
-	# mesh, so big tracks are split over several mesh instances.
-	var meshes: Array = built.meshes
-	for i in meshes.size():
-		var mi := MeshInstance3D.new()
-		mi.name = "MapMesh%d" % i
-		mi.mesh = meshes[i]
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		add_child(mi)
-
-	var shape := ConcavePolygonShape3D.new()
-	shape.backface_collision = true
-	shape.set_faces(built.collision_faces)
-
-	var col := CollisionShape3D.new()
-	col.name = "MapShape"
-	col.shape = shape
-
-	map_body = StaticBody3D.new()
-	map_body.name = "MapBody"
-	map_body.collision_layer = 1
-	map_body.collision_mask = 0
-	map_body.add_to_group(ROAD_GROUP)
-	map_body.add_child(col)
-	add_child(map_body)
-
-
-## Builds a level out of its track model: the road is rebuilt from the route
-## the model describes, the imported model becomes the scenery around it.
+## Builds a level out of its track data: the road is rebuilt from the route
+## the data describes, the terrain and the scenery are generated around it.
 func _build_map_from_track(td: TrackData) -> bool:
 	var road: Dictionary = TrackBuilder.build_road(td)
 	if road.is_empty():
@@ -432,8 +399,7 @@ func _build_map_from_track(td: TrackData) -> bool:
 
 	# --- the ground around the road
 	#
-	# A track written by hand has its ground generated from the track data as
-	# well — the imported models bring their own terrain with them.
+	# Generated from the track data: the terrain profiles along the route.
 	if td.has_terrain():
 		var terrain := TrackTerrain.build(td)
 		if not terrain.is_empty():
@@ -567,64 +533,6 @@ func _build_map_from_track(td: TrackData) -> bool:
 		var settlement := TrackSettlements.build(td)
 		if not settlement.is_empty():
 			_build_scenery(settlement.get("instances", {}), "Building")
-
-	# --- the road of the imported model that the rebuild does not replace
-	#
-	# The road past the ends of the route, the side roads and the roads on
-	# another level (a road under an overpass) stay. They are still asphalt,
-	# so they get the same surface parameters as the rebuilt road.
-	#
-	# A track written by hand has no imported model: the road it describes is
-	# the whole level for now, and the terrain around it comes later (M1).
-	if _has_imported_model():
-		var kept_road: Dictionary = RenfsMesh.build_map(str(track.map_bin), TrackBuilder.road_filter(td))
-		if not kept_road.is_empty():
-			var kept_meshes: Array = kept_road.meshes
-			for i in kept_meshes.size():
-				var rmi := MeshInstance3D.new()
-				rmi.name = "ImportedRoadMesh%d" % i
-				rmi.mesh = kept_meshes[i]
-				rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-				add_child(rmi)
-			var krshape := ConcavePolygonShape3D.new()
-			krshape.backface_collision = true
-			krshape.set_faces(kept_road.collision_faces)
-			var krcol := CollisionShape3D.new()
-			krcol.name = "ImportedRoadShape"
-			krcol.shape = krshape
-			var kept := StaticBody3D.new()
-			kept.name = "ImportedRoadBody"
-			kept.collision_layer = 1
-			kept.collision_mask = 0
-			kept.add_to_group(ROAD_GROUP)
-			kept.add_child(krcol)
-			add_child(kept)
-
-		# --- the scenery: everything of the imported model that is not road
-		var built: Dictionary = RenfsMesh.build_map(str(track.map_bin), TrackBuilder.scenery_filter(td))
-		if built.is_empty():
-			return false
-		var scenery_meshes: Array = built.meshes
-		for i in scenery_meshes.size():
-			var smi := MeshInstance3D.new()
-			smi.name = "SceneryMesh%d" % i
-			smi.mesh = scenery_meshes[i]
-			smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			add_child(smi)
-
-		var sshape := ConcavePolygonShape3D.new()
-		sshape.backface_collision = true
-		sshape.set_faces(built.collision_faces)
-		var scol := CollisionShape3D.new()
-		scol.name = "SceneryShape"
-		scol.shape = sshape
-		var scenery := StaticBody3D.new()
-		scenery.name = "SceneryBody"
-		scenery.collision_layer = 1
-		scenery.collision_mask = 0
-		scenery.add_to_group(SCENERY_GROUP)
-		scenery.add_child(scol)
-		add_child(scenery)
 
 	_build_checkpoints(td)
 	return true
@@ -966,18 +874,6 @@ func _first_mesh(node: Node) -> MeshInstance3D:
 		if found != null:
 			return found
 	return null
-
-
-## Whether this level has an imported model.
-##
-## The levels that came from NFS5 do; the tracks written by hand (the ones
-## compiled from source/tracks/*.yaml) do not — their road is generated from
-## the track data alone, and the terrain around it comes later.
-func _has_imported_model() -> bool:
-	var map_bin := str(track.get("map_bin", ""))
-	if map_bin == "":
-		return false
-	return FileAccess.file_exists(map_bin)
 
 
 ## The checkpoint gates along the route. They are the anchors the lap logic
@@ -1572,18 +1468,21 @@ func _process(delta: float) -> void:
 		## 真正踩刹车那一路）；倒车灯跟真实挡位。
 		lights.update(delta, vehicle.brake_input > 0.05, vehicle.current_gear == -1)
 
-func reset_car() -> void:
+## Puts the car at a transform through the physics server and re-seeds the
+## drivetrain and the wheel trackers — a bare teleport launches the car.
+##
+## Assigning global_transform on the RigidBody3D from input handling (outside
+## the physics step) is reverted by the body's stale server state on the next
+## physics frame, which yanks the car back to its old spot and launches it.
+## Writing the body state directly keeps node and server in sync.
+func place_car(xf: Transform3D) -> void:
 	if vehicle == null:
 		return
-	# Teleport through the physics server. Assigning global_transform on the RigidBody3D
-	# from input handling (outside the physics step) is reverted by the body's stale
-	# server state on the next physics frame, which yanks the car back to its old spot
-	# and launches it. Writing the body state directly keeps node and server in sync.
 	var rid := vehicle.get_rid()
-	PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_TRANSFORM, spawn_transform)
+	PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_TRANSFORM, xf)
 	PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, Vector3.ZERO)
 	PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, Vector3.ZERO)
-	vehicle.global_transform = spawn_transform
+	vehicle.global_transform = xf
 	vehicle.linear_velocity = Vector3.ZERO
 	vehicle.angular_velocity = Vector3.ZERO
 	vehicle.throttle_input = 0.0
@@ -1624,6 +1523,12 @@ func reset_car() -> void:
 	## 表现为「刚重置方向盘就是沉的」。
 	vehicle._spin_assist_active = false
 	vehicle.reset_physics_interpolation()
+
+
+func reset_car() -> void:
+	if vehicle == null:
+		return
+	place_car(spawn_transform)
 	# 换挡 / 打滑 / 撞车音效的状态也跟着重置（不然重置瞬间会多响一声换挡）
 	_last_gear = vehicle.current_gear
 	_skid_level = 0.0

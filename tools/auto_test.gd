@@ -286,10 +286,10 @@ func _run() -> void:
 	GameSettings.save_config(restore_cfg)
 	I18n.force("en")
 
-	# ---------- session 1: autobahn + gt1 (default selection)
-	main._on_start_requested("autobahn", "gt1")
+	# ---------- session 1: alpine_pass + gt1 (default selection)
+	main._on_start_requested("alpine_pass", "gt1")
 	var ok := await _wait_driving()
-	_check(ok, "autobahn/gt1 session loaded")
+	_check(ok, "alpine_pass/gt1 session loaded")
 	if not ok:
 		quit(1)
 		return
@@ -309,7 +309,7 @@ func _run() -> void:
 		peak_speed = maxf(peak_speed, v.speed * 3.6)
 		if i == 3:
 			await _shot("test_auto_drive.png")
-	# autobahn 有起伏，峰值速度随路段变化，这里只验证"确实在加速"。
+	# alpine_pass 有起伏，峰值速度随路段变化，这里只验证"确实在加速"。
 	# 取整段里的峰值而不是末速：车一路直行（测试不转向）在弯道里冲出路肩、
 	# 撞上坡坎时末速会掉下来，但那不是"加速失败"。
 	_check(peak_speed > 60.0, "car accelerates under throttle (peak %.1f km/h)" % peak_speed)
@@ -342,7 +342,7 @@ func _run() -> void:
 	Input.action_release("brake")
 	await _frames(20)
 	_log("after brake: speed=%.1f km/h at release=%.1f gear=%d pos=%s" % [v.speed * 3.6, brake_speed, v.current_gear, str(v.global_position.snapped(Vector3(0.1, 0.1, 0.1)))])
-	# autobahn 有下坡，坡上重力会顶着刹车，所以除了"基本停住"也接受"速度至少腰斩"
+	# alpine_pass 有下坡，坡上重力会顶着刹车，所以除了"基本停住"也接受"速度至少腰斩"
 	_check(brake_speed < 12.0 or brake_speed < speed_before_brake * 0.5, "brakes slow the car (%.1f -> %.1f km/h)" % [speed_before_brake, brake_speed])
 	var moved_dist: float = v.global_position.distance_to(s.spawn_point)
 	_check(moved_dist > 30.0, "car travelled away from spawn before reset tests (%.1f m)" % moved_dist)
@@ -400,6 +400,18 @@ func _run() -> void:
 	_check(v.global_position.distance_to(s.spawn_point) < 3.0, "R key still recovers the car from out of the world")
 
 	# reverse test from a standstill
+	#
+	# Put the car somewhere with a few hundred metres of road behind it first:
+	# the route on alpine_pass starts 30 m behind the spawn, and reversing from
+	# there drives off the end of the road.
+	var td: TrackData = s.track_data
+	if td != null:
+		var spot := td.point_at(600.0)
+		var fwd := td.tangent_at(600.0)
+		var xf := Transform3D(Basis(Vector3.UP, atan2(-fwd.x, -fwd.z)),
+			spot + Vector3(0.0, 0.25, 0.0))
+		s.place_car(xf)
+		await _frames(45)
 	Input.action_press("brake")
 	await _frames(330)
 	_log("reverse: speed=%.1f km/h gear=%d" % [v.speed * 3.6, v.current_gear])
@@ -432,7 +444,7 @@ func _run() -> void:
 	_check(ok_restart, "Restart Race reloads the race")
 	_check(main.session != null and main.session != old_session,
 		"Restart Race builds a new session")
-	_check(main.session != null and main.session.map_id == "autobahn"
+	_check(main.session != null and main.session.map_id == "alpine_pass"
 			and main.session.car_id == "gt1",
 		"Restart Race keeps the same track and car")
 
@@ -451,13 +463,13 @@ func _run() -> void:
 	await _frames(8)
 	_check(main.map_select.visible and not main.main_menu.visible, "Quick Race opens the map select screen")
 	await _shot("test_map_select.png")
-	var alps_btn: SlantedThumb = main.map_select._list.thumb_of("alps")
-	_check(alps_btn != null, "map select has an ALPS entry")
+	var alps_btn: SlantedThumb = main.map_select._list.thumb_of("alpine_pass")
+	_check(alps_btn != null, "map select has an ALPINE PASS entry")
 	if alps_btn != null:
 		_click_at(alps_btn.get_global_rect().get_center())
 	await _frames(4)
-	_check(main.selected_track == "alps", "clicking the ALPS entry selects it (selected=%s)" % main.selected_track)
-	await _shot("test_map_alps.png")
+	_check(main.selected_track == "alpine_pass", "clicking the ALPINE PASS entry selects it (selected=%s)" % main.selected_track)
+	await _shot("test_map_alpine_pass.png")
 	# 地图选完点下一步 → 选车页
 	_click_at(main.map_select._next_btn.get_global_rect().get_center())
 	await _frames(8)
@@ -511,22 +523,22 @@ func _run() -> void:
 	if ok:
 		s = main.session
 		v = s.vehicle
-		_check(s.map_id == "alps" and s.car_id == "996", "session uses ALPS + 996 Turbo (%s/%s)" % [s.map_id, s.car_id])
+		_check(s.map_id == "alpine_pass" and s.car_id == "996", "session uses ALPINE PASS + 996 Turbo (%s/%s)" % [s.map_id, s.car_id])
 		await _frames(150)
-		_log("alps settle: pos=%s contact=%d spawn=%s" % [str(v.global_position), v.get_wheel_contact_count(), str(s.spawn_point)])
-		_check(v.get_wheel_contact_count() >= 3, "alps: wheels rest on the ground (contacts=%d)" % v.get_wheel_contact_count())
-		await _shot("test_alps_idle.png")
+		_log("alpine_pass settle: pos=%s contact=%d spawn=%s" % [str(v.global_position), v.get_wheel_contact_count(), str(s.spawn_point)])
+		_check(v.get_wheel_contact_count() >= 3, "alpine_pass: wheels rest on the ground (contacts=%d)" % v.get_wheel_contact_count())
+		await _shot("test_alpine_pass_idle.png")
 		Input.action_press("throttle")
 		for i in 4:
 			await _frames(60)
-			_log("alps t+%ds speed=%.1f km/h gear=%d rpm=%.0f pos=%s" % [i + 1, v.speed * 3.6, v.current_gear, v.motor_rpm, str(v.global_position.snapped(Vector3(0.1, 0.1, 0.1)))])
+			_log("alpine_pass t+%ds speed=%.1f km/h gear=%d rpm=%.0f pos=%s" % [i + 1, v.speed * 3.6, v.current_gear, v.motor_rpm, str(v.global_position.snapped(Vector3(0.1, 0.1, 0.1)))])
 			if i == 2:
-				await _shot("test_alps_drive.png")
+				await _shot("test_alpine_pass_drive.png")
 		Input.action_release("throttle")
-		# alps 是贴山岩壁的窄路，全油门几秒后可能撞墙被弹停，
+		# alpine_pass 是贴山岩壁的窄路，全油门几秒后可能撞墙被弹停，
 		# 所以用"确实驶离出生点"来判定加速，而不是某一瞬间的速度。
 		var alps_travelled: float = v.global_position.distance_to(s.spawn_point)
-		_check(alps_travelled > 15.0, "alps: car drives away from spawn under throttle (%.1f m, %.1f km/h)" % [alps_travelled, v.speed * 3.6])
+		_check(alps_travelled > 15.0, "alpine_pass: car drives away from spawn under throttle (%.1f m, %.1f km/h)" % [alps_travelled, v.speed * 3.6])
 
 	# ---------- per-car sweep: every car loads, rests on its wheels and drives
 	# 3 s 全油门后的最低速度门槛（km/h）：按各车动力水平给（双涡轮 / 纯电都远超
@@ -539,9 +551,9 @@ func _run() -> void:
 	_check(main.state == 0 and main.session == null, "back in the menu before the per-car sweep")
 
 	for cid in CarSpecs.CAR_ORDER:
-		main._on_start_requested("autobahn", cid)
+		main._on_start_requested("alpine_pass", cid)
 		var ok_car := await _wait_driving()
-		_check(ok_car, "%s: session loads on autobahn" % cid)
+		_check(ok_car, "%s: session loads on alpine_pass" % cid)
 		if not ok_car:
 			continue
 		var sc = main.session

@@ -140,7 +140,7 @@ func _add_bars() -> void:
 ## 底部：赛道 / 车辆。
 func _add_footer() -> void:
 	_info = Label.new()
-	# 「赛道 · 车辆」是拉丁专名（AUTOBAHN · 911 GT1），固定拉丁展示字
+	# 「赛道 · 车辆」是拉丁专名（ALPINE PASS · 911 GT1），固定拉丁展示字
 	_info.add_theme_font_override("font", RenfsUI.display_font(700, -0.1, 0.0, true))
 	_info.add_theme_font_size_override("font_size", 17)
 	_info.add_theme_color_override("font_color", Color(1, 1, 1, 0.45))

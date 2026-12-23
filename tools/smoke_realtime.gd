@@ -1,5 +1,5 @@
 extends SceneTree
-## Real-time smoke test (no --fixed-fps): boots main.tscn, drives autobahn/gt1 for
+## Real-time smoke test (no --fixed-fps): boots main.tscn, drives alpine_pass/gt1 for
 ## ~6 real seconds and reports average FPS plus speed. Saves a screenshot.
 ## Usage: godot --path . --resolution 1280x720 --script res://tools/smoke_realtime.gd
 
@@ -23,7 +23,7 @@ func _run() -> void:
 	for i in 20:
 		await process_frame
 	var t_load := Time.get_ticks_msec()
-	main._on_start_requested("autobahn", "gt1")
+	main._on_start_requested("alpine_pass", "gt1")
 	var ok: bool = await _wait_driving(main, 60000)
 	print("[SMOKE] load ok=%s in %d ms" % [str(ok), Time.get_ticks_msec() - t_load])
 	if not ok:

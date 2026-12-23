@@ -3,8 +3,7 @@ extends Control
 ## Race-style circular minimap: the road around the car, always heading up.
 ##
 ## The road network comes from `generated/minimap/<track>.json` — the centerline
-## of the track, extracted offline by `tools/extract_minimap.mjs` (rasterise
-## the road sheets, thin them down to their medial axis, measure the width).
+## of the track, compiled from its description by `tools/compile_tracks.mjs`.
 ## It is drawn as a vector ribbon, so it stays sharp at any zoom and costs a
 ## few kilobytes per track instead of a texture.
 ##

@@ -593,7 +593,7 @@ func _run() -> void:
 		for car_id in CARS:
 			if not _car_filter.is_empty() and not _car_filter.has(car_id):
 				continue
-			main._on_start_requested("alps", car_id)
+			main._on_start_requested("alpine_pass", car_id)
 			if not await _wait_driving():
 				continue
 			var s2 = main.session
@@ -616,7 +616,7 @@ func _run() -> void:
 			var d3s := _stats(d3)
 			var cs := _stats(comp)
 			var fs := _stats(fy)
-			_log("%s | ALPS 山路 %.0f km/h：三维距离偏差 %.2f mm p-p (均值 %.2f) | 压缩 %.1f±%.1f mm (p-p %.1f) | 弹簧力 %.0f±%.0f N" % [
+			_log("%s | ALPINE PASS 山路 %.0f km/h：三维距离偏差 %.2f mm p-p (均值 %.2f) | 压缩 %.1f±%.1f mm (p-p %.1f) | 弹簧力 %.0f±%.0f N" % [
 				car_id, v2.speed * 3.6, d3s["p2p"], d3s["mean"],
 				cs["mean"], cs["std"], cs["p2p"], fs["mean"], fs["std"]])
 			main._exit_to_menu()

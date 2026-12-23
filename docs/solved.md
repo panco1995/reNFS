@@ -255,10 +255,15 @@
 **根因**：仓库里的 `body.blend`（NFS5 地图源工程）会被 Godot 交给 Blender 导入器。没有 Blender 的环境（CI、新机器）里这一步失败，并且**连带把整个导入队列中断** —— 所有贴图都没生成，而命令本身返回 0。
 
 **做法**：把 `.blend` 挪到 `assets/blender_source/` 并放 `.gdignore`，Godot 完全跳过这个目录；本项目因此在任何环境下都不需要装 Blender。细节见[资源与资产流水线](assets.md)。
+（M7 下线导入地图时 `assets/blender_source/` 已连目录一起删掉；现在仓库里没有任何 `.blend`，这条约定仍在：别把 `.blend` 放回 `assets/`。）
 
 **防复发**：CI 的导入步骤之后加一道「导入产物自证」—— 产物数低于下限、或关键图集缺产物，直接报错。
 
 ## 赛道数据化
+
+> 这一节写的原路面、景观过滤、导入模型，在 M7 下线导入地图时已经随资产和代码一起删除
+> （`track_builder.gd` 的 `road_filter()` / `scenery_filter()` 都没了）。留着记录是为了解释
+> 现在两条设计——**按横向区间平铺**与**起点由路线定义**——的来历。
 
 ### 倒着开出起跑线，车直接掉出世界
 
@@ -279,6 +284,16 @@
 **做法**：瞬移后把车放回它脚下的地面（射线找地面 + 0.25 m，跟游戏出生点一个算法），再清零速度等它落到四轮贴地静止，然后才量车速。
 
 **防复发**：`tools/test_camera.gd` 的拍照模式段。另外那条断言本来是**空转**的：拍照模式里刹车本来就是踩死的，就算油门没被屏蔽车也加速不了 —— 现在直接查输入本身（油门键按着时 `throttle_input` 必须是 0）。
+
+### 传送整台车后车自己弹到 355 km/h（只改 transform 不重置车轮历史）
+
+**现象**：`auto_test.gd` 的反向测试先把车传送到 s=600 m 再拉手刹倒车，第一次跑出 `reverse: speed=355.2 km/h gear=0`，车根本没停过；`throttle from reverse selects a forward gear` 一直红。为什么传送：NFS5 导入地图下线后，`alpine_pass` 的出生点在 s=30 m，路线从 s=0 起，倒车 5.5 s 直接冲出路线末端掉下山 —— 于是这段测试改成先传送到路线中段。
+
+**根因**：只写 `PhysicsServer3D.body_set_state(TRANSFORM)` + `vehicle.global_transform` 就完事，GEVP 每个轮子记的 `previous_global_position` / `previous_velocity` / `previous_compression` 还停在旧位置、旧车速；位置一跳，轮胎模型算出一个巨大的轮速，把车弹飞。同一个坑在 `reset_car()` 早期版本里也踩过。
+
+**做法**：从 `session.gd` 的 `reset_car()` 里抽出 **`place_car(xf)`**：set_state + 节点 transform + 清速度 / 输入 / 挡位 / 轮转，并把 `vehicle` 与每个轮子的 `previous_global_position / previous_velocity / local_velocity / previous_compression / force_vector / slip_vector / grip_utilization` 全部重种、`_spin_assist_active = false`、`reset_physics_interpolation()`。`reset_car()` 变成 `place_car(spawn_transform)` + 音效 / 镜头 / 提示的尾巴。门禁里要传送车（`auto_test.gd`）直接调 `s.place_car(xf)`，不要手写那一段。
+
+**防复发**：`tools/auto_test.gd` 反向测试段的 `gear=-1 → gear=1` 两条断言；`docs/testing.md` 的注意事项里记了这条规矩。
 
 ### 立交下面的路被一起删掉，世界里多了个洞
 

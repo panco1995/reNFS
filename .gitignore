@@ -24,5 +24,5 @@ desktop.ini
 *.log
 
 # Note: generated/ and docs/screenshots/ are deliverable pipeline outputs and
-# stay tracked; assets/NFS5_export/maps/ is read-only map source material, and
+# stay tracked; source/tracks/ holds the hand-written track descriptions and
 # assets/vehicles/ is the imported GLB car set from ../reNFS-assets.

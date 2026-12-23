@@ -3,7 +3,7 @@ extends SceneTree
 ##
 ## 无头可跑：
 ##   godot --headless --fixed-fps 60 --path . --script res://tools/test_track.gd
-##   godot --headless --fixed-fps 60 --path . --script res://tools/test_track.gd --track autobahn
+##   godot --headless --fixed-fps 60 --path . --script res://tools/test_track.gd -- alpine_pass
 ##
 ## 查什么：
 ##   * the track file loads and describes a route with a sane length
@@ -11,7 +11,9 @@ extends SceneTree
 ##     the route (the start line included)
 ##   * the start line lies on the road, and the driving direction follows it
 ##   * the checkpoints are ordered along the route and cover it
-##   * the scenery of the level no longer carries the road the model rebuilds
+##   * the ground, the guardrails, the vegetation, the bridges and tunnels, the
+##     branches, the highways, the props and the settlements all sit where the
+##     track description says
 
 var failed := 0
 
@@ -79,7 +81,7 @@ func _road_y_at_s(track: TrackData, s: float, lateral: float) -> float:
 func _run() -> void:
 	# Every track that has a track model is checked. A single track can be
 	# asked for on the command line:
-	#   godot --headless --fixed-fps 60 --path . --script res://tools/test_track.gd -- alps
+	#   godot --headless --fixed-fps 60 --path . --script res://tools/test_track.gd -- straight_test
 	var only := ""
 	for arg in OS.get_cmdline_user_args():
 		if not arg.begins_with("-"):
@@ -652,116 +654,6 @@ func _check_track(track_id: String) -> void:
 	var last_s := float(track.checkpoints[track.checkpoints.size() - 1].get("s", 0.0))
 	_check(last_s > track.length * 0.9, "%s: the checkpoints reach the finish line" % track_id)
 
-	# --- the road beyond the ends of the route has to stay
-	#
-	# The rebuild only covers the race route. The imported road past its ends
-	# is the only thing left to drive on there — when the scenery filter drops
-	# it too, the car falls off the end of the track as soon as it drives
-	# backwards off the start line.
-	var road_filter := TrackBuilder.road_filter(track)
-	var scenery_filter := TrackBuilder.scenery_filter(track)
-	var first := track.sample(0)
-	var last := track.sample(track.sample_count() - 1)
-	var middle := track.sample(track.sample_count() / 2)
-	var fwd0 := Vector3(first.tx, 0.0, first.tz)
-	var fwd1 := Vector3(last.tx, 0.0, last.tz)
-	# Several distances, not just one: the rule cuts the road at the end of the
-	# route, so a single probe could sit inside a lucky triangle.
-	var before_ok := true
-	var after_ok := true
-	for d in [5.0, 10.0, 20.0, 40.0]:
-		var dist := float(d)
-		var b: Vector3 = Vector3(first.x, first.y, first.z) - fwd0 * dist
-		var a: Vector3 = Vector3(last.x, last.y, last.z) + fwd1 * dist
-		if not bool(road_filter.call("rd_probe", b)):
-			before_ok = false
-		if not bool(road_filter.call("rd_probe", a)):
-			after_ok = false
-	_check(before_ok, "%s: the road before the start line stays" % track_id)
-	_check(after_ok, "%s: the road past the finish line stays" % track_id)
-	_check(not bool(road_filter.call("rd_probe", Vector3(middle.x, middle.y, middle.z))),
-		"%s: the road under the route is replaced by the rebuild" % track_id)
-	_check(not bool(scenery_filter.call("rd_probe", Vector3(middle.x, middle.y, middle.z))),
-		"%s: the road does not end up in the scenery" % track_id)
-	_check(bool(scenery_filter.call("tree_probe", Vector3(middle.x, middle.y, middle.z))),
-		"%s: the terrain ends up in the scenery" % track_id)
-
-	# --- the scenery
-	var spec: Dictionary = CarSpecs.TRACKS.get(track_id, {})
-	var map_bin := str(spec.get("map_bin", ""))
-	if map_bin != "":
-		var built := RenfsMesh.build_map(map_bin)
-		_check(not built.is_empty(), "%s: the imported model still loads" % track_id)
-		var all_faces: PackedVector3Array = built.collision_faces
-		_log("%s: imported model %d collision triangles" % [track_id, all_faces.size() / 3])
-
-		# --- the rebuilt road has to sit on the imported model's road surface
-		#
-		# The whole point of the rebuild is to reproduce the original road, only
-		# as data. If the heights drift the car floats above the road or sinks
-		# into it, and none of the checks above would notice: the route still
-		# looks right, the road still covers it.
-		#
-		# The comparison is "does the rebuilt height match one of the road
-		# surfaces at this spot", not "the highest one": the original maps are
-		# multi-level (a road under an overpass), and the road sheets are
-		# separate quads that do not quite meet — a point in the middle of
-		# the centre line can fall into a seam between two of them.
-		var buckets := _road_surface_buckets(built)
-
-		# --- a road on another level has to stay
-		#
-		# A level can have several roads stacked on top of each other (a road
-		# under an overpass). The rebuild only replaces the one the route runs
-		# on — dropping the other one would leave a hole in the world.
-		var wrong_level := 0
-		var probe_step := maxi(1, track.sample_count() / 60)
-		for i in range(0, track.sample_count(), probe_step):
-			var sm := track.sample(i)
-			for tri in _surface_triangles(buckets, sm.x, sm.z, 14.0):
-				var centroid: Vector3 = ((tri[0] as Vector3) + (tri[1] as Vector3) + (tri[2] as Vector3)) / 3.0
-				var p := track.project(centroid)
-				if p.is_empty():
-					continue
-				var ext2 := track.road_extent(int(p.index))
-				var lat2 := float(p.lateral)
-				if lat2 < ext2.x or lat2 > ext2.y:
-					continue
-				var h2 := track.road_height_at(int(p.index), lat2)
-				if absf(centroid.y - h2) <= TrackBuilder.LEVEL_TOLERANCE:
-					continue
-				if not bool(road_filter.call("rd_probe", centroid)):
-					wrong_level += 1
-		_check(wrong_level == 0,
-			"%s: the roads on another level stay (%d dropped)" % [track_id, wrong_level])
-
-		var worst_h := 0.0
-		var worst_s := 0.0
-		var matched := 0
-		var h_step := maxi(1, track.sample_count() / 200)
-		var h_total := 0
-		for i in range(0, track.sample_count(), h_step):
-			var sm := track.sample(i)
-			h_total += 1
-			var heights := _surface_heights(buckets, sm.x, sm.z)
-			if heights.is_empty():
-				continue
-			var best: float = INF
-			for h in heights:
-				best = minf(best, absf(h - sm.y))
-			if best > 0.05:
-				if best > worst_h:
-					worst_h = best
-					worst_s = sm.s
-			else:
-				matched += 1
-		_check(matched > h_total * 0.9,
-			"%s: the rebuilt road sits on the original road (%d of %d samples)" % [
-				track_id, matched, h_total])
-		_check(worst_h < 0.05,
-			"%s: the rebuilt road matches the original road (worst %.3f m at s=%.0f)" % [
-				track_id, worst_h, worst_s])
-
 
 # --- the triangle budget
 
@@ -823,7 +715,7 @@ func _check_triangle_budget(track: TrackData, track_id: String) -> void:
 			track_id, scenery_tris, int(scenery_budget)])
 
 
-## The triangles of a model scene: every mesh part of the imported scene.
+## The triangles of a model scene: every mesh part of the model.
 func _model_triangles(path: String) -> int:
 	var packed := load(path) as PackedScene
 	if packed == null:
@@ -1928,94 +1820,3 @@ func _in_triangle(a: Vector3, b: Vector3, c: Vector3, x: float, z: float) -> boo
 	return l1 >= eps and l2 >= eps and l3 >= eps
 
 
-# --- the imported model's road surface, for comparing against the rebuild
-
-const SURF_CELL := 4.0
-
-## The road triangles of the imported model, bucketed by a 4 m grid.
-## Only the nearly horizontal `rd*` surfaces count — the same set the track
-## extractor scans, so the comparison is apples to apples.
-func _road_surface_buckets(built: Dictionary) -> Dictionary:
-	var buckets: Dictionary = {}
-	for mesh in built.meshes:
-		var mi := mesh as ArrayMesh
-		if mi == null:
-			continue
-		for s in mi.get_surface_count():
-			var mat := mi.surface_get_material(s) as Material
-			var name := mat.resource_name if mat != null else ""
-			if not name.begins_with("rd"):
-				continue
-			var arrays := mi.surface_get_arrays(s)
-			var pos: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-			for t in range(0, idx.size(), 3):
-				var a := pos[idx[t]]
-				var b := pos[idx[t + 1]]
-				var c := pos[idx[t + 2]]
-				var n := (b - a).cross(c - a)
-				var l := n.length()
-				if l < 0.000001 or absf(n.y / l) < 0.85:
-					continue
-				# A road sheet is a long quad: its centre is metres away from
-				# its ends, so it goes into every cell it covers — not just the
-				# one its centre falls into.
-				var lo_x := minf(a.x, minf(b.x, c.x))
-				var hi_x := maxf(a.x, maxf(b.x, c.x))
-				var lo_z := minf(a.z, minf(b.z, c.z))
-				var hi_z := maxf(a.z, maxf(b.z, c.z))
-				var g0x := int(floor(lo_x / SURF_CELL))
-				var g1x := int(floor(hi_x / SURF_CELL))
-				var g0z := int(floor(lo_z / SURF_CELL))
-				var g1z := int(floor(hi_z / SURF_CELL))
-				for gz in range(g0z, g1z + 1):
-					for gx in range(g0x, g1x + 1):
-						var key := gx * 100003 + gz
-						if not buckets.has(key):
-							buckets[key] = []
-						buckets[key].append([a, b, c])
-	return buckets
-
-
-## The imported road triangles around (x, z).
-func _surface_triangles(buckets: Dictionary, x: float, z: float, radius: float) -> Array:
-	var out: Array = []
-	var cx := int(floor(x / SURF_CELL))
-	var cz := int(floor(z / SURF_CELL))
-	var span := int(ceil(radius / SURF_CELL))
-	for dz in range(-span, span + 1):
-		for dx in range(-span, span + 1):
-			for t in buckets.get((cx + dx) * 100003 + (cz + dz), []):
-				var centroid: Vector3 = ((t[0] as Vector3) + (t[1] as Vector3) + (t[2] as Vector3)) / 3.0
-				if Vector2(centroid.x - x, centroid.z - z).length() <= radius:
-					out.append(t)
-	return out
-
-
-## The heights of the imported road surfaces around (x, z). A spot can have
-## several of them (a road under an overpass); NAN-free, empty when nothing
-## covers that spot.
-func _surface_heights(buckets: Dictionary, x: float, z: float) -> PackedFloat32Array:
-	var out := PackedFloat32Array()
-	var cx := int(floor(x / SURF_CELL))
-	var cz := int(floor(z / SURF_CELL))
-	for dx in range(-1, 2):
-		for dz in range(-1, 2):
-			var list: Array = buckets.get((cx + dx) * 100003 + (cz + dz), [])
-			for t in list:
-				var a: Vector3 = t[0]
-				var b: Vector3 = t[1]
-				var c: Vector3 = t[2]
-				# The point has to be over the quad's footprint (the road sheets
-				# are separate quads; outside one of them the height is fiction).
-				if x < minf(a.x, minf(b.x, c.x)) - 0.5 or x > maxf(a.x, maxf(b.x, c.x)) + 0.5:
-					continue
-				if z < minf(a.z, minf(b.z, c.z)) - 0.5 or z > maxf(a.z, maxf(b.z, c.z)) + 0.5:
-					continue
-				var det := (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z)
-				if absf(det) < 0.000001:
-					continue
-				var l1 := ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / det
-				var l2 := ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / det
-				out.append(l1 * a.y + l2 * b.y + (1.0 - l1 - l2) * c.y)
-	return out

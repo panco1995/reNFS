@@ -55,7 +55,7 @@ func _build() -> void:
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(tag)
 
-	_title = RenfsUI.make_label("AUTOBAHN × 911 GT1", 46, RenfsUI.C_TEXT, 900, true)
+	_title = RenfsUI.make_label("ALPINE PASS × 911 GT1", 46, RenfsUI.C_TEXT, 900, true)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_title)
 

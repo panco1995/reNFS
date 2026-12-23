@@ -25,18 +25,12 @@ const MAX_SURFACES_PER_MESH := 256
 ## chunk that is behind the camera should not cost anything.
 const CHUNK_SAMPLES := 25
 
-## How far the rebuilt road reaches beyond the scanned edge, so it covers the
-## triangles of the imported model that it replaces.
+## How far the road reaches beyond its own edge, so the shoulder band overlaps
+## the ground beside it and no seam shows through.
 const EDGE_OVERLAP := 1.5
-## The rebuilt road sits a hair below the original surface. The triangles of
-## the imported model that reach over the edge then win the depth test, so the
-## seam between the rebuilt road and the rest of the model does not flicker.
+## The road sits a hair below the surface it describes, so two overlapping
+## pieces (a branch road on the route) do not fight over the same pixels.
 const RIBBON_DROP := 0.03
-## How far a triangle of the imported model may be off the rebuilt road's
-## surface and still count as "covered by it". The rebuilt road follows the
-## source geometry, so the tolerance only has to absorb the difference
-## between a flat source quad and the interpolated cross-section.
-const LEVEL_TOLERANCE := 0.6
 
 
 ## Builds the road of a track.
@@ -131,8 +125,8 @@ static func _bands(track: TrackData, index: int) -> Array:
 		var mat_id := int(sg.mat)
 		if mat_id >= 0 and mat_id < track.materials.size():
 			u_scale = float(track.materials[mat_id].get("u_scale", 0.1667))
-		# The outermost segments reach past the scanned edge, so the rebuilt
-		# road covers the triangles of the imported model it replaces.
+		# The outermost segments reach past the edge of the road, so the
+		# shoulder band overlaps the ground beside it.
 		if is_equal_approx(dL, ext.x):
 			dL -= EDGE_OVERLAP
 			uL -= EDGE_OVERLAP * u_scale
@@ -425,49 +419,3 @@ static func surface(track: TrackData, s0: float, s1: float) -> Dictionary:
 ## Each one is an Area3D-ish dictionary; the session turns them into nodes.
 static func checkpoint_specs(track: TrackData) -> Array:
 	return track.checkpoint_nodes()
-
-
-## The filter for the imported model: keeps the road that the rebuild does
-## **not** replace.
-##
-## A triangle of the imported road is replaced when the rebuilt road covers
-## it, which means all three of:
-##   * it is on the race route (the arc length is inside the route),
-##   * it is inside the width of the road there,
-##   * it is on the same level — a level can have several roads stacked on
-##     top of each other (a road under an overpass), and the rebuild only
-##     replaces the one the route runs on.
-##
-## The road **past the ends of the route** has to stay as well: the rebuild
-## only covers the route, and the imported road is the only thing left to
-## drive on there — without it the car falls off the end of the track as soon
-## as it drives backwards off the start line.
-static func road_filter(track: TrackData) -> Callable:
-	return func(surface_name: String, centroid: Vector3) -> bool:
-		if not surface_name.begins_with("rd"):
-			return false
-		var p := track.project(centroid)
-		if p.is_empty():
-			return true
-		var s_along := float(p.get("s_along", 0.0))
-		if s_along < -EDGE_OVERLAP or s_along > track.length + EDGE_OVERLAP:
-			return true
-		var index := int(p.index)
-		var ext := track.road_extent(index)
-		var lat := float(p.lateral)
-		if lat < ext.x - EDGE_OVERLAP or lat > ext.y + EDGE_OVERLAP:
-			return true
-		# Another level: the road under an overpass, or the deck above it.
-		var h := track.road_height_at(index, lat)
-		if absf(centroid.y - h) > LEVEL_TOLERANCE:
-			return true
-		return false
-
-
-## The filter for the imported model: keeps everything that is not road.
-## The terrain, the trees and the buildings get their own body (and their own
-## surface parameters), so the tyres feel the difference between asphalt and
-## grass.
-static func scenery_filter(track: TrackData) -> Callable:
-	return func(surface_name: String, centroid: Vector3) -> bool:
-		return not surface_name.begins_with("rd")

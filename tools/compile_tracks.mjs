@@ -11,9 +11,9 @@
 // it — the other way round would make the model the fact source again, and
 // then every change of the model would mean re-deriving the data.
 //
-// The compiled model has the same shape as the one tools/build_track.mjs
-// extracts from an imported map, so scripts/core/track_data.gd and
-// scripts/game/track_builder.gd read both without knowing the difference.
+// The compiled model is what scripts/core/track_data.gd reads and what
+// scripts/game/track_builder.gd builds the road from. The imported NFS5 maps
+// are gone (M7): every track is compiled from a description.
 //
 // What the description says (source/tracks/<id>.yaml):
 //

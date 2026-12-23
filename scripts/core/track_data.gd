@@ -3,10 +3,10 @@ extends RefCounted
 ## The track model of a level: the race route, its centerline, the width of
 ## the road and the checkpoints along it.
 ##
-## Produced by tools/build_track.mjs into generated/tracks/<id>.json. This is
-## the single source of truth for everything gameplay related about a track:
-## where the road runs, how wide it is, where the start line is, where the
-## checkpoints are. The imported NFS5 model is only scenery on top of it.
+## Compiled by tools/compile_tracks.mjs from source/tracks/<id>.yaml into
+## generated/tracks/<id>.json. This is the single source of truth for
+## everything gameplay related about a track: where the road runs, how wide it
+## is, where the start line is, where the checkpoints are.
 ##
 ## The file stores the centerline as a flat number array (2 m apart) and, for
 ## every sample, the road cross-section: the material segments that cover the
@@ -98,8 +98,7 @@ static func exists(track_id: String) -> bool:
 	return FileAccess.file_exists(FILE_TEMPLATE % track_id)
 
 
-## Loads a track model, or returns null when the level has none (levels that
-## still run on the imported model).
+## Loads a track model, or returns null when the level has none.
 ##
 ## The same instance is returned for every call with the same track id.
 static func load(track_id: String) -> TrackData:
@@ -385,8 +384,8 @@ func _sample_at_arc(s: float) -> int:
 ## past the ends) and `on_road` tells whether the position is still on the
 ## road surface.
 ##
-## This is the hot path of the scenery filter (one call per triangle of the
-## imported model), so it reads the sample data straight out of the flat array
+## This is the hot path of the scatter and placement checks (one call per
+## candidate), so it reads the sample data straight out of the flat array
 ## instead of building a dictionary per candidate sample.
 func project(pos: Vector3) -> Dictionary:
 	if _count == 0:
@@ -402,9 +401,9 @@ func project(pos: Vector3) -> Dictionary:
 	# The lateral axis is perpendicular to the driving direction, pointing to
 	# the right of it.
 	var lateral := (pos.x - sx) * -tz + (pos.z - sz) * tx
-	# How far along the route the point is, extrapolated past the ends. The
-	# scenery filter needs this: the rebuild only covers the race route, so the
-	# imported road beyond the route has to stay drivable.
+	# How far along the route the point is, extrapolated past the ends — a
+	# point just past the start or the finish still gets an arc length
+	# instead of clamping to the end sample.
 	var along := (pos.x - sx) * tx + (pos.z - sz) * tz
 	var hw := _samples[o + 6]
 	var ext := _extent_at(o, int(_samples[o + 7]))

@@ -1,7 +1,6 @@
 # reNFS —— 开发常用命令的快捷入口
 #
 #   make help          看这份帮助
-#   make assets        由 OBJ 重新生成 generated/*.map.bin（地图）
 #   make vehicles      由 ../reNFS-assets 的 .blend 重新导出五辆车的 GLB
 #   make test          跑全部门禁
 #   make screenshots   重新生成 README 的交付截图
@@ -38,17 +37,14 @@ NO_SHOTS ?= $(RENFS_TEST_NO_SHOTS)
 FAST_AUTO_FLAGS := $(if $(filter 1,$(NO_SHOTS)),--disable-render-loop,)
 
 .DEFAULT_GOAL := help
-.PHONY: help assets vehicles art menu-bars gaps minimap-data tracks tracks-yaml import run test test-camera test-suspension test-paint test-minimap test-dial test-audio test-track test-track-yaml test-tracks track-stats test-chunks preview-track test-auto smoke bench probe screenshots export clean
+.PHONY: help vehicles art menu-bars gaps tracks-yaml import run test test-camera test-suspension test-paint test-minimap test-dial test-audio test-track test-track-yaml test-tracks track-stats test-chunks preview-track test-auto smoke bench probe screenshots export clean
 
 help: ## 显示这份帮助
 	@echo reNFS 常用命令：
-	@echo   make assets          由 OBJ 重新生成 generated/*.map.bin（地图）
 	@echo   make vehicles        由 ../reNFS-assets 重新导出五辆车 GLB（需 Blender）
 	@echo   make art             重新渲染菜单缩略图与赛道缩略图
 	@echo   make menu-bars       重新生成主菜单的菜单条底图
 	@echo   make gaps            重新实测各车轮拱余量（写回 generated/arch_gaps.json）
-	@echo   make minimap-data    从地图几何重新提取小地图路网（generated/minimap/*.json）
-	@echo   make tracks         从地图几何提取赛道数据（generated/tracks/*.json，需先 make assets）
 	@echo   make tracks-yaml    从手写赛道描述编译赛道数据（source/tracks/*.yaml → generated/tracks/*.json）
 	@echo   make import          导入资源（首次拉仓库后跑一次）
 	@echo   make run             启动游戏
@@ -73,9 +69,6 @@ help: ## 显示这份帮助
 	@echo   make export          导出 Windows 版到 build/
 	@echo   make clean           删掉构建产物
 
-assets: ## 由 OBJ 重新生成 generated/*.map.bin（地图）
-	$(NODE) tools/build_assets.mjs
-
 vehicles: ## 由 ../reNFS-assets 的 .blend 重新导出五辆车 GLB（需 Blender）
 	$(BLENDER) -b --python tools/export_vehicles.py
 
@@ -90,12 +83,6 @@ menu-bars: ## 重新生成主菜单的菜单条底图（assets/image/Menu_Bar_*.
 
 gaps: ## 重新实测各车轮拱余量 → generated/arch_gaps.json
 	$(NODE) tools/measure_arch_gaps.mjs
-
-minimap-data: ## 从地图几何重新提取小地图路网 → generated/minimap/*.json
-	$(NODE) tools/extract_minimap.mjs
-
-tracks: ## 从地图几何提取赛道数据 → generated/tracks/*.json（需先 make assets）
-	$(NODE) tools/build_track.mjs
 
 tracks-yaml: ## 从手写赛道描述编译赛道数据 → generated/tracks/*.json + generated/minimap/*.json
 	$(NODE) tools/compile_tracks.mjs

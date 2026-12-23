@@ -1,9 +1,9 @@
 # reNFS — 经典竞速游戏
 
-在 **Godot 4.8** 里搭的可驾驶原型：选赛道、选车、选车身配色，开车。赛道来自原版 NFS5 导出素材；车辆是 `reNFS-assets` 里的五辆程序化 PBR 车型（保留完整零件树的 GLB）。
+在 **Godot 4.8** 里搭的可驾驶原型：选赛道、选车、选车身配色，开车。赛道是**自研管线**生成的（一份 YAML 描述编译成路线、地形、桥隧与布景，素材是 CC0 的贴图与模型）；车辆是 `reNFS-assets` 里的五辆程序化 PBR 车型（保留完整零件树的 GLB）。
 
 车辆物理接入开源库 **Godot Easy Vehicle Physics（GEVP，MIT）**，不是自写的简化运动学。
-赛道起跑线的位置与行车方向来自原版 NFS5 关卡数据，不是靠眼睛猜的（少数赛道例外，见[资源文档](docs/assets.md#赛道起终点数据)）。
+赛道起跑线的位置与行车方向写在赛道描述里，不是靠眼睛猜的。
 
 ![主菜单](docs/screenshots/menu.png)
 
@@ -19,7 +19,7 @@
 
 | | |
 | --- | --- |
-| **能玩** | 9 条赛道 × 5 辆车自由驾驶；选赛道 → 选车 → 配色三段流程；拍照模式（`P` 键让相机脱离车，在整个世界自由飞行、上下俯仰）；车灯（前照灯 / 日行灯 / 刹车灯 / 倒车灯 / 转向灯 / 双闪）；暂停菜单（继续 / 重开本局 / 设置 / 回主菜单）；设置页可调视角、辉光、键位（每个动作 2 个键）、界面语言（英文 / 简体中文 / 日文，首次启动按系统地区自动选）与音频（主音量 / 音乐音量 / 音效音量 / 界面音效 / 引擎声 / 轮胎与碰撞） |
+| **能玩** | 2 条自研赛道 × 5 辆车自由驾驶；选赛道 → 选车 → 配色三段流程；拍照模式（`P` 键让相机脱离车，在整个世界自由飞行、上下俯仰）；车灯（前照灯 / 日行灯 / 刹车灯 / 倒车灯 / 转向灯 / 双闪）；暂停菜单（继续 / 重开本局 / 设置 / 回主菜单）；设置页可调视角、辉光、键位（每个动作 2 个键）、界面语言（英文 / 简体中文 / 日文，首次启动按系统地区自动选）与音频（主音量 / 音乐音量 / 音效音量 / 界面音效 / 引擎声 / 轮胎与碰撞） |
 | **没做** | Career / Multiplayer（菜单里置灰）；**比赛流程**（圈数固定 ∞，没有计时、名次、对手）；设置页里尚未实现的选项（难度、驾驶风格、分辨率等，全部置灰） |
 
 设置页的选项按设计稿摆全了，没实现的先占位置（置灰、点不动），等实现了再接上 —— 详见下面的[设置页](#设置页options)。
@@ -46,8 +46,7 @@ godot --headless --path . --import
 make help          # 看所有目标
 make run           # 启动游戏
 make test          # 跑全部门禁
-make assets        # 由 OBJ 重新生成地图 generated/*.map.bin
-make tracks        # 由地图几何提取赛道数据 generated/tracks/*.json
+make tracks-yaml   # 由手写赛道描述编译赛道数据 generated/tracks/*.json
 make vehicles      # 由 ../reNFS-assets 的 .blend 重新导出五辆车 GLB（需 Blender）
 make screenshots   # 重新生成交付截图
 make export        # 导出 Windows 版到 build/
@@ -107,7 +106,7 @@ Godot 不在 PATH 时用 `make GODOT="/path/to/godot" <目标>`。
 
 Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `START` 开赛：
 
-- **选赛道页** —— 左列赛道缩略图（9 条，滚动）、大预览、赛道名 + 长度（km）/ 圈数（∞）/ 最好单圈（占位 `--:--:--`）、右下角路线路径图（带红色起点标记）。
+- **选赛道页** —— 左列赛道缩略图（2 条，滚动）、大预览、赛道名 + 长度（km）/ 圈数（∞）/ 最好单圈（占位 `--:--:--`）、右下角路线路径图（带红色起点标记）。
 - **选车页** —— 左列车辆缩略图（选中项蓝框发光）、右侧 **3D 车模实时预览**（展台上往复摆动，点色板当场换漆）、品牌 + 车型名、右上角属性条（Top Speed / Acceleration / Handling / Braking）、底部配色色板。
 
 ### 暂停菜单
@@ -178,9 +177,9 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 
 ### 赛道
 
-**赛道**（原版 NFS5 关卡数据给出的起跑线与行车方向；路面由 `generated/tracks/*.json` 重建，导入模型退成景观层）：
+**赛道**（自研管线：`source/tracks/<id>.yaml` 描述 → 编译 → 运行时生成路面 / 地形 / 桥隧 / 布景，见[编辑指南](docs/track-generator.md)）：
 
-`AUTOBAHN` · `ALPS` · `CANYON` · `CASTLE` · `COASTAL` · `FARMLAND` · `FOOTHILLS` · `FOREST` · `INDUSTRIAL`
+`ALPINE PASS`（云岭盘山道，3.93 km 山路：回头弯 · 峡谷桥 · 穿山隧道 · 山谷村子）· `TEST TRACK`（直线测试道，400 m）
 
 ### 车辆
 
@@ -232,7 +231,7 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 
 ## 下载与发版
 
-- 每次 push，`.github/workflows/gates.yml` 会在 `ubuntu-latest` 上跑全部 8 个无头门禁（相机 / 悬挂 / 配色 / 小地图 / 表盘 / 音频 / 赛道模型 / 全赛道；`auto_test` 要开窗口，只在本地跑）。
+- 每次 push，`.github/workflows/gates.yml` 会在 `ubuntu-latest` 上跑全部 9 个无头门禁 + 赛道编译门禁（相机 / 悬挂 / 配色 / 小地图 / 表盘 / 音频 / 赛道模型 / 分块剔除 / 全赛道 / 赛道 YAML 编译；`auto_test` 要开窗口，只在本地跑）。
 - 发布 Release 后，`.github/workflows/release.yml` 会在 `ubuntu-latest` 上自动：下载 Godot 与官方导出模板 → 导入资源 → 按 `export_presets.cfg` 导出 Windows 版 → 打成 zip → 挂到该 Release 的附件（`GITHUB_TOKEN` 即可，不需要额外密钥）。发版流程**不跑门禁**（门禁在 push 时已经跑过）。
 - 也可以在 Actions 里手动触发该工作流（tag 留空则用当前分支名）。
 - 本地出包：`make export`，产物在 `build/`。导出预设已入库，CI 与本地共用同一份。
@@ -243,7 +242,7 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 
 | 文档 | 内容 |
 | --- | --- |
-| [资源与资产流水线](docs/assets.md) | 素材来源清单（NFS5 地图 / reNFS-assets 车模 / 原版游戏数据）、地图打包流程、**赛道数据提取与路面重建**、车辆 GLB 导出与赛道起终点出处 |
+| [资源与资产流水线](docs/assets.md) | 素材来源清单（reNFS-assets 车模 / CC0 贴图与模型）、赛道描述 → 赛道数据的编译与自研素材的拉取、车辆 GLB 导出 |
 | [自研地图：编辑指南与资产目录](docs/track-generator.md) | **怎么改地图**（改 YAML → 编译 → 预览 → 门禁）、**地图能放哪些资产**（21 套贴图 / 100 个模型 / 程序化生成的桥隧护栏）、YAML 字段参考 |
 | [自研地图：开发日志 M0~M7](docs/track-history.md) | 自研赛道的开发过程：每个里程碑定了哪些规矩、踩过哪些坑、为什么是这样设计的 |
 | [车辆物理与车身配色](docs/vehicle-physics.md) | GEVP 接入方式与对上游的修正、悬挂行程与穿模的解耦、Paint_ 车漆换色机制 |
@@ -259,5 +258,5 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 - 字体（均 **SIL Open Font License 1.1**，许可全文随文件放在 `assets/fonts/`）：
   - [**Anton**](https://fonts.google.com/specimen/Anton) —— 拉丁展示字（英文界面、LOGO 旁的品牌字、版本号、赛道 / 车型名）
   - [**Noto Sans SC**](https://fonts.google.com/noto/specimen/Noto+Sans+SC) / [**Noto Sans JP**](https://fonts.google.com/noto/specimen/Noto+Sans+JP) —— 简体中文 / 日文正文与标题，可变字重（`wght` 轴）
-- 地图素材：来自 NFS5 的导出文件（The Need for Speed 系列相关素材，版权归原权利方所有），仅用于本地技术演示与学习，**请勿再分发**。导出包内不含原版游戏的可执行文件与受版权保护的原始美术资源，仅包含本项目自行导出的中间数据。
+- 赛道素材：`assets/scenery/` 的贴图与模型全部是 **CC0**（Poly Haven 贴图 + Kenney 模型），逐文件的来源与许可见 `assets/scenery/MANIFEST.json`。
 - 车辆模型：由上一级仓库 `../reNFS-assets` 程序化建模导出的 GLB（无品牌标识）。

@@ -1,7 +1,7 @@
 extends SelectPage
 ## MAP SELECT 页 —— 按 design/map_select.png 重做。
 ##
-## 版面：左边一列赛道缩略图（9 条，滚动），右边大预览 + 赛道名 +
+## 版面：左边一列赛道缩略图（2 条，滚动），右边大预览 + 赛道名 +
 ## 赛道长度 / 圈数 / 最好单圈，右下角是路线轮廓图（带红色起点标记），
 ## 底部是 BACK 和 NEXT。
 
@@ -22,7 +22,7 @@ const STAT_POS := Vector2(330, 512)
 const ROUTE_POS := Vector2(944, 462)
 const ROUTE_SIZE := Vector2(300, 152)
 
-var selected_track := "autobahn"
+var selected_track := "alpine_pass"
 ## 开赛用哪台车（由 main.gd 同步过来）
 var selected_car := "gt1"
 

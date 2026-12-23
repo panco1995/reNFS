@@ -30,10 +30,9 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: 缓存导入产物
-        # .godot/imported 里是 ~3600 张贴图的导入产物（109 MB）：不缓存的话每次
-        # runner 都从零导入 —— 实测这一步 683s（11 分钟），门禁本体才 ~10s。
-        # key 跟着资源走：资源没变就整份命中；变了也靠 restore-keys 拿上一次的
-        # 缓存垫底，后面的 --import 只补差量。
+        # .godot/imported 是全部资源的导入产物（~586 个文件，157 MB）：缓存住
+        # 导入这一步，门禁本体才 ~10s。key 跟着资源走：资源没变就整份命中；
+        # 变了也靠 restore-keys 拿上一次的缓存垫底，后面的 --import 只补差量。
         uses: actions/cache@v5
         with:
           path: .godot
@@ -67,12 +66,12 @@ jobs:
           set -euo pipefail
           n=$(ls .godot/imported 2>/dev/null | wc -l)
           echo "导入产物数: $n"
-          if [ "$n" -lt 1000 ]; then
+          if [ "$n" -lt 400 ]; then
             echo "::error::导入产物只有 $n 个 —— Godot 没有真正执行导入"
             exit 1
           fi
           # 再点名核对几张必须用到的图集（车 5 台 + 地图 2 张）
-          for t in car_gt1 car_996 car_f40 car_model_y car_santana map_alps map_autobahn; do
+          for t in car_gt1 car_996 car_f40 car_model_y car_santana map_alpine_pass map_straight_test; do
             if ! ls .godot/imported/${t}.png-*.ctex >/dev/null 2>&1; then
               echo "::error::缺少 $t 的导入产物"
               exit 1
