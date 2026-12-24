@@ -24,19 +24,8 @@ desktop.ini
 *.log
 
 # Note: generated/ and docs/screenshots/ are deliverable pipeline outputs and
-# stay tracked; source/tracks/ holds the hand-written track descriptions and
-# assets/vehicles/ is the imported GLB car set from ../reNFS-assets.
-
-# BlendKit downloads staged by the desktop client; tools/import_bk_assets.mjs
-# copies the GLBs the game uses into assets/scenery/models/ (see
-# assets/scenery/README.md) — the staging folder itself is not part of the repo.
-/bk_assets/
-
-# Textures the glTF importer extracts out of the BlendKit GLBs: the images are
-# embedded in the .glb (see assets/scenery/README.md), the .webp next to it is
-# what Godot pulls out on import and puts back on the next one.
-/assets/scenery/models/vegetation/*.webp
-/assets/scenery/models/vegetation/*.webp.import
+# stay tracked; assets/vehicles/ is the imported GLB car set from
+# ../reNFS-assets, assets/maps/ holds the model maps.
 
 # Blender map scripts leave Python bytecode behind (source/maps/)
 __pycache__/

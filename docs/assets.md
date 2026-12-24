@@ -6,8 +6,6 @@
 | --- | --- | --- | --- |
 | **模型地图** | Blender 建好的整张地图（几何 + 纯色材质 + 顶点色 + `COL_*` 碰撞）+ 路线数据 + 缩略图 | `assets/maps/<id>/`（入库） | **当前正式地图**（`atoll_race` 环礁赛道）；约定见 [`assets/maps/README.md`](../assets/maps/README.md) |
 | **模型地图源** | 模型地图的 Blender 工作区（脚本 / `.blend` / 参考路线 / 预览渲染） | `source/maps/<id>/`（入库，`.gdignore`） | 只在 Blender 里用，Godot 不扫；`make maps` 重新构建 |
-| **自研赛道描述** | 老的自研赛道手写描述（YAML） | `source/tracks/`（入库） | 已下线（选图页不再列出），数据与编辑器管线保留；见[赛道编辑指南](track-generator.md) |
-| **自研赛道素材** | CC0 PBR 贴图 + 低模模型；植被里的棕榈 / 草是 BlendKit 素材（用户提供） | `assets/scenery/`（入库） | 逐文件的来源、许可证与缩放系数见 `assets/scenery/MANIFEST.json` |
 | **reNFS-assets 车模** | 五辆程序化 PBR 车辆的 GLB（保留完整零件树） | `assets/vehicles/`（入库） | 911 GT1 / 996 Turbo / F40 / Model Y / 桑塔纳 2003（车模唯一来源）；源工程在上一级仓库 `../reNFS-assets`，详见 `assets/vehicles/README.md` |
 | **第三方库** | 车辆物理 GEVP（MIT） | `addons/gevp/`（入库） | 含多处 reNFS 补丁，见[车辆物理与配色](vehicle-physics.md) |
 | **字体** | UI 字体（英文 / 简体中文 / 日文） | `assets/fonts/`（入库） | 开源 **SIL OFL 1.1**：Anton（拉丁展示）+ Noto Sans SC / JP 可变字重（`wght` 轴）；许可全文随文件（`*-OFL.txt`） |
@@ -29,94 +27,18 @@ make test-map    # Godot 侧门禁：模型加载 / COL_* 碰撞 / 出生点 / �
 
 细节（目录约定、`COL_*` 命名、轴向、加新地图的步骤）写在 [`assets/maps/README.md`](../assets/maps/README.md)。
 
-## 离线资产流水线（老的自研赛道，已下线）
-
-老管线的整条管线是**描述 → 编译 → 运行时重建**：`source/tracks/<id>.yaml` 是事实来源，
-`generated/tracks/<id>.json` 只是它的编译产物。两条老赛道（`straight_test` / `alpine_pass`）
-已从选图页下线（`CarSpecs.TRACK_ORDER` 只剩模型地图），但数据、程序和地图编辑器都还在 ——
-`CarSpecs.TRACKS` 里仍能按 id 显式开，`make test-track` / `test-track-yaml` / `test-editor`
-这些门禁守的就是它。
-字段、素材目录和编辑方法都在[赛道编辑指南](track-generator.md)里，这里只列产物与命令。
-
-```bash
-make tracks-yaml      # source/tracks/*.yaml → generated/tracks/*.json + generated/minimap/*.json
-make test-track-yaml  # 编译侧一致性门禁
-```
-
-产物在 `generated/`（入库，**不要手改**）：
+## 目录总览（`generated/` 与 `assets/`）
 
 ```
 generated/
-├─ tracks/            编译出的赛道数据（每条赛道一个 json）
-├─ minimap/           小地图路网（编译时顺带产出，每条赛道一个 json）
-├─ arch_gaps.json      measure_arch_gaps.mjs 实测的各车轮拱余量
-└─ ui/                 菜单缩略图（render_art.gd 生成）
+├─ arch_gaps.json      measure_arch_gaps.mjs 实测的各车轮拱余量（session 读它做胎壁压缩上限）
+└─ ui/                 车辆缩略图（render_art.gd 生成；地图缩略图在 assets/maps/<id>/）
 ```
 
-赛道数据（`generated/tracks/<id>.json`）的主要字段：
-
-| 字段 | 内容 |
-| --- | --- |
-| `length` / `closed` | 路线长度（米）、终点是否回到起点 |
-| `samples` | 中心线采样：每点 8 个头字段（`s, x, y, z, tx, tz, half_width, segment_count`）+ 逐段的横截面 |
-| `segments` | 每个横截面分段 8 个数（`mat, dL, dR, yL, yR, uL, uR, vL`）：哪段用什么材质、左右各多宽多高、UV 怎么走 |
-| `materials` | 材质表（材质名、贴图路径、`u_scale`） |
-| `checkpoints` | 沿路线每 `checkpoint_spacing` 米一个检查点 |
-| `start` / `finish` | 起跑线位置与行车方向（起点由 `start_s` 决定，方向取该点的路线切线） |
-| `terrain` / `structures` / `biomes` / `features` / `branches` / `props` / `settlements` | 地形、护栏、植被、桥隧、支路、路边道具、聚落 |
-
-运行时：
-
-- `scripts/core/track_data.gd` —— 加载 JSON、解码采样与分段、空间哈希投影（`project()` 返回 `s / s_along / lateral / on_road / half_width`）。
-- `scripts/game/track_builder.gd` —— 把相邻采样的横截面缝成条带，产出 ArrayMesh 与碰撞三角，并按 `CHUNK_SAMPLES` 切块（M6 分块剔除）。
-- `scripts/game/track_terrain.gd` / `track_structures.gd` / `track_scatter.gd` / `track_features.gd` / `track_branches.gd` / `track_highways.gd` / `track_props.gd` / `track_settlements.gd` —— 地形、护栏、植被、桥隧、支路、道具、聚落。
-- `scripts/game/track_lines.gd` —— 起跑线 / 终点线的格子带（纯视觉，不进碰撞）。
-- `scripts/game/session.gd` 的 `_build_map_from_track()` —— 把以上各层装进场景，路面进 `"Road"` 组、其余（地形 / 护栏 / 景观）进 `"Grass"` 组，另建检查点 Area3D。分组成两个碰撞体是因为轮胎参数按「碰撞体的第一个 group」查表：地形得是草地，沥青路面不能是草地。
-
-**起跑线 / 终点线**：路面中间画一条**白线 + 黑白格 + 白线**的带子（格子边长 0.8 m，两排格子，中间一条 1.6 m，外侧各一条 0.3 m 的白线，整条带子 2.2 m）。起跑带压在起跑线上（车就停在格子上），终点带收在路线末端（终点线 = 路线的最后一段）。
-
-**格子带必须画在路面上，不能自己算高度**：路面在两个采样之间是**四边形**，横截面本身也不是一条直线（路肩会抬高 2 m 以上）。自己按横截面插值算高度，格子带会在材质边界和路肩上飘出去十几厘米。做法是**直接复用路面自己的切片**（`TrackBuilder.surface()` —— 和路面同一套材质边界、同一套四角），再沿路线细分；门禁逐个角点核对「落在路面三角上、离路面不到 8 cm」。
-
-**条带怎么缝**：**按横向区间平铺**，不按材质配对。相邻两条横截面的材质分段边界取并集作为切分点，每个切分出来的横向区间在两端各取一点连成四边形 —— 区间在两端是同一段横向范围，所以所有区间正好铺满整条路，路面必然闭合。材质在一个区间里变了，两端就拆成两个三角形（共用对角线），两条材质边界都留在原处。
-
-**为什么不能按材质配对**：路面的材质分段逐采样会变 —— 支路并进来的地方、材质切换的地方，某一段下一采样就没了。按材质配对时，那一段在新采样里没有对应，只能另起一条，于是起点那条的最后一个四边形消失，**路面中间留一个洞**，车开过去直接掉下去。按横向区间平铺之后洞归零 —— `tools/test_track.gd` 的「路面在路线下连续」断言逐点、逐中点精确验证。
-
-要点：
-
-- **UV 随采样写入**（`segments` 的 `uL/uR/vL`），运行时原样使用，不重新推导。`u_scale` 实测 0.1667（6 m 一个纹理单位），u 是横向、v 是纵向。
-- **路面按材质分段重建，不是固定车道带**：横截面分段由 YAML 的 `cross_section` 描述。
-- 起点与终点**由赛道数据定义**：`start` / `finish` 是唯一来源，车的出生点、地图选择界面的红色起点箭头都读它。
-
-### 赛道素材（`assets/scenery`）
-
-自研赛道的素材：**21 套 CC0 PBR 贴图 + 99 个模型**（Kenney 低模 + 2 个 BlendKit 植被）。逐文件的来源、许可证、
-SHA-256 和缩放系数记在 [`assets/scenery/MANIFEST.json`](../assets/scenery/MANIFEST.json)，
-说明在 [`assets/scenery/README.md`](../assets/scenery/README.md)。
-
-```bash
-make scenery         # 拉素材（Poly Haven 贴图 + Kenney 素材包）+ 挑模型入库，幂等
-make scenery-models  # 只从已下载的包里重新挑模型（不动网络）
-make scenery-bk      # 把 bk_assets/ 里挑好的 BlendKit 模型导入（不动网络）
-```
-
-- **贴图**：Poly Haven（CC0），每套 1024² 三张 —— `albedo` / `normal`（OpenGL 约定）/
-  `orm`（ARM 打包：AO / 粗糙度 / 金属度）。落在 `assets/scenery/textures/<名字>/`，
-  名字就是赛道描述里的材质名。
-- **模型**：Kenney 的五个包（CC0）—— Nature Kit（树 / 灌木 / 石头 / 枯木 / 花）、
-  City Kit Roads（隔离墩 / 护栏段 / 围挡 / 路锥 / 路灯 / 路牌 / 桥墩 / 电杆 / 交通灯）、
-  City Kit Commercial / Suburban / Industrial（商业楼 14 + 高层 5 / 郊区房 21 / 工业建筑 20）；
-  另有两件**用户挑的 BlendKit 素材**：`tree_palm`（棕榈树）和 `grass_a`（一丛草），
-  来自 `bk_assets/` 暂存目录，由 `tools/import_bk_assets.mjs` 导入（GLB 贴图内嵌）。
-  落在 `assets/scenery/models/<组>/`，组是 `vegetation` / `structures` / `buildings` /
-  `houses` / `industrial`。
-- **尺度不是米制的**：`MANIFEST.json` 的 `scale` 是换算成米的系数（City Kit 10、
-  Nature Kit 的树 8 / 灌木 3 / 石 4 / 枯木 3、BlendKit 棕榈 0.8 / 草 4.8）。散布时乘上去，
-  所以改模型不用改代码。
-- **还缺什么**（没有 CC0 现成源，打算自研）：隧道洞门 / 洞内灯槽、桥箱梁 / 桥台 / 栏杆、
-  里程碑 / 里程桩 / 排水沟盖板、水面、枯树（现在用老树桩 + 倒木顶替）。清单在
-  `assets/scenery/README.md` 的「还缺什么」。
-- **看得见的局限**：植被正在换成用户挑的美术素材（棕榈树和草已经是 BlendKit 的），
-  其余树 / 灌木 / 石头还是 Kenney 的低模玩具风（青绿色调）。
+老的自研赛道管线（`source/tracks/*.yaml` → `tools/compile_tracks.mjs` → `generated/tracks/*.json`
++ `generated/minimap/*.json`、运行时 `scripts/game/track_*.gd` / `scripts/core/track_data.gd`、
+`scripts/editor/` 可视化地图编辑器、`assets/scenery/` CC0 布景素材）已经整套删除 ——
+地图只走模型地图（[`assets/maps/README.md`](../assets/maps/README.md)）。
 
 ### 车辆
 
@@ -151,13 +73,14 @@ godot --path . --script res://tools/render_art.gd          # 全部
 godot --path . --script res://tools/render_art.gd -- cars  # 只重渲车辆图
 ```
 
-生成 `generated/ui/car_<carId>.png`（透明底 3/4 视角）与 `generated/ui/map_<trackId>.png`（透明底俯视图，从赛道数据画）。
+生成 `generated/ui/car_<carId>.png`（透明底 3/4 视角）。地图缩略图不在这里出 —— 模型地图的
+缩略图是 Blender 侧俯视渲染裁出来的 `assets/maps/<id>/<id>_thumb.png`。
 
 ### 小地图
 
-`make tracks-yaml` 编译赛道描述时顺带写 `generated/minimap/<trackId>.json`：
-`{ "track": id, "chains": [ { "pts": [[x, z, 半宽], ...] } ] }`。运行时 `scripts/ui/minimap.gd`
-把这些点投影到小地图上，按半宽画成一条浅色路面（底下垫一圈深色路肩）。门禁 `make test-minimap`。
+路网来自模型地图的 `route.json` 中心线：`MapAsset.chains(id)` 按 4 m 步长抽点成一条链
+（[x, z, 半路宽]）。运行时 `scripts/ui/minimap.gd` 把这些点投影到小地图上，按半宽画成一条
+浅色路面（底下垫一圈深色路肩）；选图页的路线轮廓图也用同一份数据。门禁 `make test-minimap`。
 
 ## 车辆数据来源
 

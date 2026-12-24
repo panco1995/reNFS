@@ -15,7 +15,7 @@ assets/maps/<id>/
 
 | 位置 | 作用 |
 | --- | --- |
-| `scripts/core/map_asset.gd`（`MapAsset`） | 游戏侧唯一读取口：`has_model()` / `model_path()` / `route()` / `start()` / `checkpoint_specs()` / `chains()` / `length()`。老的自研赛道也走这里（读 `generated/`），调用方不用分辨 |
+| `scripts/core/map_asset.gd`（`MapAsset`） | 游戏侧唯一读取口：`has_model()` / `model_path()` / `route()` / `start()` / `checkpoint_specs()` / `chains()` / `length()` |
 | `RaceSession._build_map_from_model()` | 实例化 `.glb` → 把 `COL_*` 变成碰撞体 → 按 `route.json` 建检查点门 |
 | `CarSpecs.TRACKS["<id>"]` | 显示名 / 中文名 / 缩略图 / 天空·太阳·雾·曝光（环境参数只在这里给） |
 | `CarSpecs.TRACK_ORDER` | 选图页列出来的地图（目前只有 `atoll_race`） |

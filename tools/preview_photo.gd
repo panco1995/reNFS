@@ -15,7 +15,7 @@ extends SceneTree
 ## 输出：tools/shots/photo_*.png
 
 const OUT_DIR := "res://tools/shots/"
-const TRACK := "alpine_pass"
+const TRACK := "atoll_race"
 const CAR := "gt1"
 
 var main: Node

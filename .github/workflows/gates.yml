@@ -1,6 +1,6 @@
 name: 门禁测试
 
-# 每次 push 在 GitHub runner 上跑全部门禁（8 个无头门禁，见 docs/testing.md）。
+# 每次 push 在 GitHub runner 上跑全部无头门禁（见 docs/testing.md）。
 # 发版走 release.yml（只打包，不跑门禁）。
 # 手动触发：Actions → 门禁测试 → Run workflow
 on:
@@ -23,14 +23,14 @@ env:
 
 jobs:
   gates:
-    name: 无头门禁（相机 / 悬挂 / 配色 / 小地图 / 表盘 / 音频 / 赛道模型 / 全赛道）
+    name: 无头门禁（相机 / 悬挂 / 配色 / 小地图 / 表盘 / 音频 / 模型地图 / 全赛道）
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
 
       - name: 缓存导入产物
-        # .godot/imported 是全部资源的导入产物（~586 个文件，157 MB）：缓存住
+        # .godot/imported 是全部资源的导入产物（~280 个文件，114 MB）：缓存住
         # 导入这一步，门禁本体才 ~10s。key 跟着资源走：资源没变就整份命中；
         # 变了也靠 restore-keys 拿上一次的缓存垫底，后面的 --import 只补差量。
         uses: actions/cache@v5
@@ -66,12 +66,12 @@ jobs:
           set -euo pipefail
           n=$(ls .godot/imported 2>/dev/null | wc -l)
           echo "导入产物数: $n"
-          if [ "$n" -lt 400 ]; then
+          if [ "$n" -lt 200 ]; then
             echo "::error::导入产物只有 $n 个 —— Godot 没有真正执行导入"
             exit 1
           fi
-          # 再点名核对几张必须用到的图集（车 5 台 + 地图 2 张）
-          for t in car_gt1 car_996 car_f40 car_model_y car_santana map_alpine_pass map_straight_test; do
+          # 再点名核对几张必须用到的图集（车 5 台 + 地图缩略图 1 张）
+          for t in car_gt1 car_996 car_f40 car_model_y car_santana atoll_race_thumb; do
             if ! ls .godot/imported/${t}.png-*.ctex >/dev/null 2>&1; then
               echo "::error::缺少 $t 的导入产物"
               exit 1
@@ -79,12 +79,12 @@ jobs:
           done
           echo "OK: 关键图集导入产物齐全"
 
-      - name: 门禁（相机 / 悬挂 / 配色 / 小地图 / 表盘 / 音频 / 赛道模型 / 模型地图 / 分块 / 全赛道）
+      - name: 门禁（相机 / 悬挂 / 配色 / 小地图 / 表盘 / 音频 / 模型地图 / 全赛道）
         run: |
           set -euo pipefail
-          # 10 个无头门禁（合计 ~20s）；auto_test.gd 要开窗口（合成鼠标事件要过
+          # 8 个无头门禁（合计 ~15s）；auto_test.gd 要开窗口（合成鼠标事件要过
           # 窗口的 GUI 命中测试），runner 上跑不了，本地跑 make test-auto。
-          for t in test_camera test_suspension test_paint test_minimap test_dial test_audio test_track test_model_map test_chunks verify_tracks; do
+          for t in test_camera test_suspension test_paint test_minimap test_dial test_audio test_model_map verify_tracks; do
             echo "::group::$t"
             ./godot --headless --fixed-fps 60 --path . -s "res://tools/$t.gd" 2>&1 | tee "/tmp/$t.log"
             # 脚本**编译失败**时 Godot 照样返回 0，所以不能只看退出码，
@@ -98,15 +98,3 @@ jobs:
             fi
             echo "::endgroup::"
           done
-
-      - name: 门禁（赛道编译）
-        # 手写赛道描述 → 赛道数据的一致性：YAML 读取器 / 样条 / 编译出来的
-        # 模型。纯 Node，跑在 Godot 门禁前面 —— 数据错了，后面的门禁只会
-        # 把错数据当成真的来测。
-        run: |
-          set -euo pipefail
-          node tools/test_track_yaml.mjs 2>&1 | tee /tmp/test_track_yaml.log
-          if grep -qE "FAIL|Error" /tmp/test_track_yaml.log; then
-            echo "::error::赛道编译门禁没过，详见上面的日志"
-            exit 1
-          fi

@@ -2,19 +2,9 @@ class_name CarSpecs
 extends RefCounted
 ## Static tuning data for the playable maps and cars.
 ##
-## `game_spawn` / `game_yaw` are the *fallback* for a level that has no track
-## model yet; the tracks in the game all take their start line from the track
-## data instead.
-##
-## A level that does have a track model (generated/tracks/<id>.json) takes
-## its start line from the track data instead — TrackData.start_point and
-## TrackData.start_yaw — because the route is the single source of truth
-## there: the car spawns on the centreline of the road it is about to drive,
-## and the arrow on the map select screen is drawn from the same numbers.
-##
-## The values below are the original game coordinates. They sit next to the
-## route centreline, not on it (0.02 to 0.89 m to the side), so they are only
-## good enough to place the car on a road that has no track model yet.
+## 地图全部是模型地图（assets/maps/<id>/）：起跑点、检查点、路线都读同目录的
+## `<id>.route.json`（见 MapAsset），这里只给显示名 / 缩略图 / 环境参数。
+## `game_spawn` / `game_yaw` 只是 route.json 缺失时的参考坐标，游戏不读。
 ##
 ## 悬挂参数（front_spring / rear_spring / front_rest / rear_rest）：
 ## GEVP 的轮子没有实体碰撞体，视觉轮子的位置由射线长度决定
@@ -160,55 +150,6 @@ const TRACKS := {
 		"fog_color": Color(0.72, 0.85, 0.93),
 		"fog_density": 0.00012,
 		"exposure": 0.95,
-	},
-	# 老的自研赛道（source/tracks/*.yaml → generated/tracks/*.json，路面 / 地形 / 布景
-	# 运行时程序化生成）：已下线，不再出现在选图页（TRACK_ORDER）。条目留着，是给地图
-	# 编辑器与旧门禁（tools/auto_test.gd 的显式 alpine_pass 请求）用的。
-	# 出生点 / 朝向只是「没有赛道数据时」的兜底，实际读的是赛道数据里的 start。
-	"straight_test": {
-		"id": "straight_test",
-		"display": "TEST TRACK",
-		"cn": "直线测试道",
-		"tagline": "自研管线测试 · 240 m 直道",
-		"surface": "沥青路面",
-		"thumb": "res://generated/ui/map_straight_test.png",
-		"game_spawn": Vector3(0.0, 0.0, 20.0),
-		"game_yaw": -3.14159,
-		"sky_top": Color(0.11, 0.30, 0.68),
-		"sky_horizon": Color(0.62, 0.76, 0.90),
-		"ground_horizon": Color(0.46, 0.49, 0.45),
-		"ground_bottom": Color(0.14, 0.15, 0.12),
-		"sun_rot": Vector3(-44.0, -38.0, 0.0),
-		"sun_color": Color(1.0, 0.95, 0.86),
-		"sun_energy": 1.05,
-		"ambient": 0.75,
-		"fog_color": Color(0.66, 0.77, 0.88),
-		"fog_density": 0.00022,
-		"exposure": 0.88,
-	},
-	# 自研赛道：路线由 source/tracks/alpine_pass.yaml 编译而来（make tracks-yaml），
-	# 没有导入模型 —— 路面完全由赛道数据重建。
-	# 出生点 / 朝向只是「没有赛道数据时」的兜底，实际读的是赛道数据里的 start。
-	"alpine_pass": {
-		"id": "alpine_pass",
-		"display": "ALPINE PASS",
-		"cn": "云岭盘山道",
-		"tagline": "回头弯 · 峡谷桥 · 穿山隧道",
-		"surface": "沥青路面",
-		"thumb": "res://generated/ui/map_alpine_pass.png",
-		"game_spawn": Vector3(0.0, 0.87, 30.0),
-		"game_yaw": -3.14159,
-		"sky_top": Color(0.10, 0.28, 0.66),
-		"sky_horizon": Color(0.68, 0.79, 0.92),
-		"ground_horizon": Color(0.48, 0.52, 0.50),
-		"ground_bottom": Color(0.16, 0.18, 0.16),
-		"sun_rot": Vector3(-46.0, -34.0, 0.0),
-		"sun_color": Color(1.0, 0.96, 0.88),
-		"sun_energy": 1.05,
-		"ambient": 0.78,
-		"fog_color": Color(0.70, 0.79, 0.90),
-		"fog_density": 0.00026,
-		"exposure": 0.88,
 	},
 }
 
@@ -568,9 +509,8 @@ const CARS := {
 	},
 }
 
-## 选图页列出来的地图 —— 全部是模型地图（assets/maps/<id>/），
-## 老的自研赛道（straight_test / alpine_pass）已下线：数据还在 TRACKS 和 generated/ 里，
-## 但不再出现在游戏里。新地图往这里加一行 + 一个 assets/maps/<id>/ 目录即可。
+## 选图页列出来的地图 —— 全部是模型地图（assets/maps/<id>/）。
+## 新地图往这里加一行 + 一个 assets/maps/<id>/ 目录即可。
 const TRACK_ORDER := [
 	"atoll_race",
 ]

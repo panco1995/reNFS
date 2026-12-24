@@ -104,7 +104,6 @@ func _run() -> void:
 		sess.queue_free()
 		_finish()
 		return
-	_check(sess.track_data == null, "%s: a model map does not build a TrackData" % map_id)
 
 	var model := sess.get_node_or_null("MapModel")
 	_check(model != null, "%s: MapModel is in the session" % map_id)

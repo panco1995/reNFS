@@ -286,12 +286,10 @@ func _run() -> void:
 	GameSettings.save_config(restore_cfg)
 	I18n.force("en")
 
-	# ---------- session 1: alpine_pass + gt1
-	# 老的自研赛道已从选图页下线（TRACK_ORDER 只剩模型地图），但数据与程序化构建仍在 ——
-	# 这一段显式按 id 开它，顺带守住「旧路径没被改坏」这条后路。
-	main._on_start_requested("alpine_pass", "gt1")
+	# ---------- session 1: atoll_race + gt1
+	main._on_start_requested("atoll_race", "gt1")
 	var ok := await _wait_driving()
-	_check(ok, "alpine_pass/gt1 session loaded")
+	_check(ok, "atoll_race/gt1 session loaded")
 	if not ok:
 		quit(1)
 		return
@@ -329,9 +327,8 @@ func _run() -> void:
 		peak_speed = maxf(peak_speed, v.speed * 3.6)
 		if i == 3:
 			await _shot("test_auto_drive.png")
-	# alpine_pass 有起伏，峰值速度随路段变化，这里只验证"确实在加速"。
 	# 取整段里的峰值而不是末速：车一路直行（测试不转向）在弯道里冲出路肩、
-	# 撞上坡坎时末速会掉下来，但那不是"加速失败"。
+	# 撞上护栏时末速会掉下来，但那不是"加速失败"。
 	_check(peak_speed > 60.0, "car accelerates under throttle (peak %.1f km/h)" % peak_speed)
 
 	# steer test (short input while moving fast)
@@ -362,7 +359,7 @@ func _run() -> void:
 	Input.action_release("brake")
 	await _frames(20)
 	_log("after brake: speed=%.1f km/h at release=%.1f gear=%d pos=%s" % [v.speed * 3.6, brake_speed, v.current_gear, str(v.global_position.snapped(Vector3(0.1, 0.1, 0.1)))])
-	# alpine_pass 有下坡，坡上重力会顶着刹车，所以除了"基本停住"也接受"速度至少腰斩"
+	# 除了"基本停住"也接受"速度至少腰斩"（撞过护栏的车不一定能平稳刹停）
 	_check(brake_speed < 12.0 or brake_speed < speed_before_brake * 0.5, "brakes slow the car (%.1f -> %.1f km/h)" % [speed_before_brake, brake_speed])
 	var moved_dist: float = v.global_position.distance_to(s.spawn_point)
 	_check(moved_dist > 30.0, "car travelled away from spawn before reset tests (%.1f m)" % moved_dist)
@@ -421,15 +418,19 @@ func _run() -> void:
 
 	# reverse test from a standstill
 	#
-	# Put the car somewhere with a few hundred metres of road behind it first:
-	# the route on alpine_pass starts 30 m behind the spawn, and reversing from
-	# there drives off the end of the road.
-	var td: TrackData = s.track_data
-	if td != null:
-		var spot := td.point_at(600.0)
-		var fwd := td.tangent_at(600.0)
+	# Put the car in the middle of the circuit first: the route starts at the
+	# spawn point, so reversing there drives off the end of the road.
+	var route := MapAsset.route(s.map_id)
+	var cl: Array = route.get("centerline", [])
+	if cl.size() > 10:
+		var mid := int(cl.size() * 0.4)
+		var p_mid: Array = cl[mid]
+		var p_prev: Array = cl[maxi(mid - 1, 0)]
+		var p_next: Array = cl[mini(mid + 1, cl.size() - 1)]
+		var fwd := Vector3(float(p_next[0]) - float(p_prev[0]), 0.0,
+			float(p_next[2]) - float(p_prev[2])).normalized()
 		var xf := Transform3D(Basis(Vector3.UP, atan2(-fwd.x, -fwd.z)),
-			spot + Vector3(0.0, 0.25, 0.0))
+			Vector3(float(p_mid[0]), float(p_mid[1]), float(p_mid[2])) + Vector3(0.0, 0.25, 0.0))
 		s.place_car(xf)
 		await _frames(45)
 	Input.action_press("brake")
@@ -464,7 +465,7 @@ func _run() -> void:
 	_check(ok_restart, "Restart Race reloads the race")
 	_check(main.session != null and main.session != old_session,
 		"Restart Race builds a new session")
-	_check(main.session != null and main.session.map_id == "alpine_pass"
+	_check(main.session != null and main.session.map_id == "atoll_race"
 			and main.session.car_id == "gt1",
 		"Restart Race keeps the same track and car")
 
@@ -571,9 +572,9 @@ func _run() -> void:
 	_check(main.state == 0 and main.session == null, "back in the menu before the per-car sweep")
 
 	for cid in CarSpecs.CAR_ORDER:
-		main._on_start_requested("alpine_pass", cid)
+		main._on_start_requested("atoll_race", cid)
 		var ok_car := await _wait_driving()
-		_check(ok_car, "%s: session loads on alpine_pass" % cid)
+		_check(ok_car, "%s: session loads on atoll_race" % cid)
 		if not ok_car:
 			continue
 		var sc = main.session

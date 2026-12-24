@@ -1,7 +1,8 @@
 extends SceneTree
-## Renders menu art: transparent-background car cutouts and top-down road maps.
+## 渲染菜单缩略图：透明底的五辆车 3/4 视角（generated/ui/car_<id>.png）。
+## 地图缩略图不在这里出 —— 模型地图的缩略图是 Blender 侧渲染的
+## assets/maps/<id>/<id>_thumb.png（见 assets/maps/README.md）。
 ## Usage: godot --path . --script res://tools/render_art.gd
-##        只重渲车辆缩略图：godot --path . --script res://tools/render_art.gd -- cars
 
 const OUT_DIR := "res://generated/ui"
 
@@ -11,19 +12,11 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
-	var args := OS.get_cmdline_user_args()
-	var only_tracks := args.has("tracks")
-	if not only_tracks:
-		await _render_car("gt1", Vector2i(900, 520), Vector3(4.6, 1.75, -5.5), Vector3(0.0, 0.52, 0.0), 25.0)
-		await _render_car("996", Vector2i(900, 520), Vector3(4.7, 1.80, -5.6), Vector3(0.0, 0.55, 0.0), 25.0)
-		await _render_car("f40", Vector2i(900, 520), Vector3(4.5, 1.70, -5.4), Vector3(0.0, 0.50, 0.0), 25.0)
-		await _render_car("model_y", Vector2i(900, 520), Vector3(5.1, 2.00, -6.0), Vector3(0.0, 0.80, 0.0), 25.0)
-		await _render_car("santana", Vector2i(900, 520), Vector3(4.8, 1.90, -5.7), Vector3(0.0, 0.65, 0.0), 25.0)
-	if args.has("cars"):
-		quit()
-		return
-	for tid in CarSpecs.TRACK_ORDER:
-		await _render_map(tid, Vector2i(720, 480))
+	await _render_car("gt1", Vector2i(900, 520), Vector3(4.6, 1.75, -5.5), Vector3(0.0, 0.52, 0.0), 25.0)
+	await _render_car("996", Vector2i(900, 520), Vector3(4.7, 1.80, -5.6), Vector3(0.0, 0.55, 0.0), 25.0)
+	await _render_car("f40", Vector2i(900, 520), Vector3(4.5, 1.70, -5.4), Vector3(0.0, 0.50, 0.0), 25.0)
+	await _render_car("model_y", Vector2i(900, 520), Vector3(5.1, 2.00, -6.0), Vector3(0.0, 0.80, 0.0), 25.0)
+	await _render_car("santana", Vector2i(900, 520), Vector3(4.8, 1.90, -5.7), Vector3(0.0, 0.65, 0.0), 25.0)
 	quit()
 
 func _render_car(id: String, size_px: Vector2i, cam_pos: Vector3, cam_target: Vector3, fov: float) -> void:
@@ -94,119 +87,3 @@ func _render_car(id: String, size_px: Vector2i, cam_pos: Vector3, cam_target: Ve
 	print("saved car art ", out_path)
 	vp.queue_free()
 	await process_frame
-
-func _render_map(id: String, size_px: Vector2i) -> void:
-	# 模型地图的缩略图是 Blender 侧从俯视渲染裁出来的（assets/maps/<id>/<id>_thumb.png），
-	# 不从赛道数据重建路面 —— 这里跳过，别拿空数据去渲一张黑图把它覆盖掉。
-	if MapAsset.has_model(id):
-		print("model map ", id, ": thumbnail comes from assets/maps/", id, "/", id, "_thumb.png, skipped")
-		return
-	var vp := SubViewport.new()
-	vp.size = size_px
-	vp.transparent_bg = true
-	vp.own_world_3d = true
-	vp.msaa_3d = Viewport.MSAA_2X
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	get_root().add_child(vp)
-
-	var world := Node3D.new()
-	vp.add_child(world)
-
-	# The track is written by hand: its road is generated from the track data,
-	# so the thumbnail is drawn from that road — and from the ground around it,
-	# which is generated the same way.
-	#
-	# The card shows the **whole** route: the road is a thin line across the
-	# picture, and the ground around it is what makes the shape of the track
-	# readable.
-	var td := TrackData.load(id)
-	if td == null:
-		print("no track data for ", id, ", skipped")
-		vp.queue_free()
-		return
-	var road: Dictionary = TrackBuilder.build_road(td)
-	if road.is_empty():
-		print("no road for ", id, ", skipped")
-		vp.queue_free()
-		return
-	var meshes: Array = (road.meshes as Array).duplicate()
-	var mn := Vector3(INF, INF, INF)
-	var mx := Vector3(-INF, -INF, -INF)
-	var plate_y := INF
-	if td.has_terrain():
-		var ground := TrackTerrain.build(td)
-		for gm in ground.get("meshes", []):
-			meshes.append(gm)
-		# The ground drops tens of metres below the road (the cliffs, the
-		# gorge), so the plate under the card has to sit below all of it.
-		var faces: PackedVector3Array = ground.get("faces", PackedVector3Array())
-		for f in faces:
-			plate_y = minf(plate_y, f.y)
-	# Unshaded: the card is a flat map, not a lit scene, and the viewport has
-	# no light in it.
-	for m in meshes:
-		var mesh := m as Mesh
-		for surface in mesh.get_surface_count():
-			var mat := mesh.surface_get_material(surface)
-			if mat is StandardMaterial3D:
-				(mat as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	for i in td.sample_count():
-		var sm := td.sample(i)
-		var ext := td.road_extent(i)
-		var nx := -float(sm.tz)
-		var nz := float(sm.tx)
-		mn = mn.min(Vector3(float(sm.x) + nx * ext.x, float(sm.y), float(sm.z) + nz * ext.x))
-		mn = mn.min(Vector3(float(sm.x) + nx * ext.y, float(sm.y), float(sm.z) + nz * ext.y))
-		mx = mx.max(Vector3(float(sm.x) + nx * ext.x, float(sm.y), float(sm.z) + nz * ext.x))
-		mx = mx.max(Vector3(float(sm.x) + nx * ext.y, float(sm.y), float(sm.z) + nz * ext.y))
-	if mn.x > mx.x:
-		mn = Vector3.ZERO
-		mx = Vector3.ZERO
-
-	var center := (mn + mx) * 0.5
-	var span := mx - mn
-	var aspect := float(size_px.x) / float(size_px.y)
-	var ortho_size := maxf(span.z * 1.12, span.x / aspect * 1.12)
-
-	# There is no terrain yet, so the road would float on nothing.  A flat
-	# ground plate under it gives the card a background to read against; the
-	# real terrain replaces it (M1).
-	var ground_mat := StandardMaterial3D.new()
-	ground_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ground_mat.albedo_color = Color(0.16, 0.19, 0.15)
-	var ground := PlaneMesh.new()
-	ground.size = Vector2(ortho_size * aspect * 1.3, ortho_size * 1.3)
-	ground.material = ground_mat
-	var gmi := MeshInstance3D.new()
-	gmi.mesh = ground
-	gmi.position = Vector3(center.x, minf(plate_y, mn.y) - 0.15, center.z)
-	world.add_child(gmi)
-
-	var cam := Camera3D.new()
-	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.size = ortho_size
-	cam.near = 1.0
-	cam.far = 12000.0
-	world.add_child(cam)
-	cam.look_at_from_position(Vector3(center.x, mx.y + 5000.0, center.z), Vector3(center.x, mn.y, center.z), Vector3(0, 0, -1))
-	cam.current = true
-
-	for i in meshes.size():
-		var mi := MeshInstance3D.new()
-		mi.mesh = meshes[i]
-		world.add_child(mi)
-
-	# The viewport renders every frame, so a few frames are enough.  Waiting
-	# for RenderingServer.frame_post_draw instead is a trap: when the window
-	# is behind another one the signal never comes and the script hangs here.
-	for i in 12:
-		await process_frame
-	var img := vp.get_texture().get_image()
-	var out_path := "%s/map_%s.png" % [ProjectSettings.globalize_path(OUT_DIR), id]
-	img.save_png(out_path)
-	print("saved map art ", out_path, " center=", center, " span=", span)
-	vp.queue_free()
-	await process_frame
-
-func mi_fix(_mesh: Mesh) -> void:
-	pass

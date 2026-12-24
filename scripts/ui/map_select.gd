@@ -207,8 +207,8 @@ func _load_tex(path: String) -> Texture2D:
 
 # ---------------------------------------------------------------- 内部控件
 
-## 路线轮廓：把路网（MapAsset.chains：模型地图读 route.json，自研赛道读
-## generated/minimap/<id>.json）缩放到框里画成白线，再在起点画一个红色箭头。
+## 路线轮廓：把路网（MapAsset.chains：模型地图的 route.json 中心线）缩放到框里
+## 画成白线，再在起点画一个红色箭头。
 class RouteOutline extends Control:
 	var _chains: Array[PackedVector3Array] = []
 	var _min := Vector2.ZERO

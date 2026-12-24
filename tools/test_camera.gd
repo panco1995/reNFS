@@ -455,7 +455,7 @@ func _run_scene() -> void:
 	root.add_child(main)
 	await _frames(20)
 
-	main._on_start_requested("alpine_pass", "gt1")
+	main._on_start_requested("atoll_race", "gt1")
 	var waited := 0
 	while waited < 1500:
 		if main.state == 2 and main.session != null and main.session.is_active:
@@ -562,7 +562,7 @@ func _run_scene() -> void:
 	var dist_bad := ""
 	for view_id in ["close", "far"]:
 		## 每个视角都从起跑点重新加速。第一段全油门 10 s 已经开出 ~300 m，
-		## alpine_pass 那里是弯道，不重置的话第二段就是在撞墙后的车上测的 ——
+		## 弯道里不重置的话第二段就是在撞墙后的车上测的 ——
 		## 车趴着不动，车速永远拉不起来，这一段判据就空转了（实测 0.1 m/s）。
 		session.reset_car()
 		cam.set_view(_index_of(view_id))

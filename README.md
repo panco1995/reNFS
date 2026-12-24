@@ -1,9 +1,9 @@
 # reNFS — 经典竞速游戏
 
-在 **Godot 4.8** 里搭的可驾驶原型：选赛道、选车、选车身配色，开车。赛道是**自研管线**生成的（一份 YAML 描述编译成路线、地形、桥隧与布景，素材以 CC0 的贴图与低模为主，植被里的棕榈和草是用户挑的 BlendKit 素材）；车辆是 `reNFS-assets` 里的五辆程序化 PBR 车型（保留完整零件树的 GLB）。
+在 **Godot 4.8** 里搭的可驾驶原型：选赛道、选车、选车身配色，开车。地图是**模型地图**（Blender 里建好的整张地图导出成 `assets/maps/<id>/<id>.glb` 加 `<id>.route.json`：路面、地形、布景、碰撞网格都在模型里）；车辆是 `reNFS-assets` 里的五辆程序化 PBR 车型（保留完整零件树的 GLB）。
 
 车辆物理接入开源库 **Godot Easy Vehicle Physics（GEVP，MIT）**，不是自写的简化运动学。
-赛道起跑线的位置与行车方向写在赛道描述里，不是靠眼睛猜的。
+起跑线的位置与行车方向写在 `route.json` 里，不是靠眼睛猜的。
 
 ![主菜单](docs/screenshots/menu.png)
 
@@ -19,7 +19,7 @@
 
 | | |
 | --- | --- |
-| **能玩** | 模型地图 `ATOLL CIRCUIT`（环礁赛道，4.6 km 环岛 × 跨海木栈桥）× 5 辆车自由驾驶（老的两条自研赛道已下线，管线保留）；**可视化地图编辑器**（主菜单 Map Editor：路线 / 地形剖面 / 群系 / 结构件 / 道具 / 特征 / 支线 / 建筑群，改完写回 YAML）；选赛道 → 选车 → 配色三段流程；拍照模式（`P` 键让相机脱离车，在整个世界自由飞行、上下俯仰）；车灯（前照灯 / 日行灯 / 刹车灯 / 倒车灯 / 转向灯 / 双闪）；暂停菜单（继续 / 重开本局 / 设置 / 回主菜单）；设置页可调视角、画质（画面辉光 / 屏幕空间反射 / 环境光遮蔽 / 柔和阴影 / 抗锯齿）、键位（每个动作 2 个键）、界面语言（英文 / 简体中文 / 日文，首次启动按系统地区自动选）与音频（主音量 / 音乐音量 / 音效音量 / 界面音效 / 引擎声 / 轮胎与碰撞） |
+| **能玩** | 模型地图 `ATOLL CIRCUIT`（环礁赛道，4.6 km 环岛 × 跨海木栈桥）× 5 辆车自由驾驶；选赛道 → 选车 → 配色三段流程；拍照模式（`P` 键让相机脱离车，在整个世界自由飞行、上下俯仰）；车灯（前照灯 / 日行灯 / 刹车灯 / 倒车灯 / 转向灯 / 双闪）；暂停菜单（继续 / 重开本局 / 设置 / 回主菜单）；设置页可调视角、画质（画面辉光 / 屏幕空间反射 / 环境光遮蔽 / 柔和阴影 / 抗锯齿）、键位（每个动作 2 个键）、界面语言（英文 / 简体中文 / 日文，首次启动按系统地区自动选）与音频（主音量 / 音乐音量 / 音效音量 / 界面音效 / 引擎声 / 轮胎与碰撞） |
 | **没做** | Career / Multiplayer（菜单里置灰）；**比赛流程**（圈数固定 ∞，没有计时、名次、对手）；设置页里尚未实现的选项（难度、驾驶风格、分辨率等，全部置灰） |
 
 设置页的选项按设计稿摆全了，没实现的先占位置（置灰、点不动），等实现了再接上 —— 详见下面的[设置页](#设置页options)。
@@ -46,10 +46,10 @@ godot --headless --path . --import
 make help          # 看所有目标
 make run           # 启动游戏
 make test          # 跑全部门禁
-make tracks-yaml   # 由手写赛道描述编译赛道数据 generated/tracks/*.json
+make maps          # Blender 侧重新构建模型地图（source/maps/<id>/ → assets/maps/<id>/）
+make map-check     # 模型地图验收（Blender 侧 34 项）
 make vehicles      # 由 ../reNFS-assets 的 .blend 重新导出五辆车 GLB（需 Blender）
 make screenshots   # 重新生成交付截图
-make test-editor  # 地图编辑器门禁（场景 + 八个分类 + 保存回读）
 make export        # 导出 Windows 版到 build/
 ```
 
@@ -103,17 +103,11 @@ Godot 不在 PATH 时用 `make GODOT="/path/to/godot" <目标>`。
 
 ### 主菜单
 
-背景大图 + 文字 LOGO + 直角菜单条（Quick Race / Career / Multiplayer / **Map Editor** / Options / Quit）。Career 与 Multiplayer 还没做，置灰标 SOON。
-
-**Map Editor** 进**可视化地图编辑器**（M8）：不想手写 YAML 时用它改赛道 —— 3D 视口里拖控制点、底下拖规则的时间轴、旁边填属性，改完写回 `source/tracks/<id>.yaml`。
-
-![地图编辑器](docs/screenshots/editor.png)
-
-视口里的路面和地形用的是游戏那套构建代码，看到的就是游戏里跑出来的那张图。详见[自研地图：编辑指南 §1.2](docs/track-generator.md#12-可视化地图编辑器m8)。
+背景大图 + 文字 LOGO + 直角菜单条（Quick Race / Career / Multiplayer / Options / Quit）。Career 与 Multiplayer 还没做，置灰标 SOON。
 
 Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `START` 开赛：
 
-- **选赛道页** —— 左列赛道缩略图（2 条，滚动）、大预览、赛道名 + 长度（km）/ 圈数（∞）/ 最好单圈（占位 `--:--:--`）、右下角路线路径图（带红色起点标记）。
+- **选赛道页** —— 左列赛道缩略图（1 条，滚动）、大预览、赛道名 + 长度（km）/ 圈数（∞）/ 最好单圈（占位 `--:--:--`）、右下角路线路径图（带红色起点标记）。
 - **选车页** —— 左列车辆缩略图（选中项蓝框发光）、右侧 **3D 车模实时预览**（展台上往复摆动，点色板当场换漆）、品牌 + 车型名、右上角属性条（Top Speed / Acceleration / Handling / Braking）、底部配色色板。
 
 ### 暂停菜单
@@ -165,7 +159,7 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 
 ### 多语言
 
-界面支持**英文 / 简体中文 / 日文**，全部文案在 `res://locales/<lang>.json`（三张表 110 个 key，键完全对齐）。
+界面支持**英文 / 简体中文 / 日文**，全部文案在 `res://locales/<lang>.json`（三张表 120 个 key，键完全对齐）。
 
 | | |
 | --- | --- |
@@ -184,11 +178,11 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 
 ### 赛道
 
-**模型地图**（现在是唯一的做图方式：Blender 建好整张地图 → `assets/maps/<id>/<id>.glb` + `<id>.route.json`，见 [`assets/maps/README.md`](assets/maps/README.md)）：
+**模型地图**（唯一的做图方式：Blender 建好整张地图 → `assets/maps/<id>/<id>.glb` + `<id>.route.json`，见 [`assets/maps/README.md`](assets/maps/README.md)）：
 
 `ATOLL CIRCUIT`（环礁赛道，4.6 km 顺时针环岛：16 弯 · 起跑大直道 · 跨海木栈桥 · 穿越椰林的 S 弯 · 6 栋水上屋 · 7 个检查点）
 
-老的自研赛道（`source/tracks/*.yaml` → 运行时程序化生成路面 / 地形，见[编辑指南](docs/track-generator.md)）已下线（选图页不再列出），`ALPINE PASS`（云岭盘山道）与 `TEST TRACK`（直线测试道）的数据和地图编辑器管线保留。
+老的自研赛道管线（YAML 描述 → 编译 → 运行时程序化生成路面 / 地形，以及配套的地图编辑器与 CC0 布景素材）已经整套清掉。
 
 ### 车辆
 
@@ -240,7 +234,7 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 
 ## 下载与发版
 
-- 每次 push，`.github/workflows/gates.yml` 会在 `ubuntu-latest` 上跑全部 9 个无头门禁 + 赛道编译门禁（相机 / 悬挂 / 配色 / 小地图 / 表盘 / 音频 / 赛道模型 / 分块剔除 / 全赛道 / 赛道 YAML 编译；`auto_test` 要开窗口，只在本地跑）。
+- 每次 push，`.github/workflows/gates.yml` 会在 `ubuntu-latest` 上跑全部 8 个无头门禁（相机 / 悬挂 / 配色 / 小地图 / 表盘 / 音频 / 模型地图 / 全赛道；`auto_test` 要开窗口，只在本地跑）。
 - 发布 Release 后，`.github/workflows/release.yml` 会在 `ubuntu-latest` 上自动：下载 Godot 与官方导出模板 → 导入资源 → 按 `export_presets.cfg` 导出 Windows 版 → 打成 zip → 挂到该 Release 的附件（`GITHUB_TOKEN` 即可，不需要额外密钥）。发版流程**不跑门禁**（门禁在 push 时已经跑过）。
 - 也可以在 Actions 里手动触发该工作流（tag 留空则用当前分支名）。
 - 本地出包：`make export`，产物在 `build/`。导出预设已入库，CI 与本地共用同一份。
@@ -251,9 +245,8 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 
 | 文档 | 内容 |
 | --- | --- |
-| [资源与资产流水线](docs/assets.md) | 素材来源清单（reNFS-assets 车模 / CC0 贴图与模型 / BlendKit 植被）、赛道描述 → 赛道数据的编译与自研素材的拉取、车辆 GLB 导出 |
-| [自研地图：编辑指南与资产目录](docs/track-generator.md) | **怎么改地图**（可视化地图编辑器 / 改 YAML → 编译 → 预览 → 门禁）、**地图能放哪些资产**（21 套贴图 / 99 个模型 / 程序化生成的桥隧护栏）、YAML 字段参考 |
-| [自研地图：开发日志 M0~M8](docs/track-history.md) | 自研赛道的开发过程：每个里程碑定了哪些规矩、踩过哪些坑、为什么是这样设计的 |
+| [模型地图目录约定](assets/maps/README.md) | 一张地图一个目录：`<id>.glb` + `<id>.route.json` + 缩略图、`COL_*` 碰撞网格命名、轴向、做新地图的步骤 |
+| [资源与资产流水线](docs/assets.md) | 素材来源清单（模型地图 / reNFS-assets 车模 / 字体 / 音效）、地图模型与车辆 GLB 的导出、菜单缩略图 |
 | [车辆物理与车身配色](docs/vehicle-physics.md) | GEVP 接入方式与对上游的修正、悬挂行程与穿模的解耦、Paint_ 车漆换色机制 |
 | [测试与验证](docs/testing.md) | 门禁清单：每条查什么、怎么跑、哪些必须开窗口 |
 | [已解决的问题](docs/solved.md) | 历史上踩过的坑：现象、根因、怎么修的 |
@@ -267,5 +260,5 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 - 字体（均 **SIL Open Font License 1.1**，许可全文随文件放在 `assets/fonts/`）：
   - [**Anton**](https://fonts.google.com/specimen/Anton) —— 拉丁展示字（英文界面、LOGO 旁的品牌字、版本号、赛道 / 车型名）
   - [**Noto Sans SC**](https://fonts.google.com/noto/specimen/Noto+Sans+SC) / [**Noto Sans JP**](https://fonts.google.com/noto/specimen/Noto+Sans+JP) —— 简体中文 / 日文正文与标题，可变字重（`wght` 轴）
-- 赛道素材：`assets/scenery/` 以 **CC0** 为主（Poly Haven 贴图 + Kenney 模型）；植被里的 `tree_palm` / `grass_a` 是用户提供的 **BlendKit** 素材（许可证原文待补到 `assets/scenery/licenses/`）。逐文件的来源与许可见 `assets/scenery/MANIFEST.json`。
+- 模型地图的布景是 Blender 侧自建的几何（顶点色 + 纯色材质），不再依赖第三方贴图 / 模型素材包。
 - 车辆模型：由上一级仓库 `../reNFS-assets` 程序化建模导出的 GLB（无品牌标识）。

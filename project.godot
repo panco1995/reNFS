@@ -41,11 +41,6 @@ common/physics_ticks_per_second=120
 
 rendering_device/driver.windows="d3d12"
 lights_and_shadows/multi_bounce_occlusion/enabled=true
-; 4× MSAA：车缘、灯带、护栏的锯齿。游戏内可以在「设置 → Video → 抗锯齿」
-; 切成 2× 或关掉（那是运行时的，视口级别）。
-anti_aliasing/quality/msaa_3d=2
-; 去色带：天空是平滑渐变，8 bit 下会出现横条。
-anti_aliasing/quality/use_debanding=true
-; 各向异性过滤 4×：路面和地形贴图在斜视角不再糊成一片（1× 时远处路面
-; 明显发虚）。默认是 2。
 textures/default_filters/anisotropic_filtering_level=4
+anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/use_debanding=true

@@ -2,11 +2,9 @@ class_name Minimap
 extends Control
 ## Race-style circular minimap: the road around the car, always heading up.
 ##
-## The road network comes from MapAsset.chains(): for a model map it is the
-## centreline of `<id>.route.json`, for the old yaml tracks the compiled
-## `generated/minimap/<track>.json`.  It is drawn as a vector ribbon, so it
-## stays sharp at any zoom and costs a few kilobytes per track instead of a
-## texture.
+## The road network comes from MapAsset.chains(): the centreline of the model
+## map's `<id>.route.json`.  It is drawn as a vector ribbon, so it stays sharp
+## at any zoom and costs a few kilobytes per map instead of a texture.
 ##
 ## The circle is cut out with a shader (scripts/ui/minimap_mask.gdshader):
 ## it masks on the item's own pixel position (VERTEX), not on UV — UV means

@@ -9,15 +9,11 @@ signal photo_mode_changed(on: bool)
 ## 整个 HUD 藏起来 / 放出来（拍照模式里要一张干净画面时用）。
 signal hud_visibility_changed(hidden: bool)
 
-## 布景（道具 / 建筑 / 植物）的节点构建 —— 和地图编辑器共用同一套，
-## 所以编辑器里看到的布景就是比赛里跑出来的那一份。
-const SceneryClass := preload("res://scripts/game/track_scenery.gd")
-
 const ROAD_GROUP := "Road"
 ## The scenery (everything that is not the road of the race route) gets its
 ## own group, so the tyres know they left the road: GEVP reads the surface
 ## parameters from the first group of the body they touch.
-const SCENERY_GROUP := SceneryClass.SCENERY_GROUP
+const SCENERY_GROUP := "Grass"
 const GROUND_RAY_UP := 60.0
 const GROUND_RAY_DOWN := 180.0
 ## Measured wheel-arch clearances (see tools/measure_arch_gaps.mjs). Each entry
@@ -29,8 +25,6 @@ var map_id := ""
 var car_id := ""
 var track: Dictionary = {}
 var spec: Dictionary = {}
-## The track data of the level (route, road width, checkpoints).
-var track_data: TrackData = null
 
 var vehicle: Vehicle
 var camera: CameraRig
@@ -72,45 +66,9 @@ var _engine_on := true
 ## 轮胎 / 碰撞等车辆音效开关（AudioSettings.vehicle_enabled() 的缓存）
 var _vehicle_on := true
 var _engine_vol := 0.0
-## The background traffic on the highways: one entry per highway with cars.
-## Each entry holds the highway's route and, per body colour, the MultiMesh
-## and the cars drawn with it.
-var _traffic: Array = []
 ## 赛道的太阳（方向光）。留着引用：玩家在设置里改「柔和阴影」时，
 ## 要能改它的半影半径。
 var _sun: DirectionalLight3D = null
-## The vegetation chunks: one entry per (model, chunk) of plants, with the
-## chunk's centre, its MultiMesh and its collision body.  Chunks far from the
-## player are dropped: not drawn, no collision, no shadow.
-var _vegetation_chunks: Array = []
-## How far away a chunk of plants is still drawn (m).
-const VEGETATION_CULL := 600.0
-## How far away a chunk of ground is still drawn (m).  The ground reaches
-## 220 m to the side of the road, so it can be cut off further away than the
-## plants.
-const TERRAIN_CULL := 900.0
-## How far away a chunk of road is still drawn (m).  The road vanishes with
-## the ground it lies on, so the two have to go at the same distance — a road
-## that ends in mid-air looks like a bug.
-const ROAD_CULL := 900.0
-## How far away a chunk of guardrail is still drawn (m).  The rail stands on
-## the edge of the road, so it goes with the road.
-const STRUCTURE_CULL := 900.0
-## How far away a bridge or a tunnel is still drawn (m).
-const FEATURE_CULL := 900.0
-## How far a chunk fades out before it disappears (m).
-##
-## Without the fade the chunk would pop out of the frame: the edge of the
-## world would jump.  With it the chunk dissolves into the fog over the last
-## few hundred metres.
-const CHUNK_FADE_MARGIN := 150.0
-## How far away a chunk of plants still casts a shadow (m).
-const VEGETATION_SHADOW_CULL := 120.0
-## How far away a chunk of plants still has its collision (m).
-const VEGETATION_COLLISION_CULL := 200.0
-## How often the chunks are checked against the player (s).
-const CHUNK_UPDATE_INTERVAL := 0.25
-var _chunk_timer := 0.0
 var _skid_level := 0.0
 ## 撞车音效的冷却（跟镜头抖动分开：轻蹭不抖镜头，但也要有声音）
 var _crash_cd := 0.0
@@ -123,20 +81,13 @@ func build(p_track_id: String, p_car_id: String) -> bool:
 
 	_build_environment()
 
-	# 模型地图（assets/maps/<id>/）直接加载 Blender 导出的 .glb，几何 / 材质 / 碰撞都在模型里；
-	# 老的自研赛道才需要从赛道数据重建路面与地形（已下线，留作编辑器与旧门禁的后路）。
-	if MapAsset.has_model(map_id):
-		if not _build_map_from_model(map_id):
-			push_error("RaceSession: failed to build map model %s" % map_id)
-			return false
-	else:
-		track_data = TrackData.load(map_id)
-		if track_data == null:
-			push_error("RaceSession: no track data for %s" % map_id)
-			return false
-		if not _build_map_from_track(track_data):
-			push_error("RaceSession: failed to build track %s" % map_id)
-			return false
+	# 模型地图（assets/maps/<id>/）直接加载 Blender 导出的 .glb，几何 / 材质 / 碰撞都在模型里。
+	if not MapAsset.has_model(map_id):
+		push_error("RaceSession: no model map for %s" % map_id)
+		return false
+	if not _build_map_from_model(map_id):
+		push_error("RaceSession: failed to build map model %s" % map_id)
+		return false
 
 	# Let the physics server register the new concave body before probing the ground.
 	await get_tree().physics_frame
@@ -286,311 +237,6 @@ func apply_render_settings() -> void:
 
 # ---------------------------------------------------------------- map
 
-## Sets the distance at which a chunk of static geometry leaves the frame, and
-## the fade that dissolves it on the way out.
-##
-## The fade matters: a chunk that simply stops being drawn pops out of the
-## frame, and the edge of the world jumps.  Dissolving it over the last few
-## hundred metres turns the edge into a haze instead.
-func _cull_chunk(mi: GeometryInstance3D, distance: float) -> void:
-	mi.visibility_range_begin = 0.0
-	mi.visibility_range_end = distance
-	mi.visibility_range_end_margin = CHUNK_FADE_MARGIN
-	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-
-
-## Builds a level out of its track data: the road is rebuilt from the route
-## the data describes, the terrain and the scenery are generated around it.
-func _build_map_from_track(td: TrackData) -> bool:
-	var road: Dictionary = TrackBuilder.build_road(td)
-	if road.is_empty():
-		return false
-
-	# --- the road, rebuilt from the route
-	#
-	# The road is built in chunks (M6): a stretch of road far from the player
-	# is left out of the frame instead of being drawn every frame.
-	var road_meshes: Array = road.meshes
-	for i in road_meshes.size():
-		var mi := MeshInstance3D.new()
-		mi.name = "RoadMesh%d" % i
-		mi.mesh = road_meshes[i]
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		_cull_chunk(mi, ROAD_CULL)
-		add_child(mi)
-
-	# --- the background traffic on the highways
-	#
-	# Cars driving along the highways, both ways.  They are scenery: no
-	# physics, no collision — the session moves them every frame.
-	if td.has_highways():
-		_build_traffic(td)
-
-	# --- the start line and the finish line
-	#
-	# The chequered band is paint on the road, not part of it: it is a
-	# separate mesh without collision, so it cannot change where the car
-	# drives.
-	var lines: Dictionary = TrackLines.build(td)
-	var line_mesh: ArrayMesh = lines.get("mesh", null)
-	if line_mesh != null and line_mesh.get_surface_count() > 0:
-		var lmi := MeshInstance3D.new()
-		lmi.name = "StartFinishMesh"
-		lmi.mesh = line_mesh
-		lmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		# The band is paint on the road: it has to go away with the road, or
-		# it floats in mid-air where the road already ended.
-		_cull_chunk(lmi, ROAD_CULL)
-		add_child(lmi)
-
-	# --- the branches: roads that leave the route and join it again
-	#
-	# A branch is a road like the route, so its collision goes into the same
-	# road body: the tyres feel asphalt on it.  The road sits a hair above
-	# the route where they overlap (see TrackBranches.BRANCH_LIFT).
-	#
-	# The faces of the route itself are already split into chunks, so only
-	# the branches and the highways go into one extra shape.
-	var extra_road_faces := PackedVector3Array()
-	var branch_items: Array = TrackBranches.build(td)
-	for bi in branch_items:
-		var bd: Dictionary = bi
-		var bmeshes: Array = bd.meshes
-		for i in bmeshes.size():
-			var bmi := MeshInstance3D.new()
-			bmi.name = "BranchMesh%d" % i
-			bmi.mesh = bmeshes[i]
-			bmi.position = Vector3(0.0, TrackBranches.BRANCH_LIFT, 0.0)
-			bmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			_cull_chunk(bmi, ROAD_CULL)
-			add_child(bmi)
-		for f in bd.faces:
-			extra_road_faces.append(f)
-
-	# --- the parallel highways: roads beside the route at a level of their own
-	#
-	# A highway is a route of its own, so its asphalt goes into the same road
-	# body as the route (the tyres would feel asphalt on it).  The box girder
-	# under the deck, the guard walls on its edges and the piers reaching down
-	# to the ground are concrete structure — not drivable, so into the scenery.
-	var highway_items: Array = TrackHighways.build(td)
-	for hi in highway_items:
-		var hd: Dictionary = hi
-		var hroad: Array = hd.get("road_meshes", [])
-		for i in hroad.size():
-			var hmi := MeshInstance3D.new()
-			hmi.name = "HighwayRoadMesh%d" % i
-			hmi.mesh = hroad[i]
-			hmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			_cull_chunk(hmi, ROAD_CULL)
-			add_child(hmi)
-		for f in hd.get("road_faces", PackedVector3Array()):
-			extra_road_faces.append(f)
-		var hstruct: Array = []
-		hstruct.append_array(hd.get("deck_meshes", []))
-		hstruct.append_array(hd.get("pier_meshes", []))
-		var hfaces := PackedVector3Array()
-		hfaces.append_array(hd.get("deck_faces", PackedVector3Array()))
-		hfaces.append_array(hd.get("pier_faces", PackedVector3Array()))
-		for i in hstruct.size():
-			var hsm := MeshInstance3D.new()
-			hsm.name = "HighwayStructMesh%d" % i
-			hsm.mesh = hstruct[i]
-			hsm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			_cull_chunk(hsm, FEATURE_CULL)
-			add_child(hsm)
-		# The sign arches over the highway: they stand on the deck, so they are
-		# built like the props (no collision box — the arch is over the road).
-		var gantry_instances: Dictionary = hd.get("gantries", {})
-		if not gantry_instances.is_empty():
-			_build_scenery(gantry_instances, "Gantry")
-		if not hfaces.is_empty():
-			var hshape := ConcavePolygonShape3D.new()
-			hshape.backface_collision = true
-			hshape.set_faces(hfaces)
-			var hcol := CollisionShape3D.new()
-			hcol.name = "HighwayShape"
-			hcol.shape = hshape
-			var hbody := StaticBody3D.new()
-			hbody.name = "HighwayBody"
-			hbody.collision_layer = 1
-			hbody.collision_mask = 0
-			hbody.add_to_group(SCENERY_GROUP)
-			hbody.add_child(hcol)
-			add_child(hbody)
-
-	# The collision of the road follows the chunks of the road: the physics
-	# server then works on the piece of road around the car and not on the
-	# whole track.  The branches and the highways drive on asphalt too, so
-	# their faces go into one more shape of the same body.
-	map_body = StaticBody3D.new()
-	map_body.name = "RoadBody"
-	map_body.collision_layer = 1
-	map_body.collision_mask = 0
-	map_body.add_to_group(ROAD_GROUP)
-	var chunk_faces: Array = road.get("chunk_faces", [])
-	for i in chunk_faces.size():
-		var cf: PackedVector3Array = chunk_faces[i]
-		if cf.is_empty():
-			continue
-		var cshape := ConcavePolygonShape3D.new()
-		cshape.backface_collision = true
-		cshape.set_faces(cf)
-		var ccol := CollisionShape3D.new()
-		ccol.name = "RoadShape%d" % i
-		ccol.shape = cshape
-		map_body.add_child(ccol)
-	if not extra_road_faces.is_empty():
-		var rshape := ConcavePolygonShape3D.new()
-		rshape.backface_collision = true
-		rshape.set_faces(extra_road_faces)
-		var rcol := CollisionShape3D.new()
-		rcol.name = "RoadShapeExtra"
-		rcol.shape = rshape
-		map_body.add_child(rcol)
-	add_child(map_body)
-
-	# --- the ground around the road
-	#
-	# Generated from the track data: the terrain profiles along the route.
-	if td.has_terrain():
-		var terrain := TrackTerrain.build(td)
-		if not terrain.is_empty():
-			for i in terrain.meshes.size():
-				var tmi := MeshInstance3D.new()
-				tmi.name = "TerrainMesh%d" % i
-				tmi.mesh = terrain.meshes[i]
-				tmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-				# The ground is built chunk by chunk: a piece of it far from
-				# the player is left out of the frame.
-				_cull_chunk(tmi, TERRAIN_CULL)
-				add_child(tmi)
-			var tshape := ConcavePolygonShape3D.new()
-			tshape.backface_collision = true
-			tshape.set_faces(terrain.faces)
-			var tcol := CollisionShape3D.new()
-			tcol.name = "TerrainShape"
-			tcol.shape = tshape
-			var ground := StaticBody3D.new()
-			ground.name = "GroundBody"
-			ground.collision_layer = 1
-			ground.collision_mask = 0
-			# The ground is grass, not asphalt: the tyres have to feel the
-			# difference when the car leaves the road.
-			ground.add_to_group(SCENERY_GROUP)
-			ground.add_child(tcol)
-			add_child(ground)
-
-	# --- the structures on the edge of the road
-	#
-	# The rail is built in chunks and its collision is a **box** every few
-	# metres instead of the triangles of the beam: a box is an analytic shape,
-	# so the physics server answers a query about it without walking a mesh of
-	# thin quads (M6).
-	var structures := TrackStructures.build(td)
-	if not structures.is_empty():
-		for i in structures.meshes.size():
-			var smi2 := MeshInstance3D.new()
-			smi2.name = "StructureMesh%d" % i
-			smi2.mesh = structures.meshes[i]
-			smi2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			_cull_chunk(smi2, STRUCTURE_CULL)
-			add_child(smi2)
-		var struct := StaticBody3D.new()
-		struct.name = "StructureBody"
-		struct.collision_layer = 1
-		struct.collision_mask = 0
-		struct.add_to_group(SCENERY_GROUP)
-		var boxes: Array = structures.get("boxes", [])
-		for bi in boxes.size():
-			var bd: Dictionary = boxes[bi]
-			var box := BoxShape3D.new()
-			box.size = bd["size"]
-			var stcol := CollisionShape3D.new()
-			stcol.name = "StructureBox%d" % bi
-			stcol.shape = box
-			stcol.transform = Transform3D(Basis(Vector3.UP, float(bd["yaw"])), bd["center"])
-			struct.add_child(stcol)
-		add_child(struct)
-
-	# --- the bridges and tunnels the road runs through
-	if td.has_features():
-		var feats := TrackFeatures.build(td)
-		if not feats.is_empty():
-			for i in feats.meshes.size():
-				var fmi := MeshInstance3D.new()
-				fmi.name = "FeatureMesh%d" % i
-				fmi.mesh = feats.meshes[i]
-				fmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-				_cull_chunk(fmi, FEATURE_CULL)
-				add_child(fmi)
-			var fshape := ConcavePolygonShape3D.new()
-			fshape.backface_collision = true
-			fshape.set_faces(feats.faces)
-			var fcol := CollisionShape3D.new()
-			fcol.name = "FeatureShape"
-			fcol.shape = fshape
-			var feat := StaticBody3D.new()
-			feat.name = "FeatureBody"
-			feat.collision_layer = 1
-			feat.collision_mask = 0
-			feat.add_to_group(SCENERY_GROUP)
-			feat.add_child(fcol)
-			add_child(feat)
-			# The tunnel lights: one omni per light the description calls for.
-			var light_index := 0
-			for li in feats.get("lights", []):
-				var ld: Dictionary = li
-				var light := OmniLight3D.new()
-				light.name = "FeatureLight%d" % light_index
-				light.position = ld.pos
-				light.light_color = ld.color
-				light.light_energy = float(ld.energy)
-				light.omni_range = float(ld.range)
-				light.omni_attenuation = 1.0
-				light.shadow_enabled = false
-				add_child(light)
-				light_index += 1
-
-	# --- the vegetation on the ground
-	#
-	# The plants are scattered over the ground and drawn with a MultiMesh:
-	# one per model, so a few hundred trees are a few draw calls.
-	if td.has_biomes():
-		var scatter := TrackScatter.build(td)
-		if not scatter.is_empty():
-			_build_vegetation(scatter)
-
-	# --- the props standing along the road
-	#
-	# Lamps, signs, barriers, cones, fences: placed by the rules of the
-	# description.  Each prop is drawn through a MultiMesh (one per part of
-	# the model) and gets a box of collision the size of the model.
-	if td.has_props():
-		var props := TrackProps.build(td)
-		if not props.is_empty():
-			# The gantries stand over the road: they get their own group, so
-			# their nodes and their collision body are named apart.
-			var split := _split_by_mount(props.get("instances", {}))
-			if not (split.get("ground", {}) as Dictionary).is_empty():
-				_build_scenery(split.get("ground", {}), "Prop")
-			if not (split.get("gantry", {}) as Dictionary).is_empty():
-				_build_scenery(split.get("gantry", {}), "Gantry")
-
-	# --- the settlements: the buildings along the road
-	#
-	# Houses, a strip of shops, a factory: placed by the rules of the
-	# description, the same way as the props — a MultiMesh per part of the
-	# model and a box of collision the size of the building.
-	if td.has_settlements():
-		var settlement := TrackSettlements.build(td)
-		if not settlement.is_empty():
-			_build_scenery(settlement.get("instances", {}), "Building")
-
-	_build_checkpoints(TrackBuilder.checkpoint_specs(td))
-	return true
-
-
 ## 模型地图：整张地图是一个 .glb（见 MapAsset），Blender 建好后原样搬进游戏。
 ##
 ## 几何、材质、顶点色都在模型里，这里只做两件事：
@@ -669,232 +315,10 @@ static func _mesh_instances(node: Node) -> Array:
 	return out
 
 
-## Builds the vegetation: one MultiMesh per part of the model **and chunk of
-## the route**, and the collision of the plants the car crashes into.
-##
-## The vegetations are imported scenes, so they are looked through for their
-## mesh parts (a palm is a canopy and a trunk) — see TrackScenery.parts.
-##
-## The chunk is what makes a long track affordable: a chunk far from the
-## player is not drawn at all, has no collision and casts no shadow.  Without
-## it every plant of the whole track would be drawn and collided with, no
-## matter how far away it is (M6).
-func _build_vegetation(scatter: Dictionary) -> void:
-	var instances: Dictionary = scatter.get("instances", {})
-	var solid: Array = []
-	var bodies := {}
-	for path in instances.keys():
-		var list: Array = instances[path]
-		if list.is_empty():
-			continue
-		var model_parts := SceneryClass.parts(str(path))
-		if model_parts.is_empty():
-			continue
-		var base_name := str(path).get_file().get_basename()
-		# The plants of one model, grouped by the chunk of the route they
-		# stand in.
-		var by_chunk := {}
-		for raw in list:
-			var inst: Dictionary = raw
-			var chunk := int(inst.get("chunk", 0))
-			if not by_chunk.has(chunk):
-				by_chunk[chunk] = []
-			(by_chunk[chunk] as Array).append(inst)
-			if bool(inst.get("solid", false)):
-				solid.append(inst)
-		for chunk in by_chunk.keys():
-			var group: Array = by_chunk[chunk]
-			var centre := Vector3.ZERO
-			for rawc in group:
-				centre += Vector3((rawc as Dictionary).pos)
-			centre /= float(group.size())
-			for pi in model_parts.size():
-				var part: Dictionary = model_parts[pi]
-				var multimesh := MultiMesh.new()
-				multimesh.transform_format = MultiMesh.TRANSFORM_3D
-				multimesh.mesh = part.mesh
-				multimesh.instance_count = group.size()
-				for i in group.size():
-					var instc: Dictionary = group[i]
-					multimesh.set_instance_transform(i, SceneryClass.plant_xform(instc) * part.xform)
-				var mmi := MultiMeshInstance3D.new()
-				mmi.name = "Vegetation_%s_d%d_c%d" % [base_name, pi, int(chunk)]
-				mmi.multimesh = multimesh
-				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-				# The engine drops the chunk when it is too far away.
-				_cull_chunk(mmi, VEGETATION_CULL)
-				add_child(mmi)
-				_vegetation_chunks.append({
-					"mmi": mmi,
-					"centre": centre,
-					"chunk": int(chunk),
-					"body": null,
-					"colliding": true,
-					"shadow": true,
-				})
-	# The collision: a cylinder per plant — a tree is a cylinder as far as the
-	# car is concerned, and a shape is a lot cheaper than a mesh.  One body
-	# per chunk, so a chunk far away can be switched off whole.
-	for raw2 in solid:
-		var inst3: Dictionary = raw2
-		var chunk2 := int(inst3.get("chunk", 0))
-		if not bodies.has(chunk2):
-			var b := StaticBody3D.new()
-			b.name = "VegetationBody_c%d" % chunk2
-			b.collision_layer = 1
-			b.collision_mask = 0
-			b.add_to_group(SCENERY_GROUP)
-			add_child(b)
-			bodies[chunk2] = b
-		# The radius and the height of TrackScatter.KINDS are **metres at the
-		# final size** — the same unit as the road.  Multiplying them by the
-		# model scale (a Kenney tree is 1.43 units tall → ×8) made a tree a
-		# 11 m radius, 72 m tall cylinder: it reached across the road and the
-		# car hit an invisible trunk in the middle of an empty lane.
-		var shape := CylinderShape3D.new()
-		shape.radius = maxf(0.2, float(inst3.radius))
-		shape.height = maxf(0.5, float(inst3.height))
-		var col := CollisionShape3D.new()
-		col.shape = shape
-		col.position = Vector3(inst3.pos) + Vector3.UP * shape.height * 0.5
-		(bodies[chunk2] as StaticBody3D).add_child(col)
-	for raw3 in _vegetation_chunks:
-		var entry: Dictionary = raw3
-		if bodies.has(int(entry.chunk)):
-			entry["body"] = bodies[int(entry.chunk)]
-
-
-## Drops the vegetation chunks that are far from the player: the ones beyond
-## the collision range lose their collision, the ones beyond the shadow range
-## stop casting shadows.  The rendering is the engine's job (the visibility
-## range on the MultiMesh).
-func _update_vegetation_chunks(delta: float) -> void:
-	if _vegetation_chunks.is_empty():
-		return
-	_chunk_timer -= delta
-	if _chunk_timer > 0.0:
-		return
-	_chunk_timer = CHUNK_UPDATE_INTERVAL
-	var origin := Vector3.ZERO
-	if vehicle != null:
-		origin = vehicle.global_position
-	elif camera != null:
-		origin = camera.global_position
-	for raw in _vegetation_chunks:
-		var c: Dictionary = raw
-		var d := origin.distance_to(Vector3(c.centre))
-		var mmi: MultiMeshInstance3D = c.get("mmi", null)
-		if mmi != null:
-			var want_shadow := d <= VEGETATION_SHADOW_CULL
-			if bool(c.get("shadow", true)) != want_shadow:
-				c["shadow"] = want_shadow
-				mmi.cast_shadow = (GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-					if want_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-		var body: StaticBody3D = c.get("body", null)
-		if body == null:
-			continue
-		var want_collide := d <= VEGETATION_COLLISION_CULL
-		if bool(c.get("colliding", true)) != want_collide:
-			c["colliding"] = want_collide
-			body.set_deferred("collision_layer", 1 if want_collide else 0)
-
-
-## Splits the instances of the props into the ones that stand on the ground
-## and the ones that stand over the road (the gantries).
-func _split_by_mount(instances: Dictionary) -> Dictionary:
-	return SceneryClass.split_by_mount(instances)
-
-
-## Builds a group of scenery instances (the props, the buildings): one
-## MultiMesh per part of the model per path, and a box of collision for every
-## instance (the box is the model's own bounds, turned by its yaw).
-##
-## The models are imported scenes, so each one is opened once per path: its
-## mesh parts and their local transforms are collected, and the scene is
-## closed again.  A model can have several parts (a dumpster is a body, a lid
-## and wheels).
-func _build_scenery(instances: Dictionary, label: String) -> void:
-	SceneryClass.build(instances, label, self, true)
-
-
-## Builds the background traffic on the highways: cars driving along them.
-##
-## One MultiMesh per body colour (a couple of draw calls for a whole highway
-## of traffic); the cars of a colour share one mesh, and the session moves
-## them every frame.
-func _build_traffic(td: TrackData) -> void:
-	for group in TrackTraffic.build(td):
-		var g: Dictionary = group
-		var route: TrackData = g.get("route", null)
-		if route == null:
-			continue
-		var cars: Array = g.get("cars", [])
-		if cars.is_empty():
-			continue
-		var by_color := {}
-		for raw in cars:
-			var car: Dictionary = raw
-			var ci := int(car.get("color", 0))
-			if not by_color.has(ci):
-				by_color[ci] = []
-			(by_color[ci] as Array).append(car)
-		var meshes := {}
-		for ci in by_color.keys():
-			var list: Array = by_color[ci]
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = TrackTraffic.car_mesh(TrackTraffic.COLORS[int(ci)])
-			mm.instance_count = list.size()
-			for i in list.size():
-				var car2: Dictionary = list[i]
-				mm.set_instance_transform(i, TrackTraffic.car_xform(route,
-					float(car2.get("s", 0.0)), float(car2.get("lane", 0.0)),
-					float(car2.get("dir", 1.0))))
-			var mmi := MultiMeshInstance3D.new()
-			mmi.name = "Traffic_%s_c%d" % [str(g.get("id", "highway")), int(ci)]
-			mmi.multimesh = mm
-			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			add_child(mmi)
-			meshes[int(ci)] = {"mm": mm, "cars": list}
-		_traffic.append({
-			"route": route,
-			"length": float(g.get("length", 0.0)),
-			"meshes": meshes,
-		})
-
-
-## Moves the background traffic: every car drives along its highway at a
-## constant speed and wraps around at the end of it.
-func _update_traffic(delta: float) -> void:
-	for raw in _traffic:
-		var g: Dictionary = raw
-		var route: TrackData = g.get("route", null)
-		if route == null:
-			continue
-		var length := float(g.get("length", 0.0))
-		if length <= 0.0:
-			continue
-		var meshes: Dictionary = g.get("meshes", {})
-		for ci in meshes.keys():
-			var sub: Dictionary = meshes[ci]
-			var mm: MultiMesh = sub.get("mm", null)
-			if mm == null:
-				continue
-			var list: Array = sub.get("cars", [])
-			for i in list.size():
-				var car: Dictionary = list[i]
-				var dir := float(car.get("dir", 1.0))
-				var s := fposmod(float(car.get("s", 0.0)) + dir * float(car.get("speed", 0.0)) * delta, length)
-				car["s"] = s
-				mm.set_instance_transform(i, TrackTraffic.car_xform(route, s,
-					float(car.get("lane", 0.0)), dir))
-
-
 ## The checkpoint gates along the route. They are the anchors the lap logic
 ## will use; the driving rules are not in yet.
 ##
-## `specs` 是 [{ index, s, position, forward }] —— 自研赛道来自 TrackData（经
-## TrackBuilder.checkpoint_specs），模型地图来自 route.json（MapAsset.checkpoint_specs）。
+## `specs` 是 [{ index, s, position, forward }]，来自 route.json（MapAsset.checkpoint_specs）。
 func _build_checkpoints(specs: Array) -> void:
 	var gates := Node3D.new()
 	gates.name = "Checkpoints"
@@ -919,19 +343,9 @@ func _build_checkpoints(specs: Array) -> void:
 		gates.add_child(area)
 
 func _find_ground() -> void:
-	if MapAsset.has_model(map_id):
-		var st := MapAsset.start(map_id)
-		spawn_point = st.get("point", Vector3.ZERO)
-		spawn_yaw = float(st.get("yaw", 0.0))
-	elif track_data != null:
-		# The track model knows where the start line is.
-		spawn_point = track_data.start_point
-		spawn_yaw = track_data.start_yaw
-	else:
-		# No track model for this level: fall back to the original game
-		# coordinates (CarSpecs.game_spawn / game_yaw).
-		spawn_point = _vec3_from_any(track.get("game_spawn", Vector3.ZERO))
-		spawn_yaw = float(track.get("game_yaw", 0.0))
+	var st := MapAsset.start(map_id)
+	spawn_point = st.get("point", Vector3.ZERO)
+	spawn_yaw = float(st.get("yaw", 0.0))
 	var space := get_world_3d().direct_space_state
 	if space != null:
 		var from := spawn_point + Vector3(0.0, GROUND_RAY_UP, 0.0)
@@ -944,13 +358,6 @@ func _find_ground() -> void:
 			var n: Vector3 = hit.normal
 			if n.y > 0.5:
 				spawn_normal = n.normalized()
-
-func _vec3_from_any(v) -> Vector3:
-	if v is Vector3:
-		return v
-	if v is Array and v.size() >= 3:
-		return Vector3(float(v[0]), float(v[1]), float(v[2]))
-	return Vector3.ZERO
 
 ## Wheel-arch clearance for this car, as measured by tools/measure_arch_gaps.mjs.
 ## Returns { front: <m>, rear: <m> }; zeros when the measurements are missing,
@@ -1467,9 +874,6 @@ func _physics_process(_delta: float) -> void:
 	_check_gear_shift()
 
 func _process(delta: float) -> void:
-	# The background traffic drives on even when the player is not in the car.
-	_update_traffic(delta)
-	_update_vegetation_chunks(delta)
 	if not is_active or vehicle == null:
 		return
 	# 相机自己每帧算机位（CameraRig._process），这里只管镜头抖动。

@@ -99,7 +99,7 @@ func _test_real_track() -> void:
 		if chains.is_empty():
 			continue
 		# The start line comes from the map itself — the same place the car spawns on
-		# (MapAsset.start：模型地图读 route.json，自研赛道读 TrackData，最后才兜底 CarSpecs)。
+		# (MapAsset.start：读模型地图目录里的 route.json)。
 		var spawn: Vector3 = MapAsset.start(tid).get("point", Vector3.ZERO)
 		var spawn_xz := Vector2(spawn.x, spawn.z)
 
