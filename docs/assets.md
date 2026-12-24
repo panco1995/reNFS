@@ -14,7 +14,8 @@
 ## 模型地图（`assets/maps/`）—— 现在的地图方式
 
 **一张地图一个目录**：`assets/maps/<id>/<id>.glb`（整张地图，Godot 导入）+ `<id>.route.json`
-（起跑点 / 检查点 / 中心线，Godot 轴向）+ `<id>_thumb.png`（选图页缩略图）。
+（起跑点 / 检查点 / 中心线，Godot 轴向）+ `<id>_thumb.png`（选图页列表缩略图）+ `<id>_shot.png`
+（选图页大截图）。
 游戏不再程序化生成路面地形：`scripts/core/map_asset.gd`（`MapAsset`）读地图目录，
 `RaceSession._build_map_from_model()` 把模型里的 `COL_*` 网格变成碰撞体（`COL_Road` 进
 `Road` 组、其余进 `Grass` 组），检查点门按 `route.json` 摆。
@@ -22,6 +23,7 @@
 ```bash
 make maps        # source/maps/atoll_race → assets/maps/atoll_race/{atoll_race.glb, atoll_race.route.json}
 make map-check   # Blender 侧验收 34 项（轴向换算 / 碰撞网格 / 面数预算 / 场景内容）
+make map-shot    # 选图页大截图：实机画面 → assets/maps/atoll_race/atoll_race_shot.png（要开窗口）
 make test-map    # Godot 侧门禁：模型加载 / COL_* 碰撞 / 出生点 / 检查点 / 小地图（无头）
 ```
 
@@ -73,8 +75,9 @@ godot --path . --script res://tools/render_art.gd          # 全部
 godot --path . --script res://tools/render_art.gd -- cars  # 只重渲车辆图
 ```
 
-生成 `generated/ui/car_<carId>.png`（透明底 3/4 视角）。地图缩略图不在这里出 —— 模型地图的
-缩略图是 Blender 侧俯视渲染裁出来的 `assets/maps/<id>/<id>_thumb.png`。
+生成 `generated/ui/car_<carId>.png`（透明底 3/4 视角）。地图的两张图不在这里出：列表缩略图
+`<id>_thumb.png` 是 Blender 侧俯视渲染裁出来的，选图页大截图 `<id>_shot.png` 是实机画面
+（`make map-shot` / `tools/capture_map_art.gd`）。
 
 ### 小地图
 

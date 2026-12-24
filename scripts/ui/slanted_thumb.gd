@@ -24,6 +24,9 @@ var slant_ratio := SLANT_RATIO
 var interactive := true
 ## 按图片的实际内容裁剪（渲染图四周有一圈透明边，裁掉才填满框）。
 var fit_content := true
+## 按目标框的宽高比**居中裁切**（cover）而不是拉伸填满。实机截图是 16:9，
+## 列表框和大预览框都比它扁——不裁的话图会被横向拉胖。
+var cover := false
 ## 内容裁剪框（fit_content 时有效）
 var _src_rect := Rect2()
 
@@ -93,7 +96,7 @@ func _draw() -> void:
 	# 底：先铺一块深色，图片是透明背景的渲染图，不铺底会露出后面的背景
 	draw_set_transform_matrix(skew)
 	draw_rect(Rect2(Vector2.ZERO, _tex_size), BACKDROP)
-	draw_texture_rect_region(_tex, Rect2(Vector2.ZERO, _tex_size), _src_rect, Color(1, 1, 1, 1))
+	draw_texture_rect_region(_tex, Rect2(Vector2.ZERO, _tex_size), _draw_src_rect(), Color(1, 1, 1, 1))
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 	# 框：上、右斜、下、左斜
@@ -108,6 +111,24 @@ func _draw() -> void:
 			g.a = 0.10 + 0.05 * float(i)
 			draw_polyline(_closed(pts), g, 5.0 + float(i) * 2.0, true)
 	draw_polyline(_closed(pts), border, 2.0, true)
+
+
+## 实际画出来的贴图区域：cover 打开时按框的宽高比从源矩形中间裁一块。
+func _draw_src_rect() -> Rect2:
+	if not cover or _tex == null:
+		return _src_rect
+	var src := _src_rect
+	if src.size.x <= 0.0 or src.size.y <= 0.0 or _tex_size.x <= 0.0 or _tex_size.y <= 0.0:
+		return src
+	var box_aspect := _tex_size.x / _tex_size.y
+	var src_aspect := src.size.x / src.size.y
+	if absf(src_aspect - box_aspect) < 0.002:
+		return src
+	if src_aspect > box_aspect:
+		var nw := src.size.y * box_aspect
+		return Rect2(src.position.x + (src.size.x - nw) * 0.5, src.position.y, nw, src.size.y)
+	var nh := src.size.x / box_aspect
+	return Rect2(src.position.x, src.position.y + (src.size.y - nh) * 0.5, src.size.x, nh)
 
 
 ## 把折线首尾接上（draw_polyline 不自动闭合）。

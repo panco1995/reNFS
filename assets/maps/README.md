@@ -8,7 +8,8 @@ assets/maps/<id>/
 ├─ <id>.glb            整张地图（Godot 导入，.import 一起入库）：
 │                      几何 + 纯色材质 + 顶点色 + COL_* 碰撞网格；不含相机 / 灯光 / 动画
 ├─ <id>.route.json     路线数据（Godot 轴向）：起跑点与朝向、检查点、中心线
-└─ <id>_thumb.png      选图页缩略图（720×480，从俯视渲染裁出来）
+├─ <id>_thumb.png      选图页列表缩略图（720×480，从俯视渲染裁出来）
+└─ <id>_shot.png       选图页大截图（1280×720 实机画面，`make map-shot` 生成）
 ```
 
 ## 游戏怎么读它
@@ -17,7 +18,7 @@ assets/maps/<id>/
 | --- | --- |
 | `scripts/core/map_asset.gd`（`MapAsset`） | 游戏侧唯一读取口：`has_model()` / `model_path()` / `route()` / `start()` / `checkpoint_specs()` / `chains()` / `length()` |
 | `RaceSession._build_map_from_model()` | 实例化 `.glb` → 把 `COL_*` 变成碰撞体 → 按 `route.json` 建检查点门 |
-| `CarSpecs.TRACKS["<id>"]` | 显示名 / 中文名 / 缩略图 / 天空·太阳·雾·曝光（环境参数只在这里给） |
+| `CarSpecs.TRACKS["<id>"]` | 显示名 / 中文名 / 缩略图 `thumb` / 大截图 `shot` / 天空·太阳·雾·曝光（环境参数只在这里给）；选图页显示的名字与介绍走 `locales` 的 `map.<id>.name` / `map.<id>.tagline` |
 | `CarSpecs.TRACK_ORDER` | 选图页列出来的地图（目前只有 `atoll_race`） |
 
 ## `atoll_race`（环礁赛道）
@@ -67,8 +68,10 @@ source/maps/atoll_race/
 1. 在 `source/maps/<id>/` 建 Blender 工作区（照 `source/maps/atoll_race/scripts/` 改 `build.py` 的 `MAP_ID` 和输出路径），含 `.gdignore` 由 `source/maps/.gdignore` 覆盖。
 2. `make maps`（实际是 `Blender -b --factory-startup --python source/maps/atoll_race/scripts/build.py -- --save`；新地图换成自己的 build.py）→ `<id>.glb` + `<id>.route.json` 写进 `assets/maps/<id>/`。
 3. 从俯视预览裁 720×480 的 `<id>_thumb.png`（对照 `assets/maps/atoll_race/atoll_race_thumb.png`）。
-4. `scripts/game/car_specs.gd`：`TRACKS` 加一条（显示名、缩略图、环境参数），`TRACK_ORDER` 加 id。
-5. `make import`（导入 glb / png）→ `make test-map`（模型加载 / `COL_*` 碰撞 / 出生点 / 检查点 / 小地图）。
+4. 大截图：`make map-shot MAP=<id>`（实机远景追尾，自动放到中心线路面最低的一段）→ `<id>_shot.png`。
+5. `scripts/game/car_specs.gd`：`TRACKS` 加一条（显示名、`thumb`、`shot`、环境参数），`TRACK_ORDER` 加 id；
+   `locales/{en,zh_CN,ja}.json` 加 `map.<id>.name` / `map.<id>.tagline`。
+6. `make import`（导入 glb / png）→ `make test-map`（模型加载 / `COL_*` 碰撞 / 出生点 / 检查点 / 小地图）。
 
 ## 已知取舍
 

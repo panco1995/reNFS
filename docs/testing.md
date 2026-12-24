@@ -61,6 +61,9 @@ godot --path . --resolution 1280x720 --fixed-fps 60 -s res://tools/preview_photo
 # 车灯目视复核（夜色场景：前照灯 / 日行灯 / 刹车+双闪 / 前照灯光束；可加 -- <car|all> <view|all>，需开窗口）
 godot --path . --resolution 900x600 --fixed-fps 60 -s res://tools/preview_lights.gd
 
+# 选图页大截图（实机画面 → assets/maps/<id>/<id>_shot.png，需开窗口）
+godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_map_art.gd -- atoll_race
+
 # 重新生成交付截图（docs/screenshots/，需开窗口）
 godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_docs.gd
 ```

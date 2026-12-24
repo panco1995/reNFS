@@ -132,11 +132,15 @@ const TRACKS := {
 	# atoll_race.route.json（见 MapAsset）。天空 / 太阳 / 雾这些环境参数只在这里给。
 	"atoll_race": {
 		"id": "atoll_race",
-		"display": "ATOLL CIRCUIT",
-		"cn": "环礁赛道",
-		"tagline": "4.6 km · 16 弯 · 跨海木栈桥",
+		"display": "ATOLL BAY CIRCUIT",
+		"cn": "环礁湾环海赛道",
+		"tagline": "4.6 km 环岛 · 16 弯 · 跨海木栈桥",
 		"surface": "沥青路面",
+		# thumb = 俯视全图（列表缩略图用），shot = 实机大截图（选图页大预览用，
+		# 由 tools/capture_map_art.gd 生成）；选图页显示的名字 / 介绍走 locales 的
+		# map.<id>.name / map.<id>.tagline，这里的 display / tagline 是回退。
 		"thumb": "res://assets/maps/atoll_race/atoll_race_thumb.png",
+		"shot": "res://assets/maps/atoll_race/atoll_race_shot.png",
 		"game_spawn": Vector3(-124.55, 2.6, -245.73),
 		"game_yaw": -1.54705,
 		"sky_top": Color(0.10, 0.35, 0.71),

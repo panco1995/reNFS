@@ -19,6 +19,10 @@
   "map.best": "BEST LAP:",
   "map.car_label": "CAR  {car}",
 
+  "map.route": "ROUTE",
+  "map.atoll_race.name": "Atoll Bay Circuit",
+  "map.atoll_race.tagline": "4.6 km island loop · 16 turns · overwater bridge",
+
   "car.title": "CAR SELECT",
   "car.speed": "Top Speed",
   "car.accel": "Acceleration",

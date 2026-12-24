@@ -52,6 +52,7 @@ func setup(items: Array) -> void:
 	for item in items:
 		var id := str(item.get("id", ""))
 		var thumb := SlantedThumb.new()
+		thumb.cover = bool(item.get("cover", false))
 		thumb.setup(item.get("tex", null), float(item.get("w", 190.0)), float(item.get("h", 66.0)))
 		thumb.tooltip_text = str(item.get("tooltip", ""))
 		thumb.pressed.connect(func(): _select(id))
