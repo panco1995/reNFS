@@ -44,7 +44,7 @@ func _run() -> void:
 	await process_frame
 	KeyBindings.register_all()
 	var args := OS.get_cmdline_user_args()
-	var map_id := "atoll_race" if args.size() < 1 else str(args[0])
+	var map_id := "atoll" if args.size() < 1 else str(args[0])
 	_log("=== model map: %s ===" % map_id)
 
 	# --- 1) the files

@@ -1,6 +1,6 @@
 """Acceptance checks on the delivered map.
 
-    blender -b source/maps/atoll_race/atoll_race.blend --python source/maps/atoll_race/scripts/verify.py
+    blender -b source/maps/atoll/atoll.blend --python source/maps/atoll/scripts/verify.py
 
 Reads only the delivered files (no rebuild) and writes verify_report.json next to them.
 Every check is derived from the confirmed brief; FAIL lines are the ones to fix.
@@ -16,7 +16,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 REPO = os.path.abspath(os.path.join(ROOT, "..", "..", ".."))
-MAP_ID = "atoll_race"
+MAP_ID = "atoll"
 ASSET_DIR = os.path.join(REPO, "assets", "maps", MAP_ID)
 ROAD_HALF = 6.0
 TARGET_LENGTH = 4600.0

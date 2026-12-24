@@ -127,20 +127,18 @@ extends RefCounted
 ## 调参工具：tools/bench_perf.gd（平直路面全油门，量 0-100 / 0-200 / 极速）。
 
 const TRACKS := {
-	# 模型地图（当前唯一的正式地图）：整张地图是 Blender 建好的 assets/maps/atoll_race/atoll_race.glb，
+	# 模型地图（当前唯一的正式地图）：整张地图是 Blender 建好的 assets/maps/atoll/atoll.glb，
 	# 路面 / 地形 / 布景 / 碰撞（COL_*）全在模型里，游戏不再程序化生成；路线读同目录的
-	# atoll_race.route.json（见 MapAsset）。天空 / 太阳 / 雾这些环境参数只在这里给。
-	"atoll_race": {
-		"id": "atoll_race",
-		"display": "ATOLL BAY CIRCUIT",
-		"cn": "环礁湾环海赛道",
-		"tagline": "4.6 km 环岛 · 16 弯 · 跨海木栈桥",
+	# atoll.route.json（见 MapAsset）。天空 / 太阳 / 雾这些环境参数只在这里给。
+	"atoll": {
+		"id": "atoll",
+		"display": "atoll",
 		"surface": "沥青路面",
 		# thumb = 俯视全图（列表缩略图用），shot = 实机大截图（选图页大预览用，
-		# 由 tools/capture_map_art.gd 生成）；选图页显示的名字 / 介绍走 locales 的
-		# map.<id>.name / map.<id>.tagline，这里的 display / tagline 是回退。
-		"thumb": "res://assets/maps/atoll_race/atoll_race_thumb.png",
-		"shot": "res://assets/maps/atoll_race/atoll_race_shot.png",
+		# 由 tools/capture_map_art.gd 生成）；选图页只显示地图名，走 locales 的
+		# map.<id>.name，这里的 display 是回退。
+		"thumb": "res://assets/maps/atoll/atoll_thumb.png",
+		"shot": "res://assets/maps/atoll/atoll_shot.png",
 		"game_spawn": Vector3(-124.55, 2.6, -245.73),
 		"game_yaw": -1.54705,
 		# 天空：HDRI 全景（Poly Haven CC0，assets/textures/sky/）。有 sky_hdri 就用
@@ -527,7 +525,7 @@ const CARS := {
 ## 选图页列出来的地图 —— 全部是模型地图（assets/maps/<id>/）。
 ## 新地图往这里加一行 + 一个 assets/maps/<id>/ 目录即可。
 const TRACK_ORDER := [
-	"atoll_race",
+	"atoll",
 ]
 
 const STAT_NAMES := ["动力", "操控", "极速"]

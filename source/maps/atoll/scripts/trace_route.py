@@ -1,6 +1,6 @@
 """Trace the centreline of the circuit in the reference image.
 
-    python3 source/maps/atoll_race/scripts/trace_route.py [image]
+    python3 source/maps/atoll/scripts/trace_route.py [image]
 
 Writes route_trace.json (centreline in image pixels, clockwise, start = start/finish line)
 and renders/route_trace_overlay.png so the trace can be checked by eye.

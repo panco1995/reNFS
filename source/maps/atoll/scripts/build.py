@@ -1,13 +1,13 @@
 """Build the atoll race map and export it for Godot.
 
-    blender -b --factory-startup --python source/maps/atoll_race/scripts/build.py -- [--save]
+    blender -b --factory-startup --python source/maps/atoll/scripts/build.py -- [--save]
         [--render name ...] [--samples N] [--res WxH]
 
 --save writes:
-    source/maps/atoll_race/atoll_race.blend               editable Blender source
-    source/maps/atoll_race/track_centerline.json          centreline, Blender coordinates (+Z up)
-    assets/maps/atoll_race/atoll_race.glb                 the map model Godot imports
-    assets/maps/atoll_race/atoll_race.route.json          route data the game reads (Godot axes)
+    source/maps/atoll/atoll.blend               editable Blender source
+    source/maps/atoll/track_centerline.json          centreline, Blender coordinates (+Z up)
+    assets/maps/atoll/atoll.glb                 the map model Godot imports
+    assets/maps/atoll/atoll.route.json          route data the game reads (Godot axes)
 """
 import json
 import os
@@ -30,9 +30,9 @@ import terrain  # noqa: E402
 import track  # noqa: E402
 import water  # noqa: E402
 
-ROOT = os.path.dirname(HERE)                      # source/maps/atoll_race
+ROOT = os.path.dirname(HERE)                      # source/maps/atoll
 REPO = os.path.abspath(os.path.join(ROOT, "..", "..", ".."))
-MAP_ID = "atoll_race"
+MAP_ID = "atoll"
 ASSET_DIR = os.path.join(REPO, "assets", "maps", MAP_ID)
 RENDER_DIR = os.path.join(ROOT, "renders")
 BLEND_PATH = os.path.join(ROOT, MAP_ID + ".blend")
@@ -206,7 +206,7 @@ def main():
 
     if opt["save"]:
         os.makedirs(ASSET_DIR, exist_ok=True)
-        # no atoll_race.blend1 backup next to the deliverable on every rebuild
+        # no atoll.blend1 backup next to the deliverable on every rebuild
         bpy.context.preferences.filepaths.save_version = 0
         bpy.ops.wm.save_as_mainfile(filepath=BLEND_PATH, compress=True)
         print("[build] saved", BLEND_PATH)

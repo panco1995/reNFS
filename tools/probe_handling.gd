@@ -593,7 +593,7 @@ func _run() -> void:
 		for car_id in CARS:
 			if not _car_filter.is_empty() and not _car_filter.has(car_id):
 				continue
-			main._on_start_requested("atoll_race", car_id)
+			main._on_start_requested("atoll", car_id)
 			if not await _wait_driving():
 				continue
 			var s2 = main.session

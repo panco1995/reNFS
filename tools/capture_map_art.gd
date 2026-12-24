@@ -3,10 +3,10 @@ extends SceneTree
 ##
 ## 必须开窗口跑（headless 没有渲染帧，截不到图）：
 ##   godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_map_art.gd
-##   godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_map_art.gd -- atoll_race
+##   godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_map_art.gd -- atoll
 ##
 ## 机位：把车放到 route.json 中心线上最有代表性的一段 —— 路面最低的那一段
-## （环礁赛道 = 跨海木栈桥，两侧是泻湖和水上屋）；没有明显低段就取路线 40% 处。
+## （atoll 赛道 = 跨海木栈桥，两侧是泻湖和水上屋）；没有明显低段就取路线 40% 处。
 ## 用远景追尾视角开一小段油门截一张，选图页把它按 616×296 居中裁切当「大截图」。
 
 const CAR := "gt1"
@@ -78,7 +78,7 @@ func _scenic_spot(map_id: String) -> Dictionary:
 func _run() -> void:
 	await process_frame
 	var args := OS.get_cmdline_user_args()
-	var map_id := str(args[0]) if args.size() > 0 else "atoll_race"
+	var map_id := str(args[0]) if args.size() > 0 else "atoll"
 	var scene: PackedScene = load("res://scenes/main.tscn")
 	if scene == null:
 		print("[MAPART] FAILED: cannot load main scene")

@@ -48,7 +48,7 @@
 
 | 文件 | 用在 | 来源 |
 | --- | --- | --- |
-| `kloofendal_48d_partly_cloudy_puresky/kloofendal_48d_partly_cloudy_puresky_4k.hdr` | `CarSpecs.TRACKS["atoll_race"].sky_hdri` → `session.gd::_build_environment()` 做成 `PanoramaSkyMaterial` | <https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky> |
+| `kloofendal_48d_partly_cloudy_puresky/kloofendal_48d_partly_cloudy_puresky_4k.hdr` | `CarSpecs.TRACKS["atoll"].sky_hdri` → `session.gd::_build_environment()` 做成 `PanoramaSkyMaterial` | <https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky> |
 
 - 这是「Pure Sky」类贴图（只有天空，没有地面）：蓝天 + 积云 + 太阳，地平线以下是一层灰蓝雾气，海面 / 陆地会盖住它。
 - 导入设置：`compress/mode=0`（无损 —— 天空是大片平滑渐变，有损压缩会出色带）、`mipmaps/generate=true`、`detect_3d/compress_to=0`。

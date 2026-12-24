@@ -286,10 +286,10 @@ func _run() -> void:
 	GameSettings.save_config(restore_cfg)
 	I18n.force("en")
 
-	# ---------- session 1: atoll_race + gt1
-	main._on_start_requested("atoll_race", "gt1")
+	# ---------- session 1: atoll + gt1
+	main._on_start_requested("atoll", "gt1")
 	var ok := await _wait_driving()
-	_check(ok, "atoll_race/gt1 session loaded")
+	_check(ok, "atoll/gt1 session loaded")
 	if not ok:
 		quit(1)
 		return
@@ -465,7 +465,7 @@ func _run() -> void:
 	_check(ok_restart, "Restart Race reloads the race")
 	_check(main.session != null and main.session != old_session,
 		"Restart Race builds a new session")
-	_check(main.session != null and main.session.map_id == "atoll_race"
+	_check(main.session != null and main.session.map_id == "atoll"
 			and main.session.car_id == "gt1",
 		"Restart Race keeps the same track and car")
 
@@ -484,13 +484,13 @@ func _run() -> void:
 	await _frames(8)
 	_check(main.map_select.visible and not main.main_menu.visible, "Quick Race opens the map select screen")
 	await _shot("test_map_select.png")
-	var atoll_btn: SlantedThumb = main.map_select._list.thumb_of("atoll_race")
-	_check(atoll_btn != null, "map select has an ATOLL CIRCUIT entry")
+	var atoll_btn: SlantedThumb = main.map_select._list.thumb_of("atoll")
+	_check(atoll_btn != null, "map select has an atoll entry")
 	if atoll_btn != null:
 		_click_at(atoll_btn.get_global_rect().get_center())
 	await _frames(4)
-	_check(main.selected_track == "atoll_race", "clicking the ATOLL CIRCUIT entry selects it (selected=%s)" % main.selected_track)
-	await _shot("test_map_atoll_race.png")
+	_check(main.selected_track == "atoll", "clicking the atoll entry selects it (selected=%s)" % main.selected_track)
+	await _shot("test_map_atoll.png")
 	# 地图选完点下一步 → 选车页
 	_click_at(main.map_select._next_btn.get_global_rect().get_center())
 	await _frames(8)
@@ -544,22 +544,22 @@ func _run() -> void:
 	if ok:
 		s = main.session
 		v = s.vehicle
-		_check(s.map_id == "atoll_race" and s.car_id == "996", "session uses ATOLL CIRCUIT + 996 Turbo (%s/%s)" % [s.map_id, s.car_id])
+		_check(s.map_id == "atoll" and s.car_id == "996", "session uses atoll + 996 Turbo (%s/%s)" % [s.map_id, s.car_id])
 		await _frames(150)
-		_log("atoll_race settle: pos=%s contact=%d spawn=%s" % [str(v.global_position), v.get_wheel_contact_count(), str(s.spawn_point)])
-		_check(v.get_wheel_contact_count() >= 3, "atoll_race: wheels rest on the road (contacts=%d)" % v.get_wheel_contact_count())
-		await _shot("test_atoll_race_idle.png")
+		_log("atoll settle: pos=%s contact=%d spawn=%s" % [str(v.global_position), v.get_wheel_contact_count(), str(s.spawn_point)])
+		_check(v.get_wheel_contact_count() >= 3, "atoll: wheels rest on the road (contacts=%d)" % v.get_wheel_contact_count())
+		await _shot("test_atoll_idle.png")
 		Input.action_press("throttle")
 		for i in 4:
 			await _frames(60)
-			_log("atoll_race t+%ds speed=%.1f km/h gear=%d rpm=%.0f pos=%s" % [i + 1, v.speed * 3.6, v.current_gear, v.motor_rpm, str(v.global_position.snapped(Vector3(0.1, 0.1, 0.1)))])
+			_log("atoll t+%ds speed=%.1f km/h gear=%d rpm=%.0f pos=%s" % [i + 1, v.speed * 3.6, v.current_gear, v.motor_rpm, str(v.global_position.snapped(Vector3(0.1, 0.1, 0.1)))])
 			if i == 2:
-				await _shot("test_atoll_race_drive.png")
+				await _shot("test_atoll_drive.png")
 		Input.action_release("throttle")
 		# 出生点在主直道上（12 m 宽、笔直），全油门 4 s 应该已经跑出去很远；
 		# 用"确实驶离出生点"判定加速，而不是某一瞬间的速度。
 		var atoll_travelled: float = v.global_position.distance_to(s.spawn_point)
-		_check(atoll_travelled > 15.0, "atoll_race: car drives away from spawn under throttle (%.1f m, %.1f km/h)" % [atoll_travelled, v.speed * 3.6])
+		_check(atoll_travelled > 15.0, "atoll: car drives away from spawn under throttle (%.1f m, %.1f km/h)" % [atoll_travelled, v.speed * 3.6])
 
 	# ---------- per-car sweep: every car loads, rests on its wheels and drives
 	# 3 s 全油门后的最低速度门槛（km/h）：按各车动力水平给（双涡轮 / 纯电都远超
@@ -572,9 +572,9 @@ func _run() -> void:
 	_check(main.state == 0 and main.session == null, "back in the menu before the per-car sweep")
 
 	for cid in CarSpecs.CAR_ORDER:
-		main._on_start_requested("atoll_race", cid)
+		main._on_start_requested("atoll", cid)
 		var ok_car := await _wait_driving()
-		_check(ok_car, "%s: session loads on atoll_race" % cid)
+		_check(ok_car, "%s: session loads on atoll" % cid)
 		if not ok_car:
 			continue
 		var sc = main.session

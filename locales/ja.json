@@ -20,8 +20,7 @@
   "map.car_label": "マシン  {car}",
 
   "map.route": "コース",
-  "map.atoll_race.name": "アトール・ベイ・サーキット",
-  "map.atoll_race.tagline": "4.6 km アイランドコース · 16 コーナー · 海上木橋",
+  "map.atoll.name": "atoll",
 
   "car.title": "マシン選択",
   "car.speed": "最高速",

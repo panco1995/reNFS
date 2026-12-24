@@ -11,7 +11,7 @@ extends SceneTree
 ##   godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_docs.gd -- menu
 
 const OUT_DIR := "res://docs/screenshots/"
-const TRACK := "atoll_race"
+const TRACK := "atoll"
 const CAR := "gt1"
 const DRIVE_FRAMES := 150 # 开一段油门，让画面停在赛道上而不是起点
 const COCKPIT_CAR := "996"    # 车内视角用 996：仪表台层次最清楚

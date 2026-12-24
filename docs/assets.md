@@ -21,7 +21,7 @@
 glb 本身只有纯色材质；写实材质在 Godot 侧按**材质名**补：`scripts/game/map_materials.gd`（`MATERIALS` 表：贴图集 / 平铺米数 / 投影方式 / 色调 / 粗糙度倍率 / 法线强度；`NOISE` 表：无贴图材质只叠粗糙度 / 法线噪声）+ `scripts/game/terrain_blend.gdshader`（地形沙 / 土 / 礁石三层按顶点色 masks 混合、三平面投影）。Blender 与 Godot 两端在材质名 / 顶点色 / UV / 节点名上的约定见 [`docs/blender-godot.md`](blender-godot.md)。
 
 ```bash
-make maps        # Blender 侧重新构建 → assets/maps/atoll_race/
+make maps        # Blender 侧重新构建 → assets/maps/atoll/
 make map-check   # Blender 侧验收 34 项（轴向 / 碰撞网格 / 面数预算 / 场景内容）
 make map-shot    # 选图页大截图（实机画面，要开窗口）
 make test-map    # Godot 侧模型地图门禁

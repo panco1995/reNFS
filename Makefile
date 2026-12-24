@@ -47,7 +47,7 @@ help: ## 显示这份帮助
 	@echo   make map-shot        重新抓选图页的地图大截图（assets/maps/<id>/<id>_shot.png，要开窗口）
 	@echo   make menu-bars       重新生成主菜单的菜单条底图
 	@echo   make gaps            重新实测各车轮拱余量（写回 generated/arch_gaps.json）
-	@echo   make maps            构建模型地图（Blender 侧，需 Blender）→ assets/maps/atoll_race/（glb + route.json）
+	@echo   make maps            构建模型地图（Blender 侧，需 Blender）→ assets/maps/atoll/（glb + route.json）
 	@echo   make map-check       模型地图验收（Blender 侧 34 项，只读交付文件）
 	@echo   make import          导入资源（首次拉仓库后跑一次）
 	@echo   make run             启动游戏
@@ -77,8 +77,8 @@ BLENDER ?= /Applications/Blender.app/Contents/MacOS/Blender
 art: ## 重新渲染车辆缩略图（generated/ui/car_*.png）
 	$(GODOT) --path . --script res://tools/render_art.gd
 
-map-shot: ## 重新抓选图页的地图大截图：MAP=atoll_race（输出 assets/maps/<id>/<id>_shot.png，要开窗口）
-	$(GODOT) --path . --resolution 1280x720 --position $(GUI_POS) --fixed-fps 60 --script res://tools/capture_map_art.gd -- $(or $(MAP),atoll_race)
+map-shot: ## 重新抓选图页的地图大截图：MAP=atoll（输出 assets/maps/<id>/<id>_shot.png，要开窗口）
+	$(GODOT) --path . --resolution 1280x720 --position $(GUI_POS) --fixed-fps 60 --script res://tools/capture_map_art.gd -- $(or $(MAP),atoll)
 
 menu-bars: ## 重新生成主菜单的菜单条底图（assets/image/Menu_Bar_*.png）
 	$(GODOT) --headless --path . --script res://tools/make_menu_bars.gd
@@ -87,10 +87,10 @@ gaps: ## 重新实测各车轮拱余量 → generated/arch_gaps.json
 	$(NODE) tools/measure_arch_gaps.mjs
 
 maps: ## 构建模型地图（Blender 侧）：source/maps/<id>/ → assets/maps/<id>/{<id>.glb,<id>.route.json}
-	$(BLENDER) -b --factory-startup --python source/maps/atoll_race/scripts/build.py -- --save
+	$(BLENDER) -b --factory-startup --python source/maps/atoll/scripts/build.py -- --save
 
 map-check: ## 模型地图验收（Blender 侧，只读交付文件）
-	$(BLENDER) -b source/maps/atoll_race/atoll_race.blend --python source/maps/atoll_race/scripts/verify.py
+	$(BLENDER) -b source/maps/atoll/atoll.blend --python source/maps/atoll/scripts/verify.py
 
 import: ## 导入资源（首次拉仓库后跑一次）
 	$(GODOT) --headless --path . --import

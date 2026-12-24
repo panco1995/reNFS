@@ -83,9 +83,9 @@ func _run() -> void:
 	_check(quick != null and quick.has_meta("_sfx_hooked"), "菜单按钮自动挂上 UI 音效")
 
 	# ---------- 开赛：切竞速 BGM + 车辆音效播放器
-	main._on_start_requested("atoll_race", "gt1")
+	main._on_start_requested("atoll", "gt1")
 	var ok := await _wait_driving()
-	_check(ok, "赛道 atoll_race 进入驾驶状态")
+	_check(ok, "赛道 atoll 进入驾驶状态")
 	if not ok:
 		_finish(saved)
 		return

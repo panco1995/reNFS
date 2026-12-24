@@ -101,15 +101,15 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
 - 单位米；Blender Z 朝上 → glTF / Godot Y 朝上：`(x, y, z)_Blender → (x, z, -y)_Godot`。`export_yup=True` 自动完成，`route.json` 由 `build.py::write_route_json()` **直接按 Godot 轴写出**。
 - `route.json` 字段：`id` / `model` / `source` / `length_m` / `road_width_m` / `closed` / `spacing_m` / `axes`、`start{ x, y, z, tx, tz, yaw }`、`checkpoints[{ i, s, x, y, z, tx, tz }]`（7 个）、`centerline[[x, y, z], ...]`（>1000 点，首尾闭合）。`yaw = atan2(-tx, -tz)`。`verify.py` 逐点核对检查点 / 起跑点在中心线上。
 - 游戏只认 `route.json`：出生点与朝向、检查点门（`session.gd` 摆的 28×10×4 m Area3D）、小地图中心线。门架 `Sign_Gantry_*` 只是装饰。
-- 地图显示名 / 介绍（`locales/*.json` 的 `map.<id>.name` / `.tagline`）、缩略图 / 大截图、环境参数（天空 HDRI `sky_hdri` / `sky_rotation` / `sky_energy`、太阳 `sun_rot`、雾、曝光）都在 Godot 侧，见 `scripts/game/car_specs.gd` 的 `TRACKS`。
-- 门禁里 `test_model_map.gd` 写死了 `atoll_race` 的数值：路线 4400–4800 m、7 个检查点、4 个 `COL_*`、3 个地面形状（做新图时把这些改成按图参数化，或给新图单独写）。
+- 地图显示名（`locales/*.json` 的 `map.<id>.name`，选图页只显示地图名）、缩略图 / 大截图、环境参数（天空 HDRI `sky_hdri` / `sky_rotation` / `sky_energy`、太阳 `sun_rot`、雾、曝光）都在 Godot 侧，见 `scripts/game/car_specs.gd` 的 `TRACKS`。
+- 门禁里 `test_model_map.gd` 写死了 `atoll` 的数值：路线 4400–4800 m、7 个检查点、4 个 `COL_*`、3 个地面形状（做新图时把这些改成按图参数化，或给新图单独写）。
 
 ## 新增东西怎么扩展
 
 **新地图**
 
-1. Blender：照 `source/maps/atoll_race/scripts/` 建 `source/maps/<id>/`，沿用 4 个 `COL_*`、`Terrain_*` + `masks`、`Water_*` + `Water_Surface`、`route.json` 的字段；**材质名沿用上表的名字就能直接复用写实材质**，新材质名走前缀白名单。
-2. Godot：`car_specs.gd` 的 `TRACKS` / `TRACK_ORDER`（含 `sky_hdri` / `sky_rotation` / `sun_rot` / 曝光这组环境参数，抄 `atoll_race` 再按新图改）、`locales/` 三条翻译、`make import`、`make map-shot MAP=<id>`；`test_model_map.gd` 里 `atoll_race` 的硬编码数值按图参数化。
+1. Blender：照 `source/maps/atoll/scripts/` 建 `source/maps/<id>/`，沿用 4 个 `COL_*`、`Terrain_*` + `masks`、`Water_*` + `Water_Surface`、`route.json` 的字段；**材质名沿用上表的名字就能直接复用写实材质**，新材质名走前缀白名单。
+2. Godot：`car_specs.gd` 的 `TRACKS` / `TRACK_ORDER`（含 `sky_hdri` / `sky_rotation` / `sun_rot` / 曝光这组环境参数，抄 `atoll` 再按新图改）、`locales/` 三条翻译、`make import`、`make map-shot MAP=<id>`；`test_model_map.gd` 里 `atoll` 的硬编码数值按图参数化。
 3. 详细步骤见 [`assets/maps/README.md`](../assets/maps/README.md#做一张新地图)。
 
 **新物体（新材质）**
@@ -139,11 +139,11 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
 | 贴图在某物体上糊成一片 / 密度不对 | 材质混用了米制 UV 和无 UV 网格（如 `Barrier_Steel`），或把 0..1 UV 的材质按米制 `tile` 配 | 没 UV 的统一 `triplanar`；或者给生成网格的代码补米制 UV |
 | 车掉进虚空 / 撞空气 | `COL_*` 改名或没 `hide_render` / `collision=True` | `make map-check` + `make test-map` |
 | 出生点在地底下、门不在路上 | `route.json` 轴写反 / 检查点不在中心线上 | `verify.py` 核对 + `test_model_map.gd` 的射线 / 中心线检查 |
-| 新地图门禁全红 | `test_model_map.gd` 里 `atoll_race` 的数值（长度 / 7 检查点 / 4 COL_*）写死 | 做新图时参数化或按图改门禁 |
+| 新地图门禁全红 | `test_model_map.gd` 里 `atoll` 的数值（长度 / 7 检查点 / 4 COL_*）写死 | 做新图时参数化或按图改门禁 |
 
 ## 文件索引
 
-**Blender 侧**（`source/maps/atoll_race/scripts/`）
+**Blender 侧**（`source/maps/atoll/scripts/`）
 
 | 文件 | 管什么 |
 | --- | --- |

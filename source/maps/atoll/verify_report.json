@@ -364,14 +364,14 @@
   "glb_exported": {
    "ok": true,
    "detail": {
-    "path": "/Users/tm00013/reNFS/assets/maps/atoll_race/atoll_race.glb",
+    "path": "/Users/tm00013/reNFS/assets/maps/atoll/atoll.glb",
     "size_mb": 24.35
    }
   },
   "centerline_json_exported": {
    "ok": true,
    "detail": {
-    "path": "/Users/tm00013/reNFS/source/maps/atoll_race/track_centerline.json",
+    "path": "/Users/tm00013/reNFS/source/maps/atoll/track_centerline.json",
     "size_kb": 97.2
    }
   },

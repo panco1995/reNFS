@@ -2,7 +2,7 @@ extends SelectPage
 ## MAP SELECT 页 —— 按 design/map_select.png 重做。
 ##
 ## 版面：左边一列地图缩略图（CarSpecs.TRACK_ORDER，滚动），右边大预览（地图的
-## 实机大截图 `<id>_shot.png`）+ 地图名 / 一句话介绍 + 赛道长度 / 圈数 / 最好单圈，
+## 实机大截图 `<id>_shot.png`）+ 地图名 + 赛道长度 / 圈数 / 最好单圈，
 ## 右下角是路线图卡片（白色路线轮廓 + 红色起点箭头），底部是 BACK 和 NEXT。
 
 signal back_requested
@@ -18,22 +18,20 @@ const LIST_W := 212.0
 const ART_POS := Vector2(330, 150)
 const ART_SIZE := Vector2(616, 296)
 const NAME_POS := Vector2(330, 450)
-const TAG_POS := Vector2(332, 496)
-const STAT_POS := Vector2(330, 520)
+const STAT_POS := Vector2(330, 506)
 const STAT_ROW_GAP := 28.0
 const CAR_POS := Vector2(330, 604)
 const ROUTE_POS := Vector2(930, 452)
 const ROUTE_SIZE := Vector2(326, 148)
 const ROUTE_LABEL_POS := Vector2(946, 460)
 
-var selected_track := "atoll_race"
+var selected_track := "atoll"
 ## 开赛用哪台车（由 main.gd 同步过来）
 var selected_car := "gt1"
 
 var _list: ThumbList
 var _art: SlantedThumb
 var _name: Label
-var _tagline: Label
 var _route_label: Label
 var _length: Label
 var _laps: Label
@@ -111,12 +109,6 @@ func _build_stats() -> void:
 	_name.position = NAME_POS
 	_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_name)
-
-	# 一句话介绍：名字下面那小行灰蓝字（4.6 km 环岛 · 16 弯 · 跨海木栈桥）
-	_tagline = RenfsUI.make_label("", 14, Color("9fb0c4"), 600)
-	_tagline.position = TAG_POS
-	_tagline.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_tagline)
 
 	_length = _stat_row(I18n.t("map.length"), STAT_POS)
 	_laps = _stat_row(I18n.t("map.laps"), STAT_POS + Vector2(0, STAT_ROW_GAP))
@@ -205,8 +197,6 @@ func refresh() -> void:
 			else str(t.get("thumb", ""))), ART_SIZE.x, ART_SIZE.y)
 	if _name != null:
 		_name.text = _map_text("name", t, selected_track, "display")
-	if _tagline != null:
-		_tagline.text = _map_text("tagline", t, selected_track, "tagline")
 	if _route != null:
 		_route.setup(selected_track)
 	# 长度：路网总长（真数据，不是估的）；圈数与最好单圈这套原型还没有，
@@ -234,8 +224,7 @@ func _has_shot(t: Dictionary) -> bool:
 	return p != "" and ResourceLoader.exists(p)
 
 
-## 地图显示文案：有翻译表的 key（`map.<id>.name` / `map.<id>.tagline`）就走 I18n，
-## 没有就退回 CarSpecs.TRACKS 里的字段。
+## 地图名：有翻译表的 key（`map.<id>.name`）就走 I18n，没有就退回 CarSpecs.TRACKS 里的字段。
 func _map_text(kind: String, t: Dictionary, id: String, field: String) -> String:
 	var key := "map.%s.%s" % [id, kind]
 	if I18n.has(key):

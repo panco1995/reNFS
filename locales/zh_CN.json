@@ -20,8 +20,7 @@
   "map.car_label": "车辆  {car}",
 
   "map.route": "路线",
-  "map.atoll_race.name": "环礁湾环海赛道",
-  "map.atoll_race.tagline": "4.6 km 环岛 · 16 个弯 · 跨海木栈桥",
+  "map.atoll.name": "atoll",
 
   "car.title": "选择车辆",
   "car.speed": "极速",

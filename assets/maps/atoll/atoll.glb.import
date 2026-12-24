@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://l6dc1jer03lw"
-path="res://.godot/imported/atoll_race.glb-6c8d027bd07c2afd48ad345b617ae987.scn"
+path="res://.godot/imported/atoll.glb-90fbadd6049c4ad1e53ac80a670ef6c1.scn"
 
 [deps]
 
-source_file="res://assets/maps/atoll_race/atoll_race.glb"
-dest_files=["res://.godot/imported/atoll_race.glb-6c8d027bd07c2afd48ad345b617ae987.scn"]
+source_file="res://assets/maps/atoll/atoll.glb"
+dest_files=["res://.godot/imported/atoll.glb-90fbadd6049c4ad1e53ac80a670ef6c1.scn"]
 
 [params]
 

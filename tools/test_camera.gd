@@ -455,7 +455,7 @@ func _run_scene() -> void:
 	root.add_child(main)
 	await _frames(20)
 
-	main._on_start_requested("atoll_race", "gt1")
+	main._on_start_requested("atoll", "gt1")
 	var waited := 0
 	while waited < 1500:
 		if main.state == 2 and main.session != null and main.session.is_active:

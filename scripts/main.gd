@@ -20,7 +20,7 @@ var car_select: Control
 var map_select: Control
 ## 当前选中的车与赛道 —— 两个页面共用，开赛时用
 var selected_car := "gt1"
-var selected_track := "atoll_race"
+var selected_track := "atoll"
 var hud: CanvasLayer
 var pause_ui: CanvasLayer
 var loading: CanvasLayer

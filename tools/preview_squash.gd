@@ -10,7 +10,7 @@ extends SceneTree
 ## 输出：tools/shots/squash_gt1_rest.png + squash_gt1_land_*.png
 
 const OUT_DIR := "res://tools/shots/"
-const TRACK := "atoll_race"
+const TRACK := "atoll"
 const CAR := "gt1"
 const DROP_HEIGHT := 2.5
 
