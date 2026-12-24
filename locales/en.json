@@ -28,6 +28,7 @@
   "car.handling": "Handling",
   "car.braking": "Braking",
   "car.color": "Color:",
+  "car.loading": "LOADING CAR…",
 
   "pause.title": "PAUSED",
   "pause.resume": "Resume Game",

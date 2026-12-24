@@ -80,6 +80,16 @@ func _wait_driving(max_frames: int = 1500) -> bool:
 		waited += 1
 	return false
 
+## 选车页 3D 预览是异步加载的（线程读 GLB + 加载动画）：等到车模建好再断言 / 截图。
+func _wait_preview_ready(preview: Car3DPreview, max_frames: int = 600) -> void:
+	if preview == null:
+		return
+	var waited := 0
+	while waited < max_frames and (preview.is_loading() or not preview.has_model()):
+		await process_frame
+		waited += 1
+	await process_frame
+
 func _run() -> void:
 	await process_frame
 	_log("engine=" + str(Engine.get_version_info().string))
@@ -495,18 +505,21 @@ func _run() -> void:
 	_click_at(main.map_select._next_btn.get_global_rect().get_center())
 	await _frames(8)
 	_check(main.car_select.visible and not main.map_select.visible, "NEXT opens the car select screen")
+	var preview: Car3DPreview = main.car_select._preview
+	await _wait_preview_ready(preview)
 	await _shot("test_car_select.png")
-	var c996_btn: SlantedThumb = main.car_select._list.thumb_of("996")
+	var c996_btn: Control = main.car_select._list.item_of("996")
 	_check(c996_btn != null, "car select has a 996 entry")
 	if c996_btn != null:
 		_click_at(c996_btn.get_global_rect().get_center())
 	await _frames(4)
 	_check(main.selected_car == "996", "clicking the 996 entry selects it (selected=%s)" % main.selected_car)
+	# 换车是异步加载的（加载动画在展台上转圈），等 996 车模建好再验换漆
+	await _wait_preview_ready(main.car_select._preview)
 	# 点色板：3D 车模要当场换漆。车色不落盘，选完只存在内存里 ——
 	# 门禁验完把它清回默认色，别把后面开赛那段的颜色改了。
 	# 色板第一项固定是原厂配色（GLB 原始车漆色），后面才是可换方案。
 	var chip_row: HBoxContainer = main.car_select._chip_row
-	var preview: Car3DPreview = main.car_select._preview
 	var factory_mat := preview.paint_material()
 	var factory_col: Color = factory_mat.albedo_color if factory_mat != null else Color.WHITE
 	_check(PaintSettings.current("996") == PaintSettings.FACTORY,

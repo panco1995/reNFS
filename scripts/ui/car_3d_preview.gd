@@ -13,6 +13,10 @@ extends SubViewportContainer
 ## 车模是 source/vehicles 建模导出的 GLB 场景（CarModel.build），换色改的是
 ## 名字以 Paint_ 开头的车漆材质的 albedo_color（见 CarSpecs.PAINT_SCHEMES）。
 ## 第一项「原厂配色」不改色，还原 GLB 车漆材质自带颜色。
+##
+## 换车是异步的：GLB 走 ResourceLoader.load_threaded_request 在线程里加载，
+## 期间在展台正中播一圈加载动画（LoadingMark），界面照常响应点击不会卡住；
+## 加载完成再在主线程 instantiate / 拆轮 / 补清漆 / 上漆（~6 ms）。
 
 const SPIN_SPEED := 0.55        ## 自动摆动速度（弧度 / 秒）
 const SWING_AMPLITUDE := 0.62   ## 自动摆动幅度（弧度，≈±35°）
@@ -29,6 +33,9 @@ const DRAG_YAW := 0.004        ## 拖动一像素转多少弧度
 ## 偏右几十像素，车跟着展台摆就看着偏右。这里把车往左拉一点，让它落到屏幕
 ## 中心附近。
 const CENTER_NUDGE_X := -12.0
+## 加载动画最短显示时长（秒）：GLB 就算瞬时就绪也让转圈至少露一下，
+## 不然动画一帧都看不见。
+const LOAD_MIN_SECONDS := 0.16
 
 var _viewport: SubViewport
 var _turntable: Node3D
@@ -55,6 +62,13 @@ var _drag_last := Vector2.ZERO
 var _mouse_pos := Vector2(-1.0, -1.0)
 ## 车模在视口里的屏幕包围盒（用来判断鼠标是不是停在车上）
 var _screen_rect := Rect2()
+## 展台上的加载动画（换车加载时显示）
+var _overlay: LoadingMark
+## 异步加载状态：请求中的 GLB 路径 / 加载完成的场景 / 已计时
+var _loading := false
+var _loading_path := ""
+var _loaded_packed: PackedScene
+var _load_elapsed := 0.0
 
 
 func _ready() -> void:
@@ -64,6 +78,11 @@ func _ready() -> void:
 	# 光标由 _update_cursor 按「鼠标是不是停在车模上」动态切，别写死。
 	mouse_default_cursor_shape = Control.CURSOR_ARROW
 	_build_viewport()
+	_overlay = LoadingMark.new()
+	add_child(_overlay)
+	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_overlay.visible = false
+	_overlay.set_process(false)
 	visibility_changed.connect(_on_visibility_changed)
 	_on_visibility_changed()
 
@@ -175,6 +194,8 @@ func _process(delta: float) -> void:
 	# 摆，只是摆动的中心挪到了用户拨的位置。
 	_spin_time += delta
 	_turntable.rotation.y = _yaw + sin(_spin_time * SPIN_SPEED) * SWING_AMPLITUDE
+	if _loading:
+		_poll_load(delta)
 	_place_camera()
 	_update_cursor()
 
@@ -221,21 +242,87 @@ func _gui_input(event: InputEvent) -> void:
 
 # ---------------------------------------------------------------- 换车 / 换色
 
-## 换一台车（重建车模 + 按当前配色上漆）。
+## 换一台车：清掉旧车，立刻显示加载动画，GLB 在线程里加载（不卡界面），
+## 加载完成后由 _poll_load 统一建车模。
 func set_car(car_id: String) -> void:
-	if car_id == _car_id and _body_root != null:
+	if car_id == _car_id and (_body_root != null or _loading):
 		return
 	_car_id = car_id
+	_loading = false
+	_loaded_packed = null
+	_hide_overlay()
 	_clear_car()
 
 	var spec: Dictionary = CarSpecs.CARS.get(car_id, {})
 	if spec.is_empty():
 		return
-	var car: Dictionary = CarModel.build(str(spec.glb))
-	if car.is_empty():
-		push_error("Car3DPreview: failed to load car %s" % car_id)
+	var glb := str(spec.glb)
+	if not ResourceLoader.exists(glb):
+		push_error("Car3DPreview: missing car model %s" % glb)
 		return
-	CarModel.apply_paint(car, PaintSettings.build_params(car_id))
+	_loading = true
+	_loading_path = glb
+	_load_elapsed = 0.0
+	_show_overlay()
+	if ResourceLoader.load_threaded_request(glb, "PackedScene") != OK:
+		# 线程请求没起来（资源不是 PackedScene 之类）→ 退回同步加载，别让展台一直空着
+		_loaded_packed = load(glb) as PackedScene
+	# 页面看不见时 _on_visibility_changed 把 process 关了；加载中也要继续轮询，
+	# 否则切回来之前谁也不建车模。
+	if is_visible_in_tree():
+		set_process(true)
+
+
+## 当前是否正在加载车模（门禁等待用）。
+func is_loading() -> bool:
+	return _loading
+
+
+## 车模是否已经就位（换车加载完成后为 true）。
+func has_model() -> bool:
+	return _body_root != null
+
+
+## 每帧轮询线程加载进度；到时间 + 场景就绪后建车模。
+func _poll_load(delta: float) -> void:
+	_load_elapsed += delta
+	if _loaded_packed == null:
+		match ResourceLoader.load_threaded_get_status(_loading_path):
+			ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				return
+			ResourceLoader.THREAD_LOAD_LOADED:
+				_loaded_packed = ResourceLoader.load_threaded_get(_loading_path) as PackedScene
+			_:
+				_fail_load("cannot load %s" % _loading_path)
+				return
+	if _load_elapsed < LOAD_MIN_SECONDS:
+		return
+	var packed := _loaded_packed
+	_loaded_packed = null
+	_loading = false
+	_hide_overlay()
+	if packed == null:
+		push_error("Car3DPreview: failed to load car %s" % _car_id)
+		return
+	_build_car(packed)
+
+
+func _fail_load(why: String) -> void:
+	_loading = false
+	_loaded_packed = null
+	_hide_overlay()
+	push_error("Car3DPreview: %s (%s)" % [why, _car_id])
+
+
+## 主线程建车模：拆轮 / 补清漆 / 上漆（~6 ms）。
+func _build_car(packed: PackedScene) -> void:
+	var spec: Dictionary = CarSpecs.CARS.get(_car_id, {})
+	var car: Dictionary = CarModel.build_from_packed(_loading_path, packed)
+	if car.is_empty():
+		push_error("Car3DPreview: failed to build car %s" % _car_id)
+		return
+	# 按当前选中的配色上漆（加载期间点过色板也认，PaintSettings 是唯一事实源）
+	CarModel.apply_paint(car, PaintSettings.build_params(_car_id))
 	_car_model = car
 
 	_car_root = Node3D.new()
@@ -250,6 +337,20 @@ func set_car(car_id: String) -> void:
 	_add_wheels(car, spec)
 	_add_shadow()
 	_place_camera()
+
+
+func _show_overlay() -> void:
+	if _overlay == null:
+		return
+	_overlay.visible = true
+	_overlay.set_process(true)
+
+
+func _hide_overlay() -> void:
+	if _overlay == null:
+		return
+	_overlay.visible = false
+	_overlay.set_process(false)
 
 
 ## 换漆。直接改车漆材质的 albedo_color，不重建车模 —— 点了就变，没有等待。
@@ -269,6 +370,7 @@ func _clear_car() -> void:
 	_car_model = {}
 	_body_root = null
 	_body_bounds = AABB()
+	_screen_rect = Rect2()
 	if _car_root != null:
 		_car_root.queue_free()
 		_car_root = null
@@ -437,3 +539,45 @@ func _update_screen_rect() -> void:
 		mn = mn.min(p)
 		mx = mx.max(p)
 	_screen_rect = Rect2(mn, mx - mn)
+
+
+## 换车加载时盖在展台正中的加载动画：转圈弧线 + 一行文字。
+class LoadingMark extends Control:
+	const RADIUS := 17.0
+	const RING := 3.0
+	const ARC := 1.9
+	const SPEED := 5.2
+	const RING_TRACK := Color(0.45, 0.62, 0.85, 0.22)
+	const RING_ARC := Color("63a8ff")
+	const RING_TAIL := Color(0.39, 0.66, 1.0, 0.45)
+	const TEXT_COLOR := Color("c9d8ea")
+	const TEXT_SIZE := 14
+
+	var _angle := 0.0
+	var _text := ""
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_text = I18n.t("car.loading")
+
+	func _process(delta: float) -> void:
+		_angle += delta * SPEED
+		queue_redraw()
+
+	func _draw() -> void:
+		# 跟车模的投影中心对齐（CENTER_NUDGE_X）
+		var c := size * 0.5 + Vector2(CENTER_NUDGE_X, -10.0)
+		draw_arc(c, RADIUS, 0.0, TAU, 40, RING_TRACK, RING, true)
+		draw_arc(c, RADIUS, _angle, _angle + ARC, 24, RING_ARC, RING, true)
+		draw_arc(c, RADIUS, _angle + ARC * 0.55, _angle + ARC, 12, RING_TAIL, RING, true)
+		if _text == "":
+			return
+		var font := RenfsUI.font(600)
+		var tw := font.get_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT_SIZE).x
+		var asc := font.get_ascent(TEXT_SIZE)
+		var desc := font.get_descent(TEXT_SIZE)
+		var center_y := c.y + RADIUS + 26.0
+		var baseline := center_y - (asc + desc) * 0.5 + asc
+		draw_string(font, Vector2((size.x - tw) * 0.5, baseline), _text,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT_SIZE, TEXT_COLOR)
+

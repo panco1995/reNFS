@@ -1,7 +1,7 @@
 extends SelectPage
 ## CAR SELECT 页 —— 按 design/car_select.png 重做。
 ##
-## 版面：左边一列车辆缩略图（选中的框发蓝光），中间大预览 + 品牌/车型名，
+## 版面：左边一列车辆文字选项（车名 + 品牌，选中的发蓝光），中间大预览 + 品牌/车型名，
 ## 右上角四条属性条（Top Speed / Acceleration / Handling / Braking），
 ## 底部一行配色色板。页面只留设计稿上有的文字，不加解释性文案。
 
@@ -26,7 +26,7 @@ const COLOR_Y := 632.0
 
 var selected_car := "gt1"
 
-var _list: ThumbList
+var _list: TextList
 var _preview: Car3DPreview
 var _brand: Label
 var _model: Label
@@ -76,12 +76,11 @@ func _build_list() -> void:
 		var c: Dictionary = CarSpecs.CARS[cid]
 		items.append({
 			"id": cid,
-			"tex": _load_tex(str(c.get("thumb", ""))),
+			"text": str(c.get("display", cid)),
+			"sub": str(c.get("brand", "")),
 			"tooltip": str(c.get("display", cid)),
-			"w": 190.0,
-			"h": 64.0,
 		})
-	_list = ThumbList.new()
+	_list = TextList.new()
 	_list.setup(items)
 	_list.position = Vector2(LIST_X, LIST_TOP)
 	_list.size = Vector2(LIST_W, 470)
@@ -290,12 +289,6 @@ func _pick_paint(scheme_id: String) -> void:
 	# 实时换漆：直接改 3D 车模的材质，不重建车模。
 	if _preview != null:
 		_preview.set_paint(scheme_id)
-
-
-func _load_tex(path: String) -> Texture2D:
-	if path == "" or not ResourceLoader.exists(path):
-		return null
-	return load(path) as Texture2D
 
 
 # ---------------------------------------------------------------- 内部控件

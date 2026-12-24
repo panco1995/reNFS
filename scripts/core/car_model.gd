@@ -40,6 +40,12 @@ static func build(glb_path: String) -> Dictionary:
 		push_error("CarModel: missing %s" % glb_path)
 		return {}
 	var packed := load(glb_path) as PackedScene
+	return build_from_packed(glb_path, packed)
+
+
+## 用已经加载好的 PackedScene 建车模（预览异步加载用：线程里先 load 好
+## PackedScene，主线程只做 instantiate / 拆轮 / 上漆，不阻塞界面）。
+static func build_from_packed(glb_path: String, packed: PackedScene) -> Dictionary:
 	if packed == null:
 		push_error("CarModel: cannot load %s" % glb_path)
 		return {}
@@ -181,6 +187,15 @@ static func _restore_clearcoat(node: Node, glb_path: String) -> void:
 	var coats := _glb_clearcoat(glb_path)
 	if coats.is_empty():
 		return
+	_restore_clearcoat_walk(node, coats, {})
+
+
+## 递归把清漆层写到材质上。
+##
+## GLB 的 JSON 只读一次（以前每个节点都重新读 / 重新解析整份 GLB，一台车
+## 要 1 秒多，选车换车时整个界面都卡住）；`seen` 再按材质实例去重 —— 同一
+## 份材质被几十个 MeshInstance3D 共用，重复设 clearcoat 会反复触发材质重建。
+static func _restore_clearcoat_walk(node: Node, coats: Dictionary, seen: Dictionary) -> void:
 	for c in node.get_children():
 		if c is MeshInstance3D:
 			var mi := c as MeshInstance3D
@@ -190,13 +205,17 @@ static func _restore_clearcoat(node: Node, glb_path: String) -> void:
 					if not (mat is StandardMaterial3D):
 						continue
 					var std := mat as StandardMaterial3D
+					var id := std.get_instance_id()
+					if seen.has(id):
+						continue
+					seen[id] = true
 					var v: Vector2 = coats.get(std.resource_name, Vector2.ZERO)
 					if v == Vector2.ZERO:
 						continue
 					std.clearcoat_enabled = true
 					std.clearcoat = v.x
 					std.clearcoat_roughness = v.y
-		_restore_clearcoat(c, glb_path)
+		_restore_clearcoat_walk(c, coats, seen)
 
 
 ## 读 GLB 里的 JSON 块，返回 { 材质名: Vector2(清漆强度, 清漆粗糙度) }。

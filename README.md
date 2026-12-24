@@ -61,7 +61,7 @@ Godot 不在 PATH 时：`make GODOT="/path/to/godot" <目标>`。Blender 侧命�
 
 ### 流程
 
-主菜单（Quick Race / Career / Multiplayer / Options / Quit，Career 与 Multiplayer 置灰）→ **选赛道页**（左列实机截图缩略图、大预览、地图名随语言变 + 一句话介绍 + 长度 / 圈数 / 最好单圈、右下角路线图卡片）→ `NEXT` → **选车页**（左列车辆缩略图、右侧 3D 车模实时预览 + 点色板当场换漆、属性条）→ `START` 开赛。
+主菜单（Quick Race / Career / Multiplayer / Options / Quit，Career 与 Multiplayer 置灰）→ **选赛道页**（左列地图文字选项、右边 2×2 四宫格：3 张实机景色照 + 1 张路线图、地图名随语言变 + 一句话介绍 + 长度 / 圈数 / 最好单圈）→ `NEXT` → **选车页**（左列车辆文字选项、右侧 3D 车模实时预览 + 点色板当场换漆、属性条；换车走后台加载，展台上转圈加载动画）→ `START` 开赛。
 
 暂停菜单：Resume Game / Restart Race / Options / Quit to Main Menu。Restart Race 同赛道同车重开。
 
@@ -140,7 +140,7 @@ Godot 不在 PATH 时：`make GODOT="/path/to/godot" <目标>`。Blender 侧命�
 
 ### HUD
 
-左下**圆形小地图**（车头朝上，显示车周围真实路网）+ 右下**圆形仪表盘**（车速 / 档位，40 格刻度，红区变色）+ 操作提示 toast。暂停时 HUD 收起。
+左下**圆形小地图**（车头朝上，显示车周围真实路网，标出下一个检查点与终点）+ 右下**圆形仪表盘**（车速 / 档位，40 格刻度，红区变色）+ 操作提示 toast。暂停时 HUD 收起。
 
 ## 下载与发版
 
