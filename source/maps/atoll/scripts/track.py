@@ -585,7 +585,9 @@ def build_signage(tr, mats):
         while f < b - 2:
             fi = int(f) % tr.n
             if not tr.deck[fi]:
-                lat = side * (float(tr.bar_off[fi]) + 0.7)
+                # 牌宽 1.9 m / 立柱在 ±0.8 m：中心要退到 bar_off + 1.25，内侧立柱（+0.45）
+                # 与牌面内缘（+0.30）才都在护栏带（bar_off -0.08..+0.15）外
+                lat = side * (float(tr.bar_off[fi]) + 1.25)
                 M = _facing_matrix(tr, f, lat, 0.0)
                 w, h = 1.9, 0.75
                 uq.quad(*[M @ Vector(c) for c in ((-w / 2, 1.0, 0.0), (w / 2, 1.0, 0.0), (w / 2, 1.0 + h, 0.0), (-w / 2, 1.0 + h, 0.0))],
