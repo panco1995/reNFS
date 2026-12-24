@@ -120,6 +120,66 @@ func _run() -> void:
 	_check(col_nodes.size() == 4, "%s: 4 COL_* meshes in the model (%s)" % [map_id, str(col_nodes)])
 	_check(visible_cols.is_empty(), "%s: every COL_* mesh is hidden (%s)" % [map_id, str(visible_cols)])
 
+	# --- 3b) 材质（MapMaterials）：贴图 / shader 没挂上是静默的 —— 画面只是退回纯色
+	var mats := {}  ## 材质名 → 材质（StandardMaterial3D 或 ShaderMaterial）
+	for n in meshes:
+		var mi := n as MeshInstance3D
+		if mi.mesh == null or String(mi.name).begins_with("COL_"):
+			continue
+		for s in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(s)
+			if m != null and not String(m.resource_name).is_empty():
+				mats[String(m.resource_name)] = m
+	var vcol_left: Array = []
+	for mat_name in mats:
+		var m := mats[mat_name] as StandardMaterial3D
+		if m != null and m.vertex_color_use_as_albedo:
+			vcol_left.append(mat_name)
+	_check(vcol_left.is_empty(),
+		"%s: no material multiplies the data-channel vertex colours into albedo (%s)" % [map_id, str(vcol_left)])
+	var missing_tex: Array = []
+	for mat_name in MapMaterials.MATERIALS:
+		if not mats.has(mat_name):
+			continue  # 地形三层合成 ShaderMaterial，不在这里查
+		if MapMaterials.FOLIAGE.has(mat_name):
+			continue  # 植被材质走 foliage shader（Palm_Trunk 用树干贴图，见下）
+		var m := mats[mat_name] as StandardMaterial3D
+		if m == null or m.albedo_texture == null or m.normal_texture == null or m.roughness_texture == null:
+			missing_tex.append(mat_name)
+	_check(missing_tex.is_empty(),
+		"%s: every textured material has albedo/normal/roughness (%s)" % [map_id, str(missing_tex)])
+	var blend := mats.get("Terrain_Blend") as ShaderMaterial
+	var blend_ok := blend != null and blend.shader != null
+	if blend_ok:
+		for prefix in ["sand", "soil", "reef"]:
+			if blend.get_shader_parameter(prefix + "_albedo") == null:
+				blend_ok = false
+	_check(blend_ok, "%s: the terrain blend shader has its textures" % map_id)
+	var water_bad: Array = []
+	for mat_name in MapMaterials.WATER:
+		var wm := mats.get(mat_name) as ShaderMaterial
+		if wm == null or wm.shader == null or wm.get_shader_parameter("wave_normal_a") == null \
+				or wm.get_shader_parameter("foam_noise") == null:
+			water_bad.append(mat_name)
+	_check(water_bad.is_empty(),
+		"%s: every water material runs the water shader with its noise textures (%s)" % [
+			map_id, str(water_bad)])
+	var foliage_bad: Array = []
+	for mat_name in MapMaterials.FOLIAGE:
+		var fm := mats.get(mat_name) as ShaderMaterial
+		if fm == null or fm.shader == null or fm.get_shader_parameter("detail_noise") == null \
+				or fm.get_shader_parameter("sway_amp") == null:
+			foliage_bad.append(mat_name)
+			continue
+		# 树干走三平面树皮贴图：三张图都得挂上
+		if MapMaterials.FOLIAGE[mat_name].has("mat"):
+			for key in ["albedo_tex", "normal_tex", "orm_tex"]:
+				if fm.get_shader_parameter(key) == null:
+					foliage_bad.append(mat_name + ":" + key)
+	_check(foliage_bad.is_empty(),
+		"%s: every foliage material runs the foliage shader (sway + noise + bark) (%s)" % [
+			map_id, str(foliage_bad)])
+
 	# --- 4) the collision bodies
 	var road_body := sess.get_node_or_null("RoadBody") as StaticBody3D
 	var ground_body := sess.get_node_or_null("MapGroundBody") as StaticBody3D

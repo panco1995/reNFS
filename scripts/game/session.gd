@@ -259,6 +259,8 @@ func _build_map_from_model(map_id: String) -> bool:
 	var model := packed.instantiate()
 	model.name = "MapModel"
 	add_child(model)
+	# 纯色材质 → 贴图 PBR 材质（按材质名换，见 map_materials.gd）
+	MapMaterials.apply(model)
 
 	var road_body := StaticBody3D.new()
 	road_body.name = "RoadBody"

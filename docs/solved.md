@@ -26,6 +26,9 @@
 - **F40 落地内饰穿进路面**：资产侧那次座舱下移把地板压到了底盘护板以下。在资产侧抬高温室 0.105 m（整车高 1.227 m），游戏侧 `ride_height` 调 0.035。防复发：`test_suspension` 的「车壳最低点高于地面」。
 - **开辉光后亮场景整片发白**：天空太阳圆盘与路面亮度挨着，阈值一低路面一起被点亮。阈值 0.95、`glow_levels` 收窄到 `1/0.5/0.15`、`glow_bloom = 0`。改辉光参数要看最亮和最暗两个极端场景。
 - **截图脚本卡死**：`await RenderingServer.frame_post_draw` 在窗口被遮挡时可能永不触发。一律改用有界帧等待（`for i in N: await process_frame`）。
+- **地图地形发黑、棕榈发黄绿**：glb 的顶点色是**数据通道**（地形 `masks`：R=礁石 / G=植被、植物 `Wind`：R=摆动 / G=高度，B 都是 0），Godot 导入器一律 `vertex_color_use_as_albedo = true`，B 通道 0 把颜色乘没。`MapMaterials.apply()` 统一关掉；读顶点色的 shader 直接读 `COLOR` 即可，不靠 albedo 乘色。防复发：`test_model_map` 检查没有材质开着 `vertex_color_use_as_albedo`。
+- **自定义 shader 里法线图采样出「朝下的法线」**：法线图按 `compress/normal_map=1` 导入会压成 RGTC（只有 R/G 两通道，Godot 自己的材质在 shader 里重建 B），自定义 shader 直接 `texture()` 取不到蓝通道，法线方向整个翻掉（地形全黑）。做法：法线图改 BC7 三通道（`compress/normal_map=0` + `compress/high_quality=true`），shader 里也不加 `hint_normal`。防复发：地形 shader 渲染结果看得到正常受光（见 `terrain_blend.gdshader`）。
+- **把 `sampler2D` 传给同一个 helper 函数会编译失败**：报 `Sampler argument 0 of function 'tri_sample' called more than once using textures that differ in either filter, repeat, or texture hint setting` —— 噪声图没写 `filter_linear_mipmap_anisotropic`，和贴图 sampler 的 hint 不一致。做法：所有会传进同一个三平面 helper 的 sampler 用完全相同的 filter/repeat hint（`foliage.gdshader` 的 `detail_noise` 和贴图一致）。
 
 ## 测量方法
 

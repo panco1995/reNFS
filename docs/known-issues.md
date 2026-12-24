@@ -16,7 +16,7 @@
   - **HDRI 环境反射**：现在是 ProceduralSkyMaterial 纯渐变天空，车漆 / 水面反射没有云和地面层次。
   - **玻璃折射**：`KHR_materials_transmission`（灯罩 0.92~0.94）Godot 导入器不带，玻璃只是 alpha 透明（清漆层已从 GLB JSON 补回，见 `car_model.gd`）。
   - **色调映射**：现用 ACES + 曝光 0.88，AgX 试过偏暗偏灰，未定。
-  - **模型地图材质**：地图只有纯色材质 + 顶点色，没有贴图 / 法线 / 水波（后续与车模一起做写实风格）。
+  - **模型地图写实化做了大半**：路面 / 沙地 / 土 / 礁石 / 木桥面 / 木作 / 茅草已换贴图 PBR（`MapMaterials` + `terrain_blend.gdshader`），水面已换 `water.gdshader`（水深染色 / 岸线泡沫 / 折射 / 波浪法线），植被已换 `foliage.gdshader`（双面 + 逆光透光 + 顶点色 `Wind` 驱动风摆 + 叶尖渐变 + 树干三平面树皮），见 [`assets/maps/README.md`](../assets/maps/README.md)。还差：金属 / 混凝土 / 珊瑚 / 贝壳 / 鱼等小材质仍是纯色、天空仍是纯渐变（HDRI 待做）、植物轮廓仍是几何薄片（不做 alpha 贴图）。
 - **冲出路面会掉出世界**：`COL_Road` / `COL_Shoulder` / `COL_Barrier` / `COL_Terrain` 都是碰撞体，但掉到地形之外不自动复位（只提示按 `R`）。
 
 ## 工程待办

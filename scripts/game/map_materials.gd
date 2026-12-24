@@ -1,0 +1,438 @@
+class_name MapMaterials
+extends RefCounted
+## 模型地图的材质写实化：按 glb 里的材质**名字**把纯色材质换成带 PBR 贴图的材质。
+##
+## 模型地图（assets/maps/<id>/<id>.glb）只带纯色材质和顶点色（见 assets/maps/README.md
+## 「已知取舍」）。这里在 Godot 侧补材质，不动 Blender 管线，改完直接截图对比：
+##
+## 1. **关掉「顶点色当 albedo」**（全部材质）。模型的顶点色是数据通道，不是颜色：
+##    - 地形 `masks`：R=礁石权重、G=植被权重、B=0
+##    - 植物 `Wind`：R=摆动幅度、G=高度比例、B=0
+##    glb 没有顶点色语义，Godot 导入器一律 `vertex_color_use_as_albedo = true`，
+##    于是 B 通道 0 把蓝色整个乘没：地形发黑发红、棕榈发黄绿。顶点色数据本身留在
+##    网格上（水面 / 植被的 shader 以后还要读它）。
+## 2. **主要材质换成贴图版**：albedo + 法线 + ORM（R=AO / G=粗糙度 / B=金属度）三张
+##    图，来自 CC0 贴图集 `assets/textures/pbr/`（Poly Haven，见那里的 README）。
+##    - 有米制 UV 的（路面 / 木桥面：u = 横向米数、v = 沿路里程米数）走 UV 平铺；
+##    - 没 UV 的（地形 / 树干 / 茅草 / 礁石）走**世界空间三平面投影**（triplanar），
+##      贴图密度按「米」统一，不依赖 UV、不拉伸。
+##    没进表的材质保持 glb 原色（只做第 1 步）。
+
+## 贴图集根目录：`<root><集名>/<集名>_{diff,nor_gl,arm}_1k.jpg`
+const TEX_ROOT := "res://assets/textures/pbr/"
+
+## 地形三层（glb 里按面分配的三个材质名）合成一套混合 shader（见 terrain_blend.gdshader）
+const TERRAIN_SHADER := "res://scripts/game/terrain_blend.gdshader"
+const TERRAIN_LAYERS := ["Terrain_Sand", "Terrain_Soil", "Terrain_ReefRock"]
+## 三个层名 → shader uniform 前缀（最后一项是 shader 里的 `reef` 层）
+const TERRAIN_UNIFORMS := {
+	"Terrain_Sand": "sand", "Terrain_Soil": "soil", "Terrain_ReefRock": "reef",
+}
+
+## 水面 shader（见 water.gdshader）：glb 里的水面是一张 y=0 的平面网格 + 纯色材质
+const WATER_SHADER := "res://scripts/game/water.gdshader"
+
+## 植被 shader（见 foliage.gdshader）：单面薄片几何 + `Wind` 顶点色（R=摆动权重、G=高度比例）
+const FOLIAGE_SHADER := "res://scripts/game/foliage.gdshader"
+
+## glb 材质名 → 贴图覆盖配置。
+##
+## - `tex`：贴图集目录名（assets/textures/pbr/<tex>/）
+## - `map`："uv" 用网格自带的米制 UV（uv1_scale = 1/米）；"triplanar" 世界空间投影
+## - `tile`：uv = Vector2(横向米数, 纵向米数)；triplanar = 一张贴图覆盖的米数（标量）
+## - `tint`：albedo 乘色（sRGB，Godot 的 albedo_color 按 sRGB 转线性）。贴图本身的
+##   平均色是「灯光下的材质色」，这里按原来的设计色往回收一点亮度 / 调一点色温。
+## - `rough`：roughness = glb 原值 × 该倍率 × ORM 贴图 G 通道（默认 1.0）
+## - `normal`：法线强度（默认 1.0）
+const MATERIALS := {
+	# --- 路面 / 桥面
+	"Track_Asphalt": {
+		"tex": "asphalt_04", "map": "uv", "tile": 3.2,
+		"tint": Color(0.56, 0.56, 0.585), "rough": 0.9, "normal": 0.8,
+	},
+	"Track_Deck_Planks": {
+		"tex": "weathered_brown_planks", "map": "uv", "tile": Vector2(2.4, 1.2),
+		"tint": Color(0.95, 0.94, 0.92), "rough": 1.0, "normal": 0.8,
+	},
+	# --- 地形（无 UV，三平面投影）
+	"Terrain_Sand": {
+		"tex": "sand_01", "map": "triplanar", "tile": 7.0,
+		"tint": Color(0.92, 0.92, 0.92), "rough": 1.0, "normal": 0.7,
+	},
+	"Terrain_Soil": {
+		"tex": "park_dirt", "map": "triplanar", "tile": 6.0,
+		"tint": Color(0.88, 0.88, 0.84), "rough": 1.0, "normal": 0.8,
+	},
+	"Terrain_ReefRock": {
+		"tex": "coral_ground_02", "map": "triplanar", "tile": 8.0,
+		"tint": Color(0.64, 0.68, 0.68), "rough": 1.0, "normal": 0.8,
+	},
+	"Reef_Rock": {
+		"tex": "coral_ground_02", "map": "triplanar", "tile": 1.6,
+		"tint": Color(0.50, 0.52, 0.52), "rough": 1.0, "normal": 0.9,
+	},
+	# --- 木作
+	"Timber": {
+		"tex": "weathered_brown_planks", "map": "triplanar", "tile": 1.4,
+		"tint": Color(1.0, 0.98, 0.95), "rough": 1.0, "normal": 0.8,
+	},
+	"Timber_Dark": {
+		"tex": "weathered_brown_planks", "map": "triplanar", "tile": 1.1,
+		"tint": Color(0.80, 0.78, 0.76), "rough": 1.0, "normal": 0.8,
+	},
+	# --- 植物 / 茅草
+	"Palm_Trunk": {
+		"tex": "palm_bark", "map": "triplanar", "tile": 0.9,
+		"tint": Color(0.95, 0.93, 0.90), "rough": 1.0, "normal": 1.0,
+	},
+	"Villa_Thatch": {
+		"tex": "reed_roof_04", "map": "triplanar", "tile": 1.6,
+		"tint": Color(0.95, 0.93, 0.90), "rough": 1.0, "normal": 1.0,
+	},
+}
+
+## 水面材质参数（按 glb 材质名，见 water.gdshader）。
+## `Water_Lagoon` = 礁盘内的浅水泻湖，`Water_Ocean` = 礁盘外的深海。
+## 颜色是 sRGB（给 shader 前转成线性）；深度 / 平铺 / 带宽都是米。
+const WATER := {
+	"Water_Lagoon": {
+		"shallow": Color(0.38, 0.83, 0.82),   # 浅处：看得见沙底，偏青绿
+		"deep": Color(0.04, 0.36, 0.48),      # 深处：蒂芙尼蓝往深里走
+		"depth_scale": 3.5,                   # shallow → deep 渐变的水深
+		"absorb": 0.75,                       # alpha = 1 - exp(-深度 × absorb)
+		"wave_tile": 9.0, "wave_tile_b": 31.0,
+		"wave_strength": 0.28, "wave_speed": 0.35,
+		"foam_width": 0.7, "foam_tile": 3.5,
+		"refract": 0.055,
+	},
+	"Water_Ocean": {
+		"shallow": Color(0.08, 0.42, 0.56),   # 礁石外沿的浅蓝
+		"deep": Color(0.015, 0.085, 0.22),    # 深海
+		"depth_scale": 14.0,
+		"absorb": 0.34,
+		"wave_tile": 16.0, "wave_tile_b": 58.0,
+		"wave_strength": 0.42, "wave_speed": 0.45,
+		"foam_width": 1.2, "foam_tile": 5.5,
+		"refract": 0.035,
+	},
+}
+
+## 植被材质参数（按 glb 材质名，见 foliage.gdshader）：棕榈三件 + 灌木两件。
+## - `mat`：指向 MATERIALS 表里的一条，用它的贴图走三平面（树干树皮）
+## - `color` / `tip`：sRGB 底色 / 叶尖色（tip 按顶点色 R 混合，棕榈沿叶轴、灌木按叶片）
+## - `backlight`：sRGB 透光色（逆光时阳光透过叶片）；不给就不透光
+## - `sway`：摆动幅度（米，实际位移还要乘顶点色 R 的权重）；`speed`：阵风频率倍率
+const FOLIAGE := {
+	"Palm_Trunk": {
+		"mat": "Palm_Trunk",       # palm_bark 贴图（三平面 0.9 m）
+		"sway": 0.28, "speed": 0.9,
+	},
+	"Palm_Frond": {
+		"color": Color(0.24, 0.45, 0.16), "tip": Color(0.46, 0.58, 0.20), "tip_mix": 1.0,
+		"backlight": Color(0.34, 0.52, 0.14),
+		"rough": 0.48, "spec": 0.45, "noise": 0.16, "noise_tile": 2.4,
+		"sway": 0.28, "speed": 1.0,
+	},
+	"Palm_Coconut": {
+		"color": Color(0.42, 0.37, 0.18), "tip_mix": 0.0,
+		"rough": 0.65, "spec": 0.4, "noise": 0.12, "noise_tile": 1.2,
+		"sway": 0.28, "speed": 0.9,
+	},
+	"Shrub_Leaf": {
+		"color": Color(0.17, 0.37, 0.11), "tip": Color(0.36, 0.52, 0.16), "tip_mix": 0.9,
+		"backlight": Color(0.30, 0.48, 0.12),
+		"rough": 0.5, "spec": 0.45, "noise": 0.18, "noise_tile": 1.5,
+		"sway": 0.05, "speed": 1.15,
+	},
+	"Shrub_Stem": {
+		"color": Color(0.34, 0.26, 0.16), "tip_mix": 0.0,
+		"rough": 0.7, "spec": 0.35, "noise": 0.12, "noise_tile": 1.2,
+		"sway": 0.05, "speed": 1.15,
+	},
+}
+
+
+## 把整张地图模型的材质换成写实版（原地改 `model` 下各 MeshInstance3D 的网格材质）。
+## 返回命中 MATERIALS 表的材质个数（给加载日志 / 门禁看）。
+static func apply(model: Node) -> int:
+	var meshes := _unique_meshes(model)
+	# --- 第一遍：收 glb 原材质；顺手把「顶点色当 albedo」全关掉
+	var sources := {}  ## glb 材质名 → glb 原材质
+	for mesh in meshes:
+		for i in mesh.get_surface_count():
+			var src := mesh.surface_get_material(i) as StandardMaterial3D
+			# 没有材质 / 不是 StandardMaterial3D（glb 导出的就是它）都不动
+			if src == null or String(src.resource_name).is_empty():
+				continue
+			sources[String(src.resource_name)] = src
+			if src.vertex_color_use_as_albedo:
+				src.vertex_color_use_as_albedo = false
+
+	# --- 第二遍：按名字造替换材质
+	var built := {}  ## glb 材质名 → 替换后的材质（没命中表的保持原材质）
+	var terrain: ShaderMaterial = null
+	if _has_all(sources, TERRAIN_LAYERS):
+		terrain = _build_terrain_material(sources)
+	# 水面：波浪法线 / 泡沫噪声是运行时生成的（NoiseTexture2D），两张水面材质共用
+	var water_noise := {}  ## 懒加载：只有模型里真的有水面材质才生成
+	# 植被：叶片用的世界空间斑驳噪声，也是运行时生成
+	var foliage_noise: Texture2D = null
+	var textured := 0
+	for mat_name in sources:
+		if terrain != null and TERRAIN_LAYERS.has(mat_name):
+			built[mat_name] = terrain
+			textured += 1
+		elif WATER.has(mat_name):
+			if water_noise.is_empty():
+				water_noise = _make_water_noise()
+			built[mat_name] = _build_water_material(mat_name, water_noise)
+		elif FOLIAGE.has(mat_name):
+			if foliage_noise == null:
+				foliage_noise = _noise_tex(7104, 0.05, 256, false, 0.0, 3)
+			built[mat_name] = _build_foliage_material(mat_name, sources[mat_name], foliage_noise)
+			textured += 1
+		elif MATERIALS.has(mat_name):
+			built[mat_name] = _build_material(mat_name, sources[mat_name])
+			textured += 1
+		else:
+			built[mat_name] = sources[mat_name]
+
+	# --- 第三遍：写回网格（glb 里多个节点共享同一份 Mesh，改一次就够）
+	for mesh in meshes:
+		for i in mesh.get_surface_count():
+			var src := mesh.surface_get_material(i) as StandardMaterial3D
+			if src == null:
+				continue
+			var mat_name := String(src.resource_name)
+			if built.has(mat_name):
+				mesh.surface_set_material(i, built[mat_name])
+	# 水面不投影：y=0 的平面给水下地形挡光会发黑
+	for node in _mesh_instances(model):
+		var mi := node as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		for i in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(i)
+			if m is ShaderMaterial and WATER.has(String(m.resource_name)):
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				break
+	return textured
+
+
+static func _has_all(dict: Dictionary, keys: Array) -> bool:
+	for k in keys:
+		if not dict.has(k):
+			return false
+	return true
+
+
+## 模型里所有去重后的渲染用 Mesh（跳过隐藏的 COL_* 碰撞网格）。
+static func _unique_meshes(model: Node) -> Array:
+	var out: Array = []
+	var seen := {}
+	for node in _mesh_instances(model):
+		var mi := node as MeshInstance3D
+		# COL_* 是隐藏的碰撞网格，没有材质
+		if String(mi.name).begins_with("COL_"):
+			continue
+		var mesh := mi.mesh
+		if mesh == null or seen.has(mesh.get_instance_id()):
+			continue
+		seen[mesh.get_instance_id()] = true
+		out.append(mesh)
+	return out
+
+
+## 地形三层（沙 / 土 / 礁石）合成一套 ShaderMaterial：按顶点色 masks 平滑混合、
+## 贴图三平面投影。三层各自的贴图 / 平铺米数 / 色调 / 法线强度仍然取自 MATERIALS 表。
+static func _build_terrain_material(sources: Dictionary) -> ShaderMaterial:
+	var sm := ShaderMaterial.new()
+	sm.resource_name = "Terrain_Blend"
+	sm.shader = load(TERRAIN_SHADER) as Shader
+	for layer_name in TERRAIN_LAYERS:
+		var prefix: String = TERRAIN_UNIFORMS[layer_name]
+		var spec: Dictionary = MATERIALS[layer_name]
+		var tex_id := String(spec.tex)
+		sm.set_shader_parameter(prefix + "_albedo", _tex(tex_id, "diff"))
+		sm.set_shader_parameter(prefix + "_normal", _tex(tex_id, "nor_gl"))
+		sm.set_shader_parameter(prefix + "_orm", _tex(tex_id, "arm"))
+		sm.set_shader_parameter(prefix + "_tile", float(spec.get("tile", 4.0)))
+		var lin: Color = (spec.get("tint", Color.WHITE) as Color).srgb_to_linear()
+		sm.set_shader_parameter(prefix + "_tint", Vector3(lin.r, lin.g, lin.b))
+		# 基础粗糙度取 glb 原值，再乘表里的倍率（粗糙度贴图在 shader 里再乘）
+		sm.set_shader_parameter(prefix + "_rough",
+			float(sources[layer_name].roughness) * float(spec.get("rough", 1.0)))
+		sm.set_shader_parameter(prefix + "_normal_scale", float(spec.get("normal", 1.0)))
+	return sm
+
+
+## 水面用到的噪声贴图（运行时用 NoiseTexture2D 生成，不入库）：
+##   wave_normal_a / wave_normal_b：两张无缝噪声法线图（大小两层浪）
+##   foam_noise：灰度噪声（打散岸线泡沫）
+static func _make_water_noise() -> Dictionary:
+	return {
+		"wave_normal_a": _noise_tex(7101, 0.012, 512, true, 4.5, 4),
+		"wave_normal_b": _noise_tex(7102, 0.030, 512, true, 3.5, 3),
+		"foam_noise": _noise_tex(7103, 0.035, 256, false, 0.0, 3),
+	}
+
+
+static func _noise_tex(seed_value: int, frequency: float, size: int, as_normal: bool,
+		bump: float, octaves: int) -> NoiseTexture2D:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.seed = seed_value
+	noise.frequency = frequency
+	noise.fractal_type = FastNoiseLite.FRACTAL_FBM
+	noise.fractal_octaves = octaves
+	noise.fractal_gain = 0.5
+	var tex := NoiseTexture2D.new()
+	tex.width = size
+	tex.height = size
+	tex.seamless = true
+	tex.generate_mipmaps = true
+	tex.as_normal_map = as_normal
+	tex.bump_strength = bump
+	tex.noise = noise
+	return tex
+
+
+## 按 FOLIAGE 表的一项造一份植被 ShaderMaterial（风摆 / 双面 / 透光；树干走三平面贴图）。
+static func _build_foliage_material(mat_name: String, src: StandardMaterial3D,
+		noise: Texture2D) -> ShaderMaterial:
+	var spec: Dictionary = FOLIAGE[mat_name]
+	var sm := ShaderMaterial.new()
+	sm.resource_name = mat_name
+	sm.shader = load(FOLIAGE_SHADER) as Shader
+	sm.set_shader_parameter("detail_noise", noise)
+	sm.set_shader_parameter("sway_amp", float(spec.get("sway", 0.2)))
+	sm.set_shader_parameter("sway_speed", float(spec.get("speed", 1.0)))
+	if spec.has("mat"):
+		# 树干：贴图 / 平铺 / 色调 / 法线 / 粗糙度倍率都取自 MATERIALS 表
+		var mspec: Dictionary = MATERIALS[String(spec.mat)]
+		var tex_id := String(mspec.tex)
+		sm.set_shader_parameter("use_texture", 1.0)
+		sm.set_shader_parameter("albedo_tex", _tex(tex_id, "diff"))
+		sm.set_shader_parameter("normal_tex", _tex(tex_id, "nor_gl"))
+		sm.set_shader_parameter("orm_tex", _tex(tex_id, "arm"))
+		sm.set_shader_parameter("tex_tile", float(mspec.get("tile", 1.0)))
+		sm.set_shader_parameter("normal_scale", float(mspec.get("normal", 1.0)))
+		var lin: Color = (mspec.get("tint", Color.WHITE) as Color).srgb_to_linear()
+		sm.set_shader_parameter("albedo_tint", Vector3(lin.r, lin.g, lin.b))
+		# 基础粗糙度取 glb 原值（和 _build_material 一样再乘表里的倍率）
+		sm.set_shader_parameter("orm_rough", src.roughness * float(mspec.get("rough", 1.0)))
+		sm.set_shader_parameter("base_specular", 0.4)
+	else:
+		var base: Color = (spec.get("color", Color(0.25, 0.45, 0.15)) as Color).srgb_to_linear()
+		var tip: Color = (spec.get("tip", base) as Color).srgb_to_linear()
+		sm.set_shader_parameter("base_color", Vector3(base.r, base.g, base.b))
+		sm.set_shader_parameter("tip_color", Vector3(tip.r, tip.g, tip.b))
+		sm.set_shader_parameter("tip_mix", float(spec.get("tip_mix", 1.0)))
+		sm.set_shader_parameter("noise_amount", float(spec.get("noise", 0.2)))
+		sm.set_shader_parameter("noise_tile", float(spec.get("noise_tile", 1.1)))
+		if spec.has("backlight"):
+			var bl: Color = (spec.backlight as Color).srgb_to_linear()
+			sm.set_shader_parameter("backlight_color", Vector3(bl.r, bl.g, bl.b))
+		else:
+			sm.set_shader_parameter("backlight_color", Vector3.ZERO)
+		sm.set_shader_parameter("base_roughness", float(spec.get("rough", 0.5)))
+		sm.set_shader_parameter("base_specular", float(spec.get("spec", 0.45)))
+	return sm
+
+
+## 按 WATER 表的一项造一份水面 ShaderMaterial（glb 的水面网格是 y=0 的平面，无 UV）。
+static func _build_water_material(mat_name: String, noise: Dictionary) -> ShaderMaterial:
+	var spec: Dictionary = WATER[mat_name]
+	var sm := ShaderMaterial.new()
+	sm.resource_name = mat_name
+	sm.shader = load(WATER_SHADER) as Shader
+	sm.set_shader_parameter("wave_normal_a", noise.wave_normal_a)
+	sm.set_shader_parameter("wave_normal_b", noise.wave_normal_b)
+	sm.set_shader_parameter("foam_noise", noise.foam_noise)
+	var shallow: Color = (spec.get("shallow", Color(0.3, 0.7, 0.7)) as Color).srgb_to_linear()
+	var deep: Color = (spec.get("deep", Color(0.02, 0.1, 0.2)) as Color).srgb_to_linear()
+	sm.set_shader_parameter("shallow_color", Vector3(shallow.r, shallow.g, shallow.b))
+	sm.set_shader_parameter("deep_color", Vector3(deep.r, deep.g, deep.b))
+	sm.set_shader_parameter("depth_scale", float(spec.get("depth_scale", 5.0)))
+	sm.set_shader_parameter("absorb", float(spec.get("absorb", 0.5)))
+	sm.set_shader_parameter("wave_tile", float(spec.get("wave_tile", 10.0)))
+	sm.set_shader_parameter("wave_tile_b", float(spec.get("wave_tile_b", 30.0)))
+	sm.set_shader_parameter("wave_strength", float(spec.get("wave_strength", 0.4)))
+	sm.set_shader_parameter("wave_speed", float(spec.get("wave_speed", 0.4)))
+	sm.set_shader_parameter("foam_width", float(spec.get("foam_width", 1.2)))
+	sm.set_shader_parameter("foam_tile", float(spec.get("foam_tile", 4.0)))
+	sm.set_shader_parameter("refract_amount", float(spec.get("refract", 0.04)))
+	return sm
+
+
+## 按 MATERIALS 表的一项造一份贴图材质（从 glb 原材质复制，保留法线朝向 / 裁剪 /
+## 透明度 / 金属度这些导入值，只覆盖贴图与投影方式）。
+static func _build_material(mat_name: String, src: StandardMaterial3D) -> StandardMaterial3D:
+	var spec: Dictionary = MATERIALS[mat_name]
+	var m := src.duplicate() as StandardMaterial3D
+	m.resource_name = mat_name
+	m.vertex_color_use_as_albedo = false
+
+	var tex_id := String(spec.tex)
+	var diff := _tex(tex_id, "diff")
+	var arm := _tex(tex_id, "arm")
+	var nor := _tex(tex_id, "nor_gl")
+
+	m.albedo_texture = diff
+	m.albedo_color = spec.get("tint", Color.WHITE)
+	# 没有 albedo 贴图就别把 tint 当颜色用（保底退回 glb 原色）
+	if diff == null:
+		m.albedo_texture = null
+		m.albedo_color = src.albedo_color
+		return m
+
+	# ORM：R=AO / G=粗糙度 / B=金属度（Poly Haven 的 `arm` 图就是这个排布）
+	if arm != null:
+		m.roughness_texture = arm
+		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+		m.roughness *= float(spec.get("rough", 1.0))
+		m.ao_enabled = true
+		m.ao_texture = arm
+		m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		m.ao_light_affect = 0.0
+	if nor != null:
+		m.normal_enabled = true
+		m.normal_texture = nor
+		m.normal_scale = float(spec.get("normal", 1.0))
+
+	# 投影方式：UV 平铺 or 世界空间三平面
+	var mode := String(spec.get("map", "triplanar"))
+	if mode == "uv":
+		# tile 可以是标量（正方形）或 Vector2（横向米数, 纵向米数）
+		var tile: Variant = spec.get("tile", 2.0)
+		var tile_u: float = tile.x if tile is Vector2 else float(tile)
+		var tile_v: float = tile.y if tile is Vector2 else float(tile)
+		m.uv1_triplanar = false
+		m.uv1_world_triplanar = false
+		m.uv1_scale = Vector3(1.0 / maxf(tile_u, 0.01), 1.0 / maxf(tile_v, 0.01), 1.0)
+	else:
+		var tile_m := float(spec.get("tile", 2.0))
+		m.uv1_triplanar = true
+		m.uv1_world_triplanar = true
+		m.uv1_scale = Vector3.ONE / maxf(tile_m, 0.01)
+	# 掠射角（路面 / 远处地形）各向异性过滤，避免贴图糊成一片
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return m
+
+
+static func _tex(tex_id: String, suffix: String) -> Texture2D:
+	var path := "%s%s/%s_%s_1k.jpg" % [TEX_ROOT, tex_id, tex_id, suffix]
+	if not ResourceLoader.exists(path):
+		push_warning("MapMaterials: missing texture %s" % path)
+		return null
+	return load(path) as Texture2D
+
+
+## 模型里所有 MeshInstance3D（glb 导出的节点是平铺的，按树递归，层级变了也不怕）。
+static func _mesh_instances(node: Node) -> Array:
+	var out: Array = []
+	if node is MeshInstance3D:
+		out.append(node)
+	for c in node.get_children():
+		out.append_array(_mesh_instances(c))
+	return out
