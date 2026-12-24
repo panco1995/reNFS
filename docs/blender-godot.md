@@ -26,13 +26,13 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
 source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/exports/*_game.glb        Godot 运行时
   零件树（每个零件一个带语义名的对象）        ──►    完整零件树 + 扁平 Principled +        ──►   CarModel.build(glb, car_id)
   扁平材质（无贴图）                                KHR_materials_clearcoat 等扩展（无贴图）        ├─ 朝向 / 拆轮组 / 补清漆
-        │  make vehicles（tools/export_vehicles.py）                                     ├─ 背面剔除（make solids 名单）+ 材质细节（P1 flake / 织纹 / specular）
+        │  make vehicles（tools/export_vehicles.py）                                     ├─ 背面剔除（make solids 名单）+ 材质细节（flake / 织纹 / 车窗折射 shader）
         ▼                                                                                 ├─ 按材质合并（_merge_scene）
   assets/vehicles/<id>/exports/<Name>_game.glb  ──►                                     ├─ 换车漆 / CarLights / CarInterior
   make solids（tools/measure_vehicle_solidity.py）→ generated/car_solid_materials.json ──┘
 ```
 
-- **Blender 侧负责几何与命名**（零件名、材质名、principled 标量、清漆 / transmission 等 glTF 扩展）；**Godot 侧负责一切写实化与运行时动作**（清漆补回、背面剔除、合并、换色、灯光、方向盘 / 仪表），跟地图的「材质写实化一律留到 Godot 侧做」一致 —— 车模 GLB 里**没有贴图**。
+- **Blender 侧负责几何与命名**（零件名、材质名、principled 标量、清漆 / transmission 等 glTF 扩展）；**Godot 侧负责一切写实化与运行时动作**（清漆补回、背面剔除、合并、材质细节、车窗折射 shader、换色、灯光、方向盘 / 仪表），跟地图的「材质写实化一律留到 Godot 侧做」一致 —— 车模 GLB 里**没有贴图**。
 - **按名取件的契约**（改名 / 挪零件前先查这张表；对不上不会报错，只是静默失效）：
 
 | 节点名 | 谁用 | 约定 |
@@ -50,9 +50,12 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 - **材质细节在 Godot 侧补（`CarModel._apply_material_look`）**：GLB 里没有贴图，材质只有纯标量。
   - **金属漆颗粒**（`metallic >= 0.3` 的车漆副本）：roughness 细颗粒（0.72–1.28）+ 法线微凸起（`normal_scale 0.25`），物体空间三平面 0.10 m；纯色漆（GT1 0.06 / F40 0.15）不加，保持干净。
   - **碳纤织纹**（`Carbon_Weave` / `Carbon_Matte`，目前只有 GT1）：2×2 斜纹的 albedo / roughness / normal，物体空间三平面 0.14 m（每格 ~1.8 cm，放大到追尾视角还能看出纹路），基色比原值稍提亮（哑光 `normal_scale 0.6` / 亮面 0.9）。其它车的黑色件是塑料（`Trim_Black_Plastic` / `Intake_Dark` 等），不加织纹。
-  - **透明材质 specular**（玻璃 / 灯罩，`transparency != DISABLED`）：`metallic_specular = 1.0`（GLB 的 `specularColorFactor` 1.6–1.7 没有对应项，拉到 1 近似）。
+  - **透明材质 specular**（灯罩 `Headlight_ClearLens` / `Indicator_Amber`，`transparency != DISABLED`）：`metallic_specular = 1.0`（GLB 的 `specularColorFactor` 1.6–1.7 没有对应项，拉到 1 近似）。
   - 贴图一律**物体空间三平面**（`uv1_triplanar`，`uv1_world_triplanar = false`）：世界空间会让花纹在车开动时游过车身。
-- 玻璃的 `KHR_materials_transmission` / `KHR_materials_ior` 目前**未在 Godot 侧还原**（`StandardMaterial3D` 没有 ior / transmission），车窗与灯罩仍是双面 alpha BLEND；实测 `TRANSPARENCY_ALPHA_DEPTH_PRE_PASS` 像素无差别、`ALPHA_HASH` 座舱发噪。真折射留到后续用自写 `ShaderMaterial`（P2）。
+- **车窗换成反射/折射 shader（`scripts/game/car_glass.gdshader`，`CarModel._apply_glass_shader`）**：`Glass_Windscreen` / `Glass_Tinted_Auto` 两个材质按 `surface_override_material` 换成 `ShaderMaterial`（参数照搬原材质：`tint`=albedo_color、`opacity`=alpha、`roughness`、`specular`）。GLB 的 `KHR_materials_transmission` / `KHR_materials_ior` 在 `StandardMaterial3D` 上没有对应项，之前只能双面 alpha BLEND —— 背景按 `(1-alpha)` 混进来，反射也被 alpha 削掉。shader 跟 `water.gdshader` 一样拿屏幕纹理手动合成：透射 = 背景屏幕纹理按观察空间法线投影做小幅偏移（`refract 0.008` UV，薄玻璃只做轻微扭曲）× `(1-alpha)`，走 `EMISSION`；反射 / 高光交给引擎 PBR，`ALPHA = 1` 手动合成所以不再被 alpha 削弱；掠射角按菲涅尔把透射压掉。
+  - **别按 1/距离放大折射偏移**：座舱机位里风挡离相机只有 0.3 m，`normal.xy / dist` 会把偏移放大到 0.2 UV，采到仪表盘 / 车身的像素（实测座舱 58% 像素变样）。
+  - 灯罩（`Headlight_ClearLens` / `Indicator_Amber`）**不换 shader**：`CarLights` 要按通道改它们的 `emission`，必须保持 `StandardMaterial3D`。
+  - 实测（固定时序截图对比 P1）：座舱 mean 差 7.8（风挡略偏蓝、略暗）、影棚侧视 2.31% 像素有变化（玻璃反射更亮）、追尾视角 0.00%（车外远距离玻璃占比小）。
 - 重导车模后：`make import` → `make gaps` → `make solids` → `make test-carmodel test-camera test-paint test-suspension`。
 
 ## 材质名约定

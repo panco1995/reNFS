@@ -8,7 +8,8 @@ extends SceneTree
 ## 2) 车身包围盒、车漆材质数、Body_Shell 节点（车漆门禁按名找）都与不合并时一致；
 ## 3) 灯光通道（CarLights）左右 / 各通道都在、SpotLight 数量不变；
 ## 4) 内饰：方向盘能转、指针能读、眼点与不合并时一致；
-## 5) 材质细节（P1）：金属漆带 flake 贴图、纯色漆不带、碳纤带织纹、透明材质 specular 拉满。
+## 5) 材质细节：P1 金属漆带 flake 贴图、纯色漆不带、碳纤带织纹、灯罩 specular 拉满；
+##    P2 车窗（风挡 / 侧窗）换 car_glass.gdshader、灯罩保持 StandardMaterial3D。
 ##
 ## 跑法：
 ## godot --headless --fixed-fps 60 --path . -s res://tools/test_carmodel.gd
@@ -63,7 +64,7 @@ func _collect_materials(node: Node, out: Dictionary) -> void:
 	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
 		var mi := node as MeshInstance3D
 		for s in mi.mesh.get_surface_count():
-			var mat := mi.mesh.surface_get_material(s) as BaseMaterial3D
+			var mat := mi.get_active_material(s)   # 含 surface override（车窗换成 shader 了）
 			if mat != null:
 				out[mat.get_instance_id()] = mat
 	for c in node.get_children():
@@ -163,17 +164,38 @@ func _test_car(cid: String) -> void:
 	if (in_["eye"] as Vector3) == Vector3.ZERO:
 		_fail("%s: driver eye is zero after merge" % cid)
 
-	# 5) 材质细节（P1：金属漆 flake / 碳纤织纹 / 透明材质 specular 近似）
+	# 5) 材质细节（P1：金属漆 flake / 碳纤织纹 / 灯罩 specular；P2：车窗换折射 shader）
 	var mats := {}
 	_collect_materials(merged["body"] as Node, mats)
 	for w in merged["wheels"]:
 		_collect_materials((w as Dictionary)["node"] as Node, mats)
-	var glass_count := 0
+	var glass_count := 0     # 车窗 ShaderMaterial 数
+	var lens_count := 0      # 灯罩透明材质数（仍是 StandardMaterial3D，CarLights 要改 emission）
 	var carbon_count := 0
 	for id in mats:
-		var mat := mats[id] as BaseMaterial3D
-		if mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+		var m := mats[id] as Material
+		if m is ShaderMaterial:
+			var sm := m as ShaderMaterial
+			if sm.shader == null or not sm.shader.resource_path.ends_with("car_glass.gdshader"):
+				_fail("%s: unexpected ShaderMaterial '%s' (%s)" % [cid, sm.resource_name, str(sm.shader)])
+				continue
+			if sm.resource_name != "Glass_Windscreen" and sm.resource_name != "Glass_Tinted_Auto":
+				_fail("%s: glass shader applied to '%s'" % [cid, sm.resource_name])
+			var op = sm.get_shader_parameter("opacity")
+			if op == null or float(op) <= 0.0 or float(op) >= 1.0:
+				_fail("%s: glass shader '%s' opacity param = %s (want 0..1)" % [cid, sm.resource_name, str(op)])
+			if sm.get_shader_parameter("tint") == null:
+				_fail("%s: glass shader '%s' missing tint param" % [cid, sm.resource_name])
 			glass_count += 1
+			continue
+		var mat := m as BaseMaterial3D
+		if mat == null:
+			_fail("%s: surface material neither PBR nor glass shader ('%s')" % [cid, m.resource_name])
+			continue
+		if mat.resource_name == "Glass_Windscreen" or mat.resource_name == "Glass_Tinted_Auto":
+			_fail("%s: '%s' still on StandardMaterial3D (glass shader not applied)" % [cid, mat.resource_name])
+		if mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			lens_count += 1
 			if not is_equal_approx(mat.metallic_specular, 1.0):
 				_fail("%s: transparent material '%s' specular %.2f (want 1.0)" % [cid, mat.resource_name, mat.metallic_specular])
 		if mat.resource_name == "Carbon_Weave" or mat.resource_name == "Carbon_Matte":
@@ -192,16 +214,18 @@ func _test_car(cid: String) -> void:
 			_fail("%s: solid paint (metallic %.2f) should stay clean, got flake textures" % [cid, paint.metallic])
 		if flake_ok and (not paint.uv1_triplanar or paint.uv1_world_triplanar):
 			_fail("%s: paint flake not object-space triplanar" % cid)
-	if glass_count == 0:
-		_fail("%s: no transparent material found" % cid)
+	if glass_count < 2:
+		_fail("%s: expected windscreen + tinted glass on glass shader, got %d" % [cid, glass_count])
+	if lens_count == 0:
+		_fail("%s: no transparent lamp lens material found" % cid)
 	if cid == "gt1" and carbon_count < 2:
 		_fail("%s: expected Carbon_Weave + Carbon_Matte, got %d" % [cid, carbon_count])
 
 	if _fails == 0:
-		_ok("%s: %d -> %d nodes, spots=%d, lamps %d -> %d, needles=%d, steer=%.2f, glass=%d, carbon=%d" % [
+		_ok("%s: %d -> %d nodes, spots=%d, lamps %d -> %d, needles=%d, steer=%.2f, glass=%d, lens=%d, carbon=%d" % [
 			cid, raw_nodes, merged_nodes, int(ch["spot_count"]),
 			int(raw_ch["lamp_count"]), int(ch["lamp_count"]),
-			int(in_["needles"]), float(in_["steer"]), glass_count, carbon_count])
+			int(in_["needles"]), float(in_["steer"]), glass_count, lens_count, carbon_count])
 
 	_free_model(merged)
 	_free_model(raw)

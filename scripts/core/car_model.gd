@@ -606,11 +606,66 @@ static var _flake_tex := {}
 static var _weave_tex := {}
 
 
-## 材质细节入口：玻璃镜面近似 + 碳纤维织纹（车漆 flake 在 _duplicate_paint_material）。
-## 在合并之前改（改的是共享材质，合并后的网格引用同一批材质）。
+## 材质细节入口：车窗折射 shader + 玻璃镜面近似 + 碳纤维织纹
+## （车漆 flake 在 _duplicate_paint_material）。在合并之前改（合并后的网格引用
+## 同一批材质 / 覆盖材质）。
 static func _apply_material_look(root: Node) -> void:
+	_apply_glass_shader(root)
 	_apply_glass_specular(root)
 	_apply_carbon_weave_walk(root, {})
+
+
+# ---------------------------------------------------------------- 车窗折射
+#
+# 车窗（Glass_Windscreen / Glass_Tinted_Auto）换成 scripts/game/car_glass.gdshader：
+# GLB 的 KHR_materials_transmission / ior 在 StandardMaterial3D 上没有对应项，原来
+# 只能 alpha BLEND —— 没有折射，反射还被 alpha 削掉。灯罩（Headlight_ClearLens /
+# Indicator_Amber）**不换**：CarLights 要按通道改它们的 emission，必须保持
+# StandardMaterial3D。
+
+const GLASS_SHADER_FILE := "res://scripts/game/car_glass.gdshader"
+const GLASS_MATERIALS := ["Glass_Windscreen", "Glass_Tinted_Auto"]
+static var _glass_shader: Shader
+static var _glass_mats := {}   # 源材质 instance_id → ShaderMaterial（五车共用同一份 shader）
+
+
+static func _apply_glass_shader(root: Node) -> void:
+	if _glass_shader == null:
+		_glass_shader = load(GLASS_SHADER_FILE) as Shader
+		if _glass_shader == null:
+			push_warning("CarModel: %s missing, car glass stays alpha-blended" % GLASS_SHADER_FILE)
+			return
+	_apply_glass_shader_walk(root)
+
+
+static func _apply_glass_shader_walk(node: Node) -> void:
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		var mi := node as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			var mat := mi.mesh.surface_get_material(s) as StandardMaterial3D
+			if mat == null or not GLASS_MATERIALS.has(mat.resource_name):
+				continue
+			var id := mat.get_instance_id()
+			var sm: ShaderMaterial = _glass_mats.get(id)
+			if sm == null:
+				sm = _make_glass_material(mat)
+				_glass_mats[id] = sm
+			mi.set_surface_override_material(s, sm)
+	for c in node.get_children():
+		_apply_glass_shader_walk(c)
+
+
+## 从 GLB 原材质（alpha / 颜色 / 粗糙度 / specular）造车窗 ShaderMaterial。
+## 参数照搬原值：透射率 = 1 - alpha，粗糙度与 specular 维持原样（仍是引擎 PBR 反射）。
+static func _make_glass_material(src: StandardMaterial3D) -> ShaderMaterial:
+	var sm := ShaderMaterial.new()
+	sm.shader = _glass_shader
+	sm.resource_name = src.resource_name
+	sm.set_shader_parameter("tint", src.albedo_color)
+	sm.set_shader_parameter("opacity", src.albedo_color.a)
+	sm.set_shader_parameter("roughness", maxf(src.roughness, 0.02))
+	sm.set_shader_parameter("specular", src.metallic_specular)
+	return sm
 
 
 static func _apply_carbon_weave_walk(node: Node, seen: Dictionary) -> void:
@@ -631,10 +686,9 @@ static func _apply_carbon_weave_walk(node: Node, seen: Dictionary) -> void:
 		_apply_carbon_weave_walk(c, seen)
 
 
-## 玻璃 / 灯罩的镜面近似：GLB 的 specularColorFactor 1.6~1.7（玻璃）在 Godot 里
-## 没有 ior 可设，能调的是 metallic_specular（0..1，默认 0.5）—— 拉到 1 让
-## 天空反射更亮一点（实测座舱 / 车外看玻璃都能看出差别，且无副作用）。
-## 只作用于透明材质（alpha BLEND 的玻璃、灯罩）。
+## 透明材质的镜面近似（灯罩：Headlight_ClearLens / Indicator_Amber；车窗已经换成
+## 上面的折射 shader 了）：GLB 的 specularColorFactor 1.6~1.7 在 Godot 里没有 ior
+## 可设，能调的是 metallic_specular（0..1，默认 0.5）—— 拉到 1 让天空反射更亮一点。
 static func _apply_glass_specular(root: Node) -> void:
 	var seen := {}
 	_apply_glass_specular_walk(root, seen)
