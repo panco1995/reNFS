@@ -46,7 +46,7 @@
      "Kerbs": 2,
      "Barriers": 6,
      "Signage": 71,
-     "Props": 695,
+     "Props": 706,
      "Vegetation": 1376,
      "Water": 1,
      "Sky": 12
@@ -80,7 +80,7 @@
   "flat_principled_materials": {
    "ok": true,
    "detail": {
-    "materials": 54,
+    "materials": 55,
     "with_extra_nodes": {}
    }
   },
@@ -109,6 +109,7 @@
      "Pit_GarageDoor",
      "Pit_Glass",
      "Pit_Roof",
+     "Pit_Trim",
      "Pit_Wall",
      "Reef_Rock",
      "Shell_Conch",
@@ -365,7 +366,7 @@
    "ok": true,
    "detail": {
     "path": "/Users/tm00013/reNFS/assets/maps/atoll/atoll.glb",
-    "size_mb": 24.35
+    "size_mb": 24.56
    }
   },
   "centerline_json_exported": {
@@ -388,10 +389,10 @@
   "instancing_and_budget": {
    "ok": true,
    "detail": {
-    "mesh_objects": 2152,
-    "unique_meshes": 121,
-    "unique_tris": 674112,
-    "instanced_tris": 1436868,
+    "mesh_objects": 2163,
+    "unique_meshes": 132,
+    "unique_tris": 677849,
+    "instanced_tris": 1440605,
     "collision_tris": 62256
    }
   }

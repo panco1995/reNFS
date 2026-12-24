@@ -15,7 +15,7 @@
 - **渲染**：目前只有白天（太阳方向 / 天空 HDRI 按地图写死在 `CarSpecs.TRACKS`，没有昼夜循环 / 体积雾），天空是一张静态 HDRI（云不飘）。画质项已接进设置（Glow / SSR / SSAO / 柔光阴影 / 抗锯齿）。未做：
   - **玻璃折射**：`KHR_materials_transmission`（灯罩 0.92~0.94）Godot 导入器不带，玻璃只是 alpha 透明（清漆层已从 GLB JSON 补回，见 `car_model.gd`）。
   - **色调映射**：现用 ACES + 每图曝光（atoll 0.75），AgX 试过偏暗偏灰，未定。
-  - **模型地图写实化做了大半**：路面 / 沙地 / 土 / 礁石 / 木桥面 / 木作 / 茅草 / 混凝土墙 / 路缘已换贴图 PBR（`MapMaterials` + `terrain_blend.gdshader`），护栏 / 轮胎墙 / 路漆叠了运行时噪声微变化（`MapMaterials.NOISE`），维修区大楼 / 水上屋已换混凝土墙、条纹卷帘门、木挂板、反射玻璃（材质层，几何仍是低模方盒），水面已换 `water.gdshader`（水深染色 / 岸线泡沫 / 折射 / 波浪法线），植被已换 `foliage.gdshader`（双面 + 逆光透光 + 顶点色 `Wind` 驱动风摆 + 叶尖渐变 + 树干三平面树皮），天空已换 HDRI（`PanoramaSkyMaterial`，4k CC0 全景，见 [`assets/textures/README.md`](../assets/textures/README.md)），见 [`assets/maps/README.md`](../assets/maps/README.md)。还差：珊瑚 / 贝壳 / 鱼 / 标牌 / 轮胎墙白带 / 黑色路漆仍是纯色、建筑没有窗框 / 檐口等几何细节、植物轮廓仍是几何薄片（不做 alpha 贴图）。
+  - **模型地图写实化做了大半**：路面 / 沙地 / 土 / 礁石 / 木桥面 / 木作 / 茅草 / 混凝土墙 / 路缘已换贴图 PBR（`MapMaterials` + `terrain_blend.gdshader`），护栏 / 轮胎墙 / 路漆叠了运行时噪声微变化（`MapMaterials.NOISE`），维修区大楼 / 水上屋已换混凝土墙、条纹卷帘门、木挂板、反射玻璃（维修区大楼另补了壁柱 / 腰线 / 雨棚 / 窗竖梃 / 门框卷帘盒 / 门号牌 / 屋顶女儿墙立边设备 / 落水管 / 端墙门窗这些几何细节，水上屋仍是低模方盒），水面已换 `water.gdshader`（水深染色 / 岸线泡沫 / 折射 / 波浪法线），植被已换 `foliage.gdshader`（双面 + 逆光透光 + 顶点色 `Wind` 驱动风摆 + 叶尖渐变 + 树干三平面树皮），天空已换 HDRI（`PanoramaSkyMaterial`，4k CC0 全景，见 [`assets/textures/README.md`](../assets/textures/README.md)），见 [`assets/maps/README.md`](../assets/maps/README.md)。还差：珊瑚 / 贝壳 / 鱼 / 标牌 / 轮胎墙白带 / 黑色路漆仍是纯色、水上屋没有窗框 / 檐口等几何细节、植物轮廓仍是几何薄片（不做 alpha 贴图）。
 - **冲出路面会掉出世界**：`COL_Road` / `COL_Shoulder` / `COL_Barrier` / `COL_Terrain` 都是碰撞体，但掉到地形之外不自动复位（只提示按 `R`）。
 
 ## 工程待办

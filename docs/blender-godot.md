@@ -46,6 +46,7 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
 | `Pit_Roof` | `track.py`（`Pit_Building` 屋顶板） | `NOISE`（`soft`） | 三平面 2.0 m · 金属漆面噪声（metallic 0.25） |
 | `Pit_GarageDoor` | `track.py`（`Pit_Building` 10 个卷帘门） | `NOISE`（`ribbed` 条纹档） | 三平面 1.2 m · 12 条板程序贴图（albedo 接缝暗 / roughness / 圆棱法线 ≈ 10 cm 一条） |
 | `Pit_Glass` | `track.py`（`Pit_Building` 上层玻璃带） | `NOISE`（`soft`） | 三平面 2.0 m · 深蓝反射玻璃（metallic 0.55） |
+| `Pit_Trim` | `track.py`（`Pit_Building` 腰线 / 雨棚 + 斜撑 / 玻璃竖梃 / 门框卷帘盒 / 屋顶收边与设备 / 落水管） | `NOISE`（`steel`） | 三平面 0.9 m · 深色金属细颗粒噪声（metallic 0.55） |
 | `Villa_Wall_Cladding` | `buildings.py`（`Villa_*` 木墙板） | `MATERIALS` | 三平面 1.4 m · `weathered_brown_planks` |
 | `Villa_Door` | `buildings.py`（`Villa_*` 门） | `MATERIALS` | 三平面 1.0 m · `weathered_brown_planks`（深色木） |
 | `Villa_Glass` | `buildings.py`（`Villa_*` 窗） | `NOISE`（`soft`） | 三平面 1.0 m · 深蓝反射玻璃（metallic 0.52） |
@@ -97,6 +98,7 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
 | `Terrain_Island_Seabed` | `terrain.py` | 唯一带 `masks` 顶点色、三个 `Terrain_*` 材质按面分配的网格 |
 | `Water_Surface` | `water.py` | y = 0 平面网格，两个 `Water_*` 材质按面分配；`apply()` 按材质名把水面所在 MeshInstance 的 `cast_shadow` 关掉（否则水下地形挡光发黑） |
 | `Track_Road` | `track.py` | 路面网格，沥青 / 木桥面 / 边线按面分配 |
+| `Pit_Building` | `track.py::build_pit_building()` | 维修区大楼（Props）：壳体 + 程序化细节件（11 根壁柱、腰线、雨棚 + 斜撑、19 根窗竖梃 + 横档、10 套门框 / 卷帘盒 / 门槛 / 门号牌、屋顶女儿墙 + 立边 + 设备、5 根落水管、端墙检修门 + 百叶）；文字 `Pit_Name_Text` / `Pit_Door_Num_01..10` 也由 `_flush_texts()` 转 mesh（同在 Props，`verify.py` 的 Signage 文本检查不管它们） |
 | `Palm_*` / `Shrub_*` 实例 | `flora.py` | `common.instance()` 链接副本共享同一份 mesh；**同一株的树干 / 叶 / 椰子实例共享同一个原点** —— `foliage.gdshader` 按实例原点（`MODEL_MATRIX[3]`）取风摆相位，原点不一致会各摆各的 |
 
 - 碰撞体在 Blender 里必须 `hide_render=True` + 自定义属性 `collision=True`（`verify.py::collision_meshes` 会检查这 4 个名字都存在）。Godot 只按名字取：`COL_*` 前缀的都做成碰撞形状（`backface_collision=true`），只有 `COL_Road` 进 `RoadBody`。

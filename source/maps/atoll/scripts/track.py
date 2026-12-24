@@ -207,7 +207,8 @@ def build_materials():
         wall=C.simple_material("Pit_Wall", (0.72, 0.70, 0.64), 0.7),
         glass=C.simple_material("Pit_Glass", (0.02, 0.05, 0.07), 0.08),
         roof=C.simple_material("Pit_Roof", (0.16, 0.17, 0.19), 0.5),
-        door=C.simple_material("Pit_GarageDoor", (0.05, 0.055, 0.06), 0.45))
+        door=C.simple_material("Pit_GarageDoor", (0.05, 0.055, 0.06), 0.45),
+        trim=C.simple_material("Pit_Trim", (0.075, 0.082, 0.095), 0.42, metallic=0.55))
 
 
 # --------------------------------------------------------------------------
@@ -648,17 +649,118 @@ def build_centerline(tr):
 
 
 def build_pit_building(tr, mats):
-    """Pit garage block on the pit side of the main straight (L.PIT_SIDE = +1 -> left / north)."""
+    """Pit garage block on the pit side of the main straight (L.PIT_SIDE = +1 -> left / north).
+
+    Local frame: +X along the pit lane (80 m), -Y faces the pit lane (front), +Z up.
+    The shell is a long concrete wall with ten roller shutters, a glazed clerestory band and
+    a flat metal roof; all the relief (pilasters, belt course, shutter canopy, curtain-wall
+    mullions, door frames / roller boxes / number plates, roof parapet + standing seams +
+    plant, downpipes, side service doors and louvres) is extra solids so it survives the
+    flat-material glTF export.
+    """
     mb = C.MB()
     f = tr.i_start + 50.0 / (tr.ds * L.SCALE)
     M = matrix_at(tr, f, 22.0, 0.0)
-    mb.box((0, 0, 1.8), (80.0, 9.0, 3.9), mat=0, matrix=M)
-    mb.box((0, 0, 4.7), (79.0, 8.6, 1.9), mat=1, matrix=M)
-    mb.box((0, -0.6, 5.8), (83.0, 11.5, 0.3), mat=2, matrix=M)
+    WALL, GLASS, ROOF, DOOR, TRIM, SIGN = range(6)
+    # label frame: plane XY -> local XZ, facing local -Y (the pit lane), +Z up, reads left->right
+    R_front = Matrix(((1.0, 0.0, 0.0, 0.0), (0.0, 0.0, -1.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0)))
+
+    # --- shell --------------------------------------------------------------- wall y -4.5..4.5, z -0.15..3.75
+    mb.box((0, 0, 1.8), (80.0, 9.0, 3.9), mat=WALL, matrix=M)
+    mb.box((0, 0, 4.7), (79.0, 8.6, 1.9), mat=GLASS, matrix=M)          # glazed band: z 3.75..5.65
+    mb.box((0, -0.6, 5.8), (83.0, 11.5, 0.3), mat=ROOF, matrix=M)       # roof slab: z 5.65..5.95
     for k in range(10):
         x = -36.0 + k * 8.0
-        mb.box((x, -4.53, 1.45), (5.6, 0.08, 3.1), mat=3, matrix=M)
-    return mb.build("Pit_Building", "Props", [mats["wall"], mats["glass"], mats["roof"], mats["door"]])
+        mb.box((x, -4.53, 1.45), (5.6, 0.08, 3.1), mat=DOOR, matrix=M)  # shutter panel: z -0.1..3.0
+
+    # --- pilasters between the shutters + corner posts -----------------------
+    pier_x = [-32.0 + 8.0 * k for k in range(9)]
+    for x in pier_x:
+        mb.box((x, -4.68, 1.8), (0.95, 0.38, 3.9), mat=WALL, matrix=M)
+        mb.box((x, -4.72, 0.15), (1.15, 0.46, 0.5), mat=WALL, matrix=M)
+    for sgn in (-1.0, 1.0):
+        mb.box((sgn * 40.0, -4.66, 1.8), (0.6, 0.48, 3.9), mat=WALL, matrix=M)
+        mb.box((sgn * 40.0, -4.72, 0.15), (0.78, 0.58, 0.5), mat=WALL, matrix=M)
+
+    # --- belt course at the top of the wall (z 3.64..3.86) -------------------
+    mb.box((0, 0, 3.75), (80.8, 9.4, 0.22), mat=TRIM, matrix=M)
+
+    # --- continuous canopy over the shutters (y -5.9..-4.4, z 3.48..3.62) ----
+    mb.box((0, -5.15, 3.55), (81.6, 1.5, 0.14), mat=TRIM, matrix=M)
+    mb.box((0, -5.86, 3.55), (81.8, 0.12, 0.30), mat=TRIM, matrix=M)
+    for sgn in (-1.0, 1.0):
+        mb.box((sgn * 40.85, -5.15, 3.55), (0.12, 1.5, 0.30), mat=TRIM, matrix=M)
+    for x in pier_x + [-40.0, 40.0]:
+        mb.cyl((x, -5.78, 3.46), (x, -4.86, 2.80), 0.055, sides=6, mat=TRIM, matrix=M, caps=False)
+        mb.box((x, -4.84, 3.42), (0.16, 0.44, 0.16), mat=TRIM, matrix=M)
+        mb.box((x, -4.84, 2.82), (0.22, 0.16, 0.26), mat=TRIM, matrix=M)
+    mb.box((0, -5.93, 3.55), (7.0, 0.06, 0.46), mat=SIGN, matrix=M)
+    _text("Pit_Name_Text", "PIT BUILDING", M @ Matrix.Translation((0.0, -5.965, 3.55)) @ R_front,
+          0.26, mats["text_light"], coll_name="Props")
+
+    # --- glazed band: end posts, mullions on the bay axes, transoms ----------
+    for sgn in (-1.0, 1.0):
+        mb.box((sgn * 39.5, -4.34, 4.7), (0.34, 0.30, 1.9), mat=TRIM, matrix=M)
+    for k in range(19):
+        mb.box((-36.0 + 4.0 * k, -4.34, 4.7), (0.18, 0.26, 1.9), mat=TRIM, matrix=M)
+    mb.box((0, -4.34, 3.94), (79.0, 0.22, 0.14), mat=TRIM, matrix=M)
+    mb.box((0, -4.34, 5.53), (79.0, 0.22, 0.22), mat=TRIM, matrix=M)
+
+    # --- shutter doors: jambs, roller box, threshold, number plate -----------
+    for k in range(10):
+        x = -36.0 + k * 8.0
+        for sgn in (-1.0, 1.0):
+            mb.box((x + sgn * 2.91, -4.62, 1.55), (0.22, 0.26, 3.4), mat=TRIM, matrix=M)
+        mb.box((x, -4.64, 3.22), (6.04, 0.42, 0.46), mat=TRIM, matrix=M)
+        mb.box((x, -4.56, 0.0), (5.6, 0.24, 0.07), mat=TRIM, matrix=M)
+        mb.box((x, -4.86, 3.22), (0.86, 0.05, 0.36), mat=SIGN, matrix=M)
+        _text("Pit_Door_Num_%02d" % (k + 1), "%02d" % (k + 1),
+              M @ Matrix.Translation((x, -4.895, 3.22)) @ R_front, 0.24, mats["text_light"], coll_name="Props")
+
+    # --- roof: eave fascia, parapet + coping, standing seams, plant ----------
+    mb.box((0, -0.6, 5.74), (83.4, 11.9, 0.26), mat=TRIM, matrix=M)
+    mb.box((0, -6.0, 6.18), (82.26, 0.26, 0.5), mat=WALL, matrix=M)
+    mb.box((0, 4.8, 6.18), (82.26, 0.26, 0.5), mat=WALL, matrix=M)
+    mb.box((0, -6.0, 6.46), (82.5, 0.34, 0.12), mat=TRIM, matrix=M)
+    mb.box((0, 4.8, 6.46), (82.5, 0.34, 0.12), mat=TRIM, matrix=M)
+    for sgn in (-1.0, 1.0):
+        mb.box((sgn * 41.0, -0.6, 6.18), (0.26, 11.06, 0.5), mat=WALL, matrix=M)
+        mb.box((sgn * 41.0, -0.6, 6.46), (0.34, 11.14, 0.12), mat=TRIM, matrix=M)
+    for k in range(51):
+        mb.box((-40.0 + 1.6 * k, -0.6, 5.98), (0.09, 9.8, 0.07), mat=ROOF, matrix=M)
+    for x in (-24.0, 0.0, 24.0):
+        mb.box((x, 1.5, 6.33), (2.8, 1.9, 0.8), mat=TRIM, matrix=M)
+        mb.cyl((x - 0.55, 1.5, 6.72), (x - 0.55, 1.5, 6.82), 0.5, sides=10, mat=ROOF, matrix=M)
+        for dz in (-0.22, 0.0, 0.22):
+            mb.box((x, 0.545, 6.33 + dz), (1.9, 0.07, 0.1), mat=ROOF, matrix=M)
+    for x in (-34.0, -18.0, -10.0, 10.0, 18.0, 34.0):
+        mb.cyl((x, -1.5, 5.93), (x, -1.5, 6.35), 0.08, sides=6, mat=TRIM, matrix=M, caps=False)
+        mb.cyl((x, -1.5, 6.35), (x, -1.5, 6.42), 0.17, sides=8, mat=TRIM, matrix=M)
+
+    # --- downpipes on alternate piers ----------------------------------------
+    for x in (-32.0, -16.0, 0.0, 16.0, 32.0):
+        mb.cyl((x, -4.95, 0.02), (x, -4.95, 3.48), 0.09, sides=6, mat=TRIM, matrix=M, caps=False)
+        mb.box((x, -4.95, 3.34), (0.32, 0.28, 0.36), mat=TRIM, matrix=M)
+        for z in (1.0, 2.3):
+            mb.box((x, -4.95, z), (0.26, 0.24, 0.09), mat=TRIM, matrix=M)
+
+    # --- end walls: service door + louvre ------------------------------------
+    for sgn in (-1.0, 1.0):
+        x = sgn * 40.0
+        mb.box((x, 1.2, 1.05), (0.12, 0.95, 2.1), mat=DOOR, matrix=M)
+        for sy in (-0.525, 0.525):
+            mb.box((x + sgn * 0.03, 1.2 + sy, 1.05), (0.2, 0.1, 2.24), mat=TRIM, matrix=M)
+        mb.box((x + sgn * 0.03, 1.2, 2.19), (0.2, 1.15, 0.12), mat=TRIM, matrix=M)
+        mb.box((x + sgn * 0.08, 0.86, 1.14), (0.06, 0.08, 0.14), mat=TRIM, matrix=M)
+        mb.box((x, -1.5, 2.52), (0.1, 2.0, 1.05), mat=DOOR, matrix=M)
+        for sz in (-0.555, 0.555):
+            mb.box((x + sgn * 0.03, -1.5, 2.52 + sz), (0.16, 2.16, 0.1), mat=TRIM, matrix=M)
+        for sy in (-1.03, 1.03):
+            mb.box((x + sgn * 0.03, -1.5 + sy, 2.52), (0.16, 0.1, 1.21), mat=TRIM, matrix=M)
+
+    _flush_texts()
+    return mb.build("Pit_Building", "Props",
+                    [mats["wall"], mats["glass"], mats["roof"], mats["door"], mats["trim"], mats["banner_cp"]])
 
 
 def build_track():

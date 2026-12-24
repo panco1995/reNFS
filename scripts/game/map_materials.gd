@@ -140,7 +140,11 @@ const NOISE := {
 	"Track_Paint": {
 		"kind": "soft", "tile": 1.2, "rough": 1.4, "normal": 0.10,
 	},
-	# --- 维修区大楼（屋顶金属板 / 条纹卷帘门 / 上层玻璃带）
+	# --- 维修区大楼（屋顶金属板 / 条纹卷帘门 / 上层玻璃带 / 深色金属构件）
+	"Pit_Trim": {
+		"kind": "steel", "tile": 0.9, "rough": 1.35, "normal": 0.12,
+		"metallic": 0.55, "tint": Color(0.27, 0.28, 0.30),
+	},
 	"Pit_Roof": {
 		"kind": "soft", "tile": 2.0, "rough": 1.4, "normal": 0.25,
 		"metallic": 0.25, "tint": Color(0.38, 0.39, 0.42),
