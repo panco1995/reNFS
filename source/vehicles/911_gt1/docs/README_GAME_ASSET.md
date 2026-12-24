@@ -19,7 +19,7 @@
 | `renders/00_contact_sheet.jpg` | 四视图联系表 |
 | `docs/PARTS_MANIFEST.md` / `docs/parts_manifest.csv` | 逐对象零件清单（名称、类型、父级、材质、面数、尺寸） |
 | `docs/README_GAME_ASSET.md` | 本文件（游戏导出/入引擎说明） |
-| `exports/` | 游戏导出产物输出目录（FBX / GLB / 贴图，初始为空） |
+| `exports/` | 本仓库不保留空目录；游戏 GLB 由 `make vehicles` 导出到仓库根 `assets/vehicles/911_gt1/exports/` |
 
 ---
 

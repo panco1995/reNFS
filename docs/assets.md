@@ -1,108 +1,54 @@
 # 资源与资产流水线
 
-## 资源来源清单
+## 资源来源
 
 | 来源 | 内容 | 位置 | 备注 |
 | --- | --- | --- | --- |
-| **模型地图** | Blender 建好的整张地图（几何 + 纯色材质 + 顶点色 + `COL_*` 碰撞）+ 路线数据 + 缩略图 | `assets/maps/<id>/`（入库） | **当前正式地图**（`atoll_race` 环礁赛道）；约定见 [`assets/maps/README.md`](../assets/maps/README.md) |
-| **模型地图源** | 模型地图的 Blender 工作区（脚本 / `.blend` / 参考路线 / 预览渲染） | `source/maps/<id>/`（入库，`.gdignore`） | 只在 Blender 里用，Godot 不扫；`make maps` 重新构建 |
-| **车模 GLB** | 五辆程序化 PBR 车辆的 GLB（保留完整零件树） | `assets/vehicles/`（入库） | 911 GT1 / 996 Turbo / F40 / Model Y / 桑塔纳 2003；`make vehicles` 从源码重新导出，详见 `assets/vehicles/README.md` |
-| **车模源码** | 五辆车的 Blender 工作区（`.blend` + 建模 / 导出脚本 + 零件清单 + 验证渲染） | `source/vehicles/<id>/`（入库，`.gdignore`） | 只在 Blender 里用，Godot 不扫；跨车共享的驾驶位人体工学脚本在 `source/vehicles/tools/`（`make vehicles` 从这里的 `.blend` 导出） |
+| **模型地图** | Blender 建好的整张地图（几何 + 纯色材质 + 顶点色 + `COL_*` 碰撞）+ `route.json` + 缩略图 / 大截图 | `assets/maps/<id>/`（入库） | 见 [`assets/maps/README.md`](../assets/maps/README.md) |
+| **地图源码** | 模型地图的 Blender 工作区（脚本 / `.blend`） | `source/maps/<id>/`（`.gdignore`） | `make maps` 重新构建 |
+| **车模 GLB** | 五辆程序化 PBR 车辆的 GLB（保留完整零件树） | `assets/vehicles/<id>/exports/`（入库） | 见 [`assets/vehicles/README.md`](../assets/vehicles/README.md) |
+| **车模源码** | 五辆车的 Blender 工作区（`.blend` + 建模脚本 + 零件清单 + 验证渲染）与工具脚本 | `source/vehicles/<id>/`、`source/vehicles/tools/`（`.gdignore`） | `make vehicles` 重新导出；工具见 [`source/vehicles/tools/README.md`](../source/vehicles/tools/README.md) |
 | **第三方库** | 车辆物理 GEVP（MIT） | `addons/gevp/`（入库） | 含多处 reNFS 补丁，见[车辆物理与配色](vehicle-physics.md) |
-| **字体** | UI 字体（英文 / 简体中文 / 日文） | `assets/fonts/`（入库） | 开源 **SIL OFL 1.1**：Anton（拉丁展示）+ Noto Sans SC / JP 可变字重（`wght` 轴）；许可全文随文件（`*-OFL.txt`） |
-| **音效 / 音乐 / 界面图** | 界面与环境音效、4 首循环 BGM、菜单底图 | `assets/sounds/`、`assets/music/`、`assets/image/`（入库） | 音效包自带 `LICENSE.txt` |
+| **字体** | UI 字体（英文 / 简体中文 / 日文） | `assets/fonts/`（入库） | SIL OFL 1.1：Anton + Noto Sans SC / JP（许可全文随文件） |
+| **音效 / 音乐 / 界面图** | 界面与环境音效、4 首循环 BGM、菜单底图 | `assets/sounds/`、`assets/music/`、`assets/image/` | 音效包自带 `LICENSE.txt` |
 
-## 模型地图（`assets/maps/`）—— 现在的地图方式
+## 模型地图
 
-**一张地图一个目录**：`assets/maps/<id>/<id>.glb`（整张地图，Godot 导入）+ `<id>.route.json`
-（起跑点 / 检查点 / 中心线，Godot 轴向）+ `<id>_thumb.png`（选图页列表缩略图）+ `<id>_shot.png`
-（选图页大截图）。
-游戏不再程序化生成路面地形：`scripts/core/map_asset.gd`（`MapAsset`）读地图目录，
-`RaceSession._build_map_from_model()` 把模型里的 `COL_*` 网格变成碰撞体（`COL_Road` 进
-`Road` 组、其余进 `Grass` 组），检查点门按 `route.json` 摆。
+`assets/maps/<id>/`：`<id>.glb` + `<id>.route.json` + `<id>_thumb.png`（列表缩略图）+ `<id>_shot.png`（选图页大截图）。约定、`COL_*` 碰撞命名、做新图的步骤都写在 [`assets/maps/README.md`](../assets/maps/README.md)。
 
 ```bash
-make maps        # source/maps/atoll_race → assets/maps/atoll_race/{atoll_race.glb, atoll_race.route.json}
-make map-check   # Blender 侧验收 34 项（轴向换算 / 碰撞网格 / 面数预算 / 场景内容）
-make map-shot    # 选图页大截图：实机画面 → assets/maps/atoll_race/atoll_race_shot.png（要开窗口）
-make test-map    # Godot 侧门禁：模型加载 / COL_* 碰撞 / 出生点 / 检查点 / 小地图（无头）
+make maps        # Blender 侧重新构建 → assets/maps/atoll_race/
+make map-check   # Blender 侧验收 34 项（轴向 / 碰撞网格 / 面数预算 / 场景内容）
+make map-shot    # 选图页大截图（实机画面，要开窗口）
+make test-map    # Godot 侧模型地图门禁
 ```
 
-细节（目录约定、`COL_*` 命名、轴向、加新地图的步骤）写在 [`assets/maps/README.md`](../assets/maps/README.md)。
+## 车辆
 
-## 目录总览（`generated/` 与 `assets/`）
+- 源码在 `source/vehicles/<id>/`（`.blend` + `source/scripts/build_*.py`），导出的 GLB 在 `assets/vehicles/<id>/exports/*.glb`；目录带 `.gdignore` 是因为 Godot 扫到 `.blend` 会调 Blender 导入器，没有 Blender 的环境会中断整条导入队列。
+- 导出：`make vehicles`（`tools/export_vehicles.py` 在 Blender 里删影棚、曲线转 Mesh、应用旋转缩放、Smart UV、压平程序化材质连线后导出 GLB，不改源 `.blend`）。导出后跑 `godot --headless --path . --import` 重新导入，再跑 `make gaps` 重测轮拱余量。
+- 加载约定（朝向、轮组拆分、左右重排、驾驶位、车漆、清漆层）见 [`assets/vehicles/README.md`](../assets/vehicles/README.md) 与 `scripts/core/car_model.gd`。
+- 车辆缩略图：`make art`（`tools/render_art.gd`）→ `generated/ui/car_<id>.png`。地图两张图不在这里出（`<id>_thumb.png` 来自 Blender 俯视渲染，`<id>_shot.png` 来自 `make map-shot`）。
 
-```
-generated/
-├─ arch_gaps.json      measure_arch_gaps.mjs 实测的各车轮拱余量（session 读它做胎壁压缩上限）
-└─ ui/                 车辆缩略图（render_art.gd 生成；地图缩略图在 assets/maps/<id>/）
-```
+### 车辆数据来源
 
-老的自研赛道管线（`source/tracks/*.yaml` → `tools/compile_tracks.mjs` → `generated/tracks/*.json`
-+ `generated/minimap/*.json`、运行时 `scripts/game/track_*.gd` / `scripts/core/track_data.gd`、
-`scripts/editor/` 可视化地图编辑器、`assets/scenery/` CC0 布景素材）已经整套删除 ——
-地图只走模型地图（[`assets/maps/README.md`](../assets/maps/README.md)）。
+五车性能参数在 `scripts/game/car_specs.gd` 的 `CARS`，改完必须 `make bench` 复测：
 
-### 车辆
+| 车型 | id | 依据 | `make bench` |
+| --- | --- | --- | --- |
+| 911 GT1 | `gt1` | `.sim` 调校数据（'98 911 GT1） | 0-100 3.31 s / 328.2 km/h |
+| 996 Turbo | `996` | 实车资料（3.6 L 双涡轮、1540 kg、560 N·m、四驱） | 3.94 s / 303.8 km/h |
+| F40 | `f40` | 1987 V8 双涡轮后驱（3.0 L、1369 kg、577 N·m、6 速） | 3.68 s / 322.3 km/h |
+| Model Y | `model_y` | 2020 长续航双电机纯电（2000 kg、单速、640 N·m） | 5.07 s / 217.0 km/h |
+| 桑塔纳 2003 | `santana` | 2003 普桑 1.8L 前驱（1040 kg、152 N·m、5 速） | 12.60 s / 168.9 km/h |
 
-五辆车都是程序化 PBR 模型：Blender 源码与建模脚本在本仓库 `source/vehicles/<资产>/`（`.blend` + `source/scripts/build_*.py`），导出的 GLB 以 `assets/vehicles/<资产>/exports/*.glb` 入库。以后新增或替换车模都从 `source/vehicles/` 导出：
-
-- 模型保留了**完整零件树**（224~301 个带语义名字的 MeshInstance3D）：车身、玻璃、饰条、空气动力件、灯组、后视镜、轮组×4（每个 `Wheel_xx_Root` 下 14 个零件）、内饰、底盘、排气、尾翼、前唇、扩散器。灯组已接入灯光系统（`scripts/game/car_lights.gd`，按节点名通配映射成前照灯 / 日行灯 / 刹车示宽 / 倒车 / 转向双闪通道），卡钳、车门等细节后续按节点名取用即可。
-- 材质是标准 glTF PBR：车漆材质名以 `Paint_` 开头（GT1 `Paint_SpeedYellow`、996 Turbo `Paint_LapisBlue_Metallic`、F40 `Paint_RossoCorsa`、Model Y `Paint_MidnightSilver_Metallic`、桑塔纳 2003 `Paint_MagicBlack_Metallic`），玻璃 / 灯罩带透明度，其余是橡胶、金属、碳纤维等。
-- 源 `.blend` 在 `source/vehicles/` 下、目录带 `.gdignore`（Godot 扫到 `.blend` 会调用 Blender 导入器，在没有 Blender 的环境里会中断整条资源导入队列，所以必须挡住）。导出脚本 `tools/export_vehicles.py` 在 Blender 里删影棚、曲线转 Mesh、应用旋转缩放、Smart UV、压平程序化材质连线，再导出 GLB：
-
-```bash
-make vehicles    # 等价于 Blender -b --python tools/export_vehicles.py
-# 源目录不在默认位置时：RENFS_ASSETS_DIR=/path/to/source/vehicles make vehicles
-```
-
-导出后跑一次 `godot --headless --path . --import` 重新导入 GLB。详细的零件约定、轮组命名和加载规则见 `assets/vehicles/README.md` 与 `scripts/core/car_model.gd`。
-
-#### 运行时加载（`scripts/core/car_model.gd`）
-
-- **朝向**：glTF 是 +Z 车头、+Y 向上；`CarModel.build()` 给 GLB 根节点套一层 `rotation.y = PI` 的 `BodyModel` wrapper，让车头朝 Godot 车辆前进方向（-Z），零件名与层级不变。
-- **轮组**：4 个 `Wheel_xx_Root` 子树从车身拆出来，套一层居中节点挂到 GEVP 的 `WheelNode` 下，随物理轮滚动 / 转向；轮心位置和轮胎半径 / 宽度从 `Wheel_xx_Tire` 网格包围盒算出。
-- **卡钳**：`Wheel_xx_BrakeCaliper` 留在车身（`BodyModel` 下），不随轮子旋转。
-- **轮组左右**：资产里的 `Wheel_FL_Root` 等标签是给建模人看的，跟 Godot 车辆坐标（车头 -Z 时司机左侧是 -X）未必对得上 —— 车模 2026-12-18 之前五车是右舵，FL 标签落在司机右侧；之后统一成 L=车左才对上。所以 `CarModel` 一律按变换后的实际 x 坐标重新标记 L/R，与 GEVP 的 `front_left_wheel / front_right_wheel` 对齐，资产改左右约定也不用改代码。
-- **驾驶侧**：车内视角的驾驶位**从方向盘位置反推**（`scripts/game/car_interior.gd`）—— 车模里座椅叫 `Interior_Seat_L_*` / `Seat_R_*`，但 L / R 只是标签，资产把五车从右舵改成左舵时方向盘连同座椅搬了家、名字没变。写死 `Seat_L` 的话哪天资产再改一次方向盘方向，眼点就会坐到副驾去，而游戏里看得很正常。
-- **车内眼点**：驾驶位眼点 = **座椅推算基准 + 逐车微调**。基准由 `scripts/game/car_interior.gd` 按座椅靠背算（横向跟着方向盘那一侧走，资产换手不用改），微调量在 `CarSpecs.CARS[car].cockpit_eye` 里逐车给（只调前后 / 上下）。微调是**手调的**：资产侧给的机位是**参考渲染**用的取景，照着摆并不合驾驶用途。资产仓库 2026-12-22 重做五车驾驶位（靠背按肩线、GT1 / F40 抬高温室）后基准整体上移，五个车的微调量都重调过一轮。改完用 `tools/preview_cockpit.gd` 出图目视。
-- **车漆**：`Paint_` 前缀材质每个实例复制一份，换色只改副本的 `albedo_color`；glTF 导入不带清漆层，复制时补上 `clearcoat_enabled / clearcoat 1.0 / clearcoat_roughness 0.02`。
-- **清漆层**：Godot 的 glTF 导入器**不带** `KHR_materials_clearcoat` —— 五辆车共 50 多个材质（碳纤维尾翼 1/0.25、车窗玻璃 1/0.01、灯罩 0.6、卡钳 0.9、内饰皮 0.1 …）在 GLB 里写了清漆，导进来全是「无清漆」。`CarModel._restore_clearcoat()` 直接读 **GLB 的 JSON 块**把原值补回材质（不手抄表，资产改了自动跟上），补完每车 10~12 个材质带上原值清漆。`KHR_materials_transmission`（灯罩折射）导入器同样不带，玻璃目前只是 alpha 透明。
-
-### 菜单缩略图
-
-```bash
-godot --path . --script res://tools/render_art.gd          # 全部
-godot --path . --script res://tools/render_art.gd -- cars  # 只重渲车辆图
-```
-
-生成 `generated/ui/car_<carId>.png`（透明底 3/4 视角）。地图的两张图不在这里出：列表缩略图
-`<id>_thumb.png` 是 Blender 侧俯视渲染裁出来的，选图页大截图 `<id>_shot.png` 是实机画面
-（`make map-shot` / `tools/capture_map_art.gd`）。
-
-### 小地图
-
-路网来自模型地图的 `route.json` 中心线：`MapAsset.chains(id)` 按 4 m 步长抽点成一条链
-（[x, z, 半路宽]）。运行时 `scripts/ui/minimap.gd` 把这些点投影到小地图上，按半宽画成一条
-浅色路面（底下垫一圈深色路肩）；选图页的路线轮廓图也用同一份数据。门禁 `make test-minimap`。
-
-## 车辆数据来源
-
-五辆车的性能参数在 `scripts/game/car_specs.gd` 的 `CARS` 里，可直接调整：
-
-- **911 GT1（游戏 id `gt1`）**：性能参数沿用 `.sim` 调校数据（`'98 911 GT1`，质量按 1 lb = 0.45359 kg 换算）；`make bench` 实测 0-100 **3.31 s**、极速 **328.2 km/h**。
-- **996 Turbo（游戏 id `996`）**：996 世代双涡轮宽体，性能参数按实车资料填写（3.6 L 双涡轮水平对置六缸、整备质量 1540 kg、560 N·m、7200 rpm、四驱），再用 `make bench` 校准到实车水平：0-100 **3.94 s**（实车约 4.2 s）、极速 **303.8 km/h**（实车约 305 km/h）。
-- **F40（游戏 id `f40`）**：1987 中置 V8 双涡轮后驱（3.0 L 双涡轮 V8、1369 kg、577 N·m → 实测 `max_torque` 540、7700 rpm、6 速手动），`make bench` 校准到 0-100 **3.68 s**（实车约 4.1 s）、极速 **322.3 km/h**（实车约 324 km/h）。
-- **Model Y（游戏 id `model_y`）**：2020 长续航双电机纯电四驱（2000 kg、单速 `gears = [1.0]`、终传 10.78、640 N·m、16000 rpm），极速由红限转速卡死而非风阻平衡；`make bench` 校准到 0-100 **5.07 s**（实车约 5.1 s）、极速 **217.0 km/h**（实车 217 km/h）。GEVP 变速箱对单速车倒挡的数组越界已打补丁（`vehicle.gd`）。
-- **桑塔纳 2003（游戏 id `santana`）**：2003 普桑 1.8L 前驱（1040 kg、152 N·m、6200 rpm、5 速手动、前驱 `front_split = 1.0`），`make bench` 校准到 0-100 **12.60 s**（实车约 12.5 s）、极速 **168.9 km/h**（实车约 170 km/h）。
-
-仍然是我们自己估算的部分：**悬挂行程 / 阻尼 / 防倾杆 / 前后配重 / 重心高度 / 轮胎宽度与摩擦系数 / 碰撞盒**，按车型特征与模型包围盒估算；`ride_height` 按悬挂门禁实测的车壳余量取值（GT1 0.07 m、996 Turbo 0.04 m、F40 0.035 m、Model Y 与桑塔纳 0 —— 后两辆底盘够高，归零仍过门禁，不需要抬）。相机机位是全局的（`camera_rig.gd` 的 `VIEWS`），逐车不再单独调。
+估算项：悬挂行程 / 阻尼 / 防倾杆 / 配重 / 重心高度 / 轮胎宽度与摩擦 / 碰撞盒；`ride_height` 按悬挂门禁实测取值（gt1 0.07、996 0.04、f40 0.035、model_y 与桑塔纳 0）。相机机位全局共享（`camera_rig.gd` 的 `VIEWS`）。
 
 ## 轮拱余量实测
 
-`tools/measure_arch_gaps.mjs` 直接解析五辆车的 GLB：从 `Wheel_xx_Root` 取轮心和 `Wheel_xx_Tire` 的半径 / 胎宽，用**轮胎圆柱**（不是球）与车身外覆件（`Body_Shell` + `Canopy_RoofAndPillars`，按有向体积判断翻转面）的三角形做求交，逐轴量出「胎顶还能抬多高才顶到翼子板」，结果写进 `generated/arch_gaps.json`：
+`tools/measure_arch_gaps.mjs` 解析五车 GLB：从 `Wheel_xx_Root` 取轮心、`Wheel_xx_Tire` 取半径 / 胎宽，用**轮胎圆柱**与车身外覆件（`Body_Shell` + `Canopy_RoofAndPillars`）三角形求交，得到胎顶到翼子板的余量，写 `generated/arch_gaps.json`（`session.gd` 读它做胎壁压缩上限）。改车模后重跑 `node tools/measure_arch_gaps.mjs`（`make gaps`）。
 
-| 车 | 前轮余量 | 后轮余量 |
+| 车 | 前轮 | 后轮 |
 | --- | --- | --- |
 | 911 GT1 | 50.0 mm | 55.0 mm |
 | 996 Turbo | 30.0 mm | 32.5 mm |
@@ -110,8 +56,6 @@ godot --path . --script res://tools/render_art.gd -- cars  # 只重渲车辆图
 | Model Y | 75.0 mm | 75.0 mm |
 | 桑塔纳 2003 | 55.0 mm | 55.0 mm |
 
-`scripts/game/session.gd` 读这份数据交给每个轮子，作为胎壁压缩的上限。重新导出或改动车模后需要重跑：
+## 小地图
 
-```bash
-node tools/measure_arch_gaps.mjs    # 或 make gaps
-```
+路网来自 `route.json` 中心线：`MapAsset.chains(id)` 按 4 m 步长抽点成链 `[x, z, 半路宽]`；游戏里 `scripts/ui/minimap.gd` 画成圆形小地图上的路面带，选图页路线图卡片用同一份数据。门禁 `make test-minimap`。

@@ -21,7 +21,7 @@ assets/maps/<id>/
 | `CarSpecs.TRACKS["<id>"]` | 显示名 / 中文名 / 缩略图 `thumb` / 大截图 `shot` / 天空·太阳·雾·曝光（环境参数只在这里给）；选图页显示的名字与介绍走 `locales` 的 `map.<id>.name` / `map.<id>.tagline` |
 | `CarSpecs.TRACK_ORDER` | 选图页列出来的地图（目前只有 `atoll_race`） |
 
-## `atoll_race`（环礁赛道）
+## `atoll_race`（环礁湾环海赛道）
 
 - 4.6 km / 16 弯 / 顺时针，路宽 12 m，最小弯半径 17.6 m；跨海段 420 m 木桥面（路面降到 1.0 m，陆上 2.6 m）。
 - 检查点 7 个（`route.json` 的 `checkpoints`），门架是模型里的静态几何（`Sign_Gantry_*`），过线判定是 session 按 `route.json` 摆的 Area3D。

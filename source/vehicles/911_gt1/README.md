@@ -47,7 +47,7 @@ GT1 原本是 NFS5 风格化赛车：整车高 1.074 m、温室只有 0.33 m，�
 | `renders/` | 4 张 96-sample 验证渲染 + 四视图联系表 |
 | `docs/README_GAME_ASSET.md` | 游戏接入说明：导出前处理、材质对照表、导出脚本、Unity/Unreal/Godot 速查、LOD 建议 |
 | `docs/PARTS_MANIFEST.md` / `docs/parts_manifest.csv` | 逐对象零件清单 |
-| `exports/` | 游戏导出产物（FBX / GLB / 贴图），初始为空，可随时重新生成 |
+| `exports/` | 本仓库不保留空目录；游戏 GLB 由 `make vehicles` 导出到仓库根 `assets/vehicles/911_gt1/exports/` |
 
 ## 常用命令
 
