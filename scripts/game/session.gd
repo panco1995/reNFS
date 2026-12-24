@@ -258,8 +258,9 @@ func apply_render_settings() -> void:
 ##   1) 把模型里隐藏的 COL_* 网格变成碰撞体 —— COL_Road 进 Road 组（轮胎按 body 的
 ##      组决定抓地力，见 GEVP wheel.gd 的 get_groups()[0]），COL_Shoulder /
 ##      COL_Barrier / COL_Terrain 进 Grass 组；COL_* 自己不再渲染。
-##   2) 检查点门读 route.json（MapAsset.checkpoint_specs）—— 门架是模型里的静态几何，
-##      过线判定靠这里的 Area3D。
+##   2) 通用标记门（起终点 + 检查点）读 route.json（MapAsset.gate_specs）—— 门架
+##      只是模型里的装饰几何，过线判定靠这里的 Area3D；换地图只要 route.json 有
+##      start + checkpoints 就能复用。
 ##
 ## COL_* 的名字和 extras.collision 是 source/maps/<id>/scripts/track.py 与
 ## terrain.py 出的约定；少一个就会掉进虚空，所以这里一个也找不到直接判失败。
@@ -318,7 +319,7 @@ func _build_map_from_model(map_id: String) -> bool:
 	if shapes == 0:
 		push_error("RaceSession: %s has no COL_* collision meshes" % path)
 		return false
-	_build_checkpoints(MapAsset.checkpoint_specs(map_id))
+	_build_gates(MapAsset.gate_specs(map_id))
 	return true
 
 
@@ -332,17 +333,27 @@ static func _mesh_instances(node: Node) -> Array:
 	return out
 
 
-## The checkpoint gates along the route. They are the anchors the lap logic
-## will use; the driving rules are not in yet.
+## 本局地图的通用标记门（起终点 + 检查点），供游戏逻辑（过线 / 圈数 / 计时）读取。
+## 起终点是第 0 道门（kind="start"），检查点 1..N 依次排在后面。
+func gate_specs() -> Array:
+	return MapAsset.gate_specs(map_id)
+
+
+## 把 route.json 里的通用标记门（起终点 + 检查点）摆成 Area3D。
 ##
-## `specs` 是 [{ index, s, position, forward }]，来自 route.json（MapAsset.checkpoint_specs）。
-func _build_checkpoints(specs: Array) -> void:
+## `specs` 是 MapAsset.gate_specs 的返回：{ kind, index, s, position, forward, yaw }。
+## 起终点门叫 `StartFinish`（kind="start"，index 0），检查点叫 `CheckpointNN`；
+## 位置 / 朝向 / 里程写在 meta（gate_kind / gate_index / gate_s / gate_forward）里，
+## 游戏逻辑从这里读，不依赖模型里门架的造型。
+func _build_gates(specs: Array) -> void:
 	var gates := Node3D.new()
-	gates.name = "Checkpoints"
+	gates.name = "Gates"
 	add_child(gates)
-	for cp in specs:
+	for g in specs:
+		var kind := String(g.get("kind", "checkpoint"))
+		var index := int(g.get("index", 0))
 		var area := Area3D.new()
-		area.name = "Checkpoint%02d" % int(cp.index)
+		area.name = "StartFinish" if kind == "start" else "Checkpoint%02d" % index
 		# The car is on collision layer 2 — without this the gate would never
 		# notice it.
 		area.collision_mask = 2
@@ -351,12 +362,14 @@ func _build_checkpoints(specs: Array) -> void:
 		var cs := CollisionShape3D.new()
 		cs.shape = shape
 		area.add_child(cs)
-		var pos: Vector3 = cp.position
-		var fwd: Vector3 = cp.forward
+		var pos: Vector3 = g.get("position", Vector3.ZERO)
+		var fwd: Vector3 = g.get("forward", Vector3.FORWARD)
 		area.position = pos + Vector3(0.0, 3.0, 0.0)
-		area.rotation.y = atan2(-fwd.x, -fwd.z)
-		area.set_meta("checkpoint_index", int(cp.index))
-		area.set_meta("checkpoint_s", float(cp.s))
+		area.rotation.y = float(g.get("yaw", atan2(-fwd.x, -fwd.z)))
+		area.set_meta("gate_kind", kind)
+		area.set_meta("gate_index", index)
+		area.set_meta("gate_s", float(g.get("s", 0.0)))
+		area.set_meta("gate_forward", fwd)
 		gates.add_child(area)
 
 func _find_ground() -> void:

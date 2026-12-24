@@ -20,6 +20,8 @@ MAP_ID = "atoll"
 ASSET_DIR = os.path.join(REPO, "assets", "maps", MAP_ID)
 ROAD_HALF = 6.0
 TARGET_LENGTH = 4600.0
+CHECKPOINT_COUNT = 12
+GATE_OBJECTS = 13  # start/finish + CHECKPOINT_COUNT checkpoint banners / gantries
 
 report = {}
 failed = []
@@ -194,10 +196,42 @@ bars = sorted(o.name for o in bpy.data.collections["Barriers"].all_objects)
 check("barriers", all(n in bars for n in ("Barrier_Guardrail", "Barrier_TireWall", "Barrier_PitWall", "Track_Deck_Rails")),
       dict(objects=bars))
 gantries = sorted(o.name for o in bpy.data.collections["Signage"].all_objects
-                  if o.name.startswith("Sign_Gantry_") and not o.name.endswith(("_Banner", "_Text")))
+                  if o.name.startswith("Sign_Gantry_") and not o.name.endswith("_Banner"))
 cps = [g for g in gantries if "CHECKPOINT" in g]
-check("gantries_start_plus_6_checkpoints", len(cps) >= 6 and any("START" in g for g in gantries),
-      dict(gantries=gantries, checkpoints=len(cps)))
+check("gantries_start_plus_12_checkpoints",
+      len(cps) == CHECKPOINT_COUNT and len(gantries) == GATE_OBJECTS and any("START" in g for g in gantries),
+      dict(gantries=gantries, checkpoints=len(cps), expected=CHECKPOINT_COUNT))
+gantry_texts = [o.name for o in bpy.data.collections["Signage"].all_objects
+                if o.name.startswith("Sign_Gantry_") and o.name.endswith("_Text")]
+
+
+def banner_mats(ob):
+    return [m.name for m in ob.data.materials] if ob is not None else []
+
+
+start_banner = bpy.data.objects.get("Sign_Gantry_START_FINISH_Banner")
+cp_banner = bpy.data.objects.get(cps[0] + "_Banner") if cps else None
+
+
+def frame_faces(ob):
+    """Number of polygons using the first material (frame / plate colour)."""
+    if ob is None:
+        return -1
+    return sum(1 for p in ob.data.polygons if p.material_index == 0)
+
+
+check("gantry_banners_no_text_distinct_styles",
+      not gantry_texts and start_banner is not None and cp_banner is not None
+      and banner_mats(start_banner) == ["Sign_Banner_Red", "Sign_Banner_White", "Sign_Banner_Black", "Sign_Banner_Back"]
+      and banner_mats(cp_banner) == ["Sign_Banner_Blue", "Sign_Banner_White", "Sign_Banner_Black", "Sign_Banner_Back"]
+      and frame_faces(start_banner) == 4 and frame_faces(cp_banner) == 2,
+      dict(gantry_texts=gantry_texts, start_materials=banner_mats(start_banner),
+           checkpoint_materials=banner_mats(cp_banner),
+           start_frame_faces=frame_faces(start_banner), checkpoint_frame_faces=frame_faces(cp_banner)))
+markings = bpy.data.objects.get("Track_Markings")
+marking_mats = [m.name for m in markings.data.materials] if markings else []
+check("no_ground_start_chequer", markings is not None and marking_mats == ["Track_Paint"],
+      dict(materials=marking_mats, tris=tri_count(markings.data) if markings else 0))
 texts = [o for o in bpy.data.collections["Signage"].all_objects if o.name.endswith("_Text") or o.name.startswith("Sign_Dist_")]
 check("sign_text_is_mesh", texts and all(o.type == "MESH" for o in texts),
       dict(text_objects=len(texts), curves=[o.name for o in texts if o.type != "MESH"][:4]))
@@ -299,11 +333,21 @@ if os.path.isfile(route_json):
     dev = float(np.abs(GP - want).max()) if len(GP) == len(want) else 1e9
     st = rt["start"]
     s_dev = float(np.linalg.norm(np.array([st["x"], st["y"], st["z"]]) - want[int(cl.get("start_index", 0))]))
+    cp_idx = []
+    if os.path.isfile(cjson):
+        with open(cjson) as f:
+            cp_idx = json.load(f).get("checkpoint_indices", [])
+    cp_dev = 1e9
+    if len(cp_idx) == len(rt["checkpoints"]) and len(cp_idx) > 0:
+        cp_dev = max(float(np.linalg.norm(
+            np.array([c["x"], c["y"], c["z"]]) - want[int(j)])) for j, c in zip(cp_idx, rt["checkpoints"]))
     check("route_json_in_godot_axes",
-          dev < 0.02 and s_dev < 0.05 and len(rt["checkpoints"]) == 7 and rt["closed"] and
+          dev < 0.02 and s_dev < 0.05 and cp_dev < 0.05 and "s" in st and
+          len(rt["checkpoints"]) == CHECKPOINT_COUNT == len(cp_idx) and rt["closed"] and
           abs(rt["length_m"] - length) < 2.0 and abs(rt["road_width_m"] - 12.0) < 0.01,
           dict(points=len(GP), axis_error_m=round(dev, 4), start_error_m=round(s_dev, 4),
-               checkpoints=len(rt["checkpoints"]), length_m=rt["length_m"]))
+               checkpoint_error_m=round(cp_dev, 4), checkpoints=len(rt["checkpoints"]),
+               centerline_checkpoints=len(cp_idx), length_m=rt["length_m"]))
 else:
     check("route_json_in_godot_axes", False, dict(path=route_json, exists=False))
 

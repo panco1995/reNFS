@@ -4,9 +4,14 @@ extends RefCounted
 ##
 ## 一张模型地图 = 一个目录 `assets/maps/<id>/`，里面两样运行时文件：
 ##   <id>.glb         整张地图的几何、材质、顶点色，以及 COL_* 碰撞网格（Godot 导入成 PackedScene）
-##   <id>.route.json  路线：中心线 / 起跑点与朝向 / 检查点（Godot 轴向：x, y 上, z）
+##   <id>.route.json  路线：中心线 / 起终点（通用标记门，第 0 道门）/ 检查点（Godot 轴向：x, y 上, z）
 ##
 ## 调用方（session / minimap / 选图页）都从这里取起跑点、检查点、小地图链条。
+##
+## 起终点与检查点统一成「通用标记门」{ kind, index, s, position, forward, yaw }：
+## 起终点是第 0 道门（kind="start"），检查点 1..N（kind="checkpoint"）。所有地图都读
+## 同一份 route.json 字段，不依赖模型里门架的造型（门架只是装饰），换地图 / 换样式时
+## 游戏逻辑（过线 / 圈数 / 计时）直接复用。
 ##
 ## 为什么要有这一层：模型地图的这些数字（起跑点、检查点、小地图链条）读错了
 ## **不会报错** —— 车生成在地底下、小地图画反、检查点门埋进沙里，程序全都正常。
@@ -54,16 +59,37 @@ static func route(map_id: String) -> Dictionary:
 	return out
 
 
-## 起跑点与朝向：{ "point": Vector3, "yaw": float }。没有 route.json 时返回零点。
-static func start(map_id: String) -> Dictionary:
+## 通用标记门的形状：{ kind, index, s, position: Vector3, forward: Vector3, yaw: float }。
+##
+## 起终点是第 0 道门（kind="start"，index 0），检查点依次 1..N（kind="checkpoint"）。
+static func _gate_spec(raw: Dictionary, index: int, kind: String) -> Dictionary:
+	var fwd := Vector3(float(raw.get("tx", 0.0)), 0.0, float(raw.get("tz", 1.0)))
+	if fwd.length() <= 1e-6:
+		fwd = Vector3.FORWARD
+	fwd = fwd.normalized()
+	return {
+		"kind": kind,
+		"index": index,
+		"s": float(raw.get("s", 0.0)),
+		"position": Vector3(float(raw.get("x", 0.0)), float(raw.get("y", 0.0)), float(raw.get("z", 0.0))),
+		"forward": fwd,
+		"yaw": float(raw.get("yaw", atan2(-fwd.x, -fwd.z))),
+	}
+
+
+## 起终点门（通用标记点）：{ kind: "start", index: 0, s, position, forward, yaw }。
+## 没有 route.json 时返回原点 + 朝 -Z。
+static func start_spec(map_id: String) -> Dictionary:
 	var r := route(map_id)
 	if r.is_empty():
-		return {"point": Vector3.ZERO, "yaw": 0.0}
-	var st: Dictionary = r.get("start", {})
-	return {
-		"point": Vector3(float(st.get("x", 0.0)), float(st.get("y", 0.0)), float(st.get("z", 0.0))),
-		"yaw": float(st.get("yaw", 0.0)),
-	}
+		return _gate_spec({}, 0, "start")
+	return _gate_spec(r.get("start", {}), 0, "start")
+
+
+## 起跑点与朝向：{ "point": Vector3, "yaw": float }。没有 route.json 时返回零点。
+static func start(map_id: String) -> Dictionary:
+	var sp := start_spec(map_id)
+	return {"point": sp.get("position", Vector3.ZERO), "yaw": float(sp.get("yaw", 0.0))}
 
 
 ## 路线长度（m）。
@@ -72,21 +98,28 @@ static func length(map_id: String) -> float:
 	return float(r.get("length_m", 0.0)) if not r.is_empty() else 0.0
 
 
-## 检查点门：[{ index, s, position: Vector3, forward: Vector3 }]。
+## 检查点门：[{ kind: "checkpoint", index, s, position: Vector3, forward: Vector3, yaw }]。
 static func checkpoint_specs(map_id: String) -> Array:
 	var out: Array = []
 	var r := route(map_id)
 	if r.is_empty():
 		return out
-	for raw in r.get("checkpoints", []):
-		var cp: Dictionary = raw
-		var fwd := Vector3(float(cp.get("tx", 0.0)), 0.0, float(cp.get("tz", 1.0)))
-		out.append({
-			"index": int(cp.get("i", 0)),
-			"s": float(cp.get("s", 0.0)),
-			"position": Vector3(float(cp.get("x", 0.0)), float(cp.get("y", 0.0)), float(cp.get("z", 0.0))),
-			"forward": fwd.normalized() if fwd.length() > 1e-6 else Vector3.FORWARD,
-		})
+	var raw_cps: Array = r.get("checkpoints", [])
+	for k in range(raw_cps.size()):
+		var cp: Dictionary = raw_cps[k]
+		out.append(_gate_spec(cp, int(cp.get("i", k + 1)), "checkpoint"))
+	return out
+
+
+## 一圈按顺序要过的所有门：[起终点（index 0）, 检查点 1..N]。
+##
+## 游戏逻辑（过线 / 圈数 / 计时）读这个就够 —— 起终点与检查点都是同一形状的通用标记门，
+## 换一张地图（模型可以完全不一样）只要 route.json 带 start + checkpoints 就能复用。
+static func gate_specs(map_id: String) -> Array:
+	if route(map_id).is_empty():
+		return []
+	var out: Array = [start_spec(map_id)]
+	out.append_array(checkpoint_specs(map_id))
 	return out
 
 

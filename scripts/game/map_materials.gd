@@ -39,6 +39,9 @@ const WATER_SHADER := "res://scripts/game/water.gdshader"
 ## 植被 shader（见 foliage.gdshader）：单面薄片几何 + `Wind` 顶点色（R=摆动权重、G=高度比例）
 const FOLIAGE_SHADER := "res://scripts/game/foliage.gdshader"
 
+## 门架横幅 shader（见 banner.gdshader）：纯色 + 风吹摆动（只挂在 Sign_Gantry_*_Banner 实例上）
+const BANNER_SHADER := "res://scripts/game/banner.gdshader"
+
 ## glb 材质名 → 贴图覆盖配置。
 ##
 ## - `tex`：贴图集目录名（assets/textures/pbr/<tex>/）
@@ -150,9 +153,6 @@ const NOISE := {
 		"tint": Color(0.86, 0.85, 0.82),
 	},
 	"Track_Paint": {
-		"kind": "soft", "tile": 1.2, "rough": 1.4, "normal": 0.10,
-	},
-	"Track_Paint_Black": {
 		"kind": "soft", "tile": 1.2, "rough": 1.4, "normal": 0.10,
 	},
 	# --- 珊瑚（水下，保留 glb 原色，只叠有机起伏噪声）
@@ -359,7 +359,49 @@ static func apply(model: Node) -> int:
 			if m is ShaderMaterial and WATER.has(String(m.resource_name)):
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				break
+	# 门架横幅：风吹摆动（只改实例的 surface override，共享材质不动）
+	_apply_banner_sway(model)
 	return textured
+
+
+## 给门架横幅（`Sign_Gantry_*_Banner`）挂风吹摆动的 shader。
+##
+## 只给这些实例加 surface override —— `Sign_Banner_*` 材质是共享的，也用在维修区
+## 门牌（`Pit_Building`）和距离牌背板（`Sign_Board_Frames`）上，那些是硬板不能摆。
+## 每块横幅按自己的 AABB 填半宽 / 中心高度 / 半高（不同路段门架宽度可能不同）。
+static func _apply_banner_sway(model: Node) -> void:
+	var shader := load(BANNER_SHADER) as Shader
+	if shader == null:
+		return
+	var cache := {}  ## 材质名 + 尺寸 → ShaderMaterial
+	for node in _mesh_instances(model):
+		var mi := node as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var nm := String(mi.name)
+		if not (nm.begins_with("Sign_Gantry_") and nm.ends_with("_Banner")):
+			continue
+		var bb := mi.mesh.get_aabb()
+		var half_w := maxf(bb.size.z * 0.5, 0.01)
+		var half_h := maxf(bb.size.y * 0.5, 0.01)
+		var cy := bb.get_center().y
+		for i in mi.mesh.get_surface_count():
+			var src := mi.mesh.surface_get_material(i) as StandardMaterial3D
+			if src == null:
+				continue
+			var key := "%s|%.3f|%.3f|%.3f" % [src.resource_name, half_w, half_h, cy]
+			if not cache.has(key):
+				var lin: Color = src.albedo_color.srgb_to_linear()
+				var sm := ShaderMaterial.new()
+				sm.resource_name = String(src.resource_name)
+				sm.shader = shader
+				sm.set_shader_parameter("base_color", Vector3(lin.r, lin.g, lin.b))
+				sm.set_shader_parameter("base_roughness", src.roughness)
+				sm.set_shader_parameter("half_width", half_w)
+				sm.set_shader_parameter("center_y", cy)
+				sm.set_shader_parameter("half_height", half_h)
+				cache[key] = sm
+			mi.set_surface_override_material(i, cache[key])
 
 
 static func _has_all(dict: Dictionary, keys: Array) -> bool:

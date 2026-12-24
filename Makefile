@@ -48,7 +48,7 @@ help: ## 显示这份帮助
 	@echo   make menu-bars       重新生成主菜单的菜单条底图
 	@echo   make gaps            重新实测各车轮拱余量（写回 generated/arch_gaps.json）
 	@echo   make maps            构建模型地图（Blender 侧，需 Blender）→ assets/maps/atoll/（glb + route.json）
-	@echo   make map-check       模型地图验收（Blender 侧 34 项，只读交付文件）
+	@echo   make map-check       模型地图验收（Blender 侧 36 项，只读交付文件）
 	@echo   make import          导入资源（首次拉仓库后跑一次）
 	@echo   make run             启动游戏
 	@echo   make test            跑全部门禁（无截图快速模式，~20s）

@@ -156,6 +156,7 @@ def write_route_json(tr):
 
     i0 = int(tr.i_start)
     st = entry(i0)
+    st["s"] = round(float(tr.s[i0]) * S, 2)
     st["yaw"] = round(float(np.arctan2(-st["tx"], -st["tz"])), 5)
 
     cps = []

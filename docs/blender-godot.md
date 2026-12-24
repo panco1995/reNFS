@@ -12,9 +12,9 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
   layout / track / terrain / water /                 （几何 + 纯色材质 +        ──►   MapAsset / RaceSession._build_map_from_model()
   flora / props / buildings / scene_setup             顶点色 + COL_* 碰撞）            ├─ MapMaterials.apply() 按材质名换 shader / 贴图
         │  make maps（build.py -- --save）                     ▲                      ├─ COL_* → 碰撞体（RoadBody / MapGroundBody）
-        ▼                                                      │ glTF Y-up            └─ route.json → 出生点 / 检查点门 / 小地图中心线
+        ▼                                                      │ glTF Y-up            └─ route.json → 出生点 / 通用标记门（起终点 + 检查点） / 小地图中心线
   <id>.glb + <id>.route.json + track_centerline.json ──────────┘
-  verify.py（make map-check）只读交付文件做 34 项验收；test_model_map.gd（make test-map）验 Godot 侧加载结果
+  verify.py（make map-check）只读交付文件做 36 项验收；test_model_map.gd（make test-map）验 Godot 侧加载结果
 ```
 
 - `source/maps/.gdignore` 覆盖整个目录树，Godot 不扫描 Blender 源码 / `.blend`。
@@ -42,8 +42,7 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
 | `Barrier_Steel` | `track.py`（护栏条带 + 立柱 + 门架桁架） | `NOISE`（噪声微变化，保留原色 / 金属度） | 三平面 0.8 m · 细颗粒 roughness 噪声 + 轻法线噪声 |
 | `Barrier_TireWall` | `track.py`（轮胎墙黑色段） | `NOISE` | 三平面 0.9 m · 低频 roughness 噪声 + 法线噪声 |
 | `Barrier_TireWall_Band` | `track.py`（轮胎墙白色段） | `NOISE`（`soft`） | 三平面 0.9 m · 同轮胎墙 + tint 压成旧白 |
-| `Track_Paint` | `track.py`（路面边线 / 维修区车道） | `NOISE` | 三平面 1.2 m · 低频 roughness 噪声 + 轻法线噪声 |
-| `Track_Paint_Black` | `track.py`（发车格黑格） | `NOISE`（`soft`） | 三平面 1.2 m · 同 `Track_Paint` |
+| `Track_Paint` | `track.py`（路面边线 / 维修区车道 / 发车格） | `NOISE` | 三平面 1.2 m · 低频 roughness 噪声 + 轻法线噪声 |
 | `Coral_Brain` / `Coral_Staghorn_*` / `Coral_Fan_*` | `props.py`（珊瑚） | `NOISE`（`soft`） | 三平面 0.6–0.8 m · 保留原色 + 有机起伏噪声（水下透过水面 shader 仍看得出纹理） |
 | `Shell_*`（6 种） | `props.py`（贝壳） | `NOISE`（`soft`） | 三平面 0.3–0.4 m · 保留原色（珠光面只叠轻法线） |
 | `Fish_*`（3 种） | `props.py`（鱼群） | `NOISE`（`soft`） | 三平面 0.3 m · 保留原色 + 轻噪声 |
@@ -60,9 +59,9 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
 
 ### 未接管（保持 glb 纯色 + 原 roughness / metallic）
 
-`Sign_*`（8 种：横幅蓝 / 白 / 黑 / 背面、文字黑 / 白、牌面黑、箭头黄）。
+`Sign_*`（9 种：横幅红 / 蓝 / 白 / 黑 / 背面、文字黑 / 白、牌面黑、箭头黄）。
 
-按 2026-12 统计共 8 个（只剩标牌平涂漆面 / 文字 / 箭头，本来就不需要噪声）。`MapMaterials.apply()` 对它们只做一件事：关掉 `vertex_color_use_as_albedo`。
+按 2026-12 统计共 8 个（只剩标牌平涂漆面 / 文字 / 箭头，本来就不需要噪声）。`MapMaterials.apply()` 对它们只做一件事：关掉 `vertex_color_use_as_albedo`；另外给门架横幅实例（`Sign_Gantry_*_Banner`）加 surface override → `banner.gdshader`（纯色 + 风吹摆动；共享材质本身不改，维修区门牌 / 距离牌背板等硬板不受影响）。
 
 ### 材质侧硬约束（`verify.py` 会挡）
 
@@ -88,7 +87,7 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
 | 生成方式 | UV 单位 | 用在哪 |
 | --- | --- | --- |
 | `track.py::ribbon()` | **米制**：u = 横向偏移（m，`u0` 起算；路缘 / 路肩接着路面宽度延续），v = 沿中心线的弧长 s（m） | `Track_Road`（沥青 / 桥面 / 边线）、`Track_Kerbs`、`Barrier_Guardrail`、`Barrier_TireWall`、`Barrier_PitWall`、桥栏杆 / 桥桩、`Track_PitLane` |
-| `track.py::UVQ()` | 每块四边形 **0..1** 归一化 | `Track_Markings`（起跑格 / 发车格）、门架 / 标牌牌面（`Sign_*`，文字由 `_TEXT_JOBS` 按牌面 UV 生成） |
+| `track.py::UVQ()` | 每块四边形 **0..1** 归一化 | `Track_Markings`（发车格）、门架 / 标牌牌面（`Sign_*`；门架横幅无文字，距离牌与维修区文字由 `_TEXT_JOBS` 按牌面 UV 生成） |
 | `buildings.py` 手给四边形 | **米制**（`dx, dy` / `width, ln`） | 别墅平台 / 木栈道甲板（`Track_Deck_Planks`） |
 | `common.py::MB`（`box` / `cyl`） | **不生成 UV**（除非显式 `uvs=`） | 护栏立柱、门架桁架、桥桩、标牌立柱等箱体件 |
 
@@ -105,6 +104,8 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
 | `Terrain_Island_Seabed` | `terrain.py` | 唯一带 `masks` 顶点色、三个 `Terrain_*` 材质按面分配的网格 |
 | `Water_Surface` | `water.py` | y = 0 平面网格，两个 `Water_*` 材质按面分配；`apply()` 按材质名把水面所在 MeshInstance 的 `cast_shadow` 关掉（否则水下地形挡光发黑） |
 | `Track_Road` | `track.py` | 路面网格，沥青 / 木桥面 / 边线按面分配 |
+| `Track_Markings` | `track.py::build_markings()` | 地面标线：12 个交错发车格（白色 `Track_Paint`）；起终点**不画**地面黑白棋带（黑白棋只在门架横幅上） |
+| `Sign_Gantry_START_FINISH` / `Sign_Gantry_CHECKPOINT_NN`（+ `_Banner`） | `track.py::build_gantry()` | 门架（装饰，`Signage`）：桁架 `Barrier_Steel`；横幅无文字，外廓尺寸与格距一致（0.55 m × 2 行黑白棋）：起终点红色细边（0.11 m）+ 白色内框 + 满幅黑白棋场，检查点蓝色细边 + 白色内框 + 中间黑白棋带；背面 `Sign_Banner_Back`；Godot 侧对 `*_Banner` 实例挂 `banner.gdshader` 做风吹摆动 |
 | `Pit_Building` | `track.py::build_pit_building()` | 维修区大楼（Props）：壳体 + 程序化细节件（11 根壁柱、腰线、雨棚 + 斜撑、19 根窗竖梃 + 横档、10 套门框 / 卷帘盒 / 门槛 / 门号牌、屋顶女儿墙 + 立边 + 设备、5 根落水管、端墙检修门 + 百叶）；文字 `Pit_Name_Text` / `Pit_Door_Num_01..10` 也由 `_flush_texts()` 转 mesh（同在 Props，`verify.py` 的 Signage 文本检查不管它们） |
 | `Villa_Overwater` / `Villa_1..6` | `buildings.py::villa_mesh()` / `build_buildings()` | 水上屋（Props，6 个实例共享同一份 mesh）：木甲板 + 木屋 + 茅草四坡顶；细节件（墙角柱 / 踢脚 / 檐口梁 / 窗框 + 窗台 + 中梃 + 百叶 / 门框把手 / 深色屋脊卷 + 斜脊卷 + 脊饰 / 檐下椽头 / 甲板收边 + 龙骨 / 躺椅 + 小桌）。`build_buildings()` 返回 `villas` / `villa_names` |
 | `Palm_*` / `Shrub_*` 实例 | `flora.py` | `common.instance()` 链接副本共享同一份 mesh；**同一株的树干 / 叶 / 椰子实例共享同一个原点** —— `foliage.gdshader` 按实例原点（`MODEL_MATRIX[3]`）取风摆相位，原点不一致会各摆各的 |
@@ -116,10 +117,10 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
 ## 坐标、单位与 `route.json`
 
 - 单位米；Blender Z 朝上 → glTF / Godot Y 朝上：`(x, y, z)_Blender → (x, z, -y)_Godot`。`export_yup=True` 自动完成，`route.json` 由 `build.py::write_route_json()` **直接按 Godot 轴写出**。
-- `route.json` 字段：`id` / `model` / `source` / `length_m` / `road_width_m` / `closed` / `spacing_m` / `axes`、`start{ x, y, z, tx, tz, yaw }`、`checkpoints[{ i, s, x, y, z, tx, tz }]`（7 个）、`centerline[[x, y, z], ...]`（>1000 点，首尾闭合）。`yaw = atan2(-tx, -tz)`。`verify.py` 逐点核对检查点 / 起跑点在中心线上。
-- 游戏只认 `route.json`：出生点与朝向、检查点门（`session.gd` 摆的 28×10×4 m Area3D）、小地图中心线。门架 `Sign_Gantry_*` 只是装饰。
+- `route.json` 字段：`id` / `model` / `source` / `length_m` / `road_width_m` / `closed` / `spacing_m` / `axes`、`start{ x, y, z, tx, tz, s, yaw }`、`checkpoints[{ i, s, x, y, z, tx, tz }]`（atoll 12 个）、`centerline[[x, y, z], ...]`（>1000 点，首尾闭合）。`yaw = atan2(-tx, -tz)`。`verify.py` 逐点核对检查点 / 起跑点在中心线上。
+- 游戏只认 `route.json`：出生点与朝向、**通用标记门**（起终点是第 0 道门 `StartFinish`，检查点 1..N；`MapAsset.gate_specs` 读出，`session.gd::_build_gates` 摆成 28×10×4 m Area3D，meta 带 `gate_kind` / `gate_index` / `gate_s` / `gate_forward`）、小地图中心线。门架 `Sign_Gantry_*` 只是装饰（横幅无文字：起终点红细边 + 满幅黑白棋，检查点蓝细边 + 中间黑白棋带，都是白色内框 + 黑白棋为主；Godot 侧 `banner.gdshader` 风吹摆动）。
 - 地图显示名（`locales/*.json` 的 `map.<id>.name`，选图页只显示地图名）、缩略图 / 大截图、环境参数（天空 HDRI `sky_hdri` / `sky_rotation` / `sky_energy`、太阳 `sun_rot`、雾、曝光）都在 Godot 侧，见 `scripts/game/car_specs.gd` 的 `TRACKS`。
-- 门禁里 `test_model_map.gd` 写死了 `atoll` 的数值：路线 4400–4800 m、7 个检查点、4 个 `COL_*`、3 个地面形状（做新图时把这些改成按图参数化，或给新图单独写）。
+- 门禁里 `test_model_map.gd` 写死的只有通用契约：4 个 `COL_*`、3 个地面形状；路线长度 / 检查点数量 / 门数量都按 `route.json` 动态读（起终点与检查点是通用标记门，换地图模型不用改门禁）。
 
 ## 新增东西怎么扩展
 
@@ -156,7 +157,7 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
 | 贴图在某物体上糊成一片 / 密度不对 | 材质混用了米制 UV 和无 UV 网格（如 `Barrier_Steel`），或把 0..1 UV 的材质按米制 `tile` 配 | 没 UV 的统一 `triplanar`；或者给生成网格的代码补米制 UV |
 | 车掉进虚空 / 撞空气 | `COL_*` 改名或没 `hide_render` / `collision=True` | `make map-check` + `make test-map` |
 | 出生点在地底下、门不在路上 | `route.json` 轴写反 / 检查点不在中心线上 | `verify.py` 核对 + `test_model_map.gd` 的射线 / 中心线检查 |
-| 新地图门禁全红 | `test_model_map.gd` 里 `atoll` 的数值（长度 / 7 检查点 / 4 COL_*）写死 | 做新图时参数化或按图改门禁 |
+| 新地图门禁全红 | 模型不符合通用契约（4 个 `COL_*`、3 个地面形状）或 `route.json` 缺 `start` / `checkpoints` | 按 [`assets/maps/README.md`](../assets/maps/README.md) 的模型约定导；检查点数量 / 门数量按 `route.json` 动态读 |
 
 ## 文件索引
 
@@ -174,16 +175,16 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
 | `buildings.py` | 别墅（茅草屋） |
 | `scene_setup.py` / `preview_map.py` | 预览用相机 / 灯光 / 渲染（不进 glb） |
 | `common.py` | `mesh_data`（UV / 顶点色属性）、`simple_material`、`MB`（箱体 / 圆柱）、`instance`（链接副本） |
-| `verify.py` | 34 项验收（只读交付文件） |
+| `verify.py` | 36 项验收（只读交付文件） |
 
 **Godot 侧**
 
 | 文件 | 管什么 |
 | --- | --- |
-| `scripts/core/map_asset.gd` | 读 `<id>.glb` / `<id>.route.json` 的唯一入口 |
-| `scripts/game/session.gd` | `_build_map_from_model()`：实例化 → `MapMaterials.apply()` → `COL_*` → 碰撞体 → 检查点门 |
+| `scripts/core/map_asset.gd` | 读 `<id>.glb` / `<id>.route.json` 的唯一入口；起终点 / 检查点统一成通用标记门（`start_spec` / `checkpoint_specs` / `gate_specs`） |
+| `scripts/game/session.gd` | `_build_map_from_model()`：实例化 → `MapMaterials.apply()` → `COL_*` → 碰撞体 → 通用标记门（`_build_gates`：起终点 `StartFinish` + 检查点 `CheckpointNN`） |
 | `scripts/game/map_materials.gd` | `MATERIALS` / `NOISE` / `WATER` / `FOLIAGE` 表、`apply()` 分支、噪声贴图生成 |
-| `scripts/game/terrain_blend.gdshader` / `water.gdshader` / `foliage.gdshader` | 地形混合 / 水面 / 植被 |
+| `scripts/game/terrain_blend.gdshader` / `water.gdshader` / `foliage.gdshader` / `banner.gdshader` | 地形混合 / 水面 / 植被 / 门架横幅风摆（按实例 surface override，只作用于 `Sign_Gantry_*_Banner`） |
 | `scripts/game/car_specs.gd` | `TRACKS`：显示名、缩略图 / 大截图、天空 HDRI / 太阳 / 雾 / 曝光 |
-| `tools/test_model_map.gd` | 模型地图门禁（glb / route / `COL_*` / 出生点 / 检查点 / 小地图 / 材质表） |
+| `tools/test_model_map.gd` | 模型地图门禁（glb / route / `COL_*` / 出生点 / 通用标记门（起终点 + 检查点） / 小地图 / 材质表） |
 | `assets/textures/pbr/` | 8 套 CC0 贴图（`<id>/<id>_{diff,nor_gl,arm}_1k.jpg`） |

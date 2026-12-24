@@ -17,6 +17,8 @@ S = 1.0
 ROAD_HALF = L.ROAD_HALF
 KERB_W = L.KERB_W
 MARGIN = 0.02
+# Number of checkpoint gates along the route (start/finish is separate — gate 0 in route.json).
+CHECKPOINT_COUNT = 12
 
 
 # --------------------------------------------------------------------------
@@ -186,7 +188,6 @@ def build_materials():
     return dict(
         asphalt=C.simple_material("Track_Asphalt", (0.045, 0.045, 0.048), 0.85),
         paint=C.simple_material("Track_Paint", (0.80, 0.80, 0.78), 0.55),
-        paint_black=C.simple_material("Track_Paint_Black", (0.02, 0.02, 0.02), 0.6),
         deck=C.simple_material("Track_Deck_Planks", (0.34, 0.23, 0.14), 0.75),
         kerb_red=C.simple_material("Kerb_Red", (0.62, 0.025, 0.02), 0.5),
         kerb_white=C.simple_material("Kerb_White", (0.82, 0.82, 0.80), 0.5),
@@ -196,7 +197,8 @@ def build_materials():
         tire=C.simple_material("Barrier_TireWall", (0.03, 0.03, 0.032), 0.9),
         tire_band=C.simple_material("Barrier_TireWall_Band", (0.78, 0.78, 0.76), 0.7),
         concrete=C.simple_material("Barrier_Concrete", (0.42, 0.42, 0.40), 0.8),
-        banner_cp=C.simple_material("Sign_Banner_Blue", (0.015, 0.07, 0.32), 0.5),
+        banner_cp=C.simple_material("Sign_Banner_Blue", (0.035, 0.07, 0.16), 0.5),
+        banner_red=C.simple_material("Sign_Banner_Red", (0.24, 0.032, 0.024), 0.5),
         banner_white=C.simple_material("Sign_Banner_White", (0.85, 0.85, 0.83), 0.5),
         banner_black=C.simple_material("Sign_Banner_Black", (0.02, 0.02, 0.02), 0.5),
         banner_back=C.simple_material("Sign_Banner_Back", (0.25, 0.25, 0.27), 0.6),
@@ -370,18 +372,13 @@ def build_pit_lane(tr, mats):
 
 
 def build_markings(tr, mats):
+    """Ground markings: the 12 staggered grid slots behind the start line.
+
+    The start/finish chequer lives on the gantry banner only — no chequered band on the road.
+    """
     uq = UVQ()
     f0 = tr.i_start
     dsf = tr.ds * L.SCALE
-    # start/finish chequered band: 2 rows x 24 squares of 0.5 m
-    sq = 0.5
-    for r in range(2):
-        for c in range(24):
-            lat0 = -ROAD_HALF + c * sq
-            fs0 = f0 + (r * sq) / dsf
-            fs1 = f0 + ((r + 1) * sq) / dsf
-            p = pts(tr, np.array([fs0, fs1]), np.array([[lat0, lat0 + sq]]), 0.012)
-            uq.quad(p[0, 0], p[1, 0], p[1, 1], p[0, 1], mat=(r + c) % 2)
     # grid slots: 12 staggered boxes behind the line
     for k in range(12):
         fs = f0 - (8.0 + 8.0 * k) / dsf
@@ -392,7 +389,7 @@ def build_markings(tr, mats):
             fb = fs + b1 / dsf
             p = pts(tr, np.array([fa, fb]), np.array([[a0, a1]]), 0.012)
             uq.quad(p[0, 0], p[1, 0], p[1, 1], p[0, 1], mat=0)
-    return uq.build("Track_Markings", "Track", [mats["paint"], mats["paint_black"]])
+    return uq.build("Track_Markings", "Track", [mats["paint"]])
 
 
 # --------------------------------------------------------------------------
@@ -481,36 +478,68 @@ def build_gantry(tr, f, label, mats, start=False):
         if a + 1 < len(ys):
             mb.cyl((-0.25, y, bot), (-0.25, ys[a + 1], top), r * 0.6, sides=5, mat=0, matrix=M, caps=False)
             mb.cyl((0.25, y, top), (0.25, ys[a + 1], bot), r * 0.6, sides=5, mat=0, matrix=M, caps=False)
-    name = "Sign_Gantry_" + label.replace(" ", "_").replace("/", "_")
+    name = "Sign_Gantry_" + label
     ob = mb.build(name, "Signage", [mats["steel"]])
-    # banner: front faces the approaching driver (local -X), back is plain grey
+    # banner: front faces the approaching driver (local -X), back is plain grey.
+    # No text on the banner. Colours only identify the gate type as a thin edge
+    # stripe (11 cm) with an off-white inner trim — full-width blocks of red / blue
+    # read as too loud against the island / sky.
+    #   start/finish: RED edge stripe + white trim + full-face 2-row 0.55 m chequer field
+    #   checkpoint:   BLUE edge stripe + white trim + centred 2-row 0.55 m chequer band
+    # Both share the same outer size and the same chequer cell size.
     uq = UVQ()
     bw = min(2 * half - 1.4, 11.5)
     z0, z1 = 4.5, 6.15
     x = -0.28
+    bh = z1 - z0
+    cell = 0.55
+    rows = 2
+    band_h = rows * cell                        # 1.10 m
+    margin = 0.5 * (bh - band_h)                # 0.275 m above / below the chequer
+    accent = 0.11                               # coloured edge stripe (thin)
+
+    def rect(y0, y1, za, zb, mat):
+        uq.quad((x, y0, za), (x, y1, za), (x, y1, zb), (x, y0, zb), mat=mat)
+
     if start:
-        # white plate with a chequered strip above and below (modelled, not textured)
-        cell = bw / 48.0
-        for (za, zb, row) in ((z0, z0 + cell, 0), (z0 + cell, z0 + 2 * cell, 1),
-                              (z1 - 2 * cell, z1 - cell, 0), (z1 - cell, z1, 1)):
-            for c in range(48):
-                ya = bw / 2 - c * cell
-                uq.quad((x, ya, za), (x, ya - cell, za), (x, ya - cell, zb), (x, ya, zb), mat=(row + c) % 2)
-        pz0, pz1 = z0 + 2 * cell, z1 - 2 * cell
-        uq.quad((x, bw / 2, pz0), (x, -bw / 2, pz0), (x, -bw / 2, pz1), (x, bw / 2, pz1), mat=0)
-        ban_mats = [mats["banner_white"], mats["banner_black"], mats["banner_back"]]
-        text_size, text_mat = 0.5, mats["text_dark"]
+        hw = bw / 2 - margin                    # chequer field half width (10.95 m wide)
+        # coloured outer frame: bottom / top / left / right strips
+        rect(bw / 2, -bw / 2, z0, z0 + accent, 0)
+        rect(bw / 2, -bw / 2, z1 - accent, z1, 0)
+        rect(bw / 2, bw / 2 - accent, z0 + accent, z1 - accent, 0)
+        rect(-bw / 2 + accent, -bw / 2, z0 + accent, z1 - accent, 0)
+        # off-white inner trim frame
+        yi = bw / 2 - accent
+        rect(yi, -yi, z0 + accent, z0 + margin, 1)
+        rect(yi, -yi, z1 - margin, z1 - accent, 1)
+        rect(yi, hw, z0 + margin, z1 - margin, 1)
+        rect(-hw, -yi, z0 + margin, z1 - margin, 1)
+        cols = max(1, int(round((2 * hw) / cell)))
+        cw = (2 * hw) / cols
+        for r in range(rows):
+            za, zb = z0 + margin + r * cell, z0 + margin + (r + 1) * cell
+            for c in range(cols):
+                ya = hw - c * cw
+                rect(ya, ya - cw, za, zb, 1 + (r + c) % 2)
     else:
-        pz0, pz1 = z0, z1
-        uq.quad((x, bw / 2, z0), (x, -bw / 2, z0), (x, -bw / 2, z1), (x, bw / 2, z1), mat=0)
-        ban_mats = [mats["banner_cp"], mats["banner_back"]]
-        text_size, text_mat = 0.95, mats["text_light"]
+        # coloured edge stripes top / bottom + off-white trim strips
+        rect(bw / 2, -bw / 2, z0, z0 + accent, 0)
+        rect(bw / 2, -bw / 2, z1 - accent, z1, 0)
+        rect(bw / 2, -bw / 2, z0 + accent, z0 + margin, 1)
+        rect(bw / 2, -bw / 2, z1 - margin, z1 - accent, 1)
+        cols = max(1, int(round(bw / cell)))
+        cw = bw / cols
+        for r in range(rows):
+            za, zb = z0 + margin + r * cell, z0 + margin + (r + 1) * cell
+            for c in range(cols):
+                ya = bw / 2 - c * cw
+                rect(ya, ya - cw, za, zb, 1 + (r + c) % 2)
+    ban_mats = [mats["banner_red"] if start else mats["banner_cp"],
+                mats["banner_white"], mats["banner_black"], mats["banner_back"]]
     uq.quad((x + 0.04, -bw / 2, z0), (x + 0.04, bw / 2, z0), (x + 0.04, bw / 2, z1), (x + 0.04, -bw / 2, z1),
             mat=len(ban_mats) - 1)
     ban = uq.build(name + "_Banner", "Signage", ban_mats)
     ban.matrix_world = M
-    R = Matrix(((0.0, 0.0, -1.0, 0.0), (-1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0)))
-    _text(name + "_Text", label, M @ Matrix.Translation((-0.30, 0.0, 0.5 * (pz0 + pz1))) @ R, text_size, text_mat)
     return ob, ban
 
 
@@ -527,8 +556,9 @@ def corner_list(tr, thr=None):
     return out
 
 
-def checkpoint_positions(tr, count=7):
+def checkpoint_positions(tr, count=None):
     """Evenly spaced checkpoints, nudged to the straightest nearby spot (never inside the pit lane)."""
+    count = CHECKPOINT_COUNT if count is None else count
     out = []
     kmax = 1.0 / (250.0 / L.SCALE)
     for k in range(1, count + 1):
@@ -555,9 +585,9 @@ def _chevron(uq, M, x0, yc, h, w, t, direction):
 
 def build_signage(tr, mats):
     info = {"gantries": [], "distance_boards": 0, "arrow_boards": 0, "corners": []}
-    cps = [("START / FINISH", float(tr.i_start), True)]
+    cps = [("START_FINISH", float(tr.i_start), True)]
     for k, f in enumerate(checkpoint_positions(tr)):
-        cps.append(("CHECKPOINT %d" % (k + 1), f, False))
+        cps.append(("CHECKPOINT_%02d" % (k + 1), f, False))
     for label, f, start in cps:
         build_gantry(tr, f, label, mats, start=start)
         info["gantries"].append(label)

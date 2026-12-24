@@ -8,7 +8,7 @@
 assets/maps/<id>/
 ├─ <id>.glb            整张地图（Godot 导入，.import 一起入库）：
 │                      几何 + 纯色材质 + 顶点色 + COL_* 碰撞网格；不含相机 / 灯光 / 动画
-├─ <id>.route.json     路线数据（Godot 轴向）：起跑点与朝向、检查点、中心线
+├─ <id>.route.json     路线数据（Godot 轴向）：起终点与朝向（通用标记门）、检查点、中心线
 ├─ <id>_thumb.png      选图页列表缩略图（720×480，从俯视渲染裁出来）
 └─ <id>_shot.png       选图页大截图（1280×720 实机画面，`make map-shot` 生成）
 ```
@@ -17,8 +17,8 @@ assets/maps/<id>/
 
 | 位置 | 作用 |
 | --- | --- |
-| `scripts/core/map_asset.gd`（`MapAsset`） | 游戏侧唯一读取口：`has_model()` / `model_path()` / `route()` / `start()` / `checkpoint_specs()` / `chains()` / `length()` |
-| `RaceSession._build_map_from_model()` | 实例化 `.glb` → `MapMaterials.apply()` 换写实材质 → 把 `COL_*` 变成碰撞体 → 按 `route.json` 建检查点门 |
+| `scripts/core/map_asset.gd`（`MapAsset`） | 游戏侧唯一读取口：`has_model()` / `model_path()` / `route()` / `start_spec()` / `start()` / `checkpoint_specs()` / `gate_specs()` / `chains()` / `length()`；起终点与检查点统一成通用标记门 `{ kind, index, s, position, forward, yaw }` |
+| `RaceSession._build_map_from_model()` | 实例化 `.glb` → `MapMaterials.apply()` 换写实材质 → 把 `COL_*` 变成碰撞体 → 按 `route.json` 建通用标记门（`Gates` 节点：起终点 `StartFinish` + 检查点 `CheckpointNN`） |
 | `scripts/game/map_materials.gd`（`MapMaterials`） | 材质写实化：按 glb 材质名换贴图 PBR 材质（`MATERIALS` 表），关掉「顶点色当 albedo」；地形三层交给 `terrain_blend.gdshader`；水面交给 `water.gdshader`（`WATER` 表）；植被五件交给 `foliage.gdshader`（`FOLIAGE` 表） |
 | `CarSpecs.TRACKS["<id>"]` | 显示名 `display` / 缩略图 `thumb` / 大截图 `shot` / 天空·太阳·雾·曝光（环境参数只在这里给）；选图页只显示地图名，走 `locales` 的 `map.<id>.name` |
 | `CarSpecs.TRACK_ORDER` | 选图页列出来的地图（目前只有 `atoll`） |
@@ -26,7 +26,7 @@ assets/maps/<id>/
 ## `atoll`
 
 - 4.6 km / 16 弯 / 顺时针，路宽 12 m，最小弯半径 17.6 m；跨海段 420 m 木桥面（路面降到 1.0 m，陆上 2.6 m）。
-- 检查点 7 个（`route.json` 的 `checkpoints`），门架是模型里的静态几何（`Sign_Gantry_*`），过线判定是 session 按 `route.json` 摆的 Area3D。
+- 检查点 12 个（`route.json` 的 `checkpoints`），门架是模型里的静态几何（`Sign_Gantry_*`，横幅无文字、外廓与格距一致：起终点红色细边 + 白色内框 + 满幅黑白棋、检查点蓝色细边 + 白色内框 + 中间黑白棋带；Godot 侧 `banner.gdshader` 给横幅加风吹摆动），过线判定是 session 按 `route.json` 摆的 Area3D（`Gates` 节点：起终点 `StartFinish` + `Checkpoint01..12`）。
 - 环境参数（`CarSpecs.TRACKS`）：天空 HDRI `kloofendal_48d_partly_cloudy_puresky`（4k，`sky_energy` 0.7、`sky_rotation` 偏航 +2.1° 把贴图里的太阳转到 `sun_rot` 同方向）、`sun_rot` (-48, -32, 0)（太阳高度 48°）、`ambient` 0.45、曝光 0.75。见 [`assets/textures/README.md`](../textures/README.md#天空-hdrisky)。海面平面 ±4386 m，相机 far 已调到 9000 m（`camera_rig.gd`）。
 
 ### Blender 侧（源在 `source/maps/atoll/`，`.gdignore` 不让 Godot 扫）
@@ -34,7 +34,7 @@ assets/maps/<id>/
 ```bash
 # 重新构建：写 atoll.blend / track_centerline.json / atoll.glb / atoll.route.json
 make maps
-# 验收 34 项（只读交付文件，写 source/maps/atoll/verify_report.json）
+# 验收 36 项（只读交付文件，写 source/maps/atoll/verify_report.json）
 make map-check
 ```
 
@@ -63,12 +63,12 @@ source/maps/atoll/
 - 每个 `COL_*` 在 Blender 里是 `hide_render=True` + 自定义属性 `collision=true`（glTF 的 `extras`）；游戏里 `session.gd` 还会把它设成不可见，并用 `Mesh.create_trimesh_shape()` 建碰撞体。
 - 轮胎按碰撞体的**第一个 group** 查抓地力（`addons/gevp/scripts/wheel.gd` 的 `get_groups()[0]`）——`RoadBody` 的第一组必须是 `Road`。
 - 轴向：Blender `(x, y, z)`（Z 上）→ glTF / Godot `(x, z, -y)`（Y 上）。`route.json` 已经换算好并在 `verify.py` 里逐点核对过。
-- 检查点 / 起跑点由 `route.json` 给，不是从门架网格反推的 —— 门架是装饰，`route.json` 才是判定源。
+- 检查点 / 起跑点由 `route.json` 给，不是从门架网格反推的 —— 门架是装饰，`route.json` 才是判定源。起终点（`start`）与检查点（`checkpoints`）是同一形状的通用标记门（`kind` / `index` / `s` / `position` / `forward` / `yaw`），换地图（模型可以不一样）也复用同一套游戏逻辑。
 
 ## 做一张新地图
 
 1. 在 `source/maps/<id>/` 建 Blender 工作区（照 `source/maps/atoll/scripts/` 改 `build.py` 的 `MAP_ID` 和输出路径），含 `.gdignore` 由 `source/maps/.gdignore` 覆盖。
-2. `make maps`（实际是 `Blender -b --factory-startup --python source/maps/atoll/scripts/build.py -- --save`；新地图换成自己的 build.py）→ `<id>.glb` + `<id>.route.json` 写进 `assets/maps/<id>/`。
+2. `make maps`（实际是 `Blender -b --factory-startup --python source/maps/atoll/scripts/build.py -- --save`；新地图换成自己的 build.py）→ `<id>.glb` + `<id>.route.json` 写进 `assets/maps/<id>/`；`route.json` 必须含 `start`（起终点通用标记门）与 `checkpoints`。
 3. 从俯视预览裁 720×480 的 `<id>_thumb.png`（对照 `assets/maps/atoll/atoll_thumb.png`）。
 4. 大截图：`make map-shot MAP=<id>`（实机远景追尾，自动放到中心线路面最低的一段）→ `<id>_shot.png`。
 5. `scripts/game/car_specs.gd`：`TRACKS` 加一条（显示名、`thumb`、`shot`、环境参数），`TRACK_ORDER` 加 id；
@@ -78,7 +78,7 @@ source/maps/atoll/
 ## 已知取舍
 
 - `atoll.glb` 是 2156 个平铺的 MeshInstance3D（124 个共享 Mesh 资源）——桌面端没问题；要压 draw call 的话可以在 Godot 里把 `Palm_*` / `Shrub_*` / `Rock_*` / `Coral_*` 转成 MultiMeshInstance3D（模型不改）。
-- 模型只带纯色材质与顶点色（`masks` 植被/礁石权重、`Wind` 摆动权重在顶点色里）。**顶点色是数据不是颜色**：`MapMaterials.apply()` 会把所有材质的 `vertex_color_use_as_albedo` 关掉（否则 B 通道 0 会把地形 / 植物乘黑、乘黄），并把材质表里的 18 个材质换成贴图版（贴图集在 `assets/textures/pbr/`，映射表在 `scripts/game/map_materials.gd`）；地形沙 / 土 / 礁石由 `scripts/game/terrain_blend.gdshader` 按 `masks` 的 R（礁石）/ G（植被）平滑混合；`Barrier_Steel` / `Barrier_TireWall` / `Barrier_TireWall_Band` / `Track_Paint` / `Track_Paint_Black` / `Coral_*` / `Shell_*` / `Fish_*` / `Pit_Roof` / `Pit_GarageDoor`（条纹卷帘门）/ `Pit_Glass` / `Pit_Trim`（大楼腰线 / 雨棚 / 门窗框等深色金属件）/ `Villa_Glass` 走 `NOISE` 表，保留 glb 原色 / 金属度，叠一层运行时生成的粗糙度 + 法线噪声（条纹档另有程序生成的板条贴图，三平面）。
+- 模型只带纯色材质与顶点色（`masks` 植被/礁石权重、`Wind` 摆动权重在顶点色里）。**顶点色是数据不是颜色**：`MapMaterials.apply()` 会把所有材质的 `vertex_color_use_as_albedo` 关掉（否则 B 通道 0 会把地形 / 植物乘黑、乘黄），并把材质表里的 18 个材质换成贴图版（贴图集在 `assets/textures/pbr/`，映射表在 `scripts/game/map_materials.gd`）；地形沙 / 土 / 礁石由 `scripts/game/terrain_blend.gdshader` 按 `masks` 的 R（礁石）/ G（植被）平滑混合；`Barrier_Steel` / `Barrier_TireWall` / `Barrier_TireWall_Band` / `Track_Paint` / `Coral_*` / `Shell_*` / `Fish_*` / `Pit_Roof` / `Pit_GarageDoor`（条纹卷帘门）/ `Pit_Glass` / `Pit_Trim`（大楼腰线 / 雨棚 / 门窗框等深色金属件）/ `Villa_Glass` 走 `NOISE` 表，保留 glb 原色 / 金属度，叠一层运行时生成的粗糙度 + 法线噪声（条纹档另有程序生成的板条贴图，三平面）。
 - **水面**（`Water_Lagoon` / `Water_Ocean`）是 `scripts/game/water.gdshader`：按屏幕深度算垂直水深做浅→深水色与不透明度，屏幕纹理做折射（背景走 `EMISSION`，水体走 `ALBEDO`，`ALPHA = 1` 手动合成），两层噪声法线按世界 xz 滚动，岸线泡沫用水深 + 噪声打散，反射交给引擎镜面。波浪法线 / 泡沫噪声是运行时 `NoiseTexture2D` 生成的（不入库），参数在 `MapMaterials.WATER` 表；水面网格不投影（`cast_shadow` 在 `apply()` 里关掉，否则水下地形被挡光发黑）。
 - **植被**（`Palm_Trunk` / `Palm_Frond` / `Palm_Coconut` / `Shrub_Leaf` / `Shrub_Stem`）是 `scripts/game/foliage.gdshader`：`cull_disabled` 双面（模型是单面薄片几何）、按 `FRONT_FACING` 翻法线、`BACKLIGHT` 逆光透光；顶点着色器用顶点色 `Wind`（R = 摆动权重、G = 高度比例）做风摆（整株按实例原点相位慢摆 + 按世界坐标快抖，位移换算回模型空间）；叶色从底色到叶尖色按 R 渐变，再叠世界空间三平面噪声做明暗斑驳；`Palm_Trunk` 用 `use_texture` 分支走三平面树皮贴图（复用 `MATERIALS` 表里的 `Palm_Trunk` 贴图配置）。参数在 `MapMaterials.FOLIAGE` 表，噪声是运行时 `NoiseTexture2D` 生成（不入库）。植物的轮廓仍是几何薄片，不做 alpha 贴图。
-- 只剩标牌（门架横幅 / 文字 / 牌面 / 箭头）是纯色平涂材质；维修区大楼与水上屋都已补几何细节（大楼：壁柱 / 腰线 / 雨棚 / 窗竖梃 / 门框卷帘盒 / 门号牌 / 屋顶女儿墙立边设备 / 落水管 / 端墙门窗；水上屋：墙角柱 / 踢脚 / 檐口梁 / 窗框窗台中梃百叶 / 门框 / 深色屋脊斜脊卷 + 脊饰 / 檐下椽头 / 甲板收边龙骨 / 躺椅小桌）。
+- 只剩标牌（门架横幅 / 文字 / 牌面 / 箭头）是纯色平涂材质 —— 其中门架横幅 `Sign_Gantry_*_Banner` 在 Godot 侧挂 `banner.gdshader`（`MapMaterials._apply_banner_sway`，按实例 surface override，挂点收住的横向波浪 + 阵风相位）；维修区大楼与水上屋都已补几何细节（大楼：壁柱 / 腰线 / 雨棚 / 窗竖梃 / 门框卷帘盒 / 门号牌 / 屋顶女儿墙立边设备 / 落水管 / 端墙门窗；水上屋：墙角柱 / 踢脚 / 檐口梁 / 窗框窗台中梃百叶 / 门框 / 深色屋脊斜脊卷 + 脊饰 / 檐下椽头 / 甲板收边龙骨 / 躺椅小桌）。

@@ -7,13 +7,13 @@ extends SceneTree
 ##
 ## 判据：
 ##   1) MapAsset.has_model()，glb 能 load 成 PackedScene
-##   2) route.json 自洽：长度 / 闭合 / 7 个检查点都在中心线上 / 起跑点与朝向对得上切线
+##   2) route.json 自洽：长度 / 闭合 / 检查点都在中心线上 / 起跑点与朝向对得上切线
 ##   3) session.build() 成功；COL_* 全部隐藏，并且都变成了 CollisionShape3D
 ##   4) RoadBody 的第一个组是 Road（GEVP 读 get_groups()[0] 决定抓地力），
 ##      其余碰撞体（COL_Shoulder / COL_Barrier / COL_Terrain）在 Grass 组
 ##   5) 出生点落在路面碰撞体上（向下的射线打在 RoadBody 上，高度就是中心线高度）
 ##   6) 轮子落地（contact >= 3）
-##   7) 检查点门 7 个，位置在路面上
+##   7) 通用标记门：起终点门（index 0）+ 每个 route.json 检查点各一道门，位置在路面上
 ##   8) 小地图链条够密（> 200 点）
 ##
 ## 跑法: godot --headless --fixed-fps 60 --path . --script res://tools/test_model_map.gd -- [map_id]
@@ -61,10 +61,12 @@ func _run() -> void:
 	var route := MapAsset.route(map_id)
 	_check(not route.is_empty(), "%s: route.json parses" % map_id)
 	var length := float(route.get("length_m", 0.0))
-	_check(length > 4400.0 and length < 4800.0, "%s: route is %.0f m long" % [map_id, length])
+	_check(length > 100.0, "%s: route is %.0f m long" % [map_id, length])
 	_check(bool(route.get("closed", false)), "%s: route is a closed circuit" % map_id)
 	var cps: Array = route.get("checkpoints", [])
-	_check(cps.size() == 7, "%s: 7 checkpoints in the route (%d)" % [map_id, cps.size()])
+	var cp_specs: Array = MapAsset.checkpoint_specs(map_id)
+	_check(cps.size() > 0 and cp_specs.size() == cps.size(),
+		"%s: route carries %d checkpoints (MapAsset reads %d)" % [map_id, cps.size(), cp_specs.size()])
 	_center = route.get("centerline", [])
 	_check(_center.size() > 1000, "%s: %d centreline points" % [map_id, _center.size()])
 	if _center.size() < 2:
@@ -82,6 +84,13 @@ func _run() -> void:
 	var want_yaw := atan2(-float(st.get("tx", 0.0)), -float(st.get("tz", 1.0)))
 	_check(absf(angle_difference(float(st.get("yaw", 0.0)), want_yaw)) < 0.01,
 		"%s: start yaw follows the tangent" % map_id)
+	# 起终点是通用标记点（第 0 道门）：MapAsset 把它和检查点统一成同一形状
+	var start_spec: Dictionary = MapAsset.start_spec(map_id)
+	_check(String(start_spec.get("kind", "")) == "start" and int(start_spec.get("index", -1)) == 0
+		and (start_spec.get("position", Vector3.ZERO) as Vector3).distance_to(sp) < 0.05
+		and (start_spec.get("forward", Vector3.ZERO) as Vector3).dot(
+			Vector3(float(st.get("tx", 0.0)), 0.0, float(st.get("tz", 1.0))).normalized()) > 0.99,
+		"%s: MapAsset.start_spec gives the generic start/finish marker" % map_id)
 	var bad_cp := 0
 	var worst_cp := 0.0
 	for raw in cps:
@@ -251,12 +260,21 @@ func _run() -> void:
 		var drift := v.global_position.distance_to(sess.spawn_point)
 		_check(drift < 4.0, "%s: the car stays on its spawn while idle (%.2f m)" % [map_id, drift])
 
-	# --- 7) the checkpoint gates
-	var gates := sess.get_node_or_null("Checkpoints")
-	_check(gates != null and gates.get_child_count() == 7,
-		"%s: 7 checkpoint gates in the session (%d)" % [map_id, gates.get_child_count() if gates != null else -1])
+	# --- 7) the generic gates: start/finish (index 0) + one per route checkpoint
+	var gate_specs: Array = MapAsset.gate_specs(map_id)
+	var want_gates := 1 + cps.size()
+	_check(gate_specs.size() == want_gates and String(gate_specs[0].get("kind", "")) == "start"
+		and int(gate_specs[0].get("index", -1)) == 0,
+		"%s: MapAsset.gate_specs = start/finish + %d checkpoints (%d gates)" % [
+			map_id, cps.size(), gate_specs.size()])
+	var gates := sess.get_node_or_null("Gates")
+	_check(gates != null and gates.get_child_count() == want_gates,
+		"%s: %d gates in the session (start/finish + %d checkpoints, got %d)" % [
+			map_id, want_gates, cps.size(), gates.get_child_count() if gates != null else -1])
 	if gates != null:
 		var off := 0
+		var start_gate: Area3D = null
+		var cp_gates := 0
 		for g in gates.get_children():
 			var area := g as Area3D
 			if area == null:
@@ -265,7 +283,17 @@ func _run() -> void:
 			var d2 := _dist_to_centerline(area.position - Vector3(0.0, 3.0, 0.0))
 			if d2 > ROAD_HALF:
 				off += 1
+			if String(area.get_meta("gate_kind", "")) == "start":
+				start_gate = area
+			else:
+				cp_gates += 1
 		_check(off == 0, "%s: every gate stands over the road (%d off)" % [map_id, off])
+		_check(cp_gates == cps.size(), "%s: one gate per route checkpoint (%d/%d)" % [
+			map_id, cp_gates, cps.size()])
+		_check(start_gate != null and start_gate.name == "StartFinish"
+			and int(start_gate.get_meta("gate_index", -1)) == 0
+			and start_gate.global_position.distance_to(sess.spawn_point + Vector3(0.0, 3.0, 0.0)) < 0.5,
+			"%s: start/finish gate sits on the route start" % map_id)
 
 	# --- 8) the minimap chain
 	var chains: Array[PackedVector3Array] = MapAsset.chains(map_id)

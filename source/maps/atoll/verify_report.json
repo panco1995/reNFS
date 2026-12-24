@@ -1,5 +1,5 @@
 {
- "passed": 34,
+ "passed": 36,
  "failed": [],
  "checks": {
   "centerline_is_curve_object": {
@@ -45,7 +45,7 @@
      "Track": 6,
      "Kerbs": 2,
      "Barriers": 6,
-     "Signage": 71,
+     "Signage": 73,
      "Props": 706,
      "Vegetation": 1376,
      "Water": 1,
@@ -124,6 +124,7 @@
      "Sign_Banner_Back",
      "Sign_Banner_Black",
      "Sign_Banner_Blue",
+     "Sign_Banner_Red",
      "Sign_Banner_White",
      "Sign_Board_Black",
      "Sign_Text_Black",
@@ -136,7 +137,6 @@
      "Track_Asphalt",
      "Track_Deck_Planks",
      "Track_Paint",
-     "Track_Paint_Black",
      "Villa_Door",
      "Villa_Glass",
      "Villa_Thatch",
@@ -226,26 +226,61 @@
     ]
    }
   },
-  "gantries_start_plus_6_checkpoints": {
+  "gantries_start_plus_12_checkpoints": {
    "ok": true,
    "detail": {
     "gantries": [
-     "Sign_Gantry_CHECKPOINT_1",
-     "Sign_Gantry_CHECKPOINT_2",
-     "Sign_Gantry_CHECKPOINT_3",
-     "Sign_Gantry_CHECKPOINT_4",
-     "Sign_Gantry_CHECKPOINT_5",
-     "Sign_Gantry_CHECKPOINT_6",
-     "Sign_Gantry_CHECKPOINT_7",
-     "Sign_Gantry_START___FINISH"
+     "Sign_Gantry_CHECKPOINT_01",
+     "Sign_Gantry_CHECKPOINT_02",
+     "Sign_Gantry_CHECKPOINT_03",
+     "Sign_Gantry_CHECKPOINT_04",
+     "Sign_Gantry_CHECKPOINT_05",
+     "Sign_Gantry_CHECKPOINT_06",
+     "Sign_Gantry_CHECKPOINT_07",
+     "Sign_Gantry_CHECKPOINT_08",
+     "Sign_Gantry_CHECKPOINT_09",
+     "Sign_Gantry_CHECKPOINT_10",
+     "Sign_Gantry_CHECKPOINT_11",
+     "Sign_Gantry_CHECKPOINT_12",
+     "Sign_Gantry_START_FINISH"
     ],
-    "checkpoints": 7
+    "checkpoints": 12,
+    "expected": 12
+   }
+  },
+  "gantry_banners_no_text_distinct_styles": {
+   "ok": true,
+   "detail": {
+    "gantry_texts": [],
+    "start_materials": [
+     "Sign_Banner_Red",
+     "Sign_Banner_White",
+     "Sign_Banner_Black",
+     "Sign_Banner_Back"
+    ],
+    "checkpoint_materials": [
+     "Sign_Banner_Blue",
+     "Sign_Banner_White",
+     "Sign_Banner_Black",
+     "Sign_Banner_Back"
+    ],
+    "start_frame_faces": 4,
+    "checkpoint_frame_faces": 2
+   }
+  },
+  "no_ground_start_chequer": {
+   "ok": true,
+   "detail": {
+    "materials": [
+     "Track_Paint"
+    ],
+    "tris": 72
    }
   },
   "sign_text_is_mesh": {
    "ok": true,
    "detail": {
-    "text_objects": 53,
+    "text_objects": 45,
     "curves": []
    }
   },
@@ -368,14 +403,14 @@
    "ok": true,
    "detail": {
     "path": "/Users/tm00013/reNFS/assets/maps/atoll/atoll.glb",
-    "size_mb": 24.66
+    "size_mb": 25.32
    }
   },
   "centerline_json_exported": {
    "ok": true,
    "detail": {
     "path": "/Users/tm00013/reNFS/source/maps/atoll/track_centerline.json",
-    "size_kb": 97.2
+    "size_kb": 97.3
    }
   },
   "route_json_in_godot_axes": {
@@ -384,17 +419,19 @@
     "points": 2607,
     "axis_error_m": 0.005,
     "start_error_m": 0.0002,
-    "checkpoints": 7,
+    "checkpoint_error_m": 0.0006,
+    "checkpoints": 12,
+    "centerline_checkpoints": 12,
     "length_m": 4600.0
    }
   },
   "instancing_and_budget": {
    "ok": true,
    "detail": {
-    "mesh_objects": 2163,
-    "unique_meshes": 132,
-    "unique_tris": 679381,
-    "instanced_tris": 1449797,
+    "mesh_objects": 2165,
+    "unique_meshes": 134,
+    "unique_tris": 690829,
+    "instanced_tris": 1461245,
     "collision_tris": 62256
    }
   }

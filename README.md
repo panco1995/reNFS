@@ -99,7 +99,7 @@ Godot 不在 PATH 时：`make GODOT="/path/to/godot" <目标>`。Blender 侧命�
 
 ### 赛道
 
-模型地图 `atoll`：4.6 km 顺时针环岛，16 弯，跨海木栈桥，6 栋水上屋，7 个检查点。地图目录约定见 [`assets/maps/README.md`](assets/maps/README.md)。
+模型地图 `atoll`：4.6 km 顺时针环岛，16 弯，跨海木栈桥，6 栋水上屋，12 个检查点。地图目录约定见 [`assets/maps/README.md`](assets/maps/README.md)。
 
 ### 车辆
 
