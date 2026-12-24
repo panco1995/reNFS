@@ -18,7 +18,8 @@ extends RefCounted
 ##      （triplanar），贴图密度按「米」统一，不依赖 UV、不拉伸。
 ## 3. **没有合适贴图的材质加噪声微变化**（NOISE 表）：保留 glb 原色 / 金属度 / 粗糙度，
 ##    只叠一层运行时生成的灰度噪声当 roughness_texture、噪声法线当 normal_texture，
-##    同样走三平面。用来打破「整块光滑塑料」的观感（护栏镀锌钢、轮胎墙、路面油漆）。
+##    同样走三平面。用来打破「整块光滑塑料」的观感（护栏镀锌钢、轮胎墙、路面油漆、
+##    建筑屋顶 / 卷帘门 / 玻璃）。
 ##    没进表的材质保持 glb 原色（只做第 1 步）。
 
 ## 贴图集根目录：`<root><集名>/<集名>_{diff,nor_gl,arm}_1k.jpg`
@@ -105,14 +106,29 @@ const MATERIALS := {
 		"tex": "concrete_wall_009", "map": "triplanar", "tile": 1.0,
 		"tint": Color(0.97, 0.97, 0.95), "rough": 0.9, "normal": 0.7,
 	},
+	# --- 维修区大楼 / 水上屋（无 UV，走三平面）
+	"Pit_Wall": {
+		"tex": "concrete_wall_009", "map": "triplanar", "tile": 2.4,
+		"tint": Color(1.18, 1.15, 1.08), "rough": 1.0, "normal": 0.7,
+	},
+	"Villa_Wall_Cladding": {
+		"tex": "weathered_brown_planks", "map": "triplanar", "tile": 1.4,
+		"tint": Color(0.86, 0.74, 0.58), "rough": 1.0, "normal": 0.9,
+	},
+	"Villa_Door": {
+		"tex": "weathered_brown_planks", "map": "triplanar", "tile": 1.0,
+		"tint": Color(0.42, 0.32, 0.24), "rough": 1.0, "normal": 0.8,
+	},
 }
 
 ## 噪声微变化材质（按 glb 材质名）：不换 albedo，保留 glb 原色 / 金属度 / 粗糙度。
-## - `kind`：噪声档位（见 _make_surface_noise）：`steel` = 细颗粒镀锌钢，`soft` = 低频橡胶 / 漆面
+## - `kind`：噪声档位（见 _make_surface_noise）：`steel` = 细颗粒镀锌钢，`soft` = 低频橡胶 / 漆面，
+##   `ribbed` = 横向条纹（卷帘门 / 金属板，另外带一条条纹 albedo）
 ## - `tile`：一张噪声覆盖的米数（三平面）
 ## - `rough`：roughness = glb 原值 × 该倍率 × 噪声（噪声均值 ~0.5，所以倍率一般 > 1）
 ## - `normal`：噪声法线强度
 ## - `tint`：可选，覆盖 albedo_color（sRGB）；不给就保留 glb 原色
+## - `metallic`：可选，覆盖 metallic（玻璃 / 金属板用；不给保留 glb 原值）
 const NOISE := {
 	"Barrier_Steel": {
 		"kind": "steel", "tile": 0.8, "rough": 1.7, "normal": 0.15,
@@ -123,6 +139,24 @@ const NOISE := {
 	},
 	"Track_Paint": {
 		"kind": "soft", "tile": 1.2, "rough": 1.4, "normal": 0.10,
+	},
+	# --- 维修区大楼（屋顶金属板 / 条纹卷帘门 / 上层玻璃带）
+	"Pit_Roof": {
+		"kind": "soft", "tile": 2.0, "rough": 1.4, "normal": 0.25,
+		"metallic": 0.25, "tint": Color(0.38, 0.39, 0.42),
+	},
+	"Pit_GarageDoor": {
+		"kind": "ribbed", "tile": 1.2, "rough": 1.3, "normal": 1.0,
+		"metallic": 0.35, "tint": Color(0.28, 0.29, 0.31),
+	},
+	"Pit_Glass": {
+		"kind": "soft", "tile": 2.0, "rough": 1.6, "normal": 0.04,
+		"metallic": 0.55, "tint": Color(0.34, 0.41, 0.47),
+	},
+	# --- 水上屋（深色反射玻璃）
+	"Villa_Glass": {
+		"kind": "soft", "tile": 1.0, "rough": 1.5, "normal": 0.04,
+		"metallic": 0.52, "tint": Color(0.30, 0.36, 0.42),
 	},
 }
 
@@ -319,11 +353,13 @@ static func _make_water_noise() -> Dictionary:
 	}
 
 
-## 噪声微变化材质用到的噪声图（运行时生成，不入库），分两档：
-##   steel：细颗粒 roughness 噪声（镀锌钢的晶花）+ 很轻的法线噪声
-##   soft ：低频 roughness 噪声（橡胶 / 漆面的磨损斑）+ 稍强的法线噪声
+## 噪声微变化材质用到的噪声图（运行时生成，不入库），分三档：
+##   steel ：细颗粒 roughness 噪声（镀锌钢的晶花）+ 很轻的法线噪声
+##   soft  ：低频 roughness 噪声（橡胶 / 漆面的磨损斑）+ 稍强的法线噪声
+##   ribbed：横向条纹（卷帘门）：albedo 接缝压暗 + roughness 条纹 + 圆棱法线
 ## roughness 噪声用 color_ramp 收窄到中间段（0.30–0.70），避免出现全亮 / 全暗的大斑块。
 static func _make_surface_noise() -> Dictionary:
+	const RIBS := 12   # 条纹档：每张贴图 12 条板（tile 1.2 m ≈ 10 cm 一条卷帘片）
 	return {
 		"steel": {
 			"rough": _ramp_tex(7201, 0.11, 256, 3, 0.32, 0.68),
@@ -333,7 +369,39 @@ static func _make_surface_noise() -> Dictionary:
 			"rough": _ramp_tex(7203, 0.015, 256, 3, 0.30, 0.70),
 			"normal": _noise_tex(7204, 0.03, 256, true, 4.0, 3),
 		},
+		"ribbed": {
+			"albedo": _stripe_tex(RIBS, 0.62, 1.0),
+			"rough": _stripe_tex(RIBS, 0.35, 0.75),
+			"normal": _stripe_normal_tex(RIBS, 0.55),
+		},
 	}
+
+
+## 条纹灰度贴图（横向板条）：每条板中间亮、接缝暗（albedo 接缝阴影 / roughness 条纹共用）。
+static func _stripe_tex(ribs: int, lo: float, hi: float, size: int = 96) -> ImageTexture:
+	var img := Image.create(size, size, false, Image.FORMAT_RGB8)
+	for y in size:
+		var v := float(y) / float(size)
+		var s := 0.5 - 0.5 * cos(TAU * float(ribs) * v)
+		var c := lerpf(lo, hi, pow(s, 0.55))
+		for x in size:
+			img.set_pixel(x, y, Color(c, c, c))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+## 条纹法线贴图：每条板是圆棱（高度 h = 0.5 - 0.5·cos），法线沿 V 方向按斜率倾斜。
+static func _stripe_normal_tex(ribs: int, strength: float, size: int = 96) -> ImageTexture:
+	var img := Image.create(size, size, false, Image.FORMAT_RGB8)
+	for y in size:
+		var v := float(y) / float(size)
+		var slope := sin(TAU * float(ribs) * v) * strength
+		var n := Vector3(0.0, -slope, 1.0).normalized()
+		var col := Color(n.x * 0.5 + 0.5, n.y * 0.5 + 0.5, n.z * 0.5 + 0.5)
+		for x in size:
+			img.set_pixel(x, y, col)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 
 ## 灰度噪声贴图：把 _noise_tex 的输出映射到 [lo, hi] 灰阶（乘在 albedo 上时用来缩对比）。
@@ -500,9 +568,14 @@ static func _build_noise_material(mat_name: String, src: StandardMaterial3D,
 	m.vertex_color_use_as_albedo = false
 	if spec.has("tint"):
 		m.albedo_color = spec.tint
+	if spec.has("metallic"):
+		m.metallic = float(spec.metallic)
 
 	var kind := String(spec.get("kind", "soft"))
 	var noise_set: Dictionary = noise[kind]
+	# 条纹档自带一张接缝压暗的 albedo（给卷帘门 / 金属板用）
+	if noise_set.has("albedo"):
+		m.albedo_texture = noise_set.albedo
 	m.roughness_texture = noise_set.rough
 	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GRAYSCALE
 	m.roughness *= float(spec.get("rough", 1.0))

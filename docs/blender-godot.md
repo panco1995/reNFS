@@ -42,12 +42,19 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
 | `Barrier_Steel` | `track.py`（护栏条带 + 立柱 + 门架桁架） | `NOISE`（噪声微变化，保留原色 / 金属度） | 三平面 0.8 m · 细颗粒 roughness 噪声 + 轻法线噪声 |
 | `Barrier_TireWall` | `track.py`（轮胎墙黑色段） | `NOISE` | 三平面 0.9 m · 低频 roughness 噪声 + 法线噪声 |
 | `Track_Paint` | `track.py`（路面边线 / 维修区车道） | `NOISE` | 三平面 1.2 m · 低频 roughness 噪声 + 轻法线噪声 |
+| `Pit_Wall` | `track.py`（`Pit_Building` 墙体） | `MATERIALS` | 三平面 2.4 m · `concrete_wall_009`（tint 提亮成白墙） |
+| `Pit_Roof` | `track.py`（`Pit_Building` 屋顶板） | `NOISE`（`soft`） | 三平面 2.0 m · 金属漆面噪声（metallic 0.25） |
+| `Pit_GarageDoor` | `track.py`（`Pit_Building` 10 个卷帘门） | `NOISE`（`ribbed` 条纹档） | 三平面 1.2 m · 12 条板程序贴图（albedo 接缝暗 / roughness / 圆棱法线 ≈ 10 cm 一条） |
+| `Pit_Glass` | `track.py`（`Pit_Building` 上层玻璃带） | `NOISE`（`soft`） | 三平面 2.0 m · 深蓝反射玻璃（metallic 0.55） |
+| `Villa_Wall_Cladding` | `buildings.py`（`Villa_*` 木墙板） | `MATERIALS` | 三平面 1.4 m · `weathered_brown_planks` |
+| `Villa_Door` | `buildings.py`（`Villa_*` 门） | `MATERIALS` | 三平面 1.0 m · `weathered_brown_planks`（深色木） |
+| `Villa_Glass` | `buildings.py`（`Villa_*` 窗） | `NOISE`（`soft`） | 三平面 1.0 m · 深蓝反射玻璃（metallic 0.52） |
 
 ### 未接管（保持 glb 纯色 + 原 roughness / metallic）
 
-`Barrier_TireWall_Band`、`Track_Paint_Black`、`Coral_*`（6 种）、`Fish_*`（3 种）、`Shell_*`（6 种）、`Sign_*`、`Villa_Glass` / `Villa_Door` / `Villa_Wall_Cladding`、`Pit_Glass` / `Pit_Wall` / `Pit_Roof` / `Pit_GarageDoor`。
+`Barrier_TireWall_Band`、`Track_Paint_Black`、`Coral_*`（6 种）、`Fish_*`（3 种）、`Shell_*`（6 种）、`Sign_*`。
 
-按 2026-12 统计共 32 个（主要是珊瑚、贝壳、鱼和标牌）。`MapMaterials.apply()` 对它们只做一件事：关掉 `vertex_color_use_as_albedo`。
+按 2026-12 统计共 25 个（主要是珊瑚、贝壳、鱼和标牌）。`MapMaterials.apply()` 对它们只做一件事：关掉 `vertex_color_use_as_albedo`。
 
 ### 材质侧硬约束（`verify.py` 会挡）
 
@@ -118,7 +125,7 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
 | --- | --- | --- |
 | 保持纯色 | `simple_material("Prefix_Name", color, rough, metallic)`，前缀在白名单里 | 不用改（`apply()` 自动只关顶点色乘色） |
 | 换贴图 PBR | 正确材质名；若要 UV 平铺，网格给**米制 UV**（`ribbon()` 或手给）；否则留空走三平面 | `MapMaterials.MATERIALS["Prefix_Name"] = { tex, map, tile, tint, rough, normal }`；贴图集放 `assets/textures/pbr/<id>/`（`diff` / `nor_gl` / `arm` 三张，法线图按 BC7 三通道 `.import`，见 [`assets/textures/README.md`](../assets/textures/README.md)） |
-| 只加噪声微变化（没有合适贴图） | 正确材质名，扁平 Principled 给好原色 / 金属度 / 粗糙度 | `MapMaterials.NOISE["Prefix_Name"] = { kind, tile, rough, normal, tint? }`（`kind` 选 `steel` 细颗粒 / `soft` 低频；三平面，保留原色与金属度） |
+| 只加噪声微变化（没有合适贴图） | 正确材质名，扁平 Principled 给好原色 / 金属度 / 粗糙度 | `MapMaterials.NOISE["Prefix_Name"] = { kind, tile, rough, normal, tint?, metallic? }`（`kind` 选 `steel` 细颗粒 / `soft` 低频 / `ribbed` 横向条纹卷帘片；三平面；不给 `tint` / `metallic` 就保留 glb 原值） |
 | 风摆 / 双面薄片 | 几何 + 顶点色通道（如 `Wind`）+ 占位材质名 | 在 `MapMaterials.FOLIAGE` 表加一项（或照 `foliage.gdshader` 写新 shader + `apply()` 分支 + 门禁） |
 | 其他自定义 shader（水面 / 地形那种） | 占位纯色材质 + 需要的顶点色 / 分面材质 | 新 `scripts/game/<name>.gdshader` + `MapMaterials` 表 + `apply()` 分支 + `make import` 生成 `.uid` + `test_model_map.gd` 加检查 + 本文档补一行 |
 
