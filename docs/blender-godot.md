@@ -119,7 +119,7 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
 - 单位米；Blender Z 朝上 → glTF / Godot Y 朝上：`(x, y, z)_Blender → (x, z, -y)_Godot`。`export_yup=True` 自动完成，`route.json` 由 `build.py::write_route_json()` **直接按 Godot 轴写出**。
 - `route.json` 字段：`id` / `model` / `source` / `length_m` / `road_width_m` / `closed` / `spacing_m` / `axes`、`start{ x, y, z, tx, tz, s, yaw }`、`checkpoints[{ i, s, x, y, z, tx, tz }]`（atoll 12 个）、`centerline[[x, y, z], ...]`（>1000 点，首尾闭合）。`yaw = atan2(-tx, -tz)`。`verify.py` 逐点核对检查点 / 起跑点在中心线上。
 - 游戏只认 `route.json`：出生点与朝向、**通用标记门**（起终点是第 0 道门 `StartFinish`，检查点 1..N；`MapAsset.gate_specs` 读出，`session.gd::_build_gates` 摆成 28×10×4 m Area3D，meta 带 `gate_kind` / `gate_index` / `gate_s` / `gate_forward`）、小地图中心线。门架 `Sign_Gantry_*` 只是装饰（横幅无文字：起终点红细边 + 满幅黑白棋，检查点蓝细边 + 中间黑白棋带，都是白色内框 + 黑白棋为主；Godot 侧 `banner.gdshader` 风吹摆动）。
-- 地图显示名（`locales/*.json` 的 `map.<id>.name`，选图页只显示地图名）、缩略图 / 大截图、环境参数（天空 HDRI `sky_hdri` / `sky_rotation` / `sky_energy`、太阳 `sun_rot`、雾、曝光）都在 Godot 侧，见 `scripts/game/car_specs.gd` 的 `TRACKS`。
+- 地图显示名（`locales/*.json` 的 `map.<id>.name`，选图页只显示地图名）、3 张实机景色照（`shots`）、环境参数（天空 HDRI `sky_hdri` / `sky_rotation` / `sky_energy`、太阳 `sun_rot`、雾、曝光）都在 Godot 侧，见 `scripts/game/car_specs.gd` 的 `TRACKS`。
 - 门禁里 `test_model_map.gd` 写死的只有通用契约：4 个 `COL_*`、3 个地面形状；路线长度 / 检查点数量 / 门数量都按 `route.json` 动态读（起终点与检查点是通用标记门，换地图模型不用改门禁）。
 
 ## 新增东西怎么扩展
@@ -185,6 +185,6 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
 | `scripts/game/session.gd` | `_build_map_from_model()`：实例化 → `MapMaterials.apply()` → `COL_*` → 碰撞体 → 通用标记门（`_build_gates`：起终点 `StartFinish` + 检查点 `CheckpointNN`） |
 | `scripts/game/map_materials.gd` | `MATERIALS` / `NOISE` / `WATER` / `FOLIAGE` 表、`apply()` 分支、噪声贴图生成 |
 | `scripts/game/terrain_blend.gdshader` / `water.gdshader` / `foliage.gdshader` / `banner.gdshader` | 地形混合 / 水面 / 植被 / 门架横幅风摆（按实例 surface override，只作用于 `Sign_Gantry_*_Banner`） |
-| `scripts/game/car_specs.gd` | `TRACKS`：显示名、缩略图 / 大截图、天空 HDRI / 太阳 / 雾 / 曝光 |
+| `scripts/game/car_specs.gd` | `TRACKS`：显示名、3 张实机景色照 `shots`、天空 HDRI / 太阳 / 雾 / 曝光 |
 | `tools/test_model_map.gd` | 模型地图门禁（glb / route / `COL_*` / 出生点 / 通用标记门（起终点 + 检查点） / 小地图 / 材质表） |
 | `assets/textures/pbr/` | 8 套 CC0 贴图（`<id>/<id>_{diff,nor_gl,arm}_1k.jpg`） |

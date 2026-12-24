@@ -484,7 +484,7 @@ func _run() -> void:
 	await _frames(8)
 	_check(main.map_select.visible and not main.main_menu.visible, "Quick Race opens the map select screen")
 	await _shot("test_map_select.png")
-	var atoll_btn: SlantedThumb = main.map_select._list.thumb_of("atoll")
+	var atoll_btn: Control = main.map_select._list.item_of("atoll")
 	_check(atoll_btn != null, "map select has an atoll entry")
 	if atoll_btn != null:
 		_click_at(atoll_btn.get_global_rect().get_center())

@@ -9,7 +9,7 @@
 | `make test-camera` | `test_camera.gd` | 视角表自洽、追尾机位独立于车身、第一人称藏车身、车内视角转向 / 眼点 / 五车同侧、拍照模式（进出不跳、脱离车、屏蔽驾驶输入、俯仰限 85°、HUD 开关、车自动刹停） | 无头 |
 | `make test-suspension` | `test_suspension.gd` | 落地与急刹：胎顶上抬 ≤ 轮拱余量、底盘不入地、车壳最低点在地面之上、轮胎贴地 | 无头 |
 | `make test-paint` | `test_paint.gd` | 每车 4 轮 + `Paint_` 材质、卡钳不在轮组、原厂 / 方案配色与还原、选色语义、不写 `settings.cfg` | 无头 |
-| `make test-minimap` | `test_minimap.gd` | 小地图投影（车头朝上、左右不反、四朝向的北向、面板量程与前瞻）、每张地图有路网且出生点在路网上 | 无头 |
+| `make test-minimap` | `test_minimap.gd` | 小地图投影（车头朝上、左右不反、四朝向的北向、面板量程与前瞻）、每张地图有路网且出生点在路网上、闭环链首尾相接、里程 / 下一个检查点（按里程顺移、跑过最后一个回到第一个）/ 终点门 | 无头 |
 | `make test-dial` | `test_dial.gd` | 速度表盘指针角度随速度线性、刻度与量程对齐 | 无头 |
 | `make test-audio` | `test_audio.gd` | 总线结构、BGM 随机轮播、音量、UI 与车辆音效 | 无头 |
 | `make test-map` | `test_model_map.gd` | 模型地图：glb 可加载、`route.json` 自洽、`COL_*` 碰撞体与分组、射线落在路面、通用标记门（起终点 `StartFinish` + 每个 `route.json` 检查点各一道门）都在路面上、小地图链条有数据且清空拷贝后缓存不丢、材质写实化（没有材质用顶点色当 albedo、贴图表里的材质都有 albedo/法线/粗糙度贴图、地形混合 shader 挂上贴图、两张水面材质都跑 water shader 且噪声贴图挂了、五个植被材质都跑 foliage shader 且噪声 / 摆幅 / 树干树皮贴图挂了、`NOISE` 表的材质都有粗糙度 + 法线噪声且开了世界三平面、配了 `sky_hdri` 的图天空必须挂上 `PanoramaSkyMaterial` 且 `radiance_size=256`） | 无头 |
@@ -30,7 +30,7 @@ CI（`.github/workflows/gates.yml`，每次 push）跑 8 个无头门禁；`auto
 | `preview_cockpit.gd` | 五车座舱：静止 / 打左舵 / 打右舵 |
 | `preview_lights.gd` | 夜色下车灯：前照灯 / 日行灯 / 刹车 + 双闪 / 光束（`-- <car\|all> <view\|all>`） |
 | `preview_photo.gd` | 拍照模式提示条、绕车、俯拍、藏 HUD、退出 |
-| `capture_map_art.gd` | 选图页大截图 → `assets/maps/<id>/<id>_shot.png`（`make map-shot`） |
+| `capture_map_art.gd` | 选图页的 3 张实机景色照 → `assets/maps/<id>/<id>_shot_1..3.png`（`make map-shot`） |
 | `capture_docs.gd` | README 交付截图 → `docs/screenshots/`（`make screenshots`） |
 | `render_art.gd` | 车辆缩略图 → `generated/ui/car_*.png`（`make art`） |
 | `make_menu_bars.gd` | 主菜单条底图 |

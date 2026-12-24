@@ -9,9 +9,12 @@ assets/maps/<id>/
 ├─ <id>.glb            整张地图（Godot 导入，.import 一起入库）：
 │                      几何 + 纯色材质 + 顶点色 + COL_* 碰撞网格；不含相机 / 灯光 / 动画
 ├─ <id>.route.json     路线数据（Godot 轴向）：起终点与朝向（通用标记门）、检查点、中心线
-├─ <id>_thumb.png      选图页列表缩略图（720×480，从俯视渲染裁出来）
-└─ <id>_shot.png       选图页大截图（1280×720 实机画面，`make map-shot` 生成）
+├─ <id>_shot_1.png     选图页四宫格里的实机景色照 1（960×540，`make map-shot`，终点线前直道）
+├─ <id>_shot_2.png     实机景色照 2（路面最低的一段；atoll = 跨海木栈桥）
+└─ <id>_shot_3.png     实机景色照 3（曲率最大的弯前）
 ```
+
+选图页的四宫格 = 这 3 张实机景色照（自由风景机位，不拍车）+ 1 张路线图（路线轮廓 / 起点箭头由选图页用同一份 `route.json` 中心线现画，不存图片）。
 
 ## 游戏怎么读它
 
@@ -20,7 +23,7 @@ assets/maps/<id>/
 | `scripts/core/map_asset.gd`（`MapAsset`） | 游戏侧唯一读取口：`has_model()` / `model_path()` / `route()` / `start_spec()` / `start()` / `checkpoint_specs()` / `gate_specs()` / `chains()` / `length()`；起终点与检查点统一成通用标记门 `{ kind, index, s, position, forward, yaw }` |
 | `RaceSession._build_map_from_model()` | 实例化 `.glb` → `MapMaterials.apply()` 换写实材质 → 把 `COL_*` 变成碰撞体 → 按 `route.json` 建通用标记门（`Gates` 节点：起终点 `StartFinish` + 检查点 `CheckpointNN`） |
 | `scripts/game/map_materials.gd`（`MapMaterials`） | 材质写实化：按 glb 材质名换贴图 PBR 材质（`MATERIALS` 表），关掉「顶点色当 albedo」；地形三层交给 `terrain_blend.gdshader`；水面交给 `water.gdshader`（`WATER` 表）；植被五件交给 `foliage.gdshader`（`FOLIAGE` 表） |
-| `CarSpecs.TRACKS["<id>"]` | 显示名 `display` / 缩略图 `thumb` / 大截图 `shot` / 天空·太阳·雾·曝光（环境参数只在这里给）；选图页只显示地图名，走 `locales` 的 `map.<id>.name` |
+| `CarSpecs.TRACKS["<id>"]` | 显示名 `display` / 3 张实机景色照 `shots` / 天空·太阳·雾·曝光（环境参数只在这里给）；选图页只显示地图名，走 `locales` 的 `map.<id>.name` |
 | `CarSpecs.TRACK_ORDER` | 选图页列出来的地图（目前只有 `atoll`） |
 
 ## `atoll`
@@ -46,7 +49,7 @@ source/maps/atoll/
 ├─ atoll.blend     可编辑源文件（中心线是 cyclic 曲线对象 Track_Centerline）
 ├─ route_reference.png  用户提供的参考路线图；route_trace.json 是从它提取的中心线（trace_route.py）
 ├─ track_centerline.json 中心线采样（Blender 坐标，+Z 上；给 Path3D / AI 线用）
-├─ renders/             各机位的预览渲染（top.png 裁出选图缩略图）
+├─ renders/             各机位的预览渲染
 ├─ build_manifest.json  构建清单（面数 / 集合 / 材质 / 地形统计）
 └─ verify_report.json   验收明细
 ```
@@ -69,11 +72,10 @@ source/maps/atoll/
 
 1. 在 `source/maps/<id>/` 建 Blender 工作区（照 `source/maps/atoll/scripts/` 改 `build.py` 的 `MAP_ID` 和输出路径），含 `.gdignore` 由 `source/maps/.gdignore` 覆盖。
 2. `make maps`（实际是 `Blender -b --factory-startup --python source/maps/atoll/scripts/build.py -- --save`；新地图换成自己的 build.py）→ `<id>.glb` + `<id>.route.json` 写进 `assets/maps/<id>/`；`route.json` 必须含 `start`（起终点通用标记门）与 `checkpoints`。
-3. 从俯视预览裁 720×480 的 `<id>_thumb.png`（对照 `assets/maps/atoll/atoll_thumb.png`）。
-4. 大截图：`make map-shot MAP=<id>`（实机远景追尾，自动放到中心线路面最低的一段）→ `<id>_shot.png`。
-5. `scripts/game/car_specs.gd`：`TRACKS` 加一条（显示名、`thumb`、`shot`、环境参数），`TRACK_ORDER` 加 id；
+3. 实机景色照：`make map-shot MAP=<id>`（隐藏车辆、自由风景机位，自动截 3 个路段：终点线前直道 / 路面最低的一段 / 最急弯外侧）→ `<id>_shot_1..3.png`。
+4. `scripts/game/car_specs.gd`：`TRACKS` 加一条（显示名、`shots`、环境参数），`TRACK_ORDER` 加 id；
    `locales/{en,zh_CN,ja}.json` 加 `map.<id>.name` / `map.<id>.tagline`。
-6. `make import`（导入 glb / png）→ `make test-map`（模型加载 / `COL_*` 碰撞 / 出生点 / 检查点 / 小地图）。
+5. `make import`（导入 glb / png）→ `make test-map`（模型加载 / `COL_*` 碰撞 / 出生点 / 检查点 / 小地图）。
 
 ## 已知取舍
 

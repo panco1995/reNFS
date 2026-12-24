@@ -1,9 +1,10 @@
 extends SelectPage
-## MAP SELECT 页 —— 按 design/map_select.png 重做。
+## MAP SELECT 页 —— 按设计稿改版。
 ##
-## 版面：左边一列地图缩略图（CarSpecs.TRACK_ORDER，滚动），右边大预览（地图的
-## 实机大截图 `<id>_shot.png`）+ 地图名 + 赛道长度 / 圈数 / 最好单圈，
-## 右下角是路线图卡片（白色路线轮廓 + 红色起点箭头），底部是 BACK 和 NEXT。
+## 版面：左边一列地图文字选项（CarSpecs.TRACK_ORDER，滚动）；右边上方是 2×2
+## 四宫格：3 张实机景色照（`<id>_shot_1..3.png`，三个不同路段）+ 1 张路线图
+## （白色路线轮廓 + 红色起点箭头，用同一条 route.json 中心线画）；下面依次是
+## 地图名 + 赛道长度 / 圈数 / 最好单圈 + 当前车辆，底部是 BACK 和 NEXT。
 
 signal back_requested
 ## 地图选好了，点下一步去选车
@@ -21,22 +22,17 @@ const NAME_POS := Vector2(330, 450)
 const STAT_POS := Vector2(330, 506)
 const STAT_ROW_GAP := 28.0
 const CAR_POS := Vector2(330, 604)
-const ROUTE_POS := Vector2(930, 452)
-const ROUTE_SIZE := Vector2(326, 148)
-const ROUTE_LABEL_POS := Vector2(946, 460)
 
 var selected_track := "atoll"
 ## 开赛用哪台车（由 main.gd 同步过来）
 var selected_car := "gt1"
 
-var _list: ThumbList
-var _art: SlantedThumb
+var _list: TextList
+var _art: ArtStack
 var _name: Label
-var _route_label: Label
 var _length: Label
 var _laps: Label
 var _best: Label
-var _route: RouteOutline
 var _next_btn: Button
 var _back_btn: Button
 var _car_label: Label
@@ -64,7 +60,6 @@ func _build() -> void:
 	_build_list()
 	_build_art()
 	_build_stats()
-	_build_route()
 	_build_buttons()
 	refresh()
 
@@ -73,16 +68,12 @@ func _build_list() -> void:
 	var items: Array = []
 	for tid in CarSpecs.TRACK_ORDER:
 		var t: Dictionary = CarSpecs.TRACKS[tid]
-		var use_shot := _has_shot(t)
 		items.append({
 			"id": tid,
-			"tex": _load_tex(str(t.get("shot", "")) if use_shot else str(t.get("thumb", ""))),
-			"cover": use_shot,
+			"text": _map_text("name", t, tid, "display"),
 			"tooltip": _map_text("name", t, tid, "display"),
-			"w": 190.0,
-			"h": 64.0,
 		})
-	_list = ThumbList.new()
+	_list = TextList.new()
 	_list.setup(items)
 	_list.position = Vector2(LIST_X, LIST_TOP)
 	_list.size = Vector2(LIST_W, 470)
@@ -91,10 +82,10 @@ func _build_list() -> void:
 
 
 func _build_art() -> void:
-	_art = SlantedThumb.new()
-	_art.interactive = false
-	_art.slant_ratio = 0.10
+	_art = ArtStack.new()
 	_art.position = ART_POS
+	_art.size = ART_SIZE
+	_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_art)
 
 
@@ -126,19 +117,6 @@ func _stat_row(label: String, pos: Vector2) -> Label:
 	var v := RenfsUI.make_label("", 17, Color("e8eef5"), 800)
 	row.add_child(v)
 	return v
-
-
-func _build_route() -> void:
-	_route = RouteOutline.new()
-	_route.position = ROUTE_POS
-	_route.size = ROUTE_SIZE
-	_route.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_route)
-
-	_route_label = RenfsUI.make_label(I18n.t("map.route"), 12, Color("8fa3bd"), 700)
-	_route_label.position = ROUTE_LABEL_POS
-	_route_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_route_label)
 
 
 ## 底部两个按钮：位置跟选车页对齐 —— BACK 在整屏左下角，主操作键在右下。
@@ -191,18 +169,17 @@ func refresh() -> void:
 	if _list != null:
 		_list.select(selected_track)
 	if _art != null:
-		var use_shot := _has_shot(t)
-		_art.cover = use_shot
-		_art.setup(_load_tex(str(t.get("shot", "")) if use_shot
-			else str(t.get("thumb", ""))), ART_SIZE.x, ART_SIZE.y)
+		var photos: Array = []
+		var paths := _shot_paths_of(t)
+		for i in 3:
+			photos.append(_load_tex(paths[i]) if i < paths.size() else null)
+		_art.setup(selected_track, photos)
 	if _name != null:
 		_name.text = _map_text("name", t, selected_track, "display")
-	if _route != null:
-		_route.setup(selected_track)
 	# 长度：路网总长（真数据，不是估的）；圈数与最好单圈这套原型还没有，
 	# 写清楚比编个数字强。
-	if _length != null:
-		_length.text = "%.1f km" % _route.length_km()
+	if _length != null and _art != null:
+		_length.text = "%.1f km" % _art.length_km()
 	if _laps != null:
 		_laps.text = "∞"
 	if _best != null:
@@ -218,10 +195,15 @@ func _load_tex(path: String) -> Texture2D:
 	return load(path) as Texture2D
 
 
-## 这张地图有没有实机大截图（`shot` 字段指向的 `<id>_shot.png`）。
-func _has_shot(t: Dictionary) -> bool:
-	var p := str(t.get("shot", ""))
-	return p != "" and ResourceLoader.exists(p)
+## 地图的实机截图路径（CarSpecs.TRACKS 的 `shots` 数组：3 张景色照，四宫格
+## 前 3 格用）。
+func _shot_paths_of(t: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var raw = t.get("shots", [])
+	if raw is Array:
+		for p in raw:
+			out.append(str(p))
+	return out
 
 
 ## 地图名：有翻译表的 key（`map.<id>.name`）就走 I18n，没有就退回 CarSpecs.TRACKS 里的字段。
@@ -234,9 +216,25 @@ func _map_text(kind: String, t: Dictionary, id: String, field: String) -> String
 
 # ---------------------------------------------------------------- 内部控件
 
-## 路线轮廓：把路网（MapAsset.chains：模型地图的 route.json 中心线）缩放到框里
-## 画成白线，再在起点画一个红色箭头。
-class RouteOutline extends Control:
+## 四宫格：3 张实机景色照 + 1 张路线图，正着摆（不歪、不重叠），每张都带
+## 白边和轻微投影，路线图在右下格完整露出。
+##
+## 路线图不再单独占一个右下角卡片 —— 它作为第 4 格和景色照排在一起，
+## 路线轮廓 / 起点箭头用的还是 MapAsset.chains + MapAsset.start（同一份 route.json）。
+class ArtStack extends Control:
+	const FRAME := 5.0
+	const CARD_GAP := 8.0
+	const CARD_FRAME := Color(0.93, 0.95, 0.97)
+	const CARD_SHADOW := Color(0.0, 0.0, 0.0, 0.35)
+	const SHADOW_OFFSET := Vector2(2.5, 3.5)
+	const ROUTE_BG := Color(0.02, 0.045, 0.08, 0.97)
+	const ROUTE_BOX := Color(0.35, 0.58, 0.88, 0.45)
+	const ROUTE_UNDER := Color(0.02, 0.05, 0.09, 0.92)
+	const ROUTE_LINE := Color(0.92, 0.95, 0.99, 0.96)
+	const ROUTE_ARROW := Color(0.95, 0.18, 0.12)
+
+	## 3 张景色照（可空：缺图时画占位底）。
+	var _photos: Array = []
 	var _chains: Array[PackedVector3Array] = []
 	var _min := Vector2.ZERO
 	var _max := Vector2.ZERO
@@ -245,17 +243,13 @@ class RouteOutline extends Control:
 	var _heading := Vector2(0, -1)
 	var _has_spawn := false
 
-	func setup(track_id: String) -> void:
+	func setup(track_id: String, photos: Array) -> void:
+		_photos = photos
 		_chains = MapAsset.chains(track_id)
-		# The arrow marks the start line of the *route* — the same numbers the
-		# car spawns on. The fallback is the original game coordinate, which
-		# sits next to the route centreline and was off by kilometres on two
-		# tracks (see CarSpecs.game_spawn).
 		var st := MapAsset.start(track_id)
 		var p0: Vector3 = st.get("point", Vector3.ZERO)
 		var yaw := float(st.get("yaw", 0.0))
 		_spawn = Vector2(p0.x, p0.z)
-		# 车头方向：Godot 的 yaw 下车头指向 (-sin yaw, -cos yaw)
 		_heading = Vector2(-sin(yaw), -cos(yaw))
 		_has_spawn = true
 		_recompute()
@@ -288,46 +282,82 @@ class RouteOutline extends Control:
 				_length_m += pts[i].distance_to(pts[i - 1])
 
 	func _draw() -> void:
-		# 深色卡片底：路线画在页面的暗背景上会跟车模背景糊在一起
-		var card := StyleBoxFlat.new()
-		card.bg_color = Color(0.02, 0.045, 0.075, 0.78)
-		card.border_color = Color(0.42, 0.58, 0.80, 0.42)
-		card.set_border_width_all(1)
-		card.set_corner_radius_all(4)
-		draw_style_box(card, Rect2(Vector2.ZERO, size))
-		if _chains.is_empty():
-			return
-		var span := _max - _min
-		if span.x <= 0.0 or span.y <= 0.0:
-			return
-		# 内边距：上面留给「路线」标题
-		var pad_l := 18.0
-		var pad_r := 18.0
-		var pad_t := 26.0
-		var pad_b := 14.0
-		var box := Vector2(size.x - pad_l - pad_r, size.y - pad_t - pad_b)
-		if box.x <= 0.0 or box.y <= 0.0:
-			return
-		var k := minf(box.x / span.x, box.y / span.y)
-		var off := Vector2(pad_l + (box.x - span.x * k) * 0.5, pad_t + (box.y - span.y * k) * 0.5)
+		var cell := Vector2((size.x - CARD_GAP) * 0.5, (size.y - CARD_GAP) * 0.5)
+		var stride := cell + Vector2(CARD_GAP, CARD_GAP)
+		var first_center := cell * 0.5
+		_draw_photo_card(Rect2(first_center - cell * 0.5, cell), 0)
+		_draw_photo_card(Rect2(first_center + Vector2(stride.x, 0.0) - cell * 0.5, cell), 1)
+		_draw_photo_card(Rect2(first_center + Vector2(0.0, stride.y) - cell * 0.5, cell), 2)
+		_draw_route_card(Rect2(first_center + stride - cell * 0.5, cell))
 
-		for raw in _chains:
-			var pts := PackedVector2Array()
-			var p_raw2: PackedVector3Array = raw
-			for p in p_raw2:
-				pts.append(Vector2(p.x, p.y) * k + off - _min * k)
-			if pts.size() >= 2:
-				# 先描一圈深色垫底再画白线：路线跨在背景图上时也看得清
-				draw_polyline(pts, Color(0.02, 0.05, 0.09, 0.9), 5.5, true)
-				draw_polyline(pts, Color(0.92, 0.95, 0.99, 0.96), 3.0, true)
+	func _draw_photo_card(frame_rect: Rect2, photo_index: int) -> void:
+		var tex: Texture2D = null
+		if photo_index >= 0 and photo_index < _photos.size():
+			tex = _photos[photo_index] as Texture2D
+		draw_rect(Rect2(frame_rect.position + SHADOW_OFFSET, frame_rect.size), CARD_SHADOW)
+		draw_rect(frame_rect, CARD_FRAME)
+		var inner := frame_rect.grow(-FRAME)
+		if tex != null:
+			draw_texture_rect_region(tex, inner, _cover_rect(tex, inner))
+		else:
+			draw_rect(inner, Color(0.05, 0.07, 0.10))
+		draw_polyline(_rect_loop(frame_rect), CARD_FRAME, 1.0, true)
 
-		# 起点：红色箭头，指向赛道朝向
-		if _has_spawn:
-			var p := _spawn * k + off - _min * k
-			var dir := _heading.normalized()
-			var side := Vector2(-dir.y, dir.x)
-			draw_colored_polygon(PackedVector2Array([
-				p + dir * 12.0,
-				p - dir * 6.5 + side * 6.5,
-				p - dir * 6.5 - side * 6.5,
-			]), Color(0.95, 0.18, 0.12))
+	func _draw_route_card(frame_rect: Rect2) -> void:
+		draw_rect(Rect2(frame_rect.position + SHADOW_OFFSET, frame_rect.size), CARD_SHADOW)
+		draw_rect(frame_rect, CARD_FRAME)
+		var inner := frame_rect.grow(-FRAME)
+		draw_rect(inner, ROUTE_BG)
+		draw_rect(inner, ROUTE_BOX, false, 1.0)
+
+		if not _chains.is_empty():
+			var span := _max - _min
+			if span.x > 0.0 and span.y > 0.0:
+				var pad := Vector2(13.0, 11.0)
+				var box := Vector2(inner.size.x - pad.x * 2.0, inner.size.y - pad.y * 2.0)
+				var k := minf(box.x / span.x, box.y / span.y)
+				var off := inner.position + pad + Vector2(
+					(box.x - span.x * k) * 0.5, (box.y - span.y * k) * 0.5) - _min * k
+				for raw in _chains:
+					var pts := PackedVector2Array()
+					var p_raw: PackedVector3Array = raw
+					for p in p_raw:
+						pts.append(Vector2(p.x, p.y) * k + off)
+					if pts.size() >= 2:
+						draw_polyline(pts, ROUTE_UNDER, 4.5, true)
+						draw_polyline(pts, ROUTE_LINE, 2.4, true)
+				if _has_spawn:
+					var p := _spawn * k + off
+					var dir := _heading.normalized()
+					var side := Vector2(-dir.y, dir.x)
+					draw_colored_polygon(PackedVector2Array([
+						p + dir * 10.0,
+						p - dir * 5.5 + side * 5.5,
+						p - dir * 5.5 - side * 5.5,
+					]), ROUTE_ARROW)
+
+		draw_polyline(_rect_loop(frame_rect), CARD_FRAME, 1.0, true)
+
+	## 把图按目标框的宽高比居中裁切（cover），截图是 16:9，卡片更扁一点。
+	func _cover_rect(tex: Texture2D, dest: Rect2) -> Rect2:
+		var ts := tex.get_size()
+		if ts.x <= 0.0 or ts.y <= 0.0 or dest.size.x <= 0.0 or dest.size.y <= 0.0:
+			return Rect2(Vector2.ZERO, ts)
+		var box_aspect := dest.size.x / dest.size.y
+		var src_aspect := ts.x / ts.y
+		if absf(src_aspect - box_aspect) < 0.002:
+			return Rect2(Vector2.ZERO, ts)
+		if src_aspect > box_aspect:
+			var nw := ts.y * box_aspect
+			return Rect2((ts.x - nw) * 0.5, 0.0, nw, ts.y)
+		var nh := ts.x / box_aspect
+		return Rect2(0.0, (ts.y - nh) * 0.5, ts.x, nh)
+
+	func _rect_loop(r: Rect2) -> PackedVector2Array:
+		return PackedVector2Array([
+			r.position,
+			Vector2(r.end.x, r.position.y),
+			r.end,
+			Vector2(r.position.x, r.end.y),
+			r.position,
+		])

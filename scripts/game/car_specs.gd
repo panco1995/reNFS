@@ -3,7 +3,7 @@ extends RefCounted
 ## Static tuning data for the playable maps and cars.
 ##
 ## 地图全部是模型地图（assets/maps/<id>/）：起跑点、检查点、路线都读同目录的
-## `<id>.route.json`（见 MapAsset），这里只给显示名 / 缩略图 / 环境参数。
+## `<id>.route.json`（见 MapAsset），这里只给显示名 / 实机景色照 / 环境参数。
 ## `game_spawn` / `game_yaw` 只是 route.json 缺失时的参考坐标，游戏不读。
 ##
 ## 悬挂参数（front_spring / rear_spring / front_rest / rear_rest）：
@@ -134,11 +134,15 @@ const TRACKS := {
 		"id": "atoll",
 		"display": "atoll",
 		"surface": "沥青路面",
-		# thumb = 俯视全图（列表缩略图用），shot = 实机大截图（选图页大预览用，
-		# 由 tools/capture_map_art.gd 生成）；选图页只显示地图名，走 locales 的
-		# map.<id>.name，这里的 display 是回退。
-		"thumb": "res://assets/maps/atoll/atoll_thumb.png",
-		"shot": "res://assets/maps/atoll/atoll_shot.png",
+		# shots = 选图页四宫格用的 3 张实机景色照（tools/capture_map_art.gd 按 3 个
+		# 不同路段各截一张：起终点直道 / 低段（跨海木栈桥）/ 最急弯；第 4 张
+		# 「照片」是选图页现画的路线图）。左边列表是文字选项，用地图名。选图页只
+		# 显示地图名，走 locales 的 map.<id>.name，这里的 display 是回退。
+		"shots": [
+			"res://assets/maps/atoll/atoll_shot_1.png",
+			"res://assets/maps/atoll/atoll_shot_2.png",
+			"res://assets/maps/atoll/atoll_shot_3.png",
+		],
 		"game_spawn": Vector3(-124.55, 2.6, -245.73),
 		"game_yaw": -1.54705,
 		# 天空：HDRI 全景（Poly Haven CC0，assets/textures/sky/）。有 sky_hdri 就用

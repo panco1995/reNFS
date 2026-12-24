@@ -4,7 +4,7 @@
 
 | 来源 | 内容 | 位置 | 备注 |
 | --- | --- | --- | --- |
-| **模型地图** | Blender 建好的整张地图（几何 + 纯色材质 + 顶点色 + `COL_*` 碰撞）+ `route.json` + 缩略图 / 大截图 | `assets/maps/<id>/`（入库） | 见 [`assets/maps/README.md`](../assets/maps/README.md) |
+| **模型地图** | Blender 建好的整张地图（几何 + 纯色材质 + 顶点色 + `COL_*` 碰撞）+ `route.json` + 3 张实机景色照 | `assets/maps/<id>/`（入库） | 见 [`assets/maps/README.md`](../assets/maps/README.md) |
 | **地图源码** | 模型地图的 Blender 工作区（脚本 / `.blend`） | `source/maps/<id>/`（`.gdignore`） | `make maps` 重新构建 |
 | **车模 GLB** | 五辆程序化 PBR 车辆的 GLB（保留完整零件树） | `assets/vehicles/<id>/exports/`（入库） | 见 [`assets/vehicles/README.md`](../assets/vehicles/README.md) |
 | **车模源码** | 五辆车的 Blender 工作区（`.blend` + 建模脚本 + 零件清单 + 验证渲染）与工具脚本 | `source/vehicles/<id>/`、`source/vehicles/tools/`（`.gdignore`） | `make vehicles` 重新导出；工具见 [`source/vehicles/tools/README.md`](../source/vehicles/tools/README.md) |
@@ -16,14 +16,14 @@
 
 ## 模型地图
 
-`assets/maps/<id>/`：`<id>.glb` + `<id>.route.json` + `<id>_thumb.png`（列表缩略图）+ `<id>_shot.png`（选图页大截图）。约定、`COL_*` 碰撞命名、做新图的步骤都写在 [`assets/maps/README.md`](../assets/maps/README.md)。
+`assets/maps/<id>/`：`<id>.glb` + `<id>.route.json` + `<id>_shot_1..3.png`（选图页四宫格里的 3 张实机景色照；第 4 格是选图页用中心线现画的路线图）。约定、`COL_*` 碰撞命名、做新图的步骤都写在 [`assets/maps/README.md`](../assets/maps/README.md)。
 
 glb 本身只有纯色材质；写实材质在 Godot 侧按**材质名**补：`scripts/game/map_materials.gd`（`MATERIALS` 表：贴图集 / 平铺米数 / 投影方式 / 色调 / 粗糙度倍率 / 法线强度；`NOISE` 表：无贴图材质叠粗糙度 / 法线噪声，可选条纹板条与金属度）+ `scripts/game/terrain_blend.gdshader`（地形沙 / 土 / 礁石三层按顶点色 masks 混合、三平面投影）。Blender 与 Godot 两端在材质名 / 顶点色 / UV / 节点名上的约定见 [`docs/blender-godot.md`](blender-godot.md)。
 
 ```bash
 make maps        # Blender 侧重新构建 → assets/maps/atoll/
 make map-check   # Blender 侧验收 36 项（轴向 / 碰撞网格 / 面数预算 / 场景内容）
-make map-shot    # 选图页大截图（实机画面，要开窗口）
+make map-shot    # 选图页的 3 张实机景色照（自由机位、不拍车，要开窗口）
 make test-map    # Godot 侧模型地图门禁
 ```
 
@@ -32,7 +32,7 @@ make test-map    # Godot 侧模型地图门禁
 - 源码在 `source/vehicles/<id>/`（`.blend` + `source/scripts/build_*.py`），导出的 GLB 在 `assets/vehicles/<id>/exports/*.glb`；目录带 `.gdignore` 是因为 Godot 扫到 `.blend` 会调 Blender 导入器，没有 Blender 的环境会中断整条导入队列。
 - 导出：`make vehicles`（`tools/export_vehicles.py` 在 Blender 里删影棚、曲线转 Mesh、应用旋转缩放、Smart UV、压平程序化材质连线后导出 GLB，不改源 `.blend`）。导出后跑 `godot --headless --path . --import` 重新导入，再跑 `make gaps` 重测轮拱余量。
 - 加载约定（朝向、轮组拆分、左右重排、驾驶位、车漆、清漆层）见 [`assets/vehicles/README.md`](../assets/vehicles/README.md) 与 `scripts/core/car_model.gd`。
-- 车辆缩略图：`make art`（`tools/render_art.gd`）→ `generated/ui/car_<id>.png`。地图两张图不在这里出（`<id>_thumb.png` 来自 Blender 俯视渲染，`<id>_shot.png` 来自 `make map-shot`）。
+- 车辆缩略图：`make art`（`tools/render_art.gd`）→ `generated/ui/car_<id>.png`。地图的 3 张实机景色照不在这里出（`<id>_shot_1..3.png` 来自 `make map-shot`）。选车页左侧列表现在是文字选项，不用这批缩略图。
 
 ### 车辆数据来源
 
@@ -62,4 +62,4 @@ make test-map    # Godot 侧模型地图门禁
 
 ## 小地图
 
-路网来自 `route.json` 中心线：`MapAsset.chains(id)` 按 4 m 步长抽点成链 `[x, z, 半路宽]`；游戏里 `scripts/ui/minimap.gd` 画成圆形小地图上的路面带，选图页路线图卡片用同一份数据。门禁 `make test-minimap`。
+路网来自 `route.json` 中心线：`MapAsset.chains(id)` 按 2 m 步长抽点成链 `[x, z, 半路宽]`（闭环赛道把起点补在链尾，首尾相接）；游戏里 `scripts/ui/minimap.gd` 把可见路段画成一整条抗锯齿路带（斜接多边形 + 同色羽化边），并叠加「下一个检查点」（蓝菱形）和「终点」（黑白方格旗）标记（不在小地图范围内时贴圈边、带向外箭头）；选图页的路线图用同一份数据现画。门禁 `make test-minimap`。

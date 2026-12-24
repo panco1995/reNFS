@@ -1,7 +1,7 @@
 extends SceneTree
 ## 渲染菜单缩略图：透明底的五辆车 3/4 视角（generated/ui/car_<id>.png）。
-## 地图缩略图不在这里出 —— 模型地图的缩略图是 Blender 侧渲染的
-## assets/maps/<id>/<id>_thumb.png（见 assets/maps/README.md）。
+## 地图的 3 张实机景色照不在这里出 —— 见 tools/capture_map_art.gd
+## （make map-shot → assets/maps/<id>/<id>_shot_1..3.png）。
 ## Usage: godot --path . --script res://tools/render_art.gd
 
 const OUT_DIR := "res://generated/ui"

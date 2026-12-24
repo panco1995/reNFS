@@ -1,17 +1,23 @@
 extends SceneTree
-## 生成选图页用的大截图：assets/maps/<id>/<id>_shot.png（实机画面，1280×720，HUD 收起）。
+## 生成选图页四宫格用的 3 张实机景色截图：assets/maps/<id>/<id>_shot_1..3.png
+## （实机画面，1280×720 渲染后缩到 960×540，HUD 收起、车隐藏）。
 ##
 ## 必须开窗口跑（headless 没有渲染帧，截不到图）：
 ##   godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_map_art.gd
 ##   godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_map_art.gd -- atoll
 ##
-## 机位：把车放到 route.json 中心线上最有代表性的一段 —— 路面最低的那一段
-## （atoll 赛道 = 跨海木栈桥，两侧是泻湖和水上屋）；没有明显低段就取路线 40% 处。
-## 用远景追尾视角开一小段油门截一张，选图页把它按 616×296 居中裁切当「大截图」。
+## 3 个机位都是「风景照」机位：不追车、不露车，相机按 route.json 中心线自动算出来
+## （换地图不用改脚本）：
+##   1) 起终点直道：终点前的一段，抬高的侧后方视角 —— 起终点门架 + 维修区大楼 + 沙滩
+##   2) 低段：路面最低的一带（atoll = 跨海木栈桥）侧面抬高视角 —— 木栈桥 + 水上屋 + 泻湖
+##   3) 最急弯：最急弯外侧抬高视角 —— 弯道红白路缘 + 轮胎墙 + 棕榈
+## 选图页把 3 张景色照 + 1 张路线图排成 2×2 四宫格。
 
-const CAR := "gt1"
+const CAR := "gt1"           ## 只为把地图 / 环境 / 天空载进 session；车本身隐藏不拍
 const SETTLE_FRAMES := 90
-const LOW_BAND := 0.2  ## 路面高度落在「最低点 + 这个值」内的采样算同一段（m）
+const LOW_BAND := 0.2        ## 路面高度落在「最低点 + 这个值」内的采样算同一段（m）
+const SHOT_SIZE := Vector2i(960, 540)
+const SPOT_NAMES := ["start_finish", "causeway", "corner"]
 
 var main: Node
 
@@ -31,6 +37,11 @@ func _shot(path: String) -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var img := get_root().get_texture().get_image()
+	if img == null:
+		print("[MAPART] FAILED: no frame image for %s" % path)
+		return
+	if img.get_size() != SHOT_SIZE:
+		img.resize(SHOT_SIZE.x, SHOT_SIZE.y, Image.INTERPOLATE_LANCZOS)
 	var abs_path := ProjectSettings.globalize_path(path)
 	var err := img.save_png(abs_path)
 	print("[MAPART] %s -> %s (%dx%d)" % [
@@ -47,33 +58,178 @@ func _wait_driving(max_frames: int = 1500) -> bool:
 	return false
 
 
-## 截图表用的位置：中心线上「最低那一段」的中点；没有低段就取 40% 处。
-## 返回 {"pos": Vector3, "fwd": Vector3}；路线数据缺失时返回空字典。
-func _scenic_spot(map_id: String) -> Dictionary:
+# ---------------------------------------------------------------- route sampling
+
+## 中心线采样（Godot 轴向）：返回 {pts, cum, total, closed}。闭环把起点接回
+## 链尾，这样沿弧长取点时跨终点线也是连续的。
+func _route_data(map_id: String) -> Dictionary:
 	var route := MapAsset.route(map_id)
 	var cl: Array = route.get("centerline", [])
-	if cl.size() < 4:
-		return {}
-	var min_y := INF
+	var pts: Array = []
 	for raw in cl:
-		min_y = minf(min_y, float((raw as Array)[1]))
-	var low: Array = []
-	for i in cl.size():
-		if float((cl[i] as Array)[1]) <= min_y + LOW_BAND:
-			low.append(i)
-	var idx := int(cl.size() * 0.4)
-	if low.size() > 4:
-		idx = int(low[low.size() / 2])
-	var p: Array = cl[idx]
-	var prev: Array = cl[maxi(idx - 1, 0)]
-	var next: Array = cl[mini(idx + 1, cl.size() - 1)]
-	var fwd := Vector3(float(next[0]) - float(prev[0]), 0.0,
-		float(next[2]) - float(prev[2])).normalized()
+		var p: Array = raw
+		pts.append(Vector3(float(p[0]), float(p[1]), float(p[2])))
+	var closed := bool(route.get("closed", false))
+	if closed and pts.size() >= 2:
+		var a: Vector3 = pts[0]
+		var b: Vector3 = pts[pts.size() - 1]
+		if Vector2(a.x - b.x, a.z - b.z).length() > 0.05:
+			pts.append(a)
+		else:
+			pts[pts.size() - 1] = a
+	var cum := PackedFloat32Array()
+	cum.resize(pts.size())
+	cum[0] = 0.0
+	for i in range(1, pts.size()):
+		var prev: Vector3 = pts[i - 1]
+		var cur: Vector3 = pts[i]
+		cum[i] = cum[i - 1] + Vector2(cur.x - prev.x, cur.z - prev.z).length()
 	return {
-		"pos": Vector3(float(p[0]), float(p[1]), float(p[2])) + Vector3(0.0, 0.25, 0.0),
-		"fwd": fwd,
+		"pts": pts,
+		"cum": cum,
+		"total": cum[pts.size() - 1] if pts.size() > 0 else 0.0,
+		"closed": closed,
 	}
 
+
+func _wrap_s(data: Dictionary, s: float) -> float:
+	var total: float = data["total"]
+	if total <= 0.0:
+		return 0.0
+	if bool(data["closed"]):
+		return fposmod(s, total)
+	return clampf(s, 0.0, total)
+
+
+## 弧长 s 处的中心线位置。
+func _point_at(data: Dictionary, s: float) -> Vector3:
+	var pts: Array = data["pts"]
+	var cum: PackedFloat32Array = data["cum"]
+	if pts.size() < 2:
+		return Vector3.ZERO
+	s = _wrap_s(data, s)
+	var lo := 0
+	var hi := pts.size() - 1
+	while lo + 1 < hi:
+		var mid := int((lo + hi) / 2.0)
+		if cum[mid] <= s:
+			lo = mid
+		else:
+			hi = mid
+	var span := cum[hi] - cum[lo]
+	var t := 0.0 if span <= 1e-6 else clampf((s - cum[lo]) / span, 0.0, 1.0)
+	var a: Vector3 = pts[lo]
+	var b: Vector3 = pts[hi]
+	return a.lerp(b, t)
+
+
+## 弧长 s 处的平面朝向（单位向量，x/z）。
+func _dir_at(data: Dictionary, s: float) -> Vector3:
+	var p_prev := _point_at(data, s - 5.0)
+	var p_next := _point_at(data, s + 5.0)
+	var fwd := Vector3(p_next.x - p_prev.x, 0.0, p_next.z - p_prev.z)
+	if fwd.length() < 1e-4:
+		fwd = Vector3(0.0, 0.0, -1.0)
+	return fwd.normalized()
+
+
+# ---------------------------------------------------------------- camera views
+
+## 3 个风景机位：eye 在中心线 s 处朝右偏 side 米、抬高 height 米，看向 s_look。
+## 方向：side 正 = 行车方向右手边（right = (-fwd.z, 0, fwd.x)）。
+func _scenic_views(map_id: String) -> Array:
+	var data := _route_data(map_id)
+	if data.is_empty() or float(data["total"]) <= 10.0:
+		return []
+	var total: float = data["total"]
+	var pts: Array = data["pts"]
+	var cum: PackedFloat32Array = data["cum"]
+	var n := pts.size()
+	var closed := bool(data["closed"])
+
+	# 1) 起终点：终点线前的直道
+	var s_start := _wrap_s(data, total - 45.0)
+
+	# 2) 低段：路面最低的一带的中点（没有明显低段就用 40% 处）
+	var min_y := INF
+	for p in pts:
+		min_y = minf(min_y, (p as Vector3).y)
+	var low: Array = []
+	for i in n:
+		if (pts[i] as Vector3).y <= min_y + LOW_BAND:
+			low.append(i)
+	var low_i := int(n * 0.4)
+	if low.size() > 4:
+		low_i = int(low[int(low.size() / 2.0)])
+	var s_low := float(cum[low_i])
+
+	# 3) 最急弯：跨 ±2 点的转角最大处，并记下转向（决定机位放弯外侧）
+	var max_angle := -1.0
+	var corner_i := 0
+	var corner_cross := 0.0
+	for i in n:
+		var ia := i - 2
+		var ic := i + 2
+		if closed:
+			ia = posmod(ia, n - 1)
+			ic = posmod(ic, n - 1)
+		else:
+			ia = maxi(ia, 0)
+			ic = mini(ic, n - 1)
+		var a: Vector3 = pts[ia]
+		var b: Vector3 = pts[i]
+		var c: Vector3 = pts[ic]
+		var v1 := Vector2(b.x - a.x, b.z - a.z)
+		var v2 := Vector2(c.x - b.x, c.z - b.z)
+		if v1.length_squared() < 1e-6 or v2.length_squared() < 1e-6:
+			continue
+		var cross := v1.x * v2.y - v1.y * v2.x
+		var ang := absf(atan2(cross, v1.x * v2.x + v1.y * v2.y))
+		if ang > max_angle:
+			max_angle = ang
+			corner_i = i
+			corner_cross = cross
+	var s_corner := float(cum[corner_i])
+	# cross > 0 = 右转（朝右侧拐），外侧在左边；反之亦然
+	var outside := -1.0 if corner_cross > 0.0 else 1.0
+
+	# 视角参数（s 都是相对机位 / 观看点；数值按上面 3 个路段的风景调）
+	var specs := [
+		{
+			"name": SPOT_NAMES[0],
+			"eye_s": s_start - 58.0, "side": 13.0, "height": 7.2,
+			"look_s": s_start + 34.0, "look_height": 2.6, "fov": 48.0,
+		},
+		{
+			"name": SPOT_NAMES[1],
+			"eye_s": s_low - 92.0, "side": 26.0, "height": 13.0,
+			"look_s": s_low + 52.0, "look_height": 1.6, "fov": 46.0,
+		},
+		{
+			"name": SPOT_NAMES[2],
+			"eye_s": s_corner - 18.0, "side": outside * 23.0, "height": 9.0,
+			"look_s": s_corner + 6.0, "look_height": 1.7, "fov": 50.0,
+		},
+	]
+	var views: Array = []
+	for sp in specs:
+		var eye_s := _wrap_s(data, float(sp["eye_s"]))
+		var look_s := _wrap_s(data, float(sp["look_s"]))
+		var fwd := _dir_at(data, eye_s)
+		var right := Vector3(-fwd.z, 0.0, fwd.x)
+		var eye := _point_at(data, eye_s) + right * float(sp["side"]) + Vector3.UP * float(sp["height"])
+		var target := _point_at(data, look_s) + Vector3.UP * float(sp["look_height"])
+		views.append({
+			"name": sp["name"],
+			"eye": eye,
+			"target": target,
+			"fov": float(sp["fov"]),
+			"eye_s": eye_s,
+		})
+	return views
+
+
+# ---------------------------------------------------------------- run
 
 func _run() -> void:
 	await process_frame
@@ -96,22 +252,31 @@ func _run() -> void:
 	main.hud.visible = false
 	await _frames(SETTLE_FRAMES)
 
-	var cam: CameraRig = main.session.camera
-	var spot := _scenic_spot(map_id)
-	if not spot.is_empty():
-		var fwd: Vector3 = spot.fwd
-		var xf := Transform3D(Basis(Vector3.UP, atan2(-fwd.x, -fwd.z)), spot.pos)
-		main.session.place_car(xf)
-		main.session.place_car(xf)
-		# 远档追尾：能看到更多赛道两侧（桥、泻湖、树）
-		for i in CameraRig.VIEWS.size():
-			if str(CameraRig.VIEWS[i]["id"]) == "far":
-				cam.set_view(i)
-		await _frames(40)
-		Input.action_press("throttle")
-		await _frames(55)
-		Input.action_release("throttle")
-		await _frames(6)
+	# 景色照不露车：把车（连同轮组 / 车灯）藏起来
+	if main.session.vehicle != null:
+		main.session.vehicle.visible = false
 
-	await _shot("res://assets/maps/%s/%s_shot.png" % [map_id, map_id])
+	var views := _scenic_views(map_id)
+	if views.is_empty():
+		print("[MAPART] FAILED: no route data for %s" % map_id)
+		quit(1)
+		return
+
+	# 自由机位：新建一台相机放在 session 里，不挂追尾视角
+	var cam := Camera3D.new()
+	cam.name = "ScenicCamera"
+	cam.near = 0.1
+	cam.far = 9000.0
+	main.session.add_child(cam)
+	await process_frame
+
+	for i in views.size():
+		var v: Dictionary = views[i]
+		cam.fov = float(v["fov"])
+		cam.look_at_from_position(v["eye"], v["target"], Vector3.UP)
+		cam.current = true
+		await _frames(8)
+		print("[MAPART] view %d/%d %s eye_s=%.1f m" % [
+			i + 1, views.size(), str(v["name"]), float(v["eye_s"])])
+		await _shot("res://assets/maps/%s/%s_shot_%d.png" % [map_id, map_id, i + 1])
 	quit(0)

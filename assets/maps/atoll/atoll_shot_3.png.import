@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dq8k6pkbt42rt"
-path="res://.godot/imported/atoll_shot.png-e0079715b3c697499b12ba068454a6ae.ctex"
+uid="uid://cie5lk6fctppr"
+path="res://.godot/imported/atoll_shot_3.png-99dd2a69d0e4b80adf51092d6f9bf676.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/maps/atoll/atoll_shot.png"
-dest_files=["res://.godot/imported/atoll_shot.png-e0079715b3c697499b12ba068454a6ae.ctex"]
+source_file="res://assets/maps/atoll/atoll_shot_3.png"
+dest_files=["res://.godot/imported/atoll_shot_3.png-99dd2a69d0e4b80adf51092d6f9bf676.ctex"]
 
 [params]
 

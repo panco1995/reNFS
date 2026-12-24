@@ -3,7 +3,7 @@
 #   make help          看这份帮助
 #   make vehicles      由 source/vehicles 的 .blend 重新导出五辆车的 GLB
 #   make test          跑全部门禁
-#   make map-shot      重新抓选图页的地图大截图（需开窗口）
+#   make map-shot      重新抓选图页的 3 张实机景色照（需开窗口）
 #   make screenshots   重新生成 README 的交付截图
 #   make export        导出 Windows 版到 build/
 #
@@ -44,7 +44,7 @@ help: ## 显示这份帮助
 	@echo reNFS 常用命令：
 	@echo   make vehicles        由 source/vehicles 重新导出五辆车 GLB（需 Blender）
 	@echo   make art             重新渲染车辆缩略图
-	@echo   make map-shot        重新抓选图页的地图大截图（assets/maps/<id>/<id>_shot.png，要开窗口）
+	@echo   make map-shot        重新抓选图页的 3 张实机景色照（assets/maps/<id>/<id>_shot_1..3.png，要开窗口）
 	@echo   make menu-bars       重新生成主菜单的菜单条底图
 	@echo   make gaps            重新实测各车轮拱余量（写回 generated/arch_gaps.json）
 	@echo   make maps            构建模型地图（Blender 侧，需 Blender）→ assets/maps/atoll/（glb + route.json）
@@ -77,8 +77,9 @@ BLENDER ?= /Applications/Blender.app/Contents/MacOS/Blender
 art: ## 重新渲染车辆缩略图（generated/ui/car_*.png）
 	$(GODOT) --path . --script res://tools/render_art.gd
 
-map-shot: ## 重新抓选图页的地图大截图：MAP=atoll（输出 assets/maps/<id>/<id>_shot.png，要开窗口）
+map-shot: ## 重新抓选图页的 3 张实机景色照：MAP=atoll（输出 assets/maps/<id>/<id>_shot_1..3.png，要开窗口）
 	$(GODOT) --path . --resolution 1280x720 --position $(GUI_POS) --fixed-fps 60 --script res://tools/capture_map_art.gd -- $(or $(MAP),atoll)
+	$(GODOT) --headless --path . --import
 
 menu-bars: ## 重新生成主菜单的菜单条底图（assets/image/Menu_Bar_*.png）
 	$(GODOT) --headless --path . --script res://tools/make_menu_bars.gd
