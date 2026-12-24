@@ -93,9 +93,17 @@ static func checkpoint_specs(map_id: String) -> Array:
 ## 小地图 / 选图页用的路网链条：每条链是一串 Vector3(x, z, 半路宽 m)。
 ##
 ## 由中心线按 MINIMAP_STEP 抽点，除封闭赛道首尾之外不重复取点。
+##
+## 每次返回一份**新数组**（外层拷贝；里面的 PackedVector3Array 是写时拷贝值类型，
+## 不额外占内存）。原因：调用方会就地清空手里的数组（Minimap.setup 先
+## `chains.clear()` 再装数据），如果直接把静态缓存那个数组递出去，第二次
+## setup 就会把缓存本身清空 —— 重启一局后小地图和选图页路线图双双变空白且
+## 没有任何报错。
 static func chains(map_id: String) -> Array[PackedVector3Array]:
 	if _chains.has(map_id):
-		return _chains[map_id]
+		var cached: Array[PackedVector3Array] = []
+		cached.assign(_chains[map_id])
+		return cached
 	var out: Array[PackedVector3Array] = []
 	var r := route(map_id)
 	if not r.is_empty():
@@ -119,4 +127,6 @@ static func chains(map_id: String) -> Array[PackedVector3Array]:
 		if pts.size() >= 2:
 			out.append(pts)
 	_chains[map_id] = out
-	return out
+	var fresh: Array[PackedVector3Array] = []
+	fresh.assign(out)
+	return fresh

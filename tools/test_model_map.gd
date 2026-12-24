@@ -197,6 +197,16 @@ func _run() -> void:
 				near_spawn = true
 				break
 	_check(near_spawn, "%s: the minimap shows road around the spawn" % map_id)
+	# 缓存不能被调用方清掉：Minimap.setup 每次都先清空手里那份数组再装数据，
+	# 如果 MapAsset.chains 把静态缓存直接递出去，第二次 setup 会把缓存本身清空
+	# —— 重启一局后小地图和选图页路线图双双变空白，没有任何报错。
+	var mine: Array[PackedVector3Array] = MapAsset.chains(map_id)
+	mine.clear()
+	var again: Array[PackedVector3Array] = MapAsset.chains(map_id)
+	var pts2 := 0
+	for c in again:
+		pts2 += c.size()
+	_check(pts2 == pts, "%s: clearing a fetched chain copy leaves the cache intact (%d vs %d)" % [map_id, pts2, pts])
 
 	sess.queue_free()
 	for i in 3:
