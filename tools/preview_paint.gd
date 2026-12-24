@@ -82,7 +82,7 @@ func _build_environment() -> void:
 
 ## 把一辆车摆到 rig 下的某个位置（静态姿态：轮心离地 = 轮半径）。
 func _add_car(spec: Dictionary, params: Dictionary, x: float) -> Node3D:
-	var car := CarModel.build(str(spec.glb))
+	var car := CarModel.build(str(spec.glb), str(spec.get("id", "")))
 	if car.is_empty():
 		return null
 	CarModel.apply_paint(car, params)

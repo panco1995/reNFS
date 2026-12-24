@@ -97,7 +97,7 @@ func _render(cid: String, view: String) -> void:
 	var world := Node3D.new()
 	get_root().add_child(world)
 	var spec: Dictionary = CarSpecs.CARS[cid]
-	var model := CarModel.build(str(spec.glb))
+	var model := CarModel.build(str(spec.glb), cid)
 	var car := Node3D.new()
 	world.add_child(car)
 	car.add_child(model.body)

@@ -317,7 +317,7 @@ func _fail_load(why: String) -> void:
 ## 主线程建车模：拆轮 / 补清漆 / 上漆（~6 ms）。
 func _build_car(packed: PackedScene) -> void:
 	var spec: Dictionary = CarSpecs.CARS.get(_car_id, {})
-	var car: Dictionary = CarModel.build_from_packed(_loading_path, packed)
+	var car: Dictionary = CarModel.build_from_packed(_loading_path, packed, _car_id)
 	if car.is_empty():
 		push_error("Car3DPreview: failed to build car %s" % _car_id)
 		return

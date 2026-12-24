@@ -23,7 +23,7 @@ env:
 
 jobs:
   gates:
-    name: 无头门禁（相机 / 悬挂 / 配色 / 小地图 / 表盘 / 音频 / 模型地图 / 全赛道）
+    name: 无头门禁（相机 / 悬挂 / 配色 / 车模合并 / 小地图 / 表盘 / 音频 / 模型地图 / 全赛道）
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -79,12 +79,12 @@ jobs:
           done
           echo "OK: 关键图集导入产物齐全"
 
-      - name: 门禁（相机 / 悬挂 / 配色 / 小地图 / 表盘 / 音频 / 模型地图 / 全赛道）
+      - name: 门禁（相机 / 悬挂 / 配色 / 车模合并 / 小地图 / 表盘 / 音频 / 模型地图 / 全赛道）
         run: |
           set -euo pipefail
-          # 8 个无头门禁（合计 ~15s）；auto_test.gd 要开窗口（合成鼠标事件要过
+          # 9 个无头门禁（合计 ~15s）；auto_test.gd 要开窗口（合成鼠标事件要过
           # 窗口的 GUI 命中测试），runner 上跑不了，本地跑 make test-auto。
-          for t in test_camera test_suspension test_paint test_minimap test_dial test_audio test_model_map verify_tracks; do
+          for t in test_camera test_suspension test_paint test_carmodel test_minimap test_dial test_audio test_model_map verify_tracks; do
             echo "::group::$t"
             ./godot --headless --fixed-fps 60 --path . -s "res://tools/$t.gd" 2>&1 | tee "/tmp/$t.log"
             # 脚本**编译失败**时 Godot 照样返回 0，所以不能只看退出码，

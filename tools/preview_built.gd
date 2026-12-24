@@ -56,7 +56,7 @@ func _run() -> void:
 		print("unknown car ", id)
 		quit(1)
 		return
-	var model := CarModel.build(str(spec.glb))
+	var model := CarModel.build(str(spec.glb), id)
 	var car := Node3D.new()
 	world.add_child(car)
 	car.add_child(model.body)

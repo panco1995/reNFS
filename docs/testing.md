@@ -9,6 +9,7 @@
 | `make test-camera` | `test_camera.gd` | 视角表自洽、追尾机位独立于车身、第一人称藏车身、车内视角转向 / 眼点 / 五车同侧、拍照模式（进出不跳、脱离车、屏蔽驾驶输入、俯仰限 85°、HUD 开关、车自动刹停） | 无头 |
 | `make test-suspension` | `test_suspension.gd` | 落地与急刹：胎顶上抬 ≤ 轮拱余量、底盘不入地、车壳最低点在地面之上、轮胎贴地 | 无头 |
 | `make test-paint` | `test_paint.gd` | 每车 4 轮 + `Paint_` 材质、卡钳不在轮组、原厂 / 方案配色与还原、选色语义、不写 `settings.cfg` | 无头 |
+| `make test-carmodel` | `test_carmodel.gd` | 车模按材质合并（`CarModel._merge_scene` / `_merge_wheel`）：上屏节点数确实降到 ≤ 60、包围盒 / 车漆材料数 / `Body_Shell` 不变、灯光各通道与左右转向灯都在、SpotLight 仍 2 盏、方向盘能转 / 指针数量 / 眼点与不合并时一致 | 无头 |
 | `make test-minimap` | `test_minimap.gd` | 小地图投影（车头朝上、左右不反、四朝向的北向、面板量程与前瞻）、每张地图有路网且出生点在路网上、闭环链首尾相接、里程 / 下一个检查点（按里程顺移、跑过最后一个回到第一个）/ 终点门 | 无头 |
 | `make test-dial` | `test_dial.gd` | 速度表盘指针角度随速度线性、刻度与量程对齐 | 无头 |
 | `make test-audio` | `test_audio.gd` | 总线结构、BGM 随机轮播、音量、UI 与车辆音效 | 无头 |
@@ -18,7 +19,7 @@
 
 `make test-auto NO_SHOTS=1` 跳过截图并关渲染循环（45s → 11s）。其余调参工具：`make bench`（动力基准，`RENFS_PERF_CARS` / `RENFS_PERF_SECONDS`）、`make probe`（操控探针，`RENFS_PROBE_CARS` / `RENFS_PROBE_EXTRA`）、`make smoke`（实时 FPS）。单独跑脚本：`godot --headless --fixed-fps 60 --path . -s res://tools/<脚本>.gd`。
 
-CI（`.github/workflows/gates.yml`，每次 push）跑 8 个无头门禁；`auto_test` 要窗口，只在本地跑。发版 `.github/workflows/release.yml`（Release 发布 / 手动触发）只导入资源、导出 Windows 版、打包挂到 Release，不跑门禁。
+CI（`.github/workflows/gates.yml`，每次 push）跑 9 个无头门禁；`auto_test` 要窗口，只在本地跑。发版 `.github/workflows/release.yml`（Release 发布 / 手动触发）只导入资源、导出 Windows 版、打包挂到 Release，不跑门禁。
 
 ## 目视复核工具（需开窗口）
 
@@ -45,5 +46,5 @@ CI（`.github/workflows/gates.yml`，每次 push）跑 8 个无头门禁；`auto
 - **别在门禁运行时另开 Godot 窗口**（抢渲染资源）；长输出重定向到文件再看，不要管道接 `grep`（缓冲会吞输出）。
 - **瞬移车用 `session.place_car(xf)`**：只改 transform 会注入竖直速度并让 GEVP 轮子历史留在旧位置（曾弹到 355 km/h）；`place_car()` 会连速度、输入、挡位、轮转和历史一起重置。
 - **`I18n.force("en")`**：门禁启动时固定英文界面（只改内存），否则系统地区不是英文时按英文文案写的断言会红。
-- **重导车模（`make vehicles`）后要重跑 `make gaps`**（重写 `generated/arch_gaps.json`，悬挂门禁的比对基准）；改地图后跑 `make maps` → `make import` → `make test-map`。
+- **重导车模（`make vehicles`）后要重跑 `make gaps`**（重写 `generated/arch_gaps.json`，悬挂门禁的比对基准）**和 `make solids`**（重写 `generated/car_solid_materials.json`，背面剔除材质名单）；改地图后跑 `make maps` → `make import` → `make test-map`。
 - **门禁不写玩家设置**：配色不落盘；语言测试会临时写 `settings.cfg` 并在结束时还原。

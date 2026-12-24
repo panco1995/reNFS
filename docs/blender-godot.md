@@ -20,6 +20,36 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
 - `source/maps/.gdignore` 覆盖整个目录树，Godot 不扫描 Blender 源码 / `.blend`。
 - 导出：`build.py::export_glb()` —— `export_yup=True`、`export_vertex_color="ACTIVE"`、`export_all_vertex_colors=True`、`export_extras=True`（`collision` 自定义属性走 glTF extras）、不导出相机 / 灯光 / 动画。
 
+## 车辆资产（`source/vehicles` → `assets/vehicles`）
+
+```
+source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/exports/*_game.glb        Godot 运行时
+  零件树（每个零件一个带语义名的对象）        ──►    完整零件树 + 扁平 Principled +        ──►   CarModel.build(glb, car_id)
+  扁平材质（无贴图）                                KHR_materials_clearcoat 等扩展（无贴图）        ├─ 朝向 / 拆轮组 / 补清漆
+        │  make vehicles（tools/export_vehicles.py）                                     ├─ 背面剔除（make solids 名单）
+        ▼                                                                                 ├─ 按材质合并（_merge_scene）
+  assets/vehicles/<id>/exports/<Name>_game.glb  ──►                                     ├─ 换车漆 / CarLights / CarInterior
+  make solids（tools/measure_vehicle_solidity.py）→ generated/car_solid_materials.json ──┘
+```
+
+- **Blender 侧负责几何与命名**（零件名、材质名、principled 标量、清漆 / transmission 等 glTF 扩展）；**Godot 侧负责一切写实化与运行时动作**（清漆补回、背面剔除、合并、换色、灯光、方向盘 / 仪表），跟地图的「材质写实化一律留到 Godot 侧做」一致 —— 车模 GLB 里**没有贴图**。
+- **按名取件的契约**（改名 / 挪零件前先查这张表；对不上不会报错，只是静默失效）：
+
+| 节点名 | 谁用 | 约定 |
+| --- | --- | --- |
+| `Wheel_<FL\|FR\|RL\|RR>_Root`（子树）/ `_BrakeCaliper` / `_Tire` | `car_model.gd::_extract_wheel` | 4 个轮组根必须在；卡钳移到车身下（不随轮转）；`Tire` 用来量轮半径 / 胎宽，没有就退回整棵子树包围盒；左右按轮心 x 判，不看标签 |
+| 灯组节点（`Headlight_*` / `TailLight_*` / `Taillight_*` / `Indicator_*` / `SideMarker_*` / `DRL_*` …） | `car_lights.gd::CAR_MAP` | 按车列通配模式分通道（headlight / headlight_soft / drl / red / reverse / indicator）；左右**按几何中心 x** 分，不看 `_L` / `_R` 标签。新增灯组零件 = 往对应车的通配表加一条 |
+| `Interior_SteeringWheel*` / `Interior_Steering_Column` | `car_interior.gd` | 方向盘零件统一旋转（必须同父节点）；`_Rim` / `_Column` 精确名用来取轮心 / 转向柱轴 |
+| `Interior_Gauge*_Face` / `_Needle` | `car_interior.gd` | `_Face` 取表盘中心 / 直径，`_Needle` 取针尖并每帧旋转；必须同名配对 |
+| `Interior_Seat_[LR]_Cushion` / `_Backrest` | `car_interior.gd` | 推驾驶位眼点（座舱机位） |
+| `Body_Shell` | `tools/test_paint.gd` | 门禁按名取它验「表面 0 是 Paint_ 材质」 |
+| 材质名 `Paint_*` | `CarModel._collect_paint_materials` | 每车只此一类上漆材质；换色只改它的副本 |
+
+- **合并（`CarModel._merge_scene` / `_merge_wheel`）在 Godot 运行时做，不改 GLB**：上屏网格节点 286（GT1）/ 294（996）/ 297（F40）/ 220（ModelY）/ 259（Santana）→ ~28–40，实机车本身 draw call ~865 → ~195。粒度由上面的契约决定：静态车身、内饰各 1 节点（按材质分 surface）；灯组按 **(通道集合 × 左右) × 材质** 各 1 节点、节点名沿用组里最短的源名字；轮组每轮 1 节点；表里「按名取件」的零件保持独立（`_keep_separate`）。内饰与灯组不投阴影。
+- **背面剔除的名单是量出来的**：`make solids` 在 Blender 里 import 每份 GLB、焊掉 UV 接缝后逐个网格验 `BMEdge.is_manifold` + 绕序一致 + 有向体积 > 0，只有**五辆车里所有用它生成的网格都封闭**的材质才写进 `solid_materials`（`_apply_cull` 给它们 `CULL_BACK`，其余保持双面 —— GLB 里材质全是 `doubleSided`）。改了资产 / 新增材质后重跑 `make solids`；薄片件（玻璃、灯罩、格栅网、表盘贴片）永远进不了名单。
+- 玻璃的 `KHR_materials_transmission` / `KHR_materials_specular` / `KHR_materials_ior` 目前**未在 Godot 侧还原**（`StandardMaterial3D` 没有 ior / transmission），车窗与灯罩仍是双面 alpha BLEND。
+- 重导车模后：`make import` → `make gaps` → `make solids` → `make test-carmodel test-camera test-paint test-suspension`。
+
 ## 材质名约定
 
 **材质名就是两端的接口**。Blender 里用 `common.simple_material("Name", color, rough, metallic)` 建扁平 Principled 材质，Godot 侧 `MapMaterials` 按 `resource_name` 查表替换。

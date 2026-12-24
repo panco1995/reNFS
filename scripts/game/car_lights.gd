@@ -191,9 +191,38 @@ func _vehicle_local_center(mi: MeshInstance3D, body: Node3D) -> Vector3:
 	return body.transform * p_body
 
 
-func _matches_any(node_name: String, patterns: Array) -> bool:
+static func _matches_any(node_name: String, patterns: Array) -> bool:
 	for p in patterns:
 		if node_name.match(str(p)):
+			return true
+	return false
+
+
+## 一个节点名命中哪些灯组通道（不含左右）——给 CarModel 合并灯组用。
+##
+## 返回逗号串（"headlight"、"red,indicator" …），空串 = 不受灯光系统控制。
+## `_setup` 的通道判定逻辑就是这一个函数：合并后的节点只要保留组里任意一个
+## 源名字，重新匹配出来的通道集合与合并前一致（同一组按这个返回值分组）。
+## 左右**不在这里判**（要看几何中心，见 _setup / CarModel._merge_scene）。
+static func control_roles(car_id: String, node_name: String) -> String:
+	var spec: Dictionary = CAR_MAP.get(car_id, {})
+	if spec.is_empty():
+		return ""
+	var roles: Array = []
+	for ch in ["headlight", "headlight_soft", "drl", "red", "reverse"]:
+		if _matches_any(node_name, spec.get(ch, [])):
+			roles.append(ch)
+	if _matches_any(node_name, spec.get("indicator", [])):
+		roles.append("indicator")
+	return ",".join(roles)
+
+
+## 这个名字是不是五辆车里任何一辆的灯组零件。
+## CarModel 合并时 car_id 为空（不知道是哪辆车）也要靠它把灯组留在外面 ——
+## 把灯组并进静态车身的话灯光系统就找不到灯了（名字没了）。
+static func is_lamp_node(node_name: String) -> bool:
+	for car in CAR_MAP:
+		if control_roles(str(car), node_name) != "":
 			return true
 	return false
 

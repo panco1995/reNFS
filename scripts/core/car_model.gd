@@ -6,7 +6,7 @@ extends RefCounted
 ## 都是带语义名字的 MeshInstance3D）。后续做转向灯、刹车灯、卡钳、车门这些
 ## 细节时，直接按节点名 get_node 即可。
 ##
-## 加载时只做四件事，不改模型本身：
+## 加载时做这几件事，不改模型文件本身：
 ## 1. 朝向：glTF 是 +Z 车头、+Y 向上；Godot 车辆前进方向是 -Z，给模型套一层
 ##    Y 轴 180° 的 wrapper（车体几何、零件名、层级都不动）。
 ## 2. 轮组：把 4 个 `Wheel_xx_Root` 子树从车身里拆出来，各自包一层居中节点交给
@@ -18,6 +18,12 @@ extends RefCounted
 ##    方案还原 GLB 车模自带的车漆色（apply_paint 的 {"factory": true}）。
 ## 4. 清漆层：Godot 的 glTF 导入器不带 KHR_materials_clearcoat，这里读 GLB 的
 ##    JSON 块把原值补回材质（玻璃 / 镀铬 / 碳纤维 / 灯罩 / 卡钳）。
+## 5. 背面剔除：只有 Blender 侧验过是「封闭流形 + 绕序一致 + 法线朝外」的材质
+##    （generated/car_solid_materials.json，make solids）才关背面剔除；薄片 /
+##    透明件保持双面。见 _apply_cull。
+## 6. 合并：按材质把零件并成少量 MeshInstance3D（灯组按灯光通道 × 左右、
+##    轮组每轮一份、内饰单独一份），上屏节点 286 → ~89、draw call 降 5 倍多。
+##    粒度约束见 _merge_scene（很多功能按节点名取件）。
 
 const WHEEL_TAGS := ["FL", "FR", "RL", "RR"]
 ## 车头 +Z（glTF / Godot 导入后）→ 车头 -Z（Godot 车辆前进方向）
@@ -32,20 +38,25 @@ const PAINT_PREFIX := "Paint_"
 ##   "bounds": AABB,                 # 车体（不含轮组）包围盒，车身根节点局部坐标
 ##   "paint_materials": Array[StandardMaterial3D],
 ##   "paint_originals": Array[Color],   # 与 paint_materials 一一对应的 GLB 原厂车漆色
+##   "interior_meshes": Array[Node3D],  # 内饰网格（合并后的内饰节点 + 保持独立的那些），
+##                                      # 座舱视角外可以整组处理（阴影已关）
 ##   "path": String,
 ## }
+##
+## car_id：灯光通道映射（CarLights.CAR_MAP）按车不同，灯组合并要用它分通道；
+## 传空串时灯组不合并（其余照常合并）—— 只是少省一点 draw call，功能不变。
 ## 失败返回空字典。
-static func build(glb_path: String) -> Dictionary:
+static func build(glb_path: String, car_id: String = "") -> Dictionary:
 	if not ResourceLoader.exists(glb_path):
 		push_error("CarModel: missing %s" % glb_path)
 		return {}
 	var packed := load(glb_path) as PackedScene
-	return build_from_packed(glb_path, packed)
+	return build_from_packed(glb_path, packed, car_id)
 
 
 ## 用已经加载好的 PackedScene 建车模（预览异步加载用：线程里先 load 好
 ## PackedScene，主线程只做 instantiate / 拆轮 / 上漆，不阻塞界面）。
-static func build_from_packed(glb_path: String, packed: PackedScene) -> Dictionary:
+static func build_from_packed(glb_path: String, packed: PackedScene, car_id: String = "") -> Dictionary:
 	if packed == null:
 		push_error("CarModel: cannot load %s" % glb_path)
 		return {}
@@ -60,6 +71,7 @@ static func build_from_packed(glb_path: String, packed: PackedScene) -> Dictiona
 	body.add_child(scene_root)
 
 	var wheels: Array = []
+	var wroots: Array = []
 	for tag in WHEEL_TAGS:
 		var wroot := scene_root.get_node_or_null("Wheel_%s_Root" % tag) as Node3D
 		if wroot == null:
@@ -68,12 +80,20 @@ static func build_from_packed(glb_path: String, packed: PackedScene) -> Dictiona
 			return {}
 		var info := _extract_wheel(scene_root, wroot, tag)
 		wheels.append(info)
+		wroots.append(wroot)
 
 	var bounds := _body_bounds(scene_root)
+	## 清漆与背面剔除都在合并**之前**做：它们改的是材质资源，合并后的网格
+	## 用的是同一批材质对象，顺序改到后面也行但这里改一次覆盖所有源节点。
+	_restore_clearcoat(body, glb_path)
+	_apply_cull(scene_root)
+	var interior_meshes := _merge_scene(scene_root, car_id)
+	for wroot in wroots:
+		_merge_wheel(wroot as Node3D)
+
 	var paint_materials: Array = []
 	var paint_originals: Array = []
 	_collect_paint_materials(body, paint_materials, paint_originals)
-	_restore_clearcoat(body, glb_path)
 
 	return {
 		"body": body,
@@ -81,6 +101,7 @@ static func build_from_packed(glb_path: String, packed: PackedScene) -> Dictiona
 		"bounds": bounds,
 		"paint_materials": paint_materials,
 		"paint_originals": paint_originals,
+		"interior_meshes": interior_meshes,
 		"path": glb_path,
 	}
 
@@ -174,6 +195,254 @@ static func _body_bounds(scene_root: Node3D) -> AABB:
 	return _subtree_aabb(scene_root, Transform3D.IDENTITY)
 
 
+# ---------------------------------------------------------------- 背面剔除
+
+## 封闭实体材质名单（tools/measure_vehicle_solidity.py 在 Blender 里用 bmesh 逐个
+## 网格验过：焊接 UV 接缝后仍是封闭流形、绕序一致、有向体积为正）。名单是生成的，
+## 不手抄 —— 资产改了重跑 `make solids` 即可。
+const SOLID_MATERIALS_FILE := "res://generated/car_solid_materials.json"
+static var _solid_materials := PackedStringArray()
+static var _solid_loaded := false
+
+
+static func _load_solid_materials() -> void:
+	if _solid_loaded:
+		return
+	_solid_loaded = true
+	if not FileAccess.file_exists(SOLID_MATERIALS_FILE):
+		push_warning("CarModel: %s missing, backface culling stays off (run: make solids)" % SOLID_MATERIALS_FILE)
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(SOLID_MATERIALS_FILE))
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return
+	for m in (parsed as Dictionary).get("solid_materials", []):
+		_solid_materials.append(str(m))
+
+
+## 只有「封闭实体 + 不透明」的材质才关背面剔除（CULL_BACK）。
+##
+## 五辆车的 GLB 里**所有**材质都是 doubleSided → 导入后 cull_mode 全是
+## CULL_DISABLED（实测 GT1 35/35、ModelY 28/28）。车身铁皮、轮毂、轮胎、镀铬、
+## 刹车这些闭合实体本来只需要正面，双面白白多画一倍填充（阴影 pass 也一样）。
+## 薄片 / 单面件（玻璃、灯罩、格栅网、表盘贴片、后视镜片…）反过来的话背面一
+## 看不见就是破洞，所以默认双面，只给名单里的材质关。
+static func _apply_cull(root: Node) -> void:
+	_load_solid_materials()
+	_apply_cull_walk(root, {})
+
+
+static func _apply_cull_walk(node: Node, seen: Dictionary) -> void:
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		var mi := node as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			var mat := mi.mesh.surface_get_material(s) as BaseMaterial3D
+			if mat == null:
+				continue
+			var id := mat.get_instance_id()
+			if seen.has(id):
+				continue
+			seen[id] = true
+			var solid: bool = mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED \
+					and _solid_materials.has(mat.resource_name)
+			mat.cull_mode = BaseMaterial3D.CULL_BACK if solid else BaseMaterial3D.CULL_DISABLED
+	for c in node.get_children():
+		_apply_cull_walk(c, seen)
+
+
+# ---------------------------------------------------------------- 合并
+
+## 合并时**保持独立**的零件：有代码按名字取件 / 每帧要动。
+## - Body_Shell：车漆门禁按名找它，验表面 0 是 Paint_ 材质（tools/test_paint.gd）
+## - Interior_SteeringWheel* / Interior_Steering_Column：方向盘绕转向柱转（car_interior.gd）
+## - Interior_Gauge*_Face / _Needle：表盘中心 / 直径 / 针尖（car_interior.gd）
+## - Interior_Seat_[LR]_Cushion / _Backrest：驾驶位眼点（car_interior.gd）
+static func _keep_separate(node_name: String) -> bool:
+	if node_name == "Body_Shell":
+		return true
+	if node_name.begins_with("Interior_SteeringWheel") or node_name.begins_with("Interior_Steering_Column"):
+		return true
+	if node_name.begins_with("Interior_Seat_"):
+		var rest := node_name.substr("Interior_Seat_".length())
+		for tag in ["L", "R"]:
+			if rest == tag + "_Cushion" or rest == tag + "_Backrest":
+				return true
+	if node_name.contains("Gauge") and (node_name.ends_with("_Face") or node_name.ends_with("_Needle")):
+		return true
+	return false
+
+
+## 把车身里共用同一材质的零件合并成少量 MeshInstance3D（每个节点按材质分 surface）。
+##
+## 为什么：GLB 保留的是建模零件树 —— 五辆车 220~297 个 MeshInstance3D，每个
+## 只有 1 个 surface、全部投阴影。实机（atoll + GT1 静止）量到车本身占 **~865
+## 个 draw call**（全帧 1372 的 63%），三角形却只有 20 万：瓶颈是节点数不是面数。
+##
+## 合并粒度（**不能随便合** —— 灯组 / 方向盘 / 指针 / 座椅 / 车轮都有代码按
+## 名字取件，见 _keep_separate 与 car_lights.gd / car_interior.gd）：
+##   - 静态车身（"static"）、内饰（"interior"）各整成 1 个节点，按材质分 surface
+##   - 灯组按 (灯光通道集合 + 左右) 各 1 个节点（"lamp|roles|side"），节点名沿用
+##     组里最短的源名字：灯光系统按名字通配认通道（CarLights.control_roles），
+##     同组名字等价；左右必须在组里分开 —— 合了左边就不闪，前照灯也摆不出
+##     左右两盏 SpotLight（CarLights 按节点几何中心判左右、摆灯）
+##   - 轮组在每个 Wheel_xx_Root 下各自合并（四个轮独立旋转），见 _merge_wheel
+##   - cast_shadow：内饰和灯组关阴影（座舱里的阴影看不见，灯组是小件），
+##     静态车身与轮组照旧投阴影
+##
+## 返回内饰节点数组（合并后的内饰节点 + 保持独立的那些）。
+static func _merge_scene(scene_root: Node3D, car_id: String) -> Array:
+	var groups := {}
+	var interior_out: Array = []
+	_collect_merge_groups(scene_root, Transform3D.IDENTITY, car_id, groups, interior_out)
+	for key: String in groups:
+		var g: Dictionary = groups[key]
+		var merged := _build_merged_node(g)
+		if merged == null:
+			continue
+		var kind := key.split("|")[0]
+		merged.name = _merged_node_name(key, g)
+		merged.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind == "static" \
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		## 先删源节点再挂合并节点：灯组合并节点的名字沿用源名字，源还在树上时
+		## 同名 add_child 会被 Godot 改成 @MeshInstance3D@N，灯光系统就认不出来了。
+		for e in g["entries"]:
+			var mi := e["mi"] as MeshInstance3D
+			mi.get_parent().remove_child(mi)
+			mi.free()
+		scene_root.add_child(merged)
+		if kind == "interior":
+			interior_out.append(merged)
+	return interior_out
+
+
+static func _collect_merge_groups(node: Node, xf: Transform3D, car_id: String,
+		groups: Dictionary, interior_out: Array) -> void:
+	for c in node.get_children():
+		if not (c is Node3D):
+			_collect_merge_groups(c, xf, car_id, groups, interior_out)
+			continue
+		var n3 := c as Node3D
+		var nm := str(n3.name)
+		## 轮组子树在 _merge_wheel 里各自合并（四个轮独立旋转）
+		if nm.begins_with("Wheel_") and nm.ends_with("_Root"):
+			continue
+		var cxf := xf * n3.transform
+		if c is MeshInstance3D and (c as MeshInstance3D).mesh != null:
+			var mi := c as MeshInstance3D
+			if _keep_separate(nm):
+				if nm.begins_with("Interior_"):
+					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					interior_out.append(mi)
+				continue
+			## 不知道是哪辆车（car_id 为空）时分不清灯光通道，但灯组绝不能并进
+			## 静态车身 —— 名字没了灯光系统就找不到灯。留在外面，各是一节点。
+			if car_id == "" and CarLights.is_lamp_node(nm):
+				continue
+			var center: Vector3 = cxf * mi.mesh.get_aabb().get_center()
+			var key := _merge_group_key(car_id, nm, center)
+			var g: Dictionary = groups.get(key, {"entries": [], "names": []})
+			(g["entries"] as Array).append({"mi": mi, "xf": cxf})
+			(g["names"] as Array).append(nm)
+			groups[key] = g
+		_collect_merge_groups(c, cxf, car_id, groups, interior_out)
+
+
+## 一个零件该进哪个合并组（见 _merge_scene 的粒度说明）。
+## center 是节点几何中心在场景根坐标系里的位置（判左右用）。
+static func _merge_group_key(car_id: String, node_name: String, center: Vector3) -> String:
+	var roles := ""
+	if car_id != "":
+		roles = CarLights.control_roles(car_id, node_name)
+	if roles != "":
+		var toks := roles.split(",")
+		var side := ""
+		if toks.has("headlight") or toks.has("indicator"):
+			## 车体在场景根里只做了 Y 轴 180° 旋转，车辆局部 x = -场景 x
+			side = "L" if -center.x < 0.0 else "R"
+		return "lamp|%s|%s" % [roles, side]
+	if node_name.begins_with("Interior_"):
+		return "interior"
+	return "static"
+
+
+## 合并节点的名字：灯组沿用组里最短的源名字（要能被 CAR_MAP 的通配模式命中，
+## 同一组里所有名字命中的通道集合相同，所以取哪个都行）；其余用固定名字。
+static func _merged_node_name(key: String, g: Dictionary) -> String:
+	var kind := key.split("|")[0]
+	if kind == "interior":
+		return "Interior_Merged"
+	if kind == "static":
+		return "Body_Static_Merged"
+	var best := ""
+	for n in g["names"]:
+		var s := str(n)
+		if best == "" or s.length() < best.length() or (s.length() == best.length() and s < best):
+			best = s
+	return best
+
+
+## 把一个合并组的源网格并成一个 ArrayMesh（每个材质一个 surface）。
+## SurfaceTool.append_from 是 C++ 实现（带节点变换），比自己遍历顶点快得多。
+static func _build_merged_node(g: Dictionary) -> MeshInstance3D:
+	var mesh := ArrayMesh.new()
+	var tools := {}   # 材质 instance_id -> SurfaceTool
+	var mats: Array = []
+	for e in g["entries"]:
+		var mi := e["mi"] as MeshInstance3D
+		var xf := e["xf"] as Transform3D
+		var src := mi.mesh
+		for s in src.get_surface_count():
+			var mat := mi.get_active_material(s)
+			if mat == null:
+				continue
+			var id := mat.get_instance_id()
+			var st: SurfaceTool = tools.get(id)
+			if st == null:
+				st = SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				tools[id] = st
+				mats.append(mat)
+			st.append_from(src, s, xf)
+	if mats.is_empty():
+		return null
+	for mat in mats:
+		var st: SurfaceTool = tools[(mat as Material).get_instance_id()]
+		st.set_material(mat)
+		st.commit(mesh)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
+	var merged := MeshInstance3D.new()
+	merged.mesh = mesh
+	return merged
+
+
+## 轮组：`Wheel_xx_Root` 下的零件按材质合成一个节点（挂在原来的 Root 下，
+## 四个轮各自独立旋转 / 上下跳动；轮子要转，所以四个轮不能并成一个）。
+static func _merge_wheel(wroot: Node3D) -> void:
+	var entries: Array = []
+	_collect_wheel_entries(wroot, Transform3D.IDENTITY, entries)
+	if entries.size() <= 1:
+		return
+	var merged := _build_merged_node({"entries": entries, "names": [wroot.name]})
+	if merged == null:
+		return
+	merged.name = str(wroot.name) + "_Merged"
+	wroot.add_child(merged)
+	for e in entries:
+		var mi := e["mi"] as MeshInstance3D
+		mi.get_parent().remove_child(mi)
+		mi.free()
+
+
+static func _collect_wheel_entries(node: Node, xf: Transform3D, entries: Array) -> void:
+	for c in node.get_children():
+		if not (c is Node3D):
+			continue
+		var n3 := c as Node3D
+		var cxf := xf * n3.transform
+		if c is MeshInstance3D and (c as MeshInstance3D).mesh != null:
+			entries.append({"mi": c as MeshInstance3D, "xf": cxf})
+		_collect_wheel_entries(c, cxf, entries)
+
+
 ## 把 GLB 里的清漆层（KHR_materials_clearcoat）补回导入后的材质。
 ##
 ## Godot 的 glTF 导入器**不带**这个扩展：实测五辆车共 50 多个材质在 GLB 里
@@ -220,8 +489,19 @@ static func _restore_clearcoat_walk(node: Node, coats: Dictionary, seen: Diction
 
 ## 读 GLB 里的 JSON 块，返回 { 材质名: Vector2(清漆强度, 清漆粗糙度) }。
 ##
-## GLB 容器：12 字节头，第 0 个 chunk 是 JSON（长度在 12~16，类型在 16~20）。
+## 结果按路径缓存：一份 GLB 的 JSON 块 ~250 KB，解析一次实测 5.3 ms（主线程
+## build 路径，换车 / 开赛都会走到），而解析结果只跟文件内容有关。
+static var _clearcoat_cache := {}
+
 static func _glb_clearcoat(glb_path: String) -> Dictionary:
+	if _clearcoat_cache.has(glb_path):
+		return _clearcoat_cache[glb_path]
+	var out := _parse_glb_clearcoat(glb_path)
+	_clearcoat_cache[glb_path] = out
+	return out
+
+
+static func _parse_glb_clearcoat(glb_path: String) -> Dictionary:
 	var out := {}
 	var f := FileAccess.open(glb_path, FileAccess.READ)
 	if f == null:

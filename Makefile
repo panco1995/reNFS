@@ -38,7 +38,7 @@ NO_SHOTS ?= $(RENFS_TEST_NO_SHOTS)
 FAST_AUTO_FLAGS := $(if $(filter 1,$(NO_SHOTS)),--disable-render-loop,)
 
 .DEFAULT_GOAL := help
-.PHONY: help vehicles art map-shot menu-bars gaps maps map-check import run test test-camera test-suspension test-paint test-minimap test-dial test-audio test-map test-tracks test-auto smoke bench probe screenshots export clean
+.PHONY: help vehicles art map-shot menu-bars gaps solids maps map-check import run test test-camera test-suspension test-paint test-carmodel test-minimap test-dial test-audio test-map test-tracks test-auto smoke bench probe screenshots export clean
 
 help: ## 显示这份帮助
 	@echo reNFS 常用命令：
@@ -47,6 +47,7 @@ help: ## 显示这份帮助
 	@echo   make map-shot        重新抓选图页的 3 张实机景色照（assets/maps/<id>/<id>_shot_1..3.png，要开窗口）
 	@echo   make menu-bars       重新生成主菜单的菜单条底图
 	@echo   make gaps            重新实测各车轮拱余量（写回 generated/arch_gaps.json）
+	@echo   make solids          重新实测各车封闭材质（Blender，写回 generated/car_solid_materials.json）
 	@echo   make maps            构建模型地图（Blender 侧，需 Blender）→ assets/maps/atoll/（glb + route.json）
 	@echo   make map-check       模型地图验收（Blender 侧 36 项，只读交付文件）
 	@echo   make import          导入资源（首次拉仓库后跑一次）
@@ -55,6 +56,7 @@ help: ## 显示这份帮助
 	@echo   make test-camera     只跑相机门禁
 	@echo   make test-suspension 只跑悬挂门禁
 	@echo   make test-paint     只跑车身配色门禁
+	@echo   make test-carmodel  只跑车模合并门禁
 	@echo   make test-minimap   只跑小地图投影门禁
 	@echo   make test-dial       只跑速度表盘门禁
 	@echo   make test-audio      只跑音频门禁
@@ -87,6 +89,9 @@ menu-bars: ## 重新生成主菜单的菜单条底图（assets/image/Menu_Bar_*.
 gaps: ## 重新实测各车轮拱余量 → generated/arch_gaps.json
 	$(NODE) tools/measure_arch_gaps.mjs
 
+solids: ## 重新实测各车封闭材质（Blender bmesh）→ generated/car_solid_materials.json
+	$(BLENDER) -b --python tools/measure_vehicle_solidity.py
+
 maps: ## 构建模型地图（Blender 侧）：source/maps/<id>/ → assets/maps/<id>/{<id>.glb,<id>.route.json}
 	$(BLENDER) -b --factory-startup --python source/maps/atoll/scripts/build.py -- --save
 
@@ -107,6 +112,9 @@ test-suspension: ## 悬挂门禁（无头可跑）
 
 test-paint: ## 车身配色门禁（无头可跑）
 	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/test_paint.gd
+
+test-carmodel: ## 车模合并门禁（无头可跑）
+	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/test_carmodel.gd
 
 test-minimap: ## 小地图投影门禁（无头可跑）
 	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/test_minimap.gd
@@ -136,7 +144,7 @@ probe: ## 操控手感探针（量化直行噪声 / 转向响应 / 定舵滑梯 
 	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/probe_handling.gd
 
 test: ## 跑全部门禁（无截图快速模式，~25s；要看截图单独跑 make test-auto）
-	$(MAKE) NO_SHOTS=1 test-camera test-suspension test-paint test-minimap test-dial test-audio test-map test-tracks test-auto
+	$(MAKE) NO_SHOTS=1 test-camera test-suspension test-paint test-carmodel test-minimap test-dial test-audio test-map test-tracks test-auto
 
 screenshots: ## 重新生成 README 的交付截图（docs/screenshots/，需开窗口）
 	$(GODOT) --path . --resolution 1280x720 --position $(GUI_POS) --fixed-fps 60 --script res://tools/capture_docs.gd

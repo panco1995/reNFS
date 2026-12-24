@@ -61,7 +61,7 @@ func _render_car(id: String, size_px: Vector2i, cam_pos: Vector3, cam_target: Ve
 	world.add_child(fill)
 
 	var spec: Dictionary = CarSpecs.CARS[id]
-	var car: Dictionary = CarModel.build(str(spec.glb))
+	var car: Dictionary = CarModel.build(str(spec.glb), id)
 	world.add_child(car.body)
 	for w in car.wheels:
 		var holder := Node3D.new()

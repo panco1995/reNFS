@@ -177,7 +177,7 @@ func _check_interiors() -> void:
 		var spec: Dictionary = CarSpecs.CARS[cid]
 		## 眼点的逐车微调（CarSpecs 的 cockpit_eye）
 		var eye_offset: Vector3 = spec.get("cockpit_eye", Vector3.ZERO)
-		var model := CarModel.build(str(spec["glb"]))
+		var model := CarModel.build(str(spec["glb"]), cid)
 		if model.is_empty():
 			bad += "%s 载入车模失败；" % cid
 			continue

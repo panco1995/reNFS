@@ -413,7 +413,7 @@ func _load_arch_gaps() -> Dictionary:
 func _build_vehicle() -> bool:
 	## 车模：source/vehicles 建模导出的 GLB 场景（保留完整零件树），加载后按
 	## PaintSettings 的当前方案给 Paint_ 材质上色。
-	var car: Dictionary = CarModel.build(str(spec.glb))
+	var car: Dictionary = CarModel.build(str(spec.glb), car_id)
 	if car.is_empty():
 		push_error("RaceSession: failed to load car %s" % car_id)
 		return false

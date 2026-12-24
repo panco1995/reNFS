@@ -73,7 +73,7 @@ func _test_car(cid: String) -> void:
 	if schemes.size() < 2:
 		_fail("%s: needs factory + at least one colour scheme" % cid)
 
-	var base := CarModel.build(str(spec.glb))
+	var base := CarModel.build(str(spec.glb), cid)
 	if base.is_empty():
 		_fail("%s: CarModel.build failed" % cid)
 		return
@@ -109,7 +109,7 @@ func _test_car(cid: String) -> void:
 	for sid in schemes:
 		PaintSettings.set_current(cid, str(sid))
 		var is_factory := str(sid) == PaintSettings.FACTORY
-		var car := CarModel.build(str(spec.glb))
+		var car := CarModel.build(str(spec.glb), cid)
 		if car.is_empty():
 			_fail("%s/%s: CarModel.build failed" % [cid, sid])
 			continue
@@ -156,7 +156,7 @@ func _test_car(cid: String) -> void:
 
 	# 先套别的颜色再切回原厂配色：颜色必须能完全还原
 	if schemes.size() >= 2:
-		var restore := CarModel.build(str(spec.glb))
+		var restore := CarModel.build(str(spec.glb), cid)
 		if not restore.is_empty():
 			PaintSettings.set_current(cid, str(schemes[1]))
 			CarModel.apply_paint(restore, PaintSettings.build_params(cid))
