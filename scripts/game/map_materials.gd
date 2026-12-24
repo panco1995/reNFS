@@ -119,6 +119,14 @@ const MATERIALS := {
 		"tex": "weathered_brown_planks", "map": "triplanar", "tile": 1.0,
 		"tint": Color(0.42, 0.32, 0.24), "rough": 1.0, "normal": 0.8,
 	},
+	"Villa_Trim": {
+		"tex": "weathered_brown_planks", "map": "triplanar", "tile": 0.8,
+		"tint": Color(0.58, 0.47, 0.37), "rough": 1.0, "normal": 0.8,
+	},
+	"Villa_Thatch_Dark": {
+		"tex": "reed_roof_04", "map": "triplanar", "tile": 1.4,
+		"tint": Color(0.62, 0.51, 0.37), "rough": 1.0, "normal": 1.0,
+	},
 }
 
 ## 噪声微变化材质（按 glb 材质名）：不换 albedo，保留 glb 原色 / 金属度 / 粗糙度。

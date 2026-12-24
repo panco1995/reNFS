@@ -80,7 +80,7 @@
   "flat_principled_materials": {
    "ok": true,
    "detail": {
-    "materials": 55,
+    "materials": 57,
     "with_extra_nodes": {}
    }
   },
@@ -140,6 +140,8 @@
      "Villa_Door",
      "Villa_Glass",
      "Villa_Thatch",
+     "Villa_Thatch_Dark",
+     "Villa_Trim",
      "Villa_Wall_Cladding",
      "Water_Lagoon",
      "Water_Ocean"
@@ -366,7 +368,7 @@
    "ok": true,
    "detail": {
     "path": "/Users/tm00013/reNFS/assets/maps/atoll/atoll.glb",
-    "size_mb": 24.56
+    "size_mb": 24.66
    }
   },
   "centerline_json_exported": {
@@ -391,8 +393,8 @@
    "detail": {
     "mesh_objects": 2163,
     "unique_meshes": 132,
-    "unique_tris": 677849,
-    "instanced_tris": 1440605,
+    "unique_tris": 679381,
+    "instanced_tris": 1449797,
     "collision_tris": 62256
    }
   }

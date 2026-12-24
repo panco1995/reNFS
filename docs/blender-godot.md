@@ -49,6 +49,8 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
 | `Pit_Trim` | `track.py`（`Pit_Building` 腰线 / 雨棚 + 斜撑 / 玻璃竖梃 / 门框卷帘盒 / 屋顶收边与设备 / 落水管） | `NOISE`（`steel`） | 三平面 0.9 m · 深色金属细颗粒噪声（metallic 0.55） |
 | `Villa_Wall_Cladding` | `buildings.py`（`Villa_*` 木墙板） | `MATERIALS` | 三平面 1.4 m · `weathered_brown_planks` |
 | `Villa_Door` | `buildings.py`（`Villa_*` 门） | `MATERIALS` | 三平面 1.0 m · `weathered_brown_planks`（深色木） |
+| `Villa_Trim` | `buildings.py`（`Villa_*` 角柱 / 踢脚 / 檐口梁 / 窗框百叶 / 门框把手 / 檐下椽头 / 甲板收边 / 躺椅） | `MATERIALS` | 三平面 0.8 m · `weathered_brown_planks`（中深柚木色） |
+| `Villa_Thatch_Dark` | `buildings.py`（`Villa_*` 屋脊卷 / 四道斜脊卷） | `MATERIALS` | 三平面 1.4 m · `reed_roof_04`（深色茅草） |
 | `Villa_Glass` | `buildings.py`（`Villa_*` 窗） | `NOISE`（`soft`） | 三平面 1.0 m · 深蓝反射玻璃（metallic 0.52） |
 
 ### 未接管（保持 glb 纯色 + 原 roughness / metallic）
@@ -99,6 +101,7 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
 | `Water_Surface` | `water.py` | y = 0 平面网格，两个 `Water_*` 材质按面分配；`apply()` 按材质名把水面所在 MeshInstance 的 `cast_shadow` 关掉（否则水下地形挡光发黑） |
 | `Track_Road` | `track.py` | 路面网格，沥青 / 木桥面 / 边线按面分配 |
 | `Pit_Building` | `track.py::build_pit_building()` | 维修区大楼（Props）：壳体 + 程序化细节件（11 根壁柱、腰线、雨棚 + 斜撑、19 根窗竖梃 + 横档、10 套门框 / 卷帘盒 / 门槛 / 门号牌、屋顶女儿墙 + 立边 + 设备、5 根落水管、端墙检修门 + 百叶）；文字 `Pit_Name_Text` / `Pit_Door_Num_01..10` 也由 `_flush_texts()` 转 mesh（同在 Props，`verify.py` 的 Signage 文本检查不管它们） |
+| `Villa_Overwater` / `Villa_1..6` | `buildings.py::villa_mesh()` / `build_buildings()` | 水上屋（Props，6 个实例共享同一份 mesh）：木甲板 + 木屋 + 茅草四坡顶；细节件（墙角柱 / 踢脚 / 檐口梁 / 窗框 + 窗台 + 中梃 + 百叶 / 门框把手 / 深色屋脊卷 + 斜脊卷 + 脊饰 / 檐下椽头 / 甲板收边 + 龙骨 / 躺椅 + 小桌）。`build_buildings()` 返回 `villas` / `villa_names` |
 | `Palm_*` / `Shrub_*` 实例 | `flora.py` | `common.instance()` 链接副本共享同一份 mesh；**同一株的树干 / 叶 / 椰子实例共享同一个原点** —— `foliage.gdshader` 按实例原点（`MODEL_MATRIX[3]`）取风摆相位，原点不一致会各摆各的 |
 
 - 碰撞体在 Blender 里必须 `hide_render=True` + 自定义属性 `collision=True`（`verify.py::collision_meshes` 会检查这 4 个名字都存在）。Godot 只按名字取：`COL_*` 前缀的都做成碰撞形状（`backface_collision=true`），只有 `COL_Road` 进 `RoadBody`。
