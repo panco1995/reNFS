@@ -145,8 +145,63 @@ const NOISE := {
 	"Barrier_TireWall": {
 		"kind": "soft", "tile": 0.9, "rough": 1.9, "normal": 0.30,
 	},
+	"Barrier_TireWall_Band": {
+		"kind": "soft", "tile": 0.9, "rough": 1.7, "normal": 0.28,
+		"tint": Color(0.86, 0.85, 0.82),
+	},
 	"Track_Paint": {
 		"kind": "soft", "tile": 1.2, "rough": 1.4, "normal": 0.10,
+	},
+	"Track_Paint_Black": {
+		"kind": "soft", "tile": 1.2, "rough": 1.4, "normal": 0.10,
+	},
+	# --- 珊瑚（水下，保留 glb 原色，只叠有机起伏噪声）
+	"Coral_Brain": {
+		"kind": "soft", "tile": 0.8, "rough": 1.5, "normal": 0.55,
+	},
+	"Coral_Staghorn_Orange": {
+		"kind": "soft", "tile": 0.7, "rough": 1.5, "normal": 0.50,
+	},
+	"Coral_Staghorn_Purple": {
+		"kind": "soft", "tile": 0.7, "rough": 1.5, "normal": 0.50,
+	},
+	"Coral_Staghorn_Blue": {
+		"kind": "soft", "tile": 0.7, "rough": 1.5, "normal": 0.50,
+	},
+	"Coral_Fan_Red": {
+		"kind": "soft", "tile": 0.6, "rough": 1.5, "normal": 0.45,
+	},
+	"Coral_Fan_Purple": {
+		"kind": "soft", "tile": 0.6, "rough": 1.5, "normal": 0.45,
+	},
+	# --- 贝壳（岸边 / 沙滩小物件，保留原色；珠光面只叠轻噪声）
+	"Shell_Conch": {
+		"kind": "soft", "tile": 0.4, "rough": 1.3, "normal": 0.30,
+	},
+	"Shell_Nacre": {
+		"kind": "soft", "tile": 0.35, "rough": 1.4, "normal": 0.12,
+	},
+	"Shell_Nacre_Pink": {
+		"kind": "soft", "tile": 0.35, "rough": 1.4, "normal": 0.12,
+	},
+	"Shell_Scallop": {
+		"kind": "soft", "tile": 0.4, "rough": 1.3, "normal": 0.35,
+	},
+	"Shell_Cowrie": {
+		"kind": "soft", "tile": 0.3, "rough": 1.4, "normal": 0.16,
+	},
+	"Shell_Cowrie_Lip": {
+		"kind": "soft", "tile": 0.3, "rough": 1.4, "normal": 0.14,
+	},
+	# --- 鱼群（水下，保留原色）
+	"Fish_Orange": {
+		"kind": "soft", "tile": 0.3, "rough": 1.3, "normal": 0.15,
+	},
+	"Fish_Blue": {
+		"kind": "soft", "tile": 0.3, "rough": 1.3, "normal": 0.15,
+	},
+	"Fish_Yellow": {
+		"kind": "soft", "tile": 0.3, "rough": 1.3, "normal": 0.15,
 	},
 	# --- 维修区大楼（屋顶金属板 / 条纹卷帘门 / 上层玻璃带 / 深色金属构件）
 	"Pit_Trim": {
