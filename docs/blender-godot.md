@@ -96,7 +96,7 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
 - 单位米；Blender Z 朝上 → glTF / Godot Y 朝上：`(x, y, z)_Blender → (x, z, -y)_Godot`。`export_yup=True` 自动完成，`route.json` 由 `build.py::write_route_json()` **直接按 Godot 轴写出**。
 - `route.json` 字段：`id` / `model` / `source` / `length_m` / `road_width_m` / `closed` / `spacing_m` / `axes`、`start{ x, y, z, tx, tz, yaw }`、`checkpoints[{ i, s, x, y, z, tx, tz }]`（7 个）、`centerline[[x, y, z], ...]`（>1000 点，首尾闭合）。`yaw = atan2(-tx, -tz)`。`verify.py` 逐点核对检查点 / 起跑点在中心线上。
 - 游戏只认 `route.json`：出生点与朝向、检查点门（`session.gd` 摆的 28×10×4 m Area3D）、小地图中心线。门架 `Sign_Gantry_*` 只是装饰。
-- 地图显示名 / 介绍（`locales/*.json` 的 `map.<id>.name` / `.tagline`）、缩略图 / 大截图、环境参数（太阳 `sun_rot`、雾、曝光）都在 Godot 侧，见 `scripts/game/car_specs.gd` 的 `TRACKS`。
+- 地图显示名 / 介绍（`locales/*.json` 的 `map.<id>.name` / `.tagline`）、缩略图 / 大截图、环境参数（天空 HDRI `sky_hdri` / `sky_rotation` / `sky_energy`、太阳 `sun_rot`、雾、曝光）都在 Godot 侧，见 `scripts/game/car_specs.gd` 的 `TRACKS`。
 - 门禁里 `test_model_map.gd` 写死了 `atoll_race` 的数值：路线 4400–4800 m、7 个检查点、4 个 `COL_*`、3 个地面形状（做新图时把这些改成按图参数化，或给新图单独写）。
 
 ## 新增东西怎么扩展
@@ -104,7 +104,7 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
 **新地图**
 
 1. Blender：照 `source/maps/atoll_race/scripts/` 建 `source/maps/<id>/`，沿用 4 个 `COL_*`、`Terrain_*` + `masks`、`Water_*` + `Water_Surface`、`route.json` 的字段；**材质名沿用上表的名字就能直接复用写实材质**，新材质名走前缀白名单。
-2. Godot：`car_specs.gd` 的 `TRACKS` / `TRACK_ORDER`、`locales/` 三条翻译、`make import`、`make map-shot MAP=<id>`；`test_model_map.gd` 里 `atoll_race` 的硬编码数值按图参数化。
+2. Godot：`car_specs.gd` 的 `TRACKS` / `TRACK_ORDER`（含 `sky_hdri` / `sky_rotation` / `sun_rot` / 曝光这组环境参数，抄 `atoll_race` 再按新图改）、`locales/` 三条翻译、`make import`、`make map-shot MAP=<id>`；`test_model_map.gd` 里 `atoll_race` 的硬编码数值按图参数化。
 3. 详细步骤见 [`assets/maps/README.md`](../assets/maps/README.md#做一张新地图)。
 
 **新物体（新材质）**
@@ -161,6 +161,6 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
 | `scripts/game/session.gd` | `_build_map_from_model()`：实例化 → `MapMaterials.apply()` → `COL_*` → 碰撞体 → 检查点门 |
 | `scripts/game/map_materials.gd` | `MATERIALS` / `WATER` / `FOLIAGE` 表、`apply()` 三分支、噪声贴图生成 |
 | `scripts/game/terrain_blend.gdshader` / `water.gdshader` / `foliage.gdshader` | 地形混合 / 水面 / 植被 |
-| `scripts/game/car_specs.gd` | `TRACKS`：显示名、缩略图 / 大截图、太阳 / 雾 / 曝光 |
+| `scripts/game/car_specs.gd` | `TRACKS`：显示名、缩略图 / 大截图、天空 HDRI / 太阳 / 雾 / 曝光 |
 | `tools/test_model_map.gd` | 模型地图门禁（glb / route / `COL_*` / 出生点 / 检查点 / 小地图 / 材质表） |
 | `assets/textures/pbr/` | 7 套 CC0 贴图（`<id>/<id>_{diff,nor_gl,arm}_1k.jpg`） |

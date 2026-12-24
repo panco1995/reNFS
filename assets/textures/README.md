@@ -1,4 +1,6 @@
-# PBR 贴图集（`assets/textures/pbr/`）
+# 贴图与天空资源（`assets/textures/`）
+
+## PBR 贴图集（`pbr/`）
 
 模型地图的材质贴图来源：**Poly Haven**（<https://polyhaven.com>）的 CC0 贴图，**1k JPG**，
 每套三张（原始文件名照搬，方便对照来源）：
@@ -13,11 +15,13 @@
 （`MATERIALS`：贴图集 / 平铺米数 / 投影方式 / 色调 / 粗糙度倍率 / 法线强度）。
 **加贴图集或改平铺尺寸只改那张表**，不用动模型；换贴图集 = 换表里的 `tex` 并往这里加目录。
 
-## 导入设置
+### 导入设置
 
 `.import` 随文件入库，21 张都是：`compress/mode=2`（VRAM 压缩）、`mipmaps/generate=true`、
-`detect_3d/compress_to=0`（不让编辑器自动改回去）；`_diff_` 另加 `compress/high_quality=true`，
-`_nor_gl_` 另加 `compress/normal_map=1`（RGTC 法线压缩）。
+`detect_3d/compress_to=0`（不让编辑器自动改回去）；`_diff_` 与 `_nor_gl_` 另加
+`compress/high_quality=true`（BC7 三通道）。法线图**不能**开 `compress/normal_map=1`
+（RGTC 只有 R/G 两通道，自定义 shader 直接采样会丢蓝通道，见 [docs/solved.md](../../docs/solved.md)），
+所以 `compress/normal_map=0`。
 新加贴图照抄同类 `.import`，或删掉 `.godot/imported/<文件名>-*` 再跑 `godot --headless --import`。
 
 ## 贴图集清单（全部 CC0）
@@ -34,3 +38,16 @@
 
 许可：Poly Haven 全部资产 CC0 1.0（公有领域，可商用、无需署名）；
 <https://polyhaven.com/license>。
+
+## 天空 HDRI（`sky/`）
+
+地图的天空 / 反射源：**Poly Haven** 的 CC0 全景 HDRI，4k equirect HDR：
+
+| 文件 | 用在 | 来源 |
+| --- | --- | --- |
+| `kloofendal_48d_partly_cloudy_puresky/kloofendal_48d_partly_cloudy_puresky_4k.hdr` | `CarSpecs.TRACKS["atoll_race"].sky_hdri` → `session.gd::_build_environment()` 做成 `PanoramaSkyMaterial` | <https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky> |
+
+- 这是「Pure Sky」类贴图（只有天空，没有地面）：蓝天 + 积云 + 太阳，地平线以下是一层灰蓝雾气，海面 / 陆地会盖住它。
+- 导入设置：`compress/mode=0`（无损 —— 天空是大片平滑渐变，有损压缩会出色带）、`mipmaps/generate=true`、`detect_3d/compress_to=0`。
+- 贴图里太阳的位置（算过）：u=0.5947、v=0.2334 → 高度 48°、方位 214°。游戏侧 `sun_rot` 俯仰设 -48°、`sky_rotation.y = 2.1°` 把贴图太阳转到与 `DirectionalLight` 同一方向；换 HDRI 要重新量并按 [docs/solved.md](../../docs/solved.md) 的公式改这两个字段。
+- 每张图的天空 / 太阳 / 曝光参数在 `scripts/game/car_specs.gd` 的 `TRACKS`（`sky_hdri` / `sky_rotation` / `sky_energy` / `sun_rot` / `ambient` / `exposure`）；没配 `sky_hdri` 的地图回退程序化渐变天空。

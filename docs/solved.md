@@ -29,6 +29,11 @@
 - **地图地形发黑、棕榈发黄绿**：glb 的顶点色是**数据通道**（地形 `masks`：R=礁石 / G=植被、植物 `Wind`：R=摆动 / G=高度，B 都是 0），Godot 导入器一律 `vertex_color_use_as_albedo = true`，B 通道 0 把颜色乘没。`MapMaterials.apply()` 统一关掉；读顶点色的 shader 直接读 `COLOR` 即可，不靠 albedo 乘色。防复发：`test_model_map` 检查没有材质开着 `vertex_color_use_as_albedo`。
 - **自定义 shader 里法线图采样出「朝下的法线」**：法线图按 `compress/normal_map=1` 导入会压成 RGTC（只有 R/G 两通道，Godot 自己的材质在 shader 里重建 B），自定义 shader 直接 `texture()` 取不到蓝通道，法线方向整个翻掉（地形全黑）。做法：法线图改 BC7 三通道（`compress/normal_map=0` + `compress/high_quality=true`），shader 里也不加 `hint_normal`。防复发：地形 shader 渲染结果看得到正常受光（见 `terrain_blend.gdshader`）。
 - **把 `sampler2D` 传给同一个 helper 函数会编译失败**：报 `Sampler argument 0 of function 'tri_sample' called more than once using textures that differ in either filter, repeat, or texture hint setting` —— 噪声图没写 `filter_linear_mipmap_anisotropic`，和贴图 sampler 的 hint 不一致。做法：所有会传进同一个三平面 helper 的 sampler 用完全相同的 filter/repeat hint（`foliage.gdshader` 的 `detail_noise` 和贴图一致）。
+- **HDRI 天空过曝 / 太阳和方向光对不上**：换 `PanoramaSkyMaterial` 后整场发白（HDRI 比程序化天空亮得多），而且贴图里的太阳和 `DirectionalLight` 不是同一个方向（车漆 / 水面的天空反射里会出现第二个太阳高光）。做法：
+  - 亮度：`CarSpecs.TRACKS` 里 `sky_energy`（贴图 `energy_multiplier`，背景 / 反射 / 环境光一起缩放）压到 0.7，`ambient` 0.85→0.45、曝光 0.95→0.75，再不压沙地冲白、白云糊成一片。
+  - 对齐：Godot 全景映射 `u = atan2(x, -z)/(2π)`（0=-Z、0.25=+X、0.5=+Z、0.75=-X）、`v = acos(y)/π`（0 天顶、0.5 地平）—— 在 HDR 里找最亮像素 `(u, v)` 得太阳高度 `(0.5 - v)·180°`、方位 `u·360°`。`sun_rot` 俯仰设成 `-高度`、偏航设成 `180 - 方位`（`φ_target = 180 - yaw`）；`sky_rotation.y`（度，`Environment.sky_rotation` 本身是**弧度**，session 里转换）设成 `φ_sun - φ_target`（正偏航让画面里的太阳向方位角减小方向移动）。atoll_race：太阳 u=0.5947、v=0.2334 → 高度 48°、方位 214° → `sun_rot (-48, -32, 0)`、`sky_rotation.y = 2.1`。实测残差 < 0.2°。
+  - 导入：HDR 用 `compress/mode=0`（无损）+ `mipmaps/generate=true` + `detect_3d/compress_to=0`（有损压缩会在平滑天空上出色带；`detect_3d` 默认 1 会自动转 VRAM 压缩）。
+  - 顺便：GDScript 里 `Sky.sky_material` 的类型是 `Material`（没有 `SkyMaterial` 这个可声明类型）。防复发：`test_model_map` 检查配了 `sky_hdri` 的图天空必须是 `PanoramaSkyMaterial` 且 `radiance_size=256`。
 
 ## 测量方法
 

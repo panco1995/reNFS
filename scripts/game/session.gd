@@ -109,16 +109,31 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.background_energy_multiplier = 1.0
 
+	# 天空：地图配了 HDRI 就用全景天空（PanoramaSkyMaterial，反射 / 环境光的
+	# 唯一来源，车漆 / 玻璃 / 水面 / 金属都靠它）；没有就退回程序化渐变。
+	# `sky_rotation` 是贴图相对世界的旋转（度）：把贴图里的太阳转到与 `sun_rot`
+	# 同一个方向，否则影子方向和画面里的太阳圆盘会错位（见 docs/solved.md）。
 	var sky := Sky.new()
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = track.sky_top
-	sky_mat.sky_horizon_color = track.sky_horizon
-	sky_mat.sky_curve = 0.12
-	sky_mat.ground_horizon_color = track.ground_horizon
-	sky_mat.ground_bottom_color = track.ground_bottom
-	sky_mat.ground_curve = 0.06
-	sky_mat.sun_angle_max = 10.0
-	sky_mat.sun_curve = 0.1
+	var sky_mat: Material
+	var hdri_path := String(track.get("sky_hdri", ""))
+	if not hdri_path.is_empty() and ResourceLoader.exists(hdri_path):
+		var pano := PanoramaSkyMaterial.new()
+		pano.panorama = load(hdri_path) as Texture2D
+		pano.energy_multiplier = float(track.get("sky_energy", 1.0))
+		sky_mat = pano
+		var rot: Vector3 = track.get("sky_rotation", Vector3.ZERO)
+		env.sky_rotation = Vector3(deg_to_rad(rot.x), deg_to_rad(rot.y), deg_to_rad(rot.z))
+	else:
+		var grad := ProceduralSkyMaterial.new()
+		grad.sky_top_color = track.sky_top
+		grad.sky_horizon_color = track.sky_horizon
+		grad.sky_curve = 0.12
+		grad.ground_horizon_color = track.ground_horizon
+		grad.ground_bottom_color = track.ground_bottom
+		grad.ground_curve = 0.06
+		grad.sun_angle_max = 10.0
+		grad.sun_curve = 0.1
+		sky_mat = grad
 	sky.sky_material = sky_mat
 	# 256 而不是 128：天空是车漆清漆、玻璃、镀铬件唯一的反射源，反射图
 	# 越糊，车越像塑料。

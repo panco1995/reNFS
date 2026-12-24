@@ -10,6 +10,7 @@
 | **车模源码** | 五辆车的 Blender 工作区（`.blend` + 建模脚本 + 零件清单 + 验证渲染）与工具脚本 | `source/vehicles/<id>/`、`source/vehicles/tools/`（`.gdignore`） | `make vehicles` 重新导出；工具见 [`source/vehicles/tools/README.md`](../source/vehicles/tools/README.md) |
 | **第三方库** | 车辆物理 GEVP（MIT） | `addons/gevp/`（入库） | 含多处 reNFS 补丁，见[车辆物理与配色](vehicle-physics.md) |
 | **地图 PBR 贴图** | 7 套 CC0 贴图（albedo / 法线 / ORM，1k JPG） | `assets/textures/pbr/`（入库） | Poly Haven CC0，见 [`assets/textures/README.md`](../assets/textures/README.md)；映射表在 `scripts/game/map_materials.gd` |
+| **天空 HDRI** | 1 张 CC0 全景 HDRI（4k equirect HDR，约 21 MB） | `assets/textures/sky/`（入库） | Poly Haven CC0，见 [`assets/textures/README.md`](../assets/textures/README.md)；按地图配在 `CarSpecs.TRACKS` 的 `sky_hdri` / `sky_rotation` / `sky_energy` |
 | **字体** | UI 字体（英文 / 简体中文 / 日文） | `assets/fonts/`（入库） | SIL OFL 1.1：Anton + Noto Sans SC / JP（许可全文随文件） |
 | **音效 / 音乐 / 界面图** | 界面与环境音效、4 首循环 BGM、菜单底图 | `assets/sounds/`、`assets/music/`、`assets/image/` | 音效包自带 `LICENSE.txt` |
 

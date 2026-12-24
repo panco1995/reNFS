@@ -143,17 +143,28 @@ const TRACKS := {
 		"shot": "res://assets/maps/atoll_race/atoll_race_shot.png",
 		"game_spawn": Vector3(-124.55, 2.6, -245.73),
 		"game_yaw": -1.54705,
+		# 天空：HDRI 全景（Poly Haven CC0，assets/textures/sky/）。有 sky_hdri 就用
+		# PanoramaSkyMaterial，没有才退回下面的程序化渐变 sky_top / sky_horizon 等。
+		# sky_rotation 是贴图旋转（度，绕 Y 偏航）：把贴图里的太阳转到与 sun_rot
+		# 同方向（贴图太阳 u=0.5947 → 方位 214.1°，sun_rot 方位 212° → 偏航 +2.1°）。
+		# sky_energy 是贴图亮度倍率（背景 / 反射 / 环境光一起缩放，保持三者一致）。
+		# HDRI 的天空亮度比原来的程序化天空高得多：这里压到 0.7，环境光 0.85→0.45、
+		# 曝光 0.95→0.75 才像晴天正午（不压会把沙地冲白、白云糊成一片）。
+		"sky_hdri": "res://assets/textures/sky/kloofendal_48d_partly_cloudy_puresky/kloofendal_48d_partly_cloudy_puresky_4k.hdr",
+		"sky_rotation": Vector3(0.0, 2.1, 0.0),
+		"sky_energy": 0.7,
 		"sky_top": Color(0.10, 0.35, 0.71),
 		"sky_horizon": Color(0.64, 0.81, 0.93),
 		"ground_horizon": Color(0.52, 0.78, 0.86),
 		"ground_bottom": Color(0.04, 0.20, 0.32),
-		"sun_rot": Vector3(-58.0, -32.0, 0.0),
+		# 太阳高度角对齐 HDRI 贴图里的太阳（48°）；方位 -32° 对齐贴图（见 sky_rotation）
+		"sun_rot": Vector3(-48.0, -32.0, 0.0),
 		"sun_color": Color(1.0, 0.97, 0.90),
-		"sun_energy": 1.25,
-		"ambient": 0.85,
+		"sun_energy": 1.20,
+		"ambient": 0.45,
 		"fog_color": Color(0.72, 0.85, 0.93),
 		"fog_density": 0.00012,
-		"exposure": 0.95,
+		"exposure": 0.75,
 	},
 }
 

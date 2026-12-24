@@ -27,7 +27,7 @@ assets/maps/<id>/
 
 - 4.6 km / 16 弯 / 顺时针，路宽 12 m，最小弯半径 17.6 m；跨海段 420 m 木桥面（路面降到 1.0 m，陆上 2.6 m）。
 - 检查点 7 个（`route.json` 的 `checkpoints`），门架是模型里的静态几何（`Sign_Gantry_*`），过线判定是 session 按 `route.json` 摆的 Area3D。
-- 环境参数：热带正午（`sun_rot` (-58, -32, 0)，曝光 0.95）。海面平面 ±4386 m，相机 far 已调到 9000 m（`camera_rig.gd`）。
+- 环境参数（`CarSpecs.TRACKS`）：天空 HDRI `kloofendal_48d_partly_cloudy_puresky`（4k，`sky_energy` 0.7、`sky_rotation` 偏航 +2.1° 把贴图里的太阳转到 `sun_rot` 同方向）、`sun_rot` (-48, -32, 0)（太阳高度 48°）、`ambient` 0.45、曝光 0.75。见 [`assets/textures/README.md`](../textures/README.md#天空-hdrisky)。海面平面 ±4386 m，相机 far 已调到 9000 m（`camera_rig.gd`）。
 
 ### Blender 侧（源在 `source/maps/atoll_race/`，`.gdignore` 不让 Godot 扫）
 

@@ -12,11 +12,10 @@
 - **车辆参数有估算成分**：动力参数按实车资料调校并 `make bench` 校准（见 [docs/assets.md](assets.md#车辆数据来源)），悬挂行程 / 阻尼 / 防倾杆 / 配重 / 重心 / 轮胎宽度与摩擦 / 碰撞盒按车型与包围盒估算，`ride_height` 按悬挂门禁实测取值。都在 `car_specs.gd` 的 `CARS` 里。
 - **悬挂物理行程受轮拱余量限制**：低前唇车（gt1 / 996 / f40）必须抬车高，轮拱空隙相应变大；再压下去要缩短行程 + 更硬限位。
 - **只有 `Paint_` 材质跟着换色**：玻璃、灯组、轮毂、卡钳、碳纤维、内饰保持原色，扩大换色范围要在 `CarModel` 里加材质归类。
-- **渲染**：目前只有白天（太阳角度写死在 `car_specs.gd` 的 `sun_rot`），没有昼夜 / 体积雾。画质项已接进设置（Glow / SSR / SSAO / 柔光阴影 / 抗锯齿）。未做：
-  - **HDRI 环境反射**：现在是 ProceduralSkyMaterial 纯渐变天空，车漆 / 水面反射没有云和地面层次。
+- **渲染**：目前只有白天（太阳方向 / 天空 HDRI 按地图写死在 `CarSpecs.TRACKS`，没有昼夜循环 / 体积雾），天空是一张静态 HDRI（云不飘）。画质项已接进设置（Glow / SSR / SSAO / 柔光阴影 / 抗锯齿）。未做：
   - **玻璃折射**：`KHR_materials_transmission`（灯罩 0.92~0.94）Godot 导入器不带，玻璃只是 alpha 透明（清漆层已从 GLB JSON 补回，见 `car_model.gd`）。
-  - **色调映射**：现用 ACES + 曝光 0.88，AgX 试过偏暗偏灰，未定。
-  - **模型地图写实化做了大半**：路面 / 沙地 / 土 / 礁石 / 木桥面 / 木作 / 茅草已换贴图 PBR（`MapMaterials` + `terrain_blend.gdshader`），水面已换 `water.gdshader`（水深染色 / 岸线泡沫 / 折射 / 波浪法线），植被已换 `foliage.gdshader`（双面 + 逆光透光 + 顶点色 `Wind` 驱动风摆 + 叶尖渐变 + 树干三平面树皮），见 [`assets/maps/README.md`](../assets/maps/README.md)。还差：金属 / 混凝土 / 珊瑚 / 贝壳 / 鱼等小材质仍是纯色、天空仍是纯渐变（HDRI 待做）、植物轮廓仍是几何薄片（不做 alpha 贴图）。
+  - **色调映射**：现用 ACES + 每图曝光（atoll_race 0.75），AgX 试过偏暗偏灰，未定。
+  - **模型地图写实化做了大半**：路面 / 沙地 / 土 / 礁石 / 木桥面 / 木作 / 茅草已换贴图 PBR（`MapMaterials` + `terrain_blend.gdshader`），水面已换 `water.gdshader`（水深染色 / 岸线泡沫 / 折射 / 波浪法线），植被已换 `foliage.gdshader`（双面 + 逆光透光 + 顶点色 `Wind` 驱动风摆 + 叶尖渐变 + 树干三平面树皮），天空已换 HDRI（`PanoramaSkyMaterial`，4k CC0 全景，见 [`assets/textures/README.md`](../assets/textures/README.md)），见 [`assets/maps/README.md`](../assets/maps/README.md)。还差：金属 / 混凝土 / 珊瑚 / 贝壳 / 鱼等小材质仍是纯色、植物轮廓仍是几何薄片（不做 alpha 贴图）。
 - **冲出路面会掉出世界**：`COL_Road` / `COL_Shoulder` / `COL_Barrier` / `COL_Terrain` 都是碰撞体，但掉到地形之外不自动复位（只提示按 `R`）。
 
 ## 工程待办

@@ -180,6 +180,20 @@ func _run() -> void:
 		"%s: every foliage material runs the foliage shader (sway + noise + bark) (%s)" % [
 			map_id, str(foliage_bad)])
 
+	# --- 3c) 天空 / 环境：地图配了 HDRI 但没挂上会静默退回程序化渐变（画面看着正常但没反射）
+	var we := sess.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	var env: Environment = we.environment if we != null else null
+	_check(env != null and env.sky != null and env.sky.sky_material != null,
+		"%s: the session builds a sky and environment" % map_id)
+	var track_cfg: Dictionary = CarSpecs.TRACKS.get(map_id, {})
+	var hdri := String(track_cfg.get("sky_hdri", ""))
+	if not hdri.is_empty() and env != null and env.sky != null:
+		var pano := env.sky.sky_material as PanoramaSkyMaterial
+		_check(pano != null and pano.panorama != null,
+			"%s: the HDRI sky loads as a PanoramaSkyMaterial (%s)" % [map_id, hdri.get_file()])
+		_check(env.sky.radiance_size == Sky.RADIANCE_SIZE_256,
+			"%s: the sky radiance map is 256 (paint / water reflections need it)" % map_id)
+
 	# --- 4) the collision bodies
 	var road_body := sess.get_node_or_null("RoadBody") as StaticBody3D
 	var ground_body := sess.get_node_or_null("MapGroundBody") as StaticBody3D

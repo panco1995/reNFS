@@ -12,7 +12,7 @@
 | `make test-minimap` | `test_minimap.gd` | 小地图投影（车头朝上、左右不反、四朝向的北向、面板量程与前瞻）、每张地图有路网且出生点在路网上 | 无头 |
 | `make test-dial` | `test_dial.gd` | 速度表盘指针角度随速度线性、刻度与量程对齐 | 无头 |
 | `make test-audio` | `test_audio.gd` | 总线结构、BGM 随机轮播、音量、UI 与车辆音效 | 无头 |
-| `make test-map` | `test_model_map.gd` | 模型地图：glb 可加载、`route.json` 自洽、`COL_*` 碰撞体与分组、射线落在路面、检查点门在路面上、小地图链条有数据且清空拷贝后缓存不丢、材质写实化（没有材质用顶点色当 albedo、贴图表里的材质都有 albedo/法线/粗糙度贴图、地形混合 shader 挂上贴图、两张水面材质都跑 water shader 且噪声贴图挂了、五个植被材质都跑 foliage shader 且噪声 / 摆幅 / 树干树皮贴图挂了） | 无头 |
+| `make test-map` | `test_model_map.gd` | 模型地图：glb 可加载、`route.json` 自洽、`COL_*` 碰撞体与分组、射线落在路面、检查点门在路面上、小地图链条有数据且清空拷贝后缓存不丢、材质写实化（没有材质用顶点色当 albedo、贴图表里的材质都有 albedo/法线/粗糙度贴图、地形混合 shader 挂上贴图、两张水面材质都跑 water shader 且噪声贴图挂了、五个植被材质都跑 foliage shader 且噪声 / 摆幅 / 树干树皮贴图挂了、配了 `sky_hdri` 的图天空必须挂上 `PanoramaSkyMaterial` 且 `radiance_size=256`） | 无头 |
 | `make test-tracks` | `verify_tracks.gd` | 每个模型地图逐张：加载 → 四轮着地 → 怠速不漂 → 油门起步 | 无头（`--fixed-fps 60`） |
 | `make test-auto` | `auto_test.gd` | 真实主场景端到端：Options（选项 / Keys 改键落盘 / Language 切换）→ 选赛道页 → 选车页（配色）→ 开赛 → 画质项跟随设置 → 驾驶 / 转向 / 刹车 / 暂停 / 设置 / 重置 / 重开 / 掉出世界 / 倒挡 → 返回主菜单 → 逐车体检；输出截图到 `tools/shots/` | **必须窗口** |
 
