@@ -38,6 +38,8 @@ var _options_origin := ""
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# 启动时把存着的全屏 / 分辨率设置应用到窗口（门禁脚本会跳过，见 DisplaySettings）
+	DisplaySettings.apply()
 	# 音频管理器要赶在界面建出来之前初始化：它靠 node_added 给按钮自动挂 UI 音效，
 	# 晚一步的话主菜单那批按钮就漏掉了（init 里也会扫一遍已有节点兜底）。
 	AudioManager.init()

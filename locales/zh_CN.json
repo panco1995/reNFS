@@ -98,6 +98,7 @@
   "options.row.vehicle": "轮胎与碰撞",
   "options.row.glow": "画面辉光",
   "options.row.camera_view": "镜头视角",
+  "options.row.fullscreen": "全屏",
   "options.row.resolution": "分辨率",
   "options.row.ssr": "屏幕空间反射",
   "options.row.ssao": "环境光遮蔽",

@@ -13,12 +13,13 @@ extends Control
 ## - Audio：Master / Music / Sound Effects（音量档位）、UI Sounds / Engine /
 ##   Tire & Crash（开关）
 ## - Video：Glow（画面辉光）、SSR（屏幕空间反射）、SSAO（环境光遮蔽）、
-##   Soft Shadows（柔和阴影）、Anti-Aliasing（抗锯齿）、Camera View（镜头视角）
+##   Soft Shadows（柔和阴影）、Anti-Aliasing（抗锯齿）、Camera View（镜头视角）、
+##   Fullscreen（全屏，默认关）、Resolution（窗口分辨率，全屏时置灰）
 ## - Controls：Mouse Look / Sensitivity / Auto Recenter
 ## - Keys：每个动作 × 2 个键位格 + RESET KEYS（这一页是后加的，设计稿上只有
 ##   四个分类 —— 键位塞不进 Controls 那 4 行里，索性单开一页）
 ## - Language：界面语言（英文 / 简体中文 / 日文，i18n 之后新加的一页）
-## 没做的是：难度、驾驶风格、变速箱、小地图、路线线、损伤、分辨率、画质、
+## 没做的是：难度、驾驶风格、变速箱、小地图、路线线、损伤、画质、
 ## 转向设置、语音。
 ##
 ## 文案全部走 I18n（locales/<lang>.json）：分类 / 页标题 / 行名 / 值都是 key。
@@ -94,6 +95,7 @@ const TABS := [
 ## bind 为空 = 还没实现，置灰。bind 有值 = 真接上的设置：
 ##   "look:<Opt>"   → LookSettings.Opt 的名字
 ##   "render:<Opt>" → RenderSettings.Opt 的名字（辉光 / 反射 / 遮蔽 / 柔影 / 抗锯齿）
+##   "display:<项>" → DisplaySettings（fullscreen / resolution）
 ##   "i18n:lang"    → 界面语言（OptionsPanel 自己处理）
 ##
 ## 文案全部走 key（locales/*.json）：name_key / value_key / title_key。
@@ -131,7 +133,8 @@ const PAGES := {
 			{"name_key": "options.row.soft_shadow", "bind": "render:soft_shadow"},
 			{"name_key": "options.row.antialiasing", "bind": "render:antialiasing"},
 			{"name_key": "options.row.camera_view", "bind": "look:view"},
-			{"name_key": "options.row.resolution", "value": "1280 x 720", "bind": ""},
+			{"name_key": "options.row.fullscreen", "bind": "display:fullscreen"},
+			{"name_key": "options.row.resolution", "bind": "display:resolution"},
 		],
 	},
 	"controls": {
@@ -418,7 +421,7 @@ func _build_setting_rows(page: Dictionary, y: float) -> float:
 		row.setup(I18n.t(str(entry["name_key"])), str(entry.get("bind", "")))
 		row.position = Vector2(ROW_X, y)
 		row.size = Vector2(ROW_W, ROW_H)
-		row.enabled = str(entry.get("bind", "")) != ""
+		row.set_enabled(_row_enabled(entry))
 		row.set_value(_value_of(entry))
 		var idx := _rows.size()
 		row.pressed.connect(func(dir: int): _on_row_pressed(entry, idx, dir))
@@ -480,6 +483,18 @@ func _step_row(entry: Dictionary, dir: int) -> void:
 		var n3: int = AudioSettings.option(opt3)["values"].size()
 		AudioSettings.set_value(opt3, posmod(AudioSettings.value_of(opt3) + dir, n3))
 		audio_changed.emit()
+	elif bind.begins_with("display:"):
+		var kind := bind.substr(8)
+		if kind == "fullscreen":
+			DisplaySettings.set_fullscreen(not DisplaySettings.fullscreen())
+			DisplaySettings.apply()
+		elif kind == "resolution":
+			# 全屏跟显示器走，分辨率不让改（置灰行的错误音在上面已给）
+			if DisplaySettings.fullscreen():
+				AudioManager.play_sfx("error")
+				return
+			DisplaySettings.cycle_resolution(dir)
+			DisplaySettings.apply()
 	_refresh_values()
 	AudioManager.play_sfx("toggle")
 
@@ -495,7 +510,10 @@ func _refresh_values() -> void:
 			continue
 		if i < _rows.size():
 			# 得走 set_value()：直接赋值不会更新标签文字（值变了显示不变）。
-			(_rows[i] as SettingRow).set_value(_value_of(entry))
+			var sr := _rows[i] as SettingRow
+			sr.set_value(_value_of(entry))
+			# 可行性也可能随别的行变（切全屏 → 分辨率那一行置灰 / 恢复）
+			sr.set_enabled(_row_enabled(entry))
 		i += 1
 
 
@@ -509,12 +527,25 @@ func _refresh_keys() -> void:
 
 # ---------------------------------------------------------------- 值
 
+## 这一行现在能不能改：没接上的 bind 为空 → 置灰；分辨率在全屏时置灰
+## （全屏按显示器分辨率走，没有可选的窗口尺寸）。
+func _row_enabled(entry: Dictionary) -> bool:
+	var bind := str(entry.get("bind", ""))
+	if bind == "display:resolution":
+		return not DisplaySettings.fullscreen()
+	return bind != ""
+
+
 func _value_of(entry: Dictionary) -> String:
 	var bind := str(entry.get("bind", ""))
 	if bind.begins_with("look:"):
 		return _look_value_text(_look_opt(bind.substr(5)))
 	if bind.begins_with("render:"):
 		return _render_value_text(_render_opt(bind.substr(7)))
+	if bind == "display:fullscreen":
+		return I18n.t("common.on") if DisplaySettings.fullscreen() else I18n.t("common.off")
+	if bind == "display:resolution":
+		return DisplaySettings.resolution_text()
 	if bind.begins_with("i18n:"):
 		# 语言名用各自的母语写法（"English" / "简体中文" / "日本語"）
 		return I18n.t("lang." + I18n.lang())
@@ -993,6 +1024,26 @@ class SettingRow extends Control:
 		if _value != null:
 			_value.text = v
 
+	## 切可用 / 置灰外观（置灰 = 暗底 + 暗字 + 暗箭头，仍可聚焦）
+	func set_enabled(on: bool) -> void:
+		if enabled == on:
+			return
+		enabled = on
+		var name_col := Color("dbe6f2") if on else C_DIM
+		var val_col := Color("f2f6fb") if on else C_DIM
+		var arrow_col := Color("8fc0ff") if on else Color("4a5461")
+		if _name != null:
+			_name.add_theme_color_override("font_color", name_col)
+		if _value != null:
+			_value.add_theme_color_override("font_color", val_col)
+		if _left != null:
+			_left.color = arrow_col
+			_left.queue_redraw()
+		if _right != null:
+			_right.color = arrow_col
+			_right.queue_redraw()
+		queue_redraw()
+
 	func _gui_input(event: InputEvent) -> void:
 		if event is InputEventMouseButton:
 			var mb := event as InputEventMouseButton
@@ -1018,17 +1069,7 @@ class SettingRow extends Control:
 		draw_polyline(closed,
 			Color(0.32, 0.58, 0.95, 0.75) if enabled else Color(0.26, 0.30, 0.37, 0.55),
 			1.5, true)
-		if not enabled:
-			# 置灰项整体压暗，连字一起
-			if _name != null:
-				_name.add_theme_color_override("font_color", C_DIM)
-			if _value != null:
-				_value.add_theme_color_override("font_color", C_DIM)
-			if _left != null:
-				_left.color = Color("4a5461")
-			if _right != null:
-				_right.color = Color("4a5461")
-		elif has_focus():
+		if enabled and has_focus():
 			draw_polyline(closed, Color(0.45, 0.78, 1.0, 0.9), 2.0, true)
 
 

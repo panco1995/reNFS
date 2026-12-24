@@ -14,6 +14,8 @@ extends RefCounted
 
 ## 把窗口移到所有屏幕之外。窗口建好之后调用。
 static func hide_offscreen() -> void:
+	# 门禁 / 截图运行期间不许 DisplaySettings 改窗口模式 / 大小（见 display_settings.gd）
+	DisplaySettings.apply_enabled = false
 	if OS.has_environment("RENFS_SHOW_WINDOW"):
 		return
 	if DisplayServer.get_name() == "headless":

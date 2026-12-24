@@ -61,7 +61,7 @@ Godot 不在 PATH 时：`make GODOT="/path/to/godot" <目标>`。Blender 侧命�
 
 ### 流程
 
-主菜单（Quick Race / Career / Multiplayer / Options / Quit，Career 与 Multiplayer 置灰）→ **选赛道页**（左列地图文字选项、右边 2×2 四宫格：3 张实机景色照 + 1 张路线图、地图名随语言变 + 一句话介绍 + 长度 / 圈数 / 最好单圈）→ `NEXT` → **选车页**（左列车辆文字选项、右侧 3D 车模实时预览 + 点色板当场换漆、属性条；换车走后台加载，展台上转圈加载动画）→ `START` 开赛。
+主菜单（Quick Race / Career / Multiplayer / Options / Quit，Career 与 Multiplayer 置灰）→ **选赛道页**（左列地图文字选项、右边 2×2 四宫格：3 张实机景色照 + 1 张路线图、地图名随语言变 + 一句话介绍 + 长度 / 圈数 / 最好单圈）→ `NEXT` → **选车页**（左列车辆文字选项、右侧 3D 车模实时预览 + 点色板当场换漆、属性条；换车走后台加载，展台上转圈加载动画）→ `START` → **载入画面**（随机一张地图实机景色照做底 + 深浅遮罩保证文字清楚，右侧路线图卡片）→ 开赛。
 
 暂停菜单：Resume Game / Restart Race / Options / Quit to Main Menu。Restart Race 同赛道同车重开。
 
@@ -73,10 +73,12 @@ Godot 不在 PATH 时：`make GODOT="/path/to/godot" <目标>`。Blender 侧命�
 | --- | --- | --- |
 | Gameplay | — | 难度 / 驾驶风格 / 变速箱 / 小地图 / 路线线 / 损伤 |
 | Audio | 主音量 / 音乐音量 / 音效音量 / 界面音效 / 引擎声 / 轮胎与碰撞 | — |
-| Video | Glow、SSR、SSAO、柔光阴影、抗锯齿、Camera View | 分辨率 |
+| Video | Glow、SSR、SSAO、柔光阴影、抗锯齿、Camera View、全屏、分辨率（窗口化可选；全屏跟显示器走，分辨率置灰） | — |
 | Controls | Mouse Look / Sensitivity / Auto Recenter | 转向设置 |
 | Keys | 11 个驾驶动作，每个 2 键 + RESET TO DEFAULTS | 暂停键不开放 |
 | Language | 界面语言（English / 简体中文 / 日本語） | — |
+
+Video 默认值：**辉光关**（白天护栏金属反光会过曝发白，夜里要车灯光晕再手动开）、SSR / SSAO / 柔光阴影开、抗锯齿 4×；全屏关、分辨率 1280×720（16:9 档位：1280×720 / 1600×900 / 1920×1080 / 2560×1440 / 3840×2160）。
 
 改动即时生效并写入 `user://settings.cfg`。Keys 页：点格子收键（再按同键清空），`Esc` 取消，同一动作同键自动挪位；键盘也可用 ← → / Enter 操作。主菜单与暂停菜单的 Options 是同一页面实例。
 

@@ -98,6 +98,7 @@
   "options.row.vehicle": "タイヤ・衝突音",
   "options.row.glow": "グロー",
   "options.row.camera_view": "カメラ視点",
+  "options.row.fullscreen": "フルスクリーン",
   "options.row.resolution": "解像度",
   "options.row.ssr": "スクリーン空間反射",
   "options.row.ssao": "アンビエントオクルージョン",

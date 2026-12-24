@@ -98,6 +98,7 @@
   "options.row.vehicle": "Tire & Crash",
   "options.row.glow": "Glow",
   "options.row.camera_view": "Camera View",
+  "options.row.fullscreen": "Fullscreen",
   "options.row.resolution": "Resolution",
   "options.row.ssr": "Screen-Space Reflections",
   "options.row.ssao": "Ambient Occlusion",
