@@ -1,7 +1,7 @@
 # reNFS —— 开发常用命令的快捷入口
 #
 #   make help          看这份帮助
-#   make vehicles      由 ../reNFS-assets 的 .blend 重新导出五辆车的 GLB
+#   make vehicles      由 source/vehicles 的 .blend 重新导出五辆车的 GLB
 #   make test          跑全部门禁
 #   make map-shot      重新抓选图页的地图大截图（需开窗口）
 #   make screenshots   重新生成 README 的交付截图
@@ -42,7 +42,7 @@ FAST_AUTO_FLAGS := $(if $(filter 1,$(NO_SHOTS)),--disable-render-loop,)
 
 help: ## 显示这份帮助
 	@echo reNFS 常用命令：
-	@echo   make vehicles        由 ../reNFS-assets 重新导出五辆车 GLB（需 Blender）
+	@echo   make vehicles        由 source/vehicles 重新导出五辆车 GLB（需 Blender）
 	@echo   make art             重新渲染车辆缩略图
 	@echo   make map-shot        重新抓选图页的地图大截图（assets/maps/<id>/<id>_shot.png，要开窗口）
 	@echo   make menu-bars       重新生成主菜单的菜单条底图
@@ -68,7 +68,7 @@ help: ## 显示这份帮助
 	@echo   make export          导出 Windows 版到 build/
 	@echo   make clean           删掉构建产物
 
-vehicles: ## 由 ../reNFS-assets 的 .blend 重新导出五辆车 GLB（需 Blender）
+vehicles: ## 由 source/vehicles 的 .blend 重新导出五辆车 GLB（需 Blender）
 	$(BLENDER) -b --python tools/export_vehicles.py
 
 # Blender 不在 PATH 时用 make BLENDER="/Applications/Blender.app/Contents/MacOS/Blender" vehicles

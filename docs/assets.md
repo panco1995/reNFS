@@ -6,7 +6,8 @@
 | --- | --- | --- | --- |
 | **模型地图** | Blender 建好的整张地图（几何 + 纯色材质 + 顶点色 + `COL_*` 碰撞）+ 路线数据 + 缩略图 | `assets/maps/<id>/`（入库） | **当前正式地图**（`atoll_race` 环礁赛道）；约定见 [`assets/maps/README.md`](../assets/maps/README.md) |
 | **模型地图源** | 模型地图的 Blender 工作区（脚本 / `.blend` / 参考路线 / 预览渲染） | `source/maps/<id>/`（入库，`.gdignore`） | 只在 Blender 里用，Godot 不扫；`make maps` 重新构建 |
-| **reNFS-assets 车模** | 五辆程序化 PBR 车辆的 GLB（保留完整零件树） | `assets/vehicles/`（入库） | 911 GT1 / 996 Turbo / F40 / Model Y / 桑塔纳 2003（车模唯一来源）；源工程在上一级仓库 `../reNFS-assets`，详见 `assets/vehicles/README.md` |
+| **车模 GLB** | 五辆程序化 PBR 车辆的 GLB（保留完整零件树） | `assets/vehicles/`（入库） | 911 GT1 / 996 Turbo / F40 / Model Y / 桑塔纳 2003；`make vehicles` 从源码重新导出，详见 `assets/vehicles/README.md` |
+| **车模源码** | 五辆车的 Blender 工作区（`.blend` + 建模 / 导出脚本 + 零件清单 + 验证渲染） | `source/vehicles/<id>/`（入库，`.gdignore`） | 只在 Blender 里用，Godot 不扫；跨车共享的驾驶位人体工学脚本在 `source/vehicles/tools/`（`make vehicles` 从这里的 `.blend` 导出） |
 | **第三方库** | 车辆物理 GEVP（MIT） | `addons/gevp/`（入库） | 含多处 reNFS 补丁，见[车辆物理与配色](vehicle-physics.md) |
 | **字体** | UI 字体（英文 / 简体中文 / 日文） | `assets/fonts/`（入库） | 开源 **SIL OFL 1.1**：Anton（拉丁展示）+ Noto Sans SC / JP 可变字重（`wght` 轴）；许可全文随文件（`*-OFL.txt`） |
 | **音效 / 音乐 / 界面图** | 界面与环境音效、4 首循环 BGM、菜单底图 | `assets/sounds/`、`assets/music/`、`assets/image/`（入库） | 音效包自带 `LICENSE.txt` |
@@ -44,15 +45,15 @@ generated/
 
 ### 车辆
 
-五辆车都来自上一级仓库 `../reNFS-assets` 的程序化 PBR 模型，以 GLB 形式入库（`assets/vehicles/<资产>/exports/*.glb`）。**车模唯一来源是 `reNFS-assets`** —— 以后新增或替换车模也从那里导出，不在本仓库直接建模：
+五辆车都是程序化 PBR 模型：Blender 源码与建模脚本在本仓库 `source/vehicles/<资产>/`（`.blend` + `source/scripts/build_*.py`），导出的 GLB 以 `assets/vehicles/<资产>/exports/*.glb` 入库。以后新增或替换车模都从 `source/vehicles/` 导出：
 
 - 模型保留了**完整零件树**（224~301 个带语义名字的 MeshInstance3D）：车身、玻璃、饰条、空气动力件、灯组、后视镜、轮组×4（每个 `Wheel_xx_Root` 下 14 个零件）、内饰、底盘、排气、尾翼、前唇、扩散器。灯组已接入灯光系统（`scripts/game/car_lights.gd`，按节点名通配映射成前照灯 / 日行灯 / 刹车示宽 / 倒车 / 转向双闪通道），卡钳、车门等细节后续按节点名取用即可。
 - 材质是标准 glTF PBR：车漆材质名以 `Paint_` 开头（GT1 `Paint_SpeedYellow`、996 Turbo `Paint_LapisBlue_Metallic`、F40 `Paint_RossoCorsa`、Model Y `Paint_MidnightSilver_Metallic`、桑塔纳 2003 `Paint_MagicBlack_Metallic`），玻璃 / 灯罩带透明度，其余是橡胶、金属、碳纤维等。
-- 源 `.blend` 不进本仓库（Godot 见到 `.blend` 会调用 Blender 导入器，在没有 Blender 的环境里会中断整条资源导入队列）。导出脚本 `tools/export_vehicles.py` 在 Blender 里删影棚、曲线转 Mesh、应用旋转缩放、Smart UV、压平程序化材质连线，再导出 GLB：
+- 源 `.blend` 在 `source/vehicles/` 下、目录带 `.gdignore`（Godot 扫到 `.blend` 会调用 Blender 导入器，在没有 Blender 的环境里会中断整条资源导入队列，所以必须挡住）。导出脚本 `tools/export_vehicles.py` 在 Blender 里删影棚、曲线转 Mesh、应用旋转缩放、Smart UV、压平程序化材质连线，再导出 GLB：
 
 ```bash
 make vehicles    # 等价于 Blender -b --python tools/export_vehicles.py
-# 源仓库不在 ../reNFS-assets 时：RENFS_ASSETS_DIR=/path/to/reNFS-assets make vehicles
+# 源目录不在默认位置时：RENFS_ASSETS_DIR=/path/to/source/vehicles make vehicles
 ```
 
 导出后跑一次 `godot --headless --path . --import` 重新导入 GLB。详细的零件约定、轮组命名和加载规则见 `assets/vehicles/README.md` 与 `scripts/core/car_model.gd`。
@@ -62,7 +63,7 @@ make vehicles    # 等价于 Blender -b --python tools/export_vehicles.py
 - **朝向**：glTF 是 +Z 车头、+Y 向上；`CarModel.build()` 给 GLB 根节点套一层 `rotation.y = PI` 的 `BodyModel` wrapper，让车头朝 Godot 车辆前进方向（-Z），零件名与层级不变。
 - **轮组**：4 个 `Wheel_xx_Root` 子树从车身拆出来，套一层居中节点挂到 GEVP 的 `WheelNode` 下，随物理轮滚动 / 转向；轮心位置和轮胎半径 / 宽度从 `Wheel_xx_Tire` 网格包围盒算出。
 - **卡钳**：`Wheel_xx_BrakeCaliper` 留在车身（`BodyModel` 下），不随轮子旋转。
-- **轮组左右**：资产里的 `Wheel_FL_Root` 等标签是给建模人看的，跟 Godot 车辆坐标（车头 -Z 时司机左侧是 -X）未必对得上 —— reNFS-assets 2026-12-18 之前五车是右舵，FL 标签落在司机右侧；之后统一成 L=车左才对上。所以 `CarModel` 一律按变换后的实际 x 坐标重新标记 L/R，与 GEVP 的 `front_left_wheel / front_right_wheel` 对齐，资产改左右约定也不用改代码。
+- **轮组左右**：资产里的 `Wheel_FL_Root` 等标签是给建模人看的，跟 Godot 车辆坐标（车头 -Z 时司机左侧是 -X）未必对得上 —— 车模 2026-12-18 之前五车是右舵，FL 标签落在司机右侧；之后统一成 L=车左才对上。所以 `CarModel` 一律按变换后的实际 x 坐标重新标记 L/R，与 GEVP 的 `front_left_wheel / front_right_wheel` 对齐，资产改左右约定也不用改代码。
 - **驾驶侧**：车内视角的驾驶位**从方向盘位置反推**（`scripts/game/car_interior.gd`）—— 车模里座椅叫 `Interior_Seat_L_*` / `Seat_R_*`，但 L / R 只是标签，资产把五车从右舵改成左舵时方向盘连同座椅搬了家、名字没变。写死 `Seat_L` 的话哪天资产再改一次方向盘方向，眼点就会坐到副驾去，而游戏里看得很正常。
 - **车内眼点**：驾驶位眼点 = **座椅推算基准 + 逐车微调**。基准由 `scripts/game/car_interior.gd` 按座椅靠背算（横向跟着方向盘那一侧走，资产换手不用改），微调量在 `CarSpecs.CARS[car].cockpit_eye` 里逐车给（只调前后 / 上下）。微调是**手调的**：资产侧给的机位是**参考渲染**用的取景，照着摆并不合驾驶用途。资产仓库 2026-12-22 重做五车驾驶位（靠背按肩线、GT1 / F40 抬高温室）后基准整体上移，五个车的微调量都重调过一轮。改完用 `tools/preview_cockpit.gd` 出图目视。
 - **车漆**：`Paint_` 前缀材质每个实例复制一份，换色只改副本的 `albedo_color`；glTF 导入不带清漆层，复制时补上 `clearcoat_enabled / clearcoat 1.0 / clearcoat_roughness 0.02`。

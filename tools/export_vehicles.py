@@ -1,10 +1,11 @@
-"""Export the five reNFS-assets vehicle .blend files to game GLBs.
+"""Export the five vehicle .blend files (source/vehicles/) to game GLBs.
 
 Run with Blender:
     /Applications/Blender.app/Contents/MacOS/Blender -b --python tools/export_vehicles.py
     (or: make vehicles)
 
-Source repo defaults to ../reNFS-assets (override with RENFS_ASSETS_DIR).
+Source models live in this repo under source/vehicles/<asset>/source/*.blend
+(override the root with RENFS_ASSETS_DIR if needed).
 Outputs:
     assets/vehicles/911_gt1/exports/GT1_game.glb
     assets/vehicles/996_turbo/exports/996_game.glb
@@ -25,19 +26,19 @@ import bpy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-ASSETS = os.environ.get("RENFS_ASSETS_DIR", os.path.join(os.path.dirname(ROOT), "reNFS-assets"))
+ASSETS = os.environ.get("RENFS_ASSETS_DIR", os.path.join(ROOT, "source", "vehicles"))
 
 VEHICLES = [
     ("assets/vehicles/911_gt1/exports/GT1_game.glb",
-     "assets/vehicles/911_gt1/source/Porsche_911_GT1.blend"),
+     "911_gt1/source/Porsche_911_GT1.blend"),
     ("assets/vehicles/996_turbo/exports/996_game.glb",
-     "assets/vehicles/996_turbo/source/Porsche_996_Turbo.blend"),
+     "996_turbo/source/Porsche_996_Turbo.blend"),
     ("assets/vehicles/f40/exports/F40_game.glb",
-     "assets/vehicles/f40/source/Ferrari_F40.blend"),
+     "f40/source/Ferrari_F40.blend"),
     ("assets/vehicles/tesla_model_y/exports/ModelY_game.glb",
-     "assets/vehicles/tesla_model_y/source/Tesla_Model_Y.blend"),
+     "tesla_model_y/source/Tesla_Model_Y.blend"),
     ("assets/vehicles/santana_2003/exports/Santana_game.glb",
-     "assets/vehicles/santana_2003/source/Volkswagen_Santana_2003.blend"),
+     "santana_2003/source/Volkswagen_Santana_2003.blend"),
 ]
 
 # The GT1 procedural carbon-weave material used a checker base color; after

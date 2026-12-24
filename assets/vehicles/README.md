@@ -1,17 +1,17 @@
-# vehicles — 车模资产（来自 reNFS-assets）
+# vehicles — 车模资产（GLB 入库，建模源码在 source/vehicles/）
 
-本目录存放从上一级仓库 `../reNFS-assets` 导入的游戏车模。五辆车都是程序化建模的
+本目录存放由 `source/vehicles/<资产>/source/*.blend` 导出的游戏车模。五辆车都是程序化建模的
 可编辑 PBR 模型（无品牌标识），以 GLB 形式进项目，由 `scripts/core/car_model.gd`
-在运行时加载。**车模唯一来源是 `../reNFS-assets`**：以后新增或替换车模也按同一
-流程从那里导出 GLB，不在本仓库直接建模：
+在运行时加载。**车模源码与建模脚本也在本仓库**（`source/vehicles/`，Blender 侧，
+`make vehicles` 从那里重新导出 GLB）：
 
 | 车型 | 游戏 id | 文件 | 来源 |
 | --- | --- | --- | --- |
-| 911 GT1（Speed Yellow） | `gt1` | `911_gt1/exports/GT1_game.glb` | `reNFS-assets/assets/vehicles/911_gt1` |
-| 996 Turbo（Lapis Blue） | `996` | `996_turbo/exports/996_game.glb` | `reNFS-assets/assets/vehicles/996_turbo` |
-| F40（Rosso Corsa） | `f40` | `f40/exports/F40_game.glb` | `reNFS-assets/assets/vehicles/f40` |
-| Model Y（Midnight Silver） | `model_y` | `tesla_model_y/exports/ModelY_game.glb` | `reNFS-assets/assets/vehicles/tesla_model_y` |
-| 桑塔纳 2003（Magic Black） | `santana` | `santana_2003/exports/Santana_game.glb` | `reNFS-assets/assets/vehicles/santana_2003` |
+| 911 GT1（Speed Yellow） | `gt1` | `911_gt1/exports/GT1_game.glb` | `source/vehicles/911_gt1` |
+| 996 Turbo（Lapis Blue） | `996` | `996_turbo/exports/996_game.glb` | `source/vehicles/996_turbo` |
+| F40（Rosso Corsa） | `f40` | `f40/exports/F40_game.glb` | `source/vehicles/f40` |
+| Model Y（Midnight Silver） | `model_y` | `tesla_model_y/exports/ModelY_game.glb` | `source/vehicles/tesla_model_y` |
+| 桑塔纳 2003（Magic Black） | `santana` | `santana_2003/exports/Santana_game.glb` | `source/vehicles/santana_2003` |
 
 GLB 保留了完整零件树（224~301 个带名字的节点）：车身（`Body_Shell` +
 `Canopy_RoofAndPillars`）、玻璃、饰条、空气动力件、灯组、后视镜、轮组×4（每个
@@ -28,12 +28,13 @@ GLB 保留了完整零件树（224~301 个带名字的节点）：车身（`Body
 
 ## 重新导出
 
-源工程在隔壁仓库的 `source/*.blend`。改完模型后重新导出到本目录：
+源工程在本仓库的 `source/vehicles/<资产>/source/*.blend`（含建模脚本，见
+`source/vehicles/README.md`）。改完模型后重新导出到本目录：
 
 ```bash
 make vehicles          # 调用 Blender 跑 tools/export_vehicles.py（约 10 s）
-# 源仓库不在 ../reNFS-assets 时可指定：
-RENFS_ASSETS_DIR=/path/to/reNFS-assets make vehicles
+# 源目录不在默认位置时可指定：
+RENFS_ASSETS_DIR=/path/to/source/vehicles make vehicles
 ```
 
 导出脚本会删影棚、曲线转网格、应用旋转缩放、展 UV、压平程序化材质连线，然后
@@ -51,7 +52,7 @@ RENFS_ASSETS_DIR=/path/to/reNFS-assets make vehicles
 微调是**手调的**，不是从资产侧量的。资产仓库原先有一份 `interior_camera.json`
 （逐车给出眼点 / 俯角 / 偏航 / FOV，附参考渲染 `renders/05_interior_driver_view.png`），
 但那是**给参考渲染用的取景**，照着摆并不合驾驶用途；资产侧 2026-12-18 起已删除该文件，
-参考渲染改由 `shared/scripts/render_cockpit.py` 按驾驶者眼位自动定位。
+参考渲染改由 `source/vehicles/tools/render_cockpit.py` 按驾驶者眼位自动定位。
 
 2026-12-22 资产侧重做五车驾驶位（靠背按肩线、GT1 / F40 抬高温室）后，眼点基准
 跟着变了，微调量全部重调：

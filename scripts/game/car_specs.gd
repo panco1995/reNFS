@@ -38,7 +38,7 @@ extends RefCounted
 ## 影响。代价是胎顶相对翼子板下降 X —— 轮拱余量随之变大，所以实测余量
 ## （generated/arch_gaps.json）与胎壁压缩上限都要加上 ride_height。
 ##
-## 取值（2026-12-22 在 reNFS-assets 五车模型上重测）：gt1 0.07 m、996 0.04 m、
+## 取值（2026-12-22 在五车模型上重测）：gt1 0.07 m、996 0.04 m、
 ## f40 0.035 m、model_y / santana 0。三辆低前唇车归零都会刮地，抬到上面值后
 ## 悬挂门禁实测落地余量 gt1 +8.9 mm、996 +7.1 mm、f40 +2.7 mm；model_y /
 ## santana 底盘高，归零后落地车壳仍离地 +38.9 / +17.0 mm，不需要抬。
@@ -58,7 +58,7 @@ extends RefCounted
 ## 基准是按座椅靠背推出来的眼点（`CarInterior`），这里只做**前后 / 上下**微调，
 ## 横向一般不动 —— 左右由方向盘那一侧决定，资产换手不用改这里。
 ##
-## 为什么不用资产侧量好的机位（reNFS-assets 的 interior_camera.json）：
+## 为什么不用资产侧量好的机位（源资产里的 interior_camera.json）：
 ## 那份是给**参考渲染**用的取景，照着摆并不合驾驶用途 ——
 ## GT1 那个赛车座舱会把眼点整个陷进座舱里（上半屏全是车顶），
 ## 996 / F40 / 桑塔纳则低到越过仪表台看不见路。
@@ -190,7 +190,7 @@ const PAINT_SCHEMES := {
 ## 从怠速开始渐进接合，到这个转速完全锁止。扭矩偏弱的车用较低值，起步响应更快；
 ## 扭矩大的车保持较高值，避免低转直接锁止把发动机拖低。
 ##
-## 车模来自 reNFS-assets 导出的 GLB（`assets/vehicles/<资产>/exports/*.glb`），
+## 车模来自 source/vehicles 建模导出的 GLB（`assets/vehicles/<资产>/exports/*.glb`），
 ## 用 CarModel.build 加载、CarModel.apply_paint 换漆；轮组枢轴、零件命名都保留。
 const CARS := {
 	"gt1": {

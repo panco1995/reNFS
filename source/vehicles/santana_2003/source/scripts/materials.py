@@ -1,0 +1,184 @@
+"""Procedural PBR materials for the Santana 2003 rebuild (reNFS).
+
+No reference textures are used. Brand marks/logos are intentionally omitted
+(no hood crest, no wheel-cap logo, no model lettering).
+"""
+import bpy
+
+
+def _mat(name, base=(0.8, 0.8, 0.8), metallic=0.0, roughness=0.4, coat=0.0,
+         coat_rough=0.03, alpha=1.0, emission=None, emission_strength=0.0,
+         transmission=0.0, ior=1.45, bump_scale=0.0, bump_strength=0.0,
+         noise_rough=0.0, specular=0.5, viewport=None):
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+
+    def setv(key, val):
+        if key in bsdf.inputs:
+            bsdf.inputs[key].default_value = val
+
+    setv("Base Color", (*base, 1.0))
+    setv("Metallic", metallic)
+    setv("Roughness", roughness)
+    setv("IOR", ior)
+    setv("Alpha", alpha)
+    setv("Specular IOR Level", specular)
+    if coat > 0:
+        setv("Coat Weight", coat)
+        setv("Coat Roughness", coat_rough)
+        setv("Coat IOR", 1.5)
+    if emission is not None:
+        setv("Emission Color", (*emission, 1.0))
+        setv("Emission Strength", emission_strength)
+    if transmission > 0:
+        setv("Transmission Weight", transmission)
+    try:
+        setv("Thin Wall", True if (transmission > 0 and alpha < 1.0) else False)
+    except Exception:
+        pass
+
+    if bump_scale > 0 or noise_rough > 0:
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        tc.location = (-640, -180)
+        noise = nt.nodes.new("ShaderNodeTexNoise")
+        noise.location = (-420, -180)
+        noise.inputs["Scale"].default_value = bump_scale if bump_scale > 0 else 12.0
+        noise.inputs["Detail"].default_value = 3.0
+        noise.inputs["Roughness"].default_value = 0.55
+        nt.links.new(tc.outputs["Object"], noise.inputs["Vector"])
+        if bump_scale > 0:
+            bump = nt.nodes.new("ShaderNodeBump")
+            bump.location = (-180, -220)
+            bump.inputs["Strength"].default_value = bump_strength
+            bump.inputs["Distance"].default_value = 0.003
+            nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+            nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+        if noise_rough > 0:
+            ramp = nt.nodes.new("ShaderNodeMapRange")
+            ramp.location = (-200, 40)
+            ramp.inputs["From Min"].default_value = 0.25
+            ramp.inputs["From Max"].default_value = 0.75
+            ramp.inputs["To Min"].default_value = max(0.0, roughness - noise_rough)
+            ramp.inputs["To Max"].default_value = min(1.0, roughness + noise_rough)
+            nt.links.new(noise.outputs["Fac"], ramp.inputs["Value"])
+            nt.links.new(ramp.outputs["Result"], bsdf.inputs["Roughness"])
+
+    if viewport is None:
+        viewport = (*base, 1.0)
+    mat.diffuse_color = viewport
+    mat.roughness = roughness
+    mat.metallic = metallic
+    return mat
+
+
+def build_materials():
+    M = {}
+
+    # --- exterior paint: Magic Black metallic (魔力黑), clear coated ----------
+    M["Paint_Black"] = _mat("Paint_MagicBlack_Metallic", base=(0.008, 0.008, 0.010),
+                             metallic=0.45, roughness=0.22, coat=1.0, coat_rough=0.025,
+                             specular=0.55, noise_rough=0.012, bump_scale=380,
+                             bump_strength=0.012, viewport=(0.03, 0.03, 0.035, 1))
+
+    # --- dark plastics / trim ------------------------------------------------
+    M["Trim_Black"] = _mat("Trim_Black_Plastic", base=(0.010, 0.011, 0.013),
+                           metallic=0.0, roughness=0.54, coat=0.0, specular=0.14,
+                           noise_rough=0.03, bump_scale=260, bump_strength=0.05,
+                           viewport=(0.02, 0.02, 0.025, 1))
+    M["Intake_Dark"] = _mat("Intake_Dark", base=(0.003, 0.003, 0.004), metallic=0.0,
+                            roughness=0.78, coat=0.0, specular=0.07,
+                            viewport=(0.01, 0.01, 0.012, 1))
+    M["Rubber_Trim"] = _mat("Rubber_Trim", base=(0.011, 0.011, 0.012), metallic=0.0,
+                            roughness=0.62, coat=0.0)
+    M["Underbody"] = _mat("Underbody_Plastic_Dark", base=(0.012, 0.013, 0.016),
+                          metallic=0.0, roughness=0.58, coat=0.0, specular=0.12,
+                          bump_scale=150, bump_strength=0.08,
+                          viewport=(0.03, 0.03, 0.035, 1))
+    M["Door_Seam"] = _mat("Door_Seam", base=(0.045, 0.046, 0.05), metallic=0.0,
+                          roughness=0.55, coat=0.0)
+
+    # --- glazing -------------------------------------------------------------
+    M["Glass_Windscreen"] = _mat("Glass_Windscreen", base=(0.016, 0.022, 0.032),
+                                 metallic=0.0, roughness=0.09, coat=0.12, coat_rough=0.05,
+                                 alpha=0.58, ior=1.52, specular=0.28,
+                                 viewport=(0.05, 0.08, 0.11, 0.7))
+    M["Glass_Tinted"] = _mat("Glass_Tinted_Auto", base=(0.018, 0.024, 0.034),
+                             metallic=0.0, roughness=0.095, coat=0.12, coat_rough=0.05,
+                             alpha=0.68, ior=1.52, specular=0.28,
+                             viewport=(0.05, 0.08, 0.11, 0.75))
+    M["Mirror_Glass"] = _mat("Mirror_Glass", base=(0.82, 0.84, 0.87), metallic=1.0,
+                             roughness=0.02)
+
+    # --- lighting -------------------------------------------------------------
+    M["Headlight_Lens"] = _mat("Headlight_ClearLens", base=(0.9, 0.93, 1.0), metallic=0.0,
+                               roughness=0.01, transmission=0.92, ior=1.5, alpha=0.35,
+                               coat=0.6, viewport=(0.8, 0.88, 1.0, 0.5))
+    M["Headlight_Housing"] = _mat("Headlight_Housing_Dark", base=(0.015, 0.016, 0.019),
+                                  metallic=0.4, roughness=0.32, coat=0.3)
+    M["Headlight_Reflector"] = _mat("Headlight_Reflector_Chrome", base=(0.82, 0.84, 0.88),
+                                    metallic=1.0, roughness=0.08)
+    M["Headlight_Bulb"] = _mat("Headlight_Bulb_White", base=(0.88, 0.90, 0.92),
+                               metallic=0.0, roughness=0.12, emission=(1.0, 0.96, 0.86),
+                               emission_strength=0.35, viewport=(0.85, 0.87, 0.9, 1))
+    M["Indicator_Clear"] = _mat("Indicator_Clear", base=(0.85, 0.87, 0.88), metallic=0.0,
+                                roughness=0.10, coat=0.8, coat_rough=0.04,
+                                viewport=(0.8, 0.82, 0.83, 1))
+    M["Tail_Red"] = _mat("TailLight_Red", base=(0.26, 0.002, 0.001), metallic=0.0,
+                         roughness=0.08, coat=1.0, emission=(0.75, 0.006, 0.0015),
+                         emission_strength=0.12, viewport=(0.7, 0.03, 0.02, 1))
+    M["Tail_Amber"] = _mat("TailLight_Amber", base=(0.42, 0.050, 0.001), metallic=0.0,
+                           roughness=0.08, coat=1.0, emission=(0.95, 0.055, 0.002),
+                           emission_strength=0.15, viewport=(0.85, 0.2, 0.02, 1))
+    M["Tail_Clear"] = _mat("TailLight_Clear", base=(0.72, 0.74, 0.76), metallic=0.0,
+                           roughness=0.10, coat=1.0, coat_rough=0.03)
+
+    # --- wheels / brakes --------------------------------------------------------
+    M["Tire_Rubber"] = _mat("Tire_Rubber", base=(0.016, 0.016, 0.017), metallic=0.0,
+                            roughness=0.76, specular=0.32, bump_scale=190, bump_strength=0.22,
+                            viewport=(0.03, 0.03, 0.03, 1))
+    M["Rim_Steel"] = _mat("Rim_Steel_Painted", base=(0.12, 0.125, 0.13), metallic=0.6,
+                          roughness=0.42, coat=0.2, viewport=(0.16, 0.17, 0.18, 1))
+    M["Rim_Silver"] = _mat("Rim_Silver", base=(0.72, 0.74, 0.77), metallic=0.85,
+                           roughness=0.34, coat=0.0, specular=0.55,
+                           viewport=(0.74, 0.75, 0.78, 1))
+    M["Rim_Silver_Bright"] = _mat("Rim_Silver_Bright", base=(0.82, 0.83, 0.85),
+                                  metallic=0.95, roughness=0.14)
+    M["Rim_Barrel_Dark"] = _mat("Rim_Barrel_Dark", base=(0.08, 0.082, 0.088), metallic=0.85,
+                                roughness=0.36)
+    M["Chrome"] = _mat("Chrome_Polished", base=(0.86, 0.87, 0.9), metallic=1.0,
+                       roughness=0.045, viewport=(0.85, 0.86, 0.88, 1))
+    M["Aluminum_Satin"] = _mat("Aluminum_Satin", base=(0.58, 0.60, 0.63), metallic=1.0,
+                               roughness=0.28)
+    M["Brake_Disc"] = _mat("Brake_Disc_Steel", base=(0.46, 0.46, 0.48), metallic=1.0,
+                           roughness=0.33, noise_rough=0.08, bump_scale=220, bump_strength=0.05)
+    M["Brake_Hat"] = _mat("Brake_Hat", base=(0.10, 0.10, 0.11), metallic=0.85, roughness=0.38)
+    M["Brake_Caliper"] = _mat("Brake_Caliper_Grey", base=(0.18, 0.185, 0.20),
+                              metallic=0.5, roughness=0.34, coat=0.3,
+                              viewport=(0.22, 0.22, 0.24, 1))
+
+    # --- interior ------------------------------------------------------------
+    M["Interior_Vinyl"] = _mat("Interior_Vinyl_Dark", base=(0.020, 0.020, 0.022),
+                               metallic=0.0, roughness=0.58, coat=0.05,
+                               bump_scale=260, bump_strength=0.10,
+                               viewport=(0.045, 0.045, 0.05, 1))
+    M["Interior_Fabric"] = _mat("Interior_Fabric_Grey", base=(0.105, 0.110, 0.118),
+                                metallic=0.0, roughness=0.88, bump_scale=420,
+                                bump_strength=0.22, viewport=(0.28, 0.29, 0.31, 1))
+    M["Interior_Plastic"] = _mat("Interior_Plastic_Dark", base=(0.013, 0.013, 0.015),
+                                 metallic=0.0, roughness=0.52)
+    M["Interior_Carpet"] = _mat("Interior_Carpet", base=(0.020, 0.021, 0.023),
+                                metallic=0.0, roughness=0.86, bump_scale=520,
+                                bump_strength=0.20)
+    M["Interior_Silver"] = _mat("Interior_Trim_Silver", base=(0.62, 0.64, 0.67),
+                                metallic=0.9, roughness=0.22)
+    M["Gauge_Face"] = _mat("Interior_GaugeFace", base=(0.015, 0.015, 0.018),
+                           metallic=0.0, roughness=0.18)
+    M["Gauge_Needle"] = _mat("Interior_GaugeNeedle", base=(0.75, 0.16, 0.02),
+                             metallic=0.0, roughness=0.35)
+
+    # --- studio --------------------------------------------------------------
+    M["Studio_Cyclorama"] = _mat("Studio_Cyclorama", base=(0.52, 0.54, 0.57),
+                                 metallic=0.0, roughness=0.62)
+    return M

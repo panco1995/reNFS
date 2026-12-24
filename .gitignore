@@ -25,7 +25,7 @@ desktop.ini
 
 # Note: generated/ and docs/screenshots/ are deliverable pipeline outputs and
 # stay tracked; assets/vehicles/ is the imported GLB car set from
-# ../reNFS-assets, assets/maps/ holds the model maps.
+# source/vehicles/, assets/maps/ holds the model maps.
 
 # Blender map scripts leave Python bytecode behind (source/maps/)
 __pycache__/

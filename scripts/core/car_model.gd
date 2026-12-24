@@ -1,6 +1,6 @@
 class_name CarModel
 extends RefCounted
-## 车模加载：直接把 reNFS-assets 导出的 GLB 场景装进游戏。
+## 车模加载：直接把 source/vehicles 建模导出的 GLB 场景装进游戏。
 ##
 ## GLB 里保留了完整的零件树（车身 / 玻璃 / 灯组 / 内饰 / 轮组×4 …，每个零件
 ## 都是带语义名字的 MeshInstance3D）。后续做转向灯、刹车灯、卡钳、车门这些
@@ -114,7 +114,7 @@ static func _extract_wheel(scene_root: Node3D, wroot: Node3D, tag: String) -> Di
 
 	# 轮组名的 L/R 按 Godot 车辆坐标系重排（车头 -Z 时司机左侧是 -X）：
 	# 资产里的标签是给建模人看的，跟车辆坐标的左右未必对得上
-	# （reNFS-assets 2026-12-18 之前五车是右舵，FL 标签落在司机右侧），
+	# （车模 2026-12-18 之前五车是右舵，FL 标签落在司机右侧），
 	# 直接拿标签喂给 GEVP 会让 front_track_width 变成负数、阿克曼符号反掉。
 	# 所以左右按轮心的实际 x 判，资产改成左舵也不用改这里。
 	var is_front := tag.begins_with("F")

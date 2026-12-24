@@ -1,6 +1,6 @@
 # reNFS — 经典竞速游戏
 
-在 **Godot 4.8** 里搭的可驾驶原型：选赛道、选车、选车身配色，开车。地图是**模型地图**（Blender 里建好的整张地图导出成 `assets/maps/<id>/<id>.glb` 加 `<id>.route.json`：路面、地形、布景、碰撞网格都在模型里）；车辆是 `reNFS-assets` 里的五辆程序化 PBR 车型（保留完整零件树的 GLB）。
+在 **Godot 4.8** 里搭的可驾驶原型：选赛道、选车、选车身配色，开车。地图是**模型地图**（Blender 里建好的整张地图导出成 `assets/maps/<id>/<id>.glb` 加 `<id>.route.json`：路面、地形、布景、碰撞网格都在模型里）；车辆是 `source/vehicles/` 里建模的五辆程序化 PBR 车型（Blender 源码 `.blend` + 建模脚本 + 导出的完整零件树 GLB 都在本仓库）。
 
 车辆物理接入开源库 **Godot Easy Vehicle Physics（GEVP，MIT）**，不是自写的简化运动学。
 起跑线的位置与行车方向写在 `route.json` 里，不是靠眼睛猜的。
@@ -48,7 +48,7 @@ make run           # 启动游戏
 make test          # 跑全部门禁
 make maps          # Blender 侧重新构建模型地图（source/maps/<id>/ → assets/maps/<id>/）
 make map-check     # 模型地图验收（Blender 侧 34 项）
-make vehicles      # 由 ../reNFS-assets 的 .blend 重新导出五辆车 GLB（需 Blender）
+make vehicles      # 由 source/vehicles 的 .blend 重新导出五辆车 GLB（需 Blender）
 make screenshots   # 重新生成交付截图
 make export        # 导出 Windows 版到 build/
 ```
@@ -99,7 +99,7 @@ Godot 不在 PATH 时用 `make GODOT="/path/to/godot" <目标>`。
 
 ## 界面
 
-四个菜单按 NFS 原版风格复刻，设计稿都在 `design/`（`main.png` / `map_select.png` / `car_select.png` / `option.png` / `pause.png`）。
+四个菜单按 NFS 原版风格复刻（旧设计稿已删除；菜单 UI 以后统一重构）。
 
 ### 主菜单
 
@@ -186,7 +186,7 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 
 ### 车辆
 
-**车辆**（模型来自 `reNFS-assets`，性能参数按实车资料调校，详见[资源文档](docs/assets.md#车辆数据来源)）：
+**车辆**（模型来自 `source/vehicles/`，性能参数按实车资料调校，详见[资源文档](docs/assets.md#车辆数据来源)）：
 
 | 车辆 | 模型 | 驱动 | 0-100 / 极速（`make bench`） |
 | --- | --- | --- | --- |
@@ -246,7 +246,7 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
 | 文档 | 内容 |
 | --- | --- |
 | [模型地图目录约定](assets/maps/README.md) | 一张地图一个目录：`<id>.glb` + `<id>.route.json` + 缩略图、`COL_*` 碰撞网格命名、轴向、做新地图的步骤 |
-| [资源与资产流水线](docs/assets.md) | 素材来源清单（模型地图 / reNFS-assets 车模 / 字体 / 音效）、地图模型与车辆 GLB 的导出、菜单缩略图 |
+| [资源与资产流水线](docs/assets.md) | 素材来源清单（模型地图 / 车模源码与 GLB / 字体 / 音效）、地图模型与车辆 GLB 的导出、菜单缩略图 |
 | [车辆物理与车身配色](docs/vehicle-physics.md) | GEVP 接入方式与对上游的修正、悬挂行程与穿模的解耦、Paint_ 车漆换色机制 |
 | [测试与验证](docs/testing.md) | 门禁清单：每条查什么、怎么跑、哪些必须开窗口 |
 | [已解决的问题](docs/solved.md) | 历史上踩过的坑：现象、根因、怎么修的 |
@@ -261,4 +261,4 @@ Quick Race 进**选赛道页**，选完点 `NEXT` 进**选车页**，选好点 `
   - [**Anton**](https://fonts.google.com/specimen/Anton) —— 拉丁展示字（英文界面、LOGO 旁的品牌字、版本号、赛道 / 车型名）
   - [**Noto Sans SC**](https://fonts.google.com/noto/specimen/Noto+Sans+SC) / [**Noto Sans JP**](https://fonts.google.com/noto/specimen/Noto+Sans+JP) —— 简体中文 / 日文正文与标题，可变字重（`wght` 轴）
 - 模型地图的布景是 Blender 侧自建的几何（顶点色 + 纯色材质），不再依赖第三方贴图 / 模型素材包。
-- 车辆模型：由上一级仓库 `../reNFS-assets` 程序化建模导出的 GLB（无品牌标识）。
+- 车辆模型：由 `source/vehicles/` 里的建模脚本（Blender）程序化建模导出的 GLB（无品牌标识）。

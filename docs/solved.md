@@ -142,7 +142,7 @@
 
 ### F40 落地时内饰穿进路面（资产侧座舱掉到底盘护板以下）
 
-**现象**：2026-12-22 重新导入 `reNFS-assets` 的五车 GLB 后，悬挂门禁报「f40 landing keeps the body shell off the road (lowest bodywork −73.6 mm above ground)」——落地时车身最低点扎进路面 7.4 cm。
+**现象**：2026-12-22 重新导入五车 GLB 后，悬挂门禁报「f40 landing keeps the body shell off the road (lowest bodywork −73.6 mm above ground)」——落地时车身最低点扎进路面 7.4 cm。
 
 **根因**：资产侧那次「五车驾驶位人体工学修正」把 F40 的地板托盘 / 传动隧道 / 中控台整体下移了 0.165 m，**连座舱地板都掉到了底盘护板（8.2 cm）以下** —— 护板底 8.2 cm，而地毯只剩 3.5 cm、座椅滑轨 0.1 cm，护板从地毯和滑轨里穿了过去。F40 的顶棚净空当时只剩 17 mm，座椅抬不上去，所以这不是「地板下移写错了」，而是座舱几何与底盘自相矛盾。
 

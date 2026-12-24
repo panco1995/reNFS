@@ -10,7 +10,7 @@ extends SubViewportContainer
 ## 这里）+ 转盘 Node3D（车模挂在它下面）+ Camera3D + 两盏灯。
 ## 背景透明 —— 车浮在页面背景上，不挡后面的贴图。
 ##
-## 车模是 reNFS-assets 导出的 GLB 场景（CarModel.build），换色改的是
+## 车模是 source/vehicles 建模导出的 GLB 场景（CarModel.build），换色改的是
 ## 名字以 Paint_ 开头的车漆材质的 albedo_color（见 CarSpecs.PAINT_SCHEMES）。
 ## 第一项「原厂配色」不改色，还原 GLB 车漆材质自带颜色。
 
