@@ -86,6 +86,7 @@ static func build_from_packed(glb_path: String, packed: PackedScene, car_id: Str
 	## 清漆与背面剔除都在合并**之前**做：它们改的是材质资源，合并后的网格
 	## 用的是同一批材质对象，顺序改到后面也行但这里改一次覆盖所有源节点。
 	_restore_clearcoat(body, glb_path)
+	_apply_material_look(scene_root)
 	_apply_cull(scene_root)
 	var interior_meshes := _merge_scene(scene_root, car_id)
 	for wroot in wroots:
@@ -578,7 +579,210 @@ static func _duplicate_paint_material(src: StandardMaterial3D) -> StandardMateri
 		dup.clearcoat_enabled = true
 		dup.clearcoat = 1.0
 		dup.clearcoat_roughness = 0.02
+	_apply_paint_flake(dup)
 	return dup
+
+
+# ---------------------------------------------------------------- 材质细节
+#
+# GLB 里没有贴图，材质只有纯标量：金属漆（996 metallic 0.80 / ModelY 0.72 /
+# Santana 0.45）没有 flake、碳纤维只有一坨深色、玻璃的 KHR_materials_specular
+# 1.6~1.7 在 StandardMaterial3D 里没有对应项（引擎没有 ior）。这里按材质名 /
+# 材质参数在运行时补程序化贴图与近似 —— 车模 GLB 保持无贴图（跟地图的
+# 「写实化留到 Godot 侧」同一约定）。
+#
+# 贴图全部用**物体空间三平面**（uv1_triplanar，uv1_world_triplanar = false）：
+# 世界空间三平面会让花纹在车开动时「在车身上游过去」，物体空间才贴在车上。
+
+## 碳纤维织纹：每张贴图 8×8 格（2×2 斜纹周期 4 格，8 格正好两个周期、可无缝平铺）
+const WEAVE_CELLS := 8
+## 一张织纹贴图覆盖多少米（8 格 ~14 cm，每格 ~1.8 cm —— 真碳纤纱宽是 5~8 mm，
+## 但那个尺寸在 5 m 外的追尾视角会被 mipmap 吃掉，放大到 1.8 cm 才看得出纹路）
+const WEAVE_TILE := 0.14
+## 金属漆颗粒贴图覆盖多少米
+const FLAKE_TILE := 0.10
+
+static var _flake_tex := {}
+static var _weave_tex := {}
+
+
+## 材质细节入口：玻璃镜面近似 + 碳纤维织纹（车漆 flake 在 _duplicate_paint_material）。
+## 在合并之前改（改的是共享材质，合并后的网格引用同一批材质）。
+static func _apply_material_look(root: Node) -> void:
+	_apply_glass_specular(root)
+	_apply_carbon_weave_walk(root, {})
+
+
+static func _apply_carbon_weave_walk(node: Node, seen: Dictionary) -> void:
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		var mi := node as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			var mat := mi.mesh.surface_get_material(s) as StandardMaterial3D
+			if mat == null:
+				continue
+			if mat.resource_name != "Carbon_Weave" and mat.resource_name != "Carbon_Matte":
+				continue
+			var id := mat.get_instance_id()
+			if seen.has(id):
+				continue
+			seen[id] = true
+			_apply_carbon_weave(mat)
+	for c in node.get_children():
+		_apply_carbon_weave_walk(c, seen)
+
+
+## 玻璃 / 灯罩的镜面近似：GLB 的 specularColorFactor 1.6~1.7（玻璃）在 Godot 里
+## 没有 ior 可设，能调的是 metallic_specular（0..1，默认 0.5）—— 拉到 1 让
+## 天空反射更亮一点（实测座舱 / 车外看玻璃都能看出差别，且无副作用）。
+## 只作用于透明材质（alpha BLEND 的玻璃、灯罩）。
+static func _apply_glass_specular(root: Node) -> void:
+	var seen := {}
+	_apply_glass_specular_walk(root, seen)
+
+
+static func _apply_glass_specular_walk(node: Node, seen: Dictionary) -> void:
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		var mi := node as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			var mat := mi.mesh.surface_get_material(s) as BaseMaterial3D
+			if mat == null or mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+				continue
+			var id := mat.get_instance_id()
+			if seen.has(id):
+				continue
+			seen[id] = true
+			mat.metallic_specular = 1.0
+	for c in node.get_children():
+		_apply_glass_specular_walk(c, seen)
+
+
+## 碳纤维织纹（`Carbon_Weave` 亮面 / `Carbon_Matte` 哑光）：albedo 明暗 +
+## roughness + 法线都带织纹；基色比 GLB 原值稍微提亮一点（原来 0.01 左右，
+## 黑到看不出花纹），哑光的那份法线弱一点。
+static func _apply_carbon_weave(mat: StandardMaterial3D) -> void:
+	if _weave_tex.is_empty():
+		_weave_tex = _make_weave_textures()
+	var matte: bool = mat.resource_name == "Carbon_Matte"
+	var base := 0.040 if matte else 0.055
+	mat.albedo_color = Color(base, base * 1.05, base * 1.12, mat.albedo_color.a)
+	mat.albedo_texture = _weave_tex.albedo
+	mat.roughness_texture = _weave_tex.rough
+	mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GRAYSCALE
+	mat.normal_enabled = true
+	mat.normal_texture = _weave_tex.normal
+	mat.normal_scale = 0.6 if matte else 0.9
+	mat.uv1_triplanar = true
+	mat.uv1_world_triplanar = false
+	mat.uv1_scale = Vector3.ONE / WEAVE_TILE
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+
+
+## 金属漆颗粒（metallic >= 0.3 的车漆）：roughness 细颗粒 + 法线微凸起，拧出一个
+## 随视角闪的「金属漆 flake」；纯色漆（GT1 0.06 / F40 0.15）不加，保持干净。
+static func _apply_paint_flake(mat: StandardMaterial3D) -> void:
+	if mat.metallic < 0.3:
+		return
+	if _flake_tex.is_empty():
+		_flake_tex = {
+			"rough": _ramp_noise_tex(8101, 1.6, 256, 2, 0.72, 1.28),
+			"normal": _noise_tex(8102, 1.6, 256, true, 1.5, 2),
+		}
+	mat.roughness_texture = _flake_tex.rough
+	mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GRAYSCALE
+	mat.normal_enabled = true
+	mat.normal_texture = _flake_tex.normal
+	mat.normal_scale = 0.25
+	mat.uv1_triplanar = true
+	mat.uv1_world_triplanar = false
+	mat.uv1_scale = Vector3.ONE / FLAKE_TILE
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+
+
+## 织纹贴图（albedo / roughness / normal）：2×2 斜纹 —— 经纬纱按 ((i+j) % 4) < 2
+## 交替压在上面，每根纱在自己跨向的截面上是圆棱。三张图共用同一份高度场。
+static func _make_weave_textures() -> Dictionary:
+	const SIZE := 128
+	var heights := PackedFloat32Array()
+	heights.resize(SIZE * SIZE)
+	var cell_px := float(SIZE) / float(WEAVE_CELLS)
+	for y in SIZE:
+		for x in SIZE:
+			## 格子坐标 + 格内 0..1 坐标
+			var gx := float(x) / cell_px
+			var gy := float(y) / cell_px
+			var ix := int(floor(gx))
+			var iy := int(floor(gy))
+			var u := gx - float(ix)
+			var v := gy - float(iy)
+			var warp := ((ix + iy) % 4) < 2   # 经纱压在上面
+			## 圆棱：跨向 sin 弧，纵向微微倾斜（斜纹的走向感）
+			var h := sin(PI * u) if warp else sin(PI * v)
+			var lift := 0.15 if warp else 0.0
+			heights[y * SIZE + x] = clampf(h * 0.85 + lift, 0.0, 1.0)
+	var albedo := Image.create(SIZE, SIZE, false, Image.FORMAT_RGB8)
+	var rough := Image.create(SIZE, SIZE, false, Image.FORMAT_RGB8)
+	var normal := _height_to_normal(heights, SIZE, 2.2)
+	for y in SIZE:
+		for x in SIZE:
+			var h := heights[y * SIZE + x]
+			## albedo 0.62..1.45（乘在深色基色上）；roughness 0.55..1.30
+			var a := lerpf(0.62, 1.45, h)
+			albedo.set_pixel(x, y, Color(a, a, a))
+			var r := lerpf(0.55, 1.30, 1.0 - h)
+			rough.set_pixel(x, y, Color(r, r, r))
+	albedo.generate_mipmaps()
+	rough.generate_mipmaps()
+	return {
+		"albedo": ImageTexture.create_from_image(albedo),
+		"rough": ImageTexture.create_from_image(rough),
+		"normal": normal,
+	}
+
+
+## 高度场 → 法线贴图（切向空间，GL 约定：R 沿 +U、G 沿 +V）。
+static func _height_to_normal(heights: PackedFloat32Array, size: int, strength: float) -> ImageTexture:
+	var img := Image.create(size, size, false, Image.FORMAT_RGB8)
+	for y in size:
+		for x in size:
+			var hl := heights[y * size + ((x - 1 + size) % size)]
+			var hr := heights[y * size + ((x + 1) % size)]
+			var hu := heights[((y - 1 + size) % size) * size + x]
+			var hd := heights[((y + 1) % size) * size + x]
+			var n := Vector3((hl - hr) * strength, (hu - hd) * strength, 1.0).normalized()
+			img.set_pixel(x, y, Color(n.x * 0.5 + 0.5, n.y * 0.5 + 0.5, n.z * 0.5 + 0.5))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+## 灰度噪声贴图（建图方式跟 map_materials.gd 的噪声材质一致）。
+static func _ramp_noise_tex(seed_value: int, frequency: float, size: int, octaves: int,
+		lo: float, hi: float) -> NoiseTexture2D:
+	var tex := _noise_tex(seed_value, frequency, size, false, 0.0, octaves)
+	var g := Gradient.new()
+	g.set_color(0, Color(lo, lo, lo))
+	g.set_color(1, Color(hi, hi, hi))
+	tex.color_ramp = g
+	return tex
+
+
+static func _noise_tex(seed_value: int, frequency: float, size: int, as_normal: bool,
+		bump: float, octaves: int) -> NoiseTexture2D:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.seed = seed_value
+	noise.frequency = frequency
+	noise.fractal_type = FastNoiseLite.FRACTAL_FBM
+	noise.fractal_octaves = octaves
+	noise.fractal_gain = 0.5
+	var tex := NoiseTexture2D.new()
+	tex.width = size
+	tex.height = size
+	tex.seamless = true
+	tex.generate_mipmaps = true
+	tex.as_normal_map = as_normal
+	tex.bump_strength = bump
+	tex.noise = noise
+	return tex
 
 
 ## 换车漆：改所有涂装材质副本的 albedo_color，其它材质（尾灯、玻璃、轮毂）不动。

@@ -26,7 +26,7 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
 source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/exports/*_game.glb        Godot 运行时
   零件树（每个零件一个带语义名的对象）        ──►    完整零件树 + 扁平 Principled +        ──►   CarModel.build(glb, car_id)
   扁平材质（无贴图）                                KHR_materials_clearcoat 等扩展（无贴图）        ├─ 朝向 / 拆轮组 / 补清漆
-        │  make vehicles（tools/export_vehicles.py）                                     ├─ 背面剔除（make solids 名单）
+        │  make vehicles（tools/export_vehicles.py）                                     ├─ 背面剔除（make solids 名单）+ 材质细节（P1 flake / 织纹 / specular）
         ▼                                                                                 ├─ 按材质合并（_merge_scene）
   assets/vehicles/<id>/exports/<Name>_game.glb  ──►                                     ├─ 换车漆 / CarLights / CarInterior
   make solids（tools/measure_vehicle_solidity.py）→ generated/car_solid_materials.json ──┘
@@ -47,7 +47,12 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 
 - **合并（`CarModel._merge_scene` / `_merge_wheel`）在 Godot 运行时做，不改 GLB**：上屏网格节点 286（GT1）/ 294（996）/ 297（F40）/ 220（ModelY）/ 259（Santana）→ ~28–40，实机车本身 draw call ~865 → ~195。粒度由上面的契约决定：静态车身、内饰各 1 节点（按材质分 surface）；灯组按 **(通道集合 × 左右) × 材质** 各 1 节点、节点名沿用组里最短的源名字；轮组每轮 1 节点；表里「按名取件」的零件保持独立（`_keep_separate`）。内饰与灯组不投阴影。
 - **背面剔除的名单是量出来的**：`make solids` 在 Blender 里 import 每份 GLB、焊掉 UV 接缝后逐个网格验 `BMEdge.is_manifold` + 绕序一致 + 有向体积 > 0，只有**五辆车里所有用它生成的网格都封闭**的材质才写进 `solid_materials`（`_apply_cull` 给它们 `CULL_BACK`，其余保持双面 —— GLB 里材质全是 `doubleSided`）。改了资产 / 新增材质后重跑 `make solids`；薄片件（玻璃、灯罩、格栅网、表盘贴片）永远进不了名单。
-- 玻璃的 `KHR_materials_transmission` / `KHR_materials_specular` / `KHR_materials_ior` 目前**未在 Godot 侧还原**（`StandardMaterial3D` 没有 ior / transmission），车窗与灯罩仍是双面 alpha BLEND。
+- **材质细节在 Godot 侧补（`CarModel._apply_material_look`）**：GLB 里没有贴图，材质只有纯标量。
+  - **金属漆颗粒**（`metallic >= 0.3` 的车漆副本）：roughness 细颗粒（0.72–1.28）+ 法线微凸起（`normal_scale 0.25`），物体空间三平面 0.10 m；纯色漆（GT1 0.06 / F40 0.15）不加，保持干净。
+  - **碳纤织纹**（`Carbon_Weave` / `Carbon_Matte`，目前只有 GT1）：2×2 斜纹的 albedo / roughness / normal，物体空间三平面 0.14 m（每格 ~1.8 cm，放大到追尾视角还能看出纹路），基色比原值稍提亮（哑光 `normal_scale 0.6` / 亮面 0.9）。其它车的黑色件是塑料（`Trim_Black_Plastic` / `Intake_Dark` 等），不加织纹。
+  - **透明材质 specular**（玻璃 / 灯罩，`transparency != DISABLED`）：`metallic_specular = 1.0`（GLB 的 `specularColorFactor` 1.6–1.7 没有对应项，拉到 1 近似）。
+  - 贴图一律**物体空间三平面**（`uv1_triplanar`，`uv1_world_triplanar = false`）：世界空间会让花纹在车开动时游过车身。
+- 玻璃的 `KHR_materials_transmission` / `KHR_materials_ior` 目前**未在 Godot 侧还原**（`StandardMaterial3D` 没有 ior / transmission），车窗与灯罩仍是双面 alpha BLEND；实测 `TRANSPARENCY_ALPHA_DEPTH_PRE_PASS` 像素无差别、`ALPHA_HASH` 座舱发噪。真折射留到后续用自写 `ShaderMaterial`（P2）。
 - 重导车模后：`make import` → `make gaps` → `make solids` → `make test-carmodel test-camera test-paint test-suspension`。
 
 ## 材质名约定

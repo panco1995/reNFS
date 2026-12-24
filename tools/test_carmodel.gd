@@ -7,7 +7,8 @@ extends SceneTree
 ## 1) 上屏网格节点数确实降下来了（合并真的发生了）；
 ## 2) 车身包围盒、车漆材质数、Body_Shell 节点（车漆门禁按名找）都与不合并时一致；
 ## 3) 灯光通道（CarLights）左右 / 各通道都在、SpotLight 数量不变；
-## 4) 内饰：方向盘能转、指针能读、眼点与不合并时一致。
+## 4) 内饰：方向盘能转、指针能读、眼点与不合并时一致；
+## 5) 材质细节（P1）：金属漆带 flake 贴图、纯色漆不带、碳纤带织纹、透明材质 specular 拉满。
 ##
 ## 跑法：
 ## godot --headless --fixed-fps 60 --path . -s res://tools/test_carmodel.gd
@@ -56,6 +57,17 @@ func _free_model(model: Dictionary) -> void:
 	var body = model.get("body")
 	if body != null and is_instance_valid(body):
 		(body as Node).free()
+
+
+func _collect_materials(node: Node, out: Dictionary) -> void:
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		var mi := node as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			var mat := mi.mesh.surface_get_material(s) as BaseMaterial3D
+			if mat != null:
+				out[mat.get_instance_id()] = mat
+	for c in node.get_children():
+		_collect_materials(c, out)
 
 
 func _lamp_channels(cid: String, body: Node3D) -> Dictionary:
@@ -151,11 +163,45 @@ func _test_car(cid: String) -> void:
 	if (in_["eye"] as Vector3) == Vector3.ZERO:
 		_fail("%s: driver eye is zero after merge" % cid)
 
+	# 5) 材质细节（P1：金属漆 flake / 碳纤织纹 / 透明材质 specular 近似）
+	var mats := {}
+	_collect_materials(merged["body"] as Node, mats)
+	for w in merged["wheels"]:
+		_collect_materials((w as Dictionary)["node"] as Node, mats)
+	var glass_count := 0
+	var carbon_count := 0
+	for id in mats:
+		var mat := mats[id] as BaseMaterial3D
+		if mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			glass_count += 1
+			if not is_equal_approx(mat.metallic_specular, 1.0):
+				_fail("%s: transparent material '%s' specular %.2f (want 1.0)" % [cid, mat.resource_name, mat.metallic_specular])
+		if mat.resource_name == "Carbon_Weave" or mat.resource_name == "Carbon_Matte":
+			carbon_count += 1
+			if mat.albedo_texture == null or mat.normal_texture == null:
+				_fail("%s: carbon material '%s' has no weave textures" % [cid, mat.resource_name])
+			if not mat.uv1_triplanar or mat.uv1_world_triplanar:
+				_fail("%s: carbon material '%s' not object-space triplanar" % [cid, mat.resource_name])
+	var paint_list: Array = merged["paint_materials"]
+	if paint_list.size() == 1:
+		var paint := paint_list[0] as StandardMaterial3D
+		var flake_ok: bool = paint.normal_texture != null and paint.roughness_texture != null
+		if paint.metallic >= 0.3 and not flake_ok:
+			_fail("%s: metallic paint (metallic %.2f) missing flake textures" % [cid, paint.metallic])
+		if paint.metallic < 0.3 and flake_ok:
+			_fail("%s: solid paint (metallic %.2f) should stay clean, got flake textures" % [cid, paint.metallic])
+		if flake_ok and (not paint.uv1_triplanar or paint.uv1_world_triplanar):
+			_fail("%s: paint flake not object-space triplanar" % cid)
+	if glass_count == 0:
+		_fail("%s: no transparent material found" % cid)
+	if cid == "gt1" and carbon_count < 2:
+		_fail("%s: expected Carbon_Weave + Carbon_Matte, got %d" % [cid, carbon_count])
+
 	if _fails == 0:
-		_ok("%s: %d -> %d nodes, spots=%d, lamps %d -> %d, needles=%d, steer=%.2f" % [
+		_ok("%s: %d -> %d nodes, spots=%d, lamps %d -> %d, needles=%d, steer=%.2f, glass=%d, carbon=%d" % [
 			cid, raw_nodes, merged_nodes, int(ch["spot_count"]),
 			int(raw_ch["lamp_count"]), int(ch["lamp_count"]),
-			int(in_["needles"]), float(in_["steer"])])
+			int(in_["needles"]), float(in_["steer"]), glass_count, carbon_count])
 
 	_free_model(merged)
 	_free_model(raw)
