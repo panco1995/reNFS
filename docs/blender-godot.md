@@ -1,0 +1,166 @@
+# Blender 建模 ↔ Godot 关联约定
+
+模型地图的**两端契约**：Blender 侧（`source/maps/<id>/scripts/*.py`）负责几何、材质名、顶点色数据通道、UV、碰撞网格和 `route.json`；Godot 侧负责按这些**名字和通道**换成写实材质、着色器和碰撞体。
+glb 里只有纯色材质，一端的名字 / 通道对不上，另一端**不会报错**，只是悄悄退回纯色或算错权重 —— 所以这份文档写清楚哪些必须一致，做新地图 / 新物体时照这里扩展。
+
+相关：[`assets/maps/README.md`](../assets/maps/README.md)（资产目录与做新地图步骤）、[`scripts/game/map_materials.gd`](../scripts/game/map_materials.gd)（材质表）、[`assets/textures/README.md`](../assets/textures/README.md)（贴图集）。
+
+## 数据流
+
+```
+source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb         Godot 运行时
+  layout / track / terrain / water /                 （几何 + 纯色材质 +        ──►   MapAsset / RaceSession._build_map_from_model()
+  flora / props / buildings / scene_setup             顶点色 + COL_* 碰撞）            ├─ MapMaterials.apply() 按材质名换 shader / 贴图
+        │  make maps（build.py -- --save）                     ▲                      ├─ COL_* → 碰撞体（RoadBody / MapGroundBody）
+        ▼                                                      │ glTF Y-up            └─ route.json → 出生点 / 检查点门 / 小地图中心线
+  <id>.glb + <id>.route.json + track_centerline.json ──────────┘
+  verify.py（make map-check）只读交付文件做 34 项验收；test_model_map.gd（make test-map）验 Godot 侧加载结果
+```
+
+- `source/maps/.gdignore` 覆盖整个目录树，Godot 不扫描 Blender 源码 / `.blend`。
+- 导出：`build.py::export_glb()` —— `export_yup=True`、`export_vertex_color="ACTIVE"`、`export_all_vertex_colors=True`、`export_extras=True`（`collision` 自定义属性走 glTF extras）、不导出相机 / 灯光 / 动画。
+
+## 材质名约定
+
+**材质名就是两端的接口**。Blender 里用 `common.simple_material("Name", color, rough, metallic)` 建扁平 Principled 材质，Godot 侧 `MapMaterials` 按 `resource_name` 查表替换。
+
+### 已接管（Godot 会换材质）
+
+| glb 材质名 | Blender 侧来源 | Godot 处理 | 投影 / 贴图 |
+| --- | --- | --- | --- |
+| `Track_Asphalt` | `track.py`（`Track_Road` 沥青段） | `MATERIALS` → 贴图 PBR | 米制 UV（u=横向 m，v=沿路里程 m）· `asphalt_04` |
+| `Track_Deck_Planks` | `track.py`（`Track_Road` 木桥段） | `MATERIALS` | 米制 UV（tile 2.4×1.2 m）· `weathered_brown_planks` |
+| `Terrain_Sand` / `Terrain_Soil` / `Terrain_ReefRock` | `terrain.py`（`Terrain_Island_Seabed` 三个材质槽，按面分配） | 三层合成一个 `Terrain_Blend` 材质 → `terrain_blend.gdshader` | 三平面 · `sand_01` / `park_dirt` / `coral_ground_02`，按 `masks` 顶点色 R/G 混合 |
+| `Reef_Rock` | `props.py`（礁石） | `MATERIALS` | 三平面 1.6 m · `coral_ground_02` |
+| `Timber` / `Timber_Dark` | `track.py`（桥栏杆 / 桥桩） | `MATERIALS` | 三平面 · `weathered_brown_planks` |
+| `Villa_Thatch` | `buildings.py`（茅草屋顶） | `MATERIALS` | 三平面 · `reed_roof_04` |
+| `Palm_Trunk` | `flora.py` | `FOLIAGE["Palm_Trunk"]`（`"mat"` 指向 `MATERIALS` 同名项） | 三平面 0.9 m · `palm_bark` + 风摆 |
+| `Palm_Frond` / `Palm_Coconut` / `Shrub_Leaf` / `Shrub_Stem` | `flora.py` | `FOLIAGE`（纯色路径） | 无贴图：底色→叶尖色渐变 + 三平面噪声斑驳 + 风摆 + 逆光 |
+| `Water_Lagoon` / `Water_Ocean` | `water.py`（`Water_Surface` 两个材质槽，按面分配） | `WATER` → `water.gdshader` | 无贴图；水深 / 泡沫 / 折射 / 运行时噪声法线 |
+
+### 未接管（保持 glb 纯色 + 原 roughness / metallic）
+
+`Barrier_Steel`（护栏条带 + 立柱 + 门架桁架）、`Barrier_TireWall` / `Barrier_TireWall_Band`、`Barrier_Concrete`（维修区墙）、`Kerb_Red` / `Kerb_White`、`Track_Paint` / `Track_Paint_Black`、`Coral_*`（6 种）、`Fish_*`（3 种）、`Shell_*`（6 种）、`Sign_*`、`Villa_Glass` / `Villa_Door` / `Villa_Wall_Cladding`、`Pit_Glass` / `Pit_Wall` / `Pit_Roof` / `Pit_GarageDoor`。
+
+按 2026-12 统计共 38 个（最大的是 `Barrier_Steel` 10.9 万面、珊瑚 12.3 万面、贝壳 3.2 万面、鱼 2.3 万面）。`MapMaterials.apply()` 对它们只做一件事：关掉 `vertex_color_use_as_albedo`。
+
+### 材质侧硬约束（`verify.py` 会挡）
+
+- **前缀白名单**：材质名 `split("_")[0]` 必须在 `Track / Kerb / Barrier / Sign / Terrain / Water / Palm / Shrub / Coral / Fish / Shell / Reef / Timber / Pit / Villa` 里（`verify.py::material_names_prefixed`）。新前缀要同步改白名单。
+- **只能扁平 Principled**：材质节点树里只允许 `ShaderNodeOutputMaterial` + `ShaderNodeBsdfPrincipled`（`flat_principled_materials`）—— 不加贴图、节点组、驱动、修改器。写实化一律留到 Godot 侧做。
+
+## 顶点色数据通道
+
+顶点色**不是颜色，是数据**。Blender 里用 `mesh_data(..., attrs={"属性名": N×4 数组})` 建 `FLOAT_COLOR` / `POINT` 域属性；`common.py` 会把唯一的属性设为 active。glb 只导出 active 颜色属性 → Godot 里就是 `COLOR`。导出参数已含 `export_vertex_color="ACTIVE"` / `export_all_vertex_colors=True`。
+
+| 属性名 | 用在哪 | 通道语义 | 生成位置 | Godot 读取 |
+| --- | --- | --- | --- | --- |
+| `masks` | `Terrain_Island_Seabed` | R = 礁石（reef）权重、G = 植被（veg）权重、B = 0、A = 1 | `terrain.py::build_terrain()`（`layout.terrain_info` 的 `reef` / `veg`，路边 verge 切掉 veg） | `terrain_blend.gdshader`：按 R/G 用 `smoothstep`（`veg_range` 0.25–0.60、`reef_range` 0.30–0.65）混合三层 |
+| `Wind` | `Palm_*` / `Shrub_*` 共享 mesh | R = 摆动权重（叶尖 1、树干小）、G = 植株高度比例（顶点 z 归一化到 0–1）、B = 0、A = 1 | `flora.py::_plant_data()`（`col = [W, zf, 0, 1]`） | `foliage.gdshader`：位移 `COLOR.g * 0.12 + COLOR.r * (阵风 + 快抖)`；叶尖色混合用 `COLOR.r` |
+
+**Godot 端要注意**：
+
+- glb 导入器默认把每个材质设成 `vertex_color_use_as_albedo = true`，B 通道 0 会把颜色乘没（地形发黑、棕榈发黄绿）。`MapMaterials.apply()` 第一遍统一关掉所有材质——**新增材质不用单独处理**。
+- 读数据通道的自定义 shader 直接读 `COLOR`，不要依赖 albedo 乘色。
+
+## UV 约定
+
+| 生成方式 | UV 单位 | 用在哪 |
+| --- | --- | --- |
+| `track.py::ribbon()` | **米制**：u = 横向偏移（m，`u0` 起算；路缘 / 路肩接着路面宽度延续），v = 沿中心线的弧长 s（m） | `Track_Road`（沥青 / 桥面 / 边线）、`Track_Kerbs`、`Barrier_Guardrail`、`Barrier_TireWall`、`Barrier_PitWall`、桥栏杆 / 桥桩、`Track_PitLane` |
+| `track.py::UVQ()` | 每块四边形 **0..1** 归一化 | `Track_Markings`（起跑格 / 发车格）、门架 / 标牌牌面（`Sign_*`，文字由 `_TEXT_JOBS` 按牌面 UV 生成） |
+| `buildings.py` 手给四边形 | **米制**（`dx, dy` / `width, ln`） | 别墅平台 / 木栈道甲板（`Track_Deck_Planks`） |
+| `common.py::MB`（`box` / `cyl`） | **不生成 UV**（除非显式 `uvs=`） | 护栏立柱、门架桁架、桥桩、标牌立柱等箱体件 |
+
+- Godot 侧 `MATERIALS` 里 `"map": "uv"` 只给**米制 UV** 的材质用（`tile` 是「一张贴图覆盖多少米」）；其余全部走世界空间三平面（`"map": "triplanar"`），不需要 UV。
+- 注意**同一材质可能同时挂在不同 UV 的网格上**：`Barrier_Steel` 的护栏条带来自 `ribbon()`（米制 UV），立柱和门架桁架来自 `MB`（**没有 UV**）。这种材质以后进 `MATERIALS` 只能用 `triplanar`（或者先给 `MB` 补米制 UV），用 `"map": "uv"` 会在无 UV 的网格上糊成一团。
+- `UVQ()` 的 0..1 UV 材质（标牌 / 地面标线）如果以后要贴图，得按 0..1 调 `tile`，不能套米制假设。
+
+## 网格名约定
+
+| 名字 | 谁用 | 约定 |
+| --- | --- | --- |
+| `COL_Road` | `session.gd` / `test_model_map.gd` / `verify.py` | 路面碰撞 trimesh → `RoadBody`（组 `Road` = 沥青抓地） |
+| `COL_Shoulder` / `COL_Barrier` / `COL_Terrain` | 同上 | 其余碰撞 → `MapGroundBody`（组 `Grass` = 草地抓地） |
+| `Terrain_Island_Seabed` | `terrain.py` | 唯一带 `masks` 顶点色、三个 `Terrain_*` 材质按面分配的网格 |
+| `Water_Surface` | `water.py` | y = 0 平面网格，两个 `Water_*` 材质按面分配；`apply()` 按材质名把水面所在 MeshInstance 的 `cast_shadow` 关掉（否则水下地形挡光发黑） |
+| `Track_Road` | `track.py` | 路面网格，沥青 / 木桥面 / 边线按面分配 |
+| `Palm_*` / `Shrub_*` 实例 | `flora.py` | `common.instance()` 链接副本共享同一份 mesh；**同一株的树干 / 叶 / 椰子实例共享同一个原点** —— `foliage.gdshader` 按实例原点（`MODEL_MATRIX[3]`）取风摆相位，原点不一致会各摆各的 |
+
+- 碰撞体在 Blender 里必须 `hide_render=True` + 自定义属性 `collision=True`（`verify.py::collision_meshes` 会检查这 4 个名字都存在）。Godot 只按名字取：`COL_*` 前缀的都做成碰撞形状（`backface_collision=true`），只有 `COL_Road` 进 `RoadBody`。
+- 目前 `test_model_map.gd` 写死了：4 个 `COL_*`、`MapGroundBody` 3 个形状、`RoadBody` 至少 4000 三角 —— 加新 `COL_*` 或改路面面数要同步改门禁。
+- 除 `COL_*` 外 Godot 不靠节点名找东西（材质按材质名，其余全遍历 `MeshInstance3D`），改其他物体名只影响 `verify.py` 中按名字查的检查项。
+
+## 坐标、单位与 `route.json`
+
+- 单位米；Blender Z 朝上 → glTF / Godot Y 朝上：`(x, y, z)_Blender → (x, z, -y)_Godot`。`export_yup=True` 自动完成，`route.json` 由 `build.py::write_route_json()` **直接按 Godot 轴写出**。
+- `route.json` 字段：`id` / `model` / `source` / `length_m` / `road_width_m` / `closed` / `spacing_m` / `axes`、`start{ x, y, z, tx, tz, yaw }`、`checkpoints[{ i, s, x, y, z, tx, tz }]`（7 个）、`centerline[[x, y, z], ...]`（>1000 点，首尾闭合）。`yaw = atan2(-tx, -tz)`。`verify.py` 逐点核对检查点 / 起跑点在中心线上。
+- 游戏只认 `route.json`：出生点与朝向、检查点门（`session.gd` 摆的 28×10×4 m Area3D）、小地图中心线。门架 `Sign_Gantry_*` 只是装饰。
+- 地图显示名 / 介绍（`locales/*.json` 的 `map.<id>.name` / `.tagline`）、缩略图 / 大截图、环境参数（太阳 `sun_rot`、雾、曝光）都在 Godot 侧，见 `scripts/game/car_specs.gd` 的 `TRACKS`。
+- 门禁里 `test_model_map.gd` 写死了 `atoll_race` 的数值：路线 4400–4800 m、7 个检查点、4 个 `COL_*`、3 个地面形状（做新图时把这些改成按图参数化，或给新图单独写）。
+
+## 新增东西怎么扩展
+
+**新地图**
+
+1. Blender：照 `source/maps/atoll_race/scripts/` 建 `source/maps/<id>/`，沿用 4 个 `COL_*`、`Terrain_*` + `masks`、`Water_*` + `Water_Surface`、`route.json` 的字段；**材质名沿用上表的名字就能直接复用写实材质**，新材质名走前缀白名单。
+2. Godot：`car_specs.gd` 的 `TRACKS` / `TRACK_ORDER`、`locales/` 三条翻译、`make import`、`make map-shot MAP=<id>`；`test_model_map.gd` 里 `atoll_race` 的硬编码数值按图参数化。
+3. 详细步骤见 [`assets/maps/README.md`](../assets/maps/README.md#做一张新地图)。
+
+**新物体（新材质）**
+
+| 你想要的效果 | Blender 侧要做的 | Godot 侧要做的 |
+| --- | --- | --- |
+| 保持纯色 | `simple_material("Prefix_Name", color, rough, metallic)`，前缀在白名单里 | 不用改（`apply()` 自动只关顶点色乘色） |
+| 换贴图 PBR | 正确材质名；若要 UV 平铺，网格给**米制 UV**（`ribbon()` 或手给）；否则留空走三平面 | `MapMaterials.MATERIALS["Prefix_Name"] = { tex, map, tile, tint, rough, normal }`；贴图集放 `assets/textures/pbr/<id>/`（`diff` / `nor_gl` / `arm` 三张，法线图按 BC7 三通道 `.import`，见 [`assets/textures/README.md`](../assets/textures/README.md)） |
+| 风摆 / 双面薄片 | 几何 + 顶点色通道（如 `Wind`）+ 占位材质名 | 在 `MapMaterials.FOLIAGE` 表加一项（或照 `foliage.gdshader` 写新 shader + `apply()` 分支 + 门禁） |
+| 其他自定义 shader（水面 / 地形那种） | 占位纯色材质 + 需要的顶点色 / 分面材质 | 新 `scripts/game/<name>.gdshader` + `MapMaterials` 表 + `apply()` 分支 + `make import` 生成 `.uid` + `test_model_map.gd` 加检查 + 本文档补一行 |
+
+- 自定义 shader 的几条硬经验：双面薄片要 `cull_disabled` + 按 `FRONT_FACING` 翻法线；法线贴图用 BC7 三通道（不加 `hint_normal`）；同一个采样 helper 函数接收的 `sampler2D` 必须 hint 一致（见[已解决的问题](solved.md)）。
+- 新增 `MapMaterials` 表项后，`test_model_map.gd` 会自动查它：材质在 glb 里存在时必须有 albedo / 法线 / 粗糙度（或对应 shader 参数）。
+
+**新碰撞体**
+
+- 只加 `COL_<Name>`：`session.gd` 自动做成 `MapGroundBody`（`Grass` 组）的 trimesh，但 `verify.py` 的 4 个固定检查、`test_model_map.gd` 的「4 个 COL_* / 3 个形状」断言要一起改。
+- 想改抓地力，得改 `session.gd` 的分组逻辑（目前只有 `COL_Road` 是 `Road` 组）。
+
+## 会静默坏掉的地方
+
+| 现象 | 原因 | 防复发 / 排查 |
+| --- | --- | --- |
+| 新材质 / 改名材质在游戏里还是纯色 | Godot 按名查表查不到，静默保留 glb 原材质；`test_model_map` 只在材质存在时才查贴图，不会报缺失 | 对照 `MapMaterials` 各表 + `verify.py` 白名单；改名前搜一下是不是在表里 |
+| 地形变成一整块礁石色 / 植物整株连根狂摆、叶色全亮 | 顶点色属性名写错 / 不是 active / 没导出：Godot 里 `COLOR` 变白（全 1） | 属性名固定 `masks` / `Wind`；`mesh_data` 只建一个颜色属性；`verify.py` 的 `wind` 检查只看有没有 `Wind` 属性 |
+| 贴图在某物体上糊成一片 / 密度不对 | 材质混用了米制 UV 和无 UV 网格（如 `Barrier_Steel`），或把 0..1 UV 的材质按米制 `tile` 配 | 没 UV 的统一 `triplanar`；或者给生成网格的代码补米制 UV |
+| 车掉进虚空 / 撞空气 | `COL_*` 改名或没 `hide_render` / `collision=True` | `make map-check` + `make test-map` |
+| 出生点在地底下、门不在路上 | `route.json` 轴写反 / 检查点不在中心线上 | `verify.py` 核对 + `test_model_map.gd` 的射线 / 中心线检查 |
+| 新地图门禁全红 | `test_model_map.gd` 里 `atoll_race` 的数值（长度 / 7 检查点 / 4 COL_*）写死 | 做新图时参数化或按图改门禁 |
+
+## 文件索引
+
+**Blender 侧**（`source/maps/atoll_race/scripts/`）
+
+| 文件 | 管什么 |
+| --- | --- |
+| `build.py` | 入口：按序 build → `build_manifest.json` → `track_centerline.json` / `route.json` → `export_glb()` |
+| `layout.py` | 路线中心线、地形高度场与 reef / veg 权重（`terrain_info`） |
+| `track.py` | 路面 / 路缘 / 护栏 / 轮胎墙 / 桥面 / 维修区 / 标牌与门架、`COL_Road` / `COL_Shoulder` / `COL_Barrier` |
+| `terrain.py` | `Terrain_Island_Seabed`（3 材质 + `masks`）与 `COL_Terrain` |
+| `water.py` | `Water_Surface`（`Water_Lagoon` / `Water_Ocean` 分面） |
+| `flora.py` | 棕榈三件与灌木（共享 mesh + `Wind` 顶点色） |
+| `props.py` | 礁石 / 珊瑚 / 鱼 / 贝壳 |
+| `buildings.py` | 别墅（茅草屋） |
+| `scene_setup.py` / `preview_map.py` | 预览用相机 / 灯光 / 渲染（不进 glb） |
+| `common.py` | `mesh_data`（UV / 顶点色属性）、`simple_material`、`MB`（箱体 / 圆柱）、`instance`（链接副本） |
+| `verify.py` | 34 项验收（只读交付文件） |
+
+**Godot 侧**
+
+| 文件 | 管什么 |
+| --- | --- |
+| `scripts/core/map_asset.gd` | 读 `<id>.glb` / `<id>.route.json` 的唯一入口 |
+| `scripts/game/session.gd` | `_build_map_from_model()`：实例化 → `MapMaterials.apply()` → `COL_*` → 碰撞体 → 检查点门 |
+| `scripts/game/map_materials.gd` | `MATERIALS` / `WATER` / `FOLIAGE` 表、`apply()` 三分支、噪声贴图生成 |
+| `scripts/game/terrain_blend.gdshader` / `water.gdshader` / `foliage.gdshader` | 地形混合 / 水面 / 植被 |
+| `scripts/game/car_specs.gd` | `TRACKS`：显示名、缩略图 / 大截图、太阳 / 雾 / 曝光 |
+| `tools/test_model_map.gd` | 模型地图门禁（glb / route / `COL_*` / 出生点 / 检查点 / 小地图 / 材质表） |
+| `assets/textures/pbr/` | 7 套 CC0 贴图（`<id>/<id>_{diff,nor_gl,arm}_1k.jpg`） |

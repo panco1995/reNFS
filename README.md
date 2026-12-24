@@ -153,6 +153,7 @@ Godot 不在 PATH 时：`make GODOT="/path/to/godot" <目标>`。Blender 侧命�
 | 文档 | 内容 |
 | --- | --- |
 | [模型地图目录约定](assets/maps/README.md) | 目录结构、`COL_*` 碰撞命名、轴向、做新地图的步骤 |
+| [Blender 建模 ↔ Godot 关联约定](docs/blender-godot.md) | 材质名、顶点色数据通道、UV 单位、节点名、`route.json` 的两端契约；做新地图 / 新物体时照它扩展 |
 | [车辆资产与加载](assets/vehicles/README.md) | 车模 GLB 清单、重新导出、加载约定 |
 | [资源与资产流水线](docs/assets.md) | 资源来源、导出命令、车辆数据来源、轮拱余量、小地图 |
 | [车辆物理与车身配色](docs/vehicle-physics.md) | GEVP 接入与上游修正、Pacejka 胎与转向、悬挂、配色实现 |

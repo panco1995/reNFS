@@ -2,6 +2,7 @@
 
 **一张地图一个目录**，目录名 = 地图 id（必须和 `scripts/game/car_specs.gd` 的 `TRACKS` / `TRACK_ORDER` 里的 key 一致）。
 地图就是 Blender 建好的一个 `.glb` —— 路面、地形、布景、碰撞全在模型里，游戏不再程序化生成。
+两端（Blender 脚本 ↔ Godot）在材质名、顶点色通道、UV 单位、节点名、`route.json` 上的完整契约见 [`docs/blender-godot.md`](../../docs/blender-godot.md)。
 
 ```
 assets/maps/<id>/
