@@ -184,6 +184,10 @@ def build_materials():
                         roughness=0.08, coat=0.5, emission=(0.86, 0.92, 1.0),
                         emission_strength=2.4, viewport=(0.9, 0.95, 1.0, 1))
 
+    # license plate base: Godot 侧会换成印着车牌号的贴图材质（CarPlate），这里只给中性白板
+    M["Plate_Base"] = _mat("Plate_Base", base=(0.82, 0.84, 0.86), metallic=0.0, roughness=0.38,
+                           coat=0.5, coat_rough=0.05, viewport=(0.86, 0.88, 0.90, 1))
+
     # --- studio --------------------------------------------------------------
     M["Studio_Cyclorama"] = _mat("Studio_Cyclorama", base=(0.52, 0.54, 0.57),
                                  metallic=0.0, roughness=0.62)

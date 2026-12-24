@@ -16,6 +16,8 @@
 03_Trim_And_Seals,03_Trim_And_Seals,FuelDoor_Cap,MESH,,Paint_RossoCorsa,192,384,0.0101,0.1240,0.1240
 03_Trim_And_Seals,03_Trim_And_Seals,FuelDoor_Seam,CURVE,,Door_Seam,0,0,,,
 03_Trim_And_Seals,03_Trim_And_Seals,Hood_Seam,CURVE,,Door_Seam,0,0,,,
+03_Trim_And_Seals,03_Trim_And_Seals,Plate_Front,MESH,,Plate_Base,54,108,0.4400,0.0100,0.1400
+03_Trim_And_Seals,03_Trim_And_Seals,Plate_Rear,MESH,,Plate_Base,54,108,0.4400,0.0100,0.1400
 03_Trim_And_Seals,03_Trim_And_Seals,RearWindow_Trim,CURVE,,Rubber_Trim,0,0,,,
 03_Trim_And_Seals,03_Trim_And_Seals,SideWindow_L_Trim,CURVE,,Rubber_Trim,0,0,,,
 03_Trim_And_Seals,03_Trim_And_Seals,SideWindow_R_Trim,CURVE,,Rubber_Trim,0,0,,,

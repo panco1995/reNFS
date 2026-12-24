@@ -14,6 +14,8 @@
 03_Trim_And_Seals,03_Trim_And_Seals,FuelFiller_Cap_R,MESH,,Aluminum_Satin,96,192,0.0207,0.1200,0.1000
 03_Trim_And_Seals,03_Trim_And_Seals,FuelFiller_Ring_L,MESH,,Rubber_Trim,96,192,0.0318,0.1400,0.1180
 03_Trim_And_Seals,03_Trim_And_Seals,FuelFiller_Ring_R,MESH,,Rubber_Trim,96,192,0.0318,0.1400,0.1180
+03_Trim_And_Seals,03_Trim_And_Seals,Plate_Front,MESH,,Plate_Base,54,108,0.4400,0.0100,0.1400
+03_Trim_And_Seals,03_Trim_And_Seals,Plate_Rear,MESH,,Plate_Base,54,108,0.4400,0.0100,0.1400
 03_Trim_And_Seals,03_Trim_And_Seals,Roof_Antenna,MESH,,Trim_Black_Plastic,14,44,0.0090,0.0090,0.1420
 03_Trim_And_Seals,03_Trim_And_Seals,Roof_Antenna_Base,MESH,,Carbon_Matte,26,92,0.0340,0.0340,0.0200
 03_Trim_And_Seals,03_Trim_And_Seals,SideWindow_L_Trim,CURVE,,,0,0,,,

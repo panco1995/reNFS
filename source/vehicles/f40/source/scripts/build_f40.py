@@ -297,6 +297,7 @@ def main():
     details.build_mirrors(M)
     details.build_engine_lid_and_wing(M, bvh)
     details.build_rear(M, bvh)
+    details.build_plates(M)
     details.build_hood_seam(M, bvh)
     details.build_chassis(M)
     interior.build_all(M)

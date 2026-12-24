@@ -212,6 +212,10 @@ def build_materials():
     M["Harness_Yellow"] = _mat("Interior_Harness_Yellow", base=(0.72, 0.48, 0.03),
                                metallic=0.0, roughness=0.7)
 
+    # license plate base: Godot 侧会换成印着车牌号的贴图材质（CarPlate），这里只给中性白板
+    M["Plate_Base"] = _mat("Plate_Base", base=(0.82, 0.84, 0.86), metallic=0.0, roughness=0.38,
+                           coat=0.5, coat_rough=0.05, viewport=(0.86, 0.88, 0.90, 1))
+
     # studio / ground
     M["Studio_Cyclorama"] = _mat("Studio_Cyclorama", base=(0.50, 0.51, 0.535), metallic=0.0,
                                  roughness=0.80, specular=0.3,

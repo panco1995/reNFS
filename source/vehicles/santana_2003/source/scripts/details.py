@@ -449,3 +449,20 @@ def build_trunk_seam(M, bvh):
     c = polyline_curve("Trunk_Seam", pts, 0.0035, col, M["Door_Seam"], cyclic=True)
     c["assembly"] = "trim"
     return c
+
+
+# ----------------------------------------------------------------------------
+# License plates (front + rear, real 440 x 140 mm tablet)
+#
+# The mesh only carries the plate shape: Godot swaps Plate_Base for the number
+# texture (CarPlate) and tools/export_vehicles.py gives Plate_* a planar 0..1 UV.
+# y = outermost surface inside the plate rectangle (rear Body_Shell boot lid
+# +2.200 / front centre intake mesh -2.278) + 11 mm (10 mm plate + 6 mm gap).
+# ----------------------------------------------------------------------------
+def build_plates(M):
+    col = COL["trim"]
+    mat = M["Plate_Base"]
+    rear = make_box("Plate_Rear", (0.44, 0.010, 0.14), (0.0, 2.211, 0.62), col, mat, bevel=0.004, segs=2)
+    rear["assembly"] = "plate"
+    front = make_box("Plate_Front", (0.44, 0.010, 0.14), (0.0, -2.289, 0.40), col, mat, bevel=0.004, segs=2)
+    front["assembly"] = "plate"

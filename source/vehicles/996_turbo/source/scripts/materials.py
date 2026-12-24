@@ -175,6 +175,10 @@ def build_materials():
     M["Gauge_Needle"] = _mat("Interior_GaugeNeedle", base=(0.75, 0.16, 0.02),
                              metallic=0.0, roughness=0.35)
 
+    # license plate base: Godot 侧会换成印着车牌号的贴图材质（CarPlate），这里只给中性白板
+    M["Plate_Base"] = _mat("Plate_Base", base=(0.82, 0.84, 0.86), metallic=0.0, roughness=0.38,
+                           coat=0.5, coat_rough=0.05, viewport=(0.86, 0.88, 0.90, 1))
+
     # --- studio --------------------------------------------------------------
     M["Studio_Cyclorama"] = _mat("Studio_Cyclorama", base=(0.52, 0.54, 0.57),
                                  metallic=0.0, roughness=0.62)

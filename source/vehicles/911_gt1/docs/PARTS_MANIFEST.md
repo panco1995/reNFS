@@ -4,10 +4,10 @@ Built from scratch in Blender from procedural meshes and procedural PBR material
 
 ## Overall check
 
-- Overall bounding box (model only, including mirrors and antenna): **2.071 m (W) × 4.883 m (L) × 1.271 m (H)** (target 2.07 × 4.86 × 1.07 m)
-- X range: -1.0355 … 1.0355 m; Y range: -2.4410 … 2.4415 m (front = −Y); Z range: 0.0000 … 1.2714 m (tyres on Z = 0)
+- Overall bounding box (model only, including mirrors and antenna): **2.071 m (W) × 4.899 m (L) × 1.271 m (H)** (target 2.07 × 4.86 × 1.07 m)
+- X range: -1.0355 … 1.0355 m; Y range: -2.4570 … 2.4415 m (front = −Y); Z range: 0.0000 … 1.2714 m (tyres on Z = 0)
 - Wheelbase: 2.625 m (front axle Y = −1.280 m, rear axle Y = +1.345 m); front tyre R = 0.331 m / 275 mm wide, rear tyre R = 0.340 m / 315 mm wide; outer sidewall track: front 1.965 m, rear 2.011 m.
-- Object totals in `GT1_Porsche_911`: **286 parts** (16 CURVE, 4 EMPTY, 270 MESH), **136,760 triangles** after modifiers.
+- Object totals in `GT1_Porsche_911`: **288 parts** (16 CURVE, 4 EMPTY, 272 MESH), **136,976 triangles** after modifiers.
 
 ## Collections
 
@@ -15,7 +15,7 @@ Built from scratch in Blender from procedural meshes and procedural PBR material
 |---|---:|---:|---:|---:|---:|---:|
 | 01_Body_Shell | 2 | 2 | 0 | 0 | 0 | 20,864 |
 | 02_Glazing | 4 | 4 | 0 | 0 | 0 | 3,240 |
-| 03_Trim_And_Seals | 14 | 8 | 6 | 0 | 0 | 1,032 |
+| 03_Trim_And_Seals | 16 | 10 | 6 | 0 | 0 | 1,248 |
 | 04_Aero_And_Vents | 44 | 44 | 0 | 0 | 0 | 7,084 |
 | 05_Lighting | 32 | 28 | 4 | 0 | 0 | 13,144 |
 | 06_Mirrors | 8 | 8 | 0 | 0 | 0 | 4,956 |
@@ -26,7 +26,7 @@ Built from scratch in Blender from procedural meshes and procedural PBR material
 | 11_Rear_Wing | 15 | 15 | 0 | 0 | 0 | 2,196 |
 | 12_Front_Splitter_And_Intakes | 19 | 19 | 0 | 0 | 0 | 2,960 |
 | 13_Rear_Diffuser | 13 | 13 | 0 | 0 | 0 | 1,208 |
-| **Total** | **290** | **270** | **16** | **0** | **4** | **136,760** |
+| **Total** | **292** | **272** | **16** | **0** | **4** | **136,976** |
 
 ### Wheel assemblies (independent, parented to `Wheel_xx_Root` empties)
 
@@ -63,6 +63,8 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 | `FuelFiller_Cap_R` | Mesh | — | Aluminum_Satin | 96 | 0.021×0.120×0.100 |
 | `FuelFiller_Ring_L` | Mesh | — | Rubber_Trim | 96 | 0.032×0.140×0.118 |
 | `FuelFiller_Ring_R` | Mesh | — | Rubber_Trim | 96 | 0.032×0.140×0.118 |
+| `Plate_Front` | Mesh | — | Plate_Base | 54 | 0.440×0.010×0.140 |
+| `Plate_Rear` | Mesh | — | Plate_Base | 54 | 0.440×0.010×0.140 |
 | `Roof_Antenna` | Mesh | — | Trim_Black_Plastic | 14 | 0.009×0.009×0.142 |
 | `Roof_Antenna_Base` | Mesh | — | Carbon_Matte | 26 | 0.034×0.034×0.020 |
 | `SideWindow_L_Trim` | Curve | — | Rubber_Trim | — | — |

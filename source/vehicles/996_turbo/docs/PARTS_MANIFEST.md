@@ -4,10 +4,10 @@ Built from scratch in Blender from procedural meshes and procedural PBR material
 
 ## Overall check
 
-- Overall bounding box (model only, including mirrors and wing): **1.952 m (W) × 4.467 m (L) × 1.275 m (H)** (reference Turbo bbox 1.951 × 4.436 × 1.276 m)
-- X range: -0.9760 … 0.9760 m; Y range: -2.2400 … 2.2270 m (front = −Y); Z range: 0.0000 … 1.2750 m (tyres on Z = 0)
+- Overall bounding box (model only, including mirrors and wing): **1.952 m (W) × 4.483 m (L) × 1.275 m (H)** (reference Turbo bbox 1.951 × 4.436 × 1.276 m)
+- X range: -0.9760 … 0.9760 m; Y range: -2.2560 … 2.2270 m (front = −Y); Z range: 0.0000 … 1.2750 m (tyres on Z = 0)
 - Wheelbase: 2.360 m (front axle Y = −1.187 m, rear axle Y = +1.173 m); tyre R = 0.315 m; front 235 mm / rear 305 mm wide; wheel centres X = ±0.7420 m (front, track 1.484 m) and ±0.7500 m (rear, track 1.500 m).
-- Object totals in `Porsche_996_Turbo`: **294 parts** (21 CURVE, 4 EMPTY, 273 MESH), **150,446 triangles** after modifiers.
+- Object totals in `Porsche_996_Turbo`: **296 parts** (21 CURVE, 4 EMPTY, 275 MESH), **150,662 triangles** after modifiers.
 
 ## Collections
 
@@ -15,7 +15,7 @@ Built from scratch in Blender from procedural meshes and procedural PBR material
 |---|---:|---:|---:|---:|---:|---:|
 | 01_Body_Shell | 2 | 2 | 0 | 0 | 0 | 21,730 |
 | 02_Glazing | 4 | 4 | 0 | 0 | 0 | 4,056 |
-| 03_Trim_And_Seals | 21 | 5 | 16 | 0 | 0 | 600 |
+| 03_Trim_And_Seals | 23 | 7 | 16 | 0 | 0 | 816 |
 | 04_Aero_And_Vents | 19 | 19 | 0 | 0 | 0 | 3,528 |
 | 05_Lighting | 36 | 36 | 0 | 0 | 0 | 8,904 |
 | 06_Mirrors | 10 | 10 | 0 | 0 | 0 | 5,264 |
@@ -26,7 +26,7 @@ Built from scratch in Blender from procedural meshes and procedural PBR material
 | 11_Rear_Wing | 7 | 7 | 0 | 0 | 0 | 788 |
 | 12_Front_Bumper_And_Lip | 13 | 13 | 0 | 0 | 0 | 2,648 |
 | 13_Rear_Diffuser | 9 | 9 | 0 | 0 | 0 | 904 |
-| **Total** | **298** | **273** | **21** | **0** | **4** | **150,446** |
+| **Total** | **300** | **275** | **21** | **0** | **4** | **150,662** |
 
 ### Wheel assemblies (independent, parented to `Wheel_xx_Root` empties)
 
@@ -65,6 +65,8 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 | `FuelDoor_Cap` | Mesh | — | Paint_LapisBlue_Metallic | 140 | 0.021×0.140×0.140 |
 | `FuelDoor_Seam` | Curve | — | Door_Seam | — | — |
 | `Hood_Seam` | Curve | — | Door_Seam | — | — |
+| `Plate_Front` | Mesh | — | Plate_Base | 54 | 0.440×0.010×0.140 |
+| `Plate_Rear` | Mesh | — | Plate_Base | 54 | 0.440×0.010×0.140 |
 | `RearWindow_Trim` | Curve | — | Rubber_Trim | — | — |
 | `SideWindow_L_Trim` | Curve | — | Rubber_Trim | — | — |
 | `SideWindow_R_Trim` | Curve | — | Rubber_Trim | — | — |

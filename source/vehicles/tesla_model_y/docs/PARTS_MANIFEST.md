@@ -4,10 +4,10 @@ Built from scratch in Blender from procedural meshes and procedural PBR material
 
 ## Overall check
 
-- Overall bounding box (model only, including mirrors and wing): **2.078 m (W) × 4.778 m (L) × 1.628 m (H)** (published Model Y 1.921 × 4.750 × 1.624 m)
-- X range: -1.0390 … 1.0390 m; Y range: -2.3920 … 2.3860 m (front = −Y); Z range: 0.0000 … 1.6280 m (tyres on Z = 0)
+- Overall bounding box (model only, including mirrors and wing): **2.078 m (W) × 4.783 m (L) × 1.628 m (H)** (published Model Y 1.921 × 4.750 × 1.624 m)
+- X range: -1.0390 … 1.0390 m; Y range: -2.3920 … 2.3910 m (front = −Y); Z range: 0.0000 … 1.6280 m (tyres on Z = 0)
 - Wheelbase: 2.890 m (front axle Y = −1.445 m, rear axle Y = +1.445 m); tyre R = 0.356 m front and rear; 255 mm wide all round (255/45 R19); wheel centres X = ±0.8180 m (front, track 1.636 m) and ±0.8170 m (rear, track 1.634 m).
-- Object totals in `Tesla_Model_Y`: **220 parts** (22 CURVE, 4 EMPTY, 198 MESH), **128,404 triangles** after modifiers.
+- Object totals in `Tesla_Model_Y`: **222 parts** (22 CURVE, 4 EMPTY, 200 MESH), **128,620 triangles** after modifiers.
 
 ## Collections
 
@@ -15,7 +15,7 @@ Built from scratch in Blender from procedural meshes and procedural PBR material
 |---|---:|---:|---:|---:|---:|---:|
 | 01_Body_Shell | 2 | 2 | 0 | 0 | 0 | 20,264 |
 | 02_Glazing | 5 | 5 | 0 | 0 | 0 | 7,336 |
-| 03_Trim_And_Seals | 29 | 7 | 22 | 0 | 0 | 936 |
+| 03_Trim_And_Seals | 31 | 9 | 22 | 0 | 0 | 1,152 |
 | 04_Aero_And_Vents | 7 | 7 | 0 | 0 | 0 | 1,448 |
 | 05_Lighting | 18 | 18 | 0 | 0 | 0 | 4,304 |
 | 06_Mirrors | 10 | 10 | 0 | 0 | 0 | 1,032 |
@@ -24,7 +24,7 @@ Built from scratch in Blender from procedural meshes and procedural PBR material
 | 09_Chassis_And_Undertray | 11 | 11 | 0 | 0 | 0 | 1,924 |
 | 10_Rear_Bumper_And_Diffuser | 4 | 4 | 0 | 0 | 0 | 848 |
 | 11_Front_Bumper_And_Lip | 8 | 8 | 0 | 0 | 0 | 1,820 |
-| **Total** | **224** | **198** | **22** | **0** | **4** | **128,404** |
+| **Total** | **226** | **200** | **22** | **0** | **4** | **128,620** |
 
 ### Wheel assemblies (independent, parented to `Wheel_xx_Root` empties)
 
@@ -66,6 +66,8 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 | `DoorSeam_R_Front` | Curve | — | Door_Seam | — | — |
 | `DoorSeam_R_Rear` | Curve | — | Door_Seam | — | — |
 | `Hood_Seam` | Curve | — | Door_Seam | — | — |
+| `Plate_Front` | Mesh | — | Plate_Base | 54 | 0.440×0.010×0.140 |
+| `Plate_Rear` | Mesh | — | Plate_Base | 54 | 0.440×0.010×0.140 |
 | `RearWindow_Trim` | Curve | — | Rubber_Trim | — | — |
 | `RoofGlass_Trim` | Curve | — | Rubber_Trim | — | — |
 | `SideGlass_BPillar_L_Trim` | Curve | — | Trim_Black_Plastic | — | — |

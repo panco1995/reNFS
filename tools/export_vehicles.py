@@ -88,6 +88,23 @@ def export_one(blend_rel, out_rel):
         bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.02)
         bpy.ops.object.mode_set(mode='OBJECT')
 
+    # 4b) license plates: planar UV across the plate face (u = viewer's left→right,
+    #     v = bottom→top in Blender, i.e. v=1 at the top; glTF export flips v so
+    #     Godot sees v=0 at the top of the number texture). The plate number
+    #     texture is generated in Godot (CarPlate); smart-project UVs would
+    #     scatter the islands and smear the number.
+    for obj in [o for o in bpy.data.objects if o.type == 'MESH' and o.name.startswith("Plate_")]:
+        me = obj.data
+        uv = me.uv_layers.active or me.uv_layers.new(name="UVMap")
+        xs = [(obj.matrix_world @ v.co).x for v in me.vertices]
+        zs = [(obj.matrix_world @ v.co).z for v in me.vertices]
+        x0, x1, z0, z1 = min(xs), max(xs), min(zs), max(zs)
+        rear = obj.name.endswith("_Rear")
+        for loop in me.loops:
+            co = obj.matrix_world @ me.vertices[loop.vertex_index].co
+            u = (x1 - co.x) / (x1 - x0) if rear else (co.x - x0) / (x1 - x0)
+            uv.data[loop.index].uv = (u, (co.z - z0) / (z1 - z0))
+
     # 5) flatten procedural material links to their scalar fallbacks
     for mat in bpy.data.materials:
         if not mat.use_nodes or not mat.node_tree:

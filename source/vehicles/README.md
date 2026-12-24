@@ -10,7 +10,7 @@
 - **入口脚本 / env 前缀**：`build_gt1.py` / `GT1_*`、`build_996.py` / `NFS996_*`、`build_f40.py` / `F40_*`、`build_model_y.py` / `MY_*`、`build_santana.py` / `SAN_*`（`*_STAGE=preview|full`、`*_RENDER=1`、`*_SAMPLES=96`）。
 - **场景**：每车一个根集合（`GT1_Porsche_911` / `Porsche_996_Turbo` / `Ferrari_F40` / `Tesla_Model_Y` / `Santana_2003`）+ 功能子集合 `01_Body_Shell`…`09_Chassis_And_Undertray` + `STUDIO`（11 对象：Cyclorama、6 灯、4 机位；导出前必须删）。渲染 Cycles（Metal GPU）96 samples + OIDN，AgX Medium High Contrast。
 - **轮组**：每轮 `Wheel_FL/FR/RL/RR_Root`（空物体，位于轮心）+ **14 个网格件**（`Tire / SidewallBead_I/O / RimBarrel / RimBarrel_Back / RimLip / Spokes / Hub / CenterCap / LugBolts / BrakeDisc / BrakeDisc_Drilled / BrakeHat / BrakeCaliper`；GT1 用 `CenterLockNut` + `CenterLockCap` 替换 `CenterCap` + `LugBolts`）。卡钳要能拆出旋转子树。
-- **材质与无品牌**：全程序化 Principled BSDF，无外部贴图 / 库 / 字体 / 修改器 / UV；车漆 `Paint_<颜色>` 每车一个。**强制无品牌标识**：无车标 / 字样 / 车牌文字，轮心盖空白。
+- **材质与无品牌**：全程序化 Principled BSDF，无外部贴图 / 库 / 字体 / 修改器；车漆 `Paint_<颜色>` 每车一个。**强制无品牌标识**：无车标 / 字样，轮心盖空白。**车牌**是两块白板 `Plate_Front` / `Plate_Rear`（材质 `Plate_Base`，440×140×10 mm，`details.py::build_plates`，位置按车型调），牌面 0..1 平面 UV 由 `tools/export_vehicles.py` 4b 段给；号码文字不写进资产，由 Godot 侧 `scripts/core/car_plate.gd` 按 `CarSpecs.CARS[car].plate` 印（GLB 保持无贴图）。
 - **导出规范**：删 `STUDIO` → CURVE 转 MESH → Apply Rotation & Scale（保留 Location）→ 需要时 Smart UV Project → 断开程序化材质连线 → 导出 GLB（`export_yup=True`、`export_apply=True`）。实际导出用仓库根的 `tools/export_vehicles.py`（`make vehicles`）。
 
 ## 2. 驾驶位人体工学
