@@ -48,6 +48,10 @@ godot --headless --fixed-fps 60 --path . -s res://tools/test_audio.gd
 godot --headless --fixed-fps 60 --path . --script res://tools/test_track.gd
 #    换一条赛道：godot --headless --fixed-fps 60 --path . --script res://tools/test_track.gd -- straight_test
 
+# 模型地图门禁（glb 能加载 / COL_* 碰撞体 / 出生点落在路面 / 检查点门 / 小地图链条，无头可跑）
+godot --headless --fixed-fps 60 --path . -s res://tools/test_model_map.gd
+#    换一张地图：... -s res://tools/test_model_map.gd -- atoll_race
+
 # 动力基准（平直路面全油门，量 0-100 / 0-200 / 极速）
 godot --headless --fixed-fps 60 --path . -s res://tools/bench_perf.gd
 #    加环境变量 RENFS_PERF_CARS=gt1,996,f40,model_y,santana 只跑指定车，RENFS_PERF_SECONDS=30 只跑 30 秒
@@ -74,7 +78,7 @@ godot --path . --resolution 900x600 --fixed-fps 60 -s res://tools/preview_lights
 godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_docs.gd
 ```
 
-或者用 Makefile：`make test` 跑全部门禁（无截图快速模式，~25s），`make test-camera` / `make test-suspension` / `make test-paint` / `make test-minimap` / `make test-dial` / `make test-audio` / `make test-track` / `make test-track-yaml` / `make test-tracks` / `make test-auto` / `make smoke` / `make bench` 单独跑；`make test-auto NO_SHOTS=1` 跳过截图并关渲染循环（45s → 11s），`make test-auto` 默认照旧带截图。
+或者用 Makefile：`make test` 跑全部门禁（无截图快速模式，~25s），`make test-camera` / `make test-suspension` / `make test-paint` / `make test-minimap` / `make test-dial` / `make test-audio` / `make test-track` / `make test-map` / `make test-track-yaml` / `make test-tracks` / `make test-auto` / `make smoke` / `make bench` 单独跑；`make test-auto NO_SHOTS=1` 跳过截图并关渲染循环（45s → 11s），`make test-auto` 默认照旧带截图。
 
 Makefile 里的窗口类命令（`test-tracks` / `test-auto` / `smoke` / `screenshots`）都带了 `--position $(GUI_POS)`：那是窗口**创建时**的落点，默认的 `20000,20000` 故意取在所有屏幕之外，免得窗口先在屏幕中央闪一下再被挪走；最终位置由 `WindowHelper.hide_offscreen()` 在启动时按实际屏幕布局算出来。想看着它跑：`make test-auto GUI_POS=0,0`。
 
@@ -101,7 +105,8 @@ Makefile 里的窗口类命令（`test-tracks` / `test-auto` / `smoke` / `screen
 
 | 门禁 | 查什么 |
 | --- | --- |
-| `auto_test.gd` | 主菜单 → **Options 覆盖层：点分类标签切页 → 点选项行改值（值变 + 行内文字跟着变）→ Keys 页：点键位格收键 → 按 Y 改键（InputMap + 格子文字跟上）→ 落盘（`settings.cfg` 的 bindings 段）→ 抹掉 InputMap 重跑 `register_all()` 读回 Y → 同键再按清空该格 → 收键期间 `Esc` 取消（绑定不动、面板不关）→ `RESET TO DEFAULTS` 回到出厂键位 → 还原玩家原键位 → 点 BACK 关闭回主菜单（还原用户设置）→ 再开一次点 APPLY 关闭** → **i18n：三张翻译表 key 对齐 / 值非空、未知 key 回退 key 名、`I18n.detect()` 地区映射（zh* → zh_CN、ja* → ja、其余 → en）→ Language 页点行循环切语言：English → 简体中文 → 日本語 → English，验证设置页 / 主菜单按钮 / 键名跟着变、语言落盘、还原玩家语言** → Quick Race 进选地图页（点 ALPINE PASS 缩略图选赛道）→ 点 NEXT 进选车页（点 996 缩略图选车）→ **点色板：新进选车页默认原厂配色 → 点配色色块切换 + 3D 车模当场换漆 → 点第一块原厂配色还原 GLB 原始车漆色（车色不落盘，验完清回默认原厂配色）** → 点 START 加载赛道与车辆 → 四轮着地、怠速不漂移 → **画质项跟随设置**（屏幕空间反射 / 环境光遮蔽 / 辉光 / 天空背景 / 抗锯齿逐项核对，防「环境被别的 WorldEnvironment 抢走」）→ 起步 → 转向改变航向 → 刹车到停 → 暂停 → **暂停菜单点「设置」进设置页 → BACK 关掉回暂停菜单 → 「继续游戏」回驾驶** → 物理 `R` 键重置 → **Restart Race 重开同一局（同赛道 + 同车 + 新 session）** → **掉出世界不自动复位（`R` 仍能救回）** → 停住后自动倒挡 → 倒挡中回 1 挡 → 返回主菜单释放会话 → 两页里真实点缩略图 + 点 NEXT + 点 START（ALPINE PASS + 996）→ 逐辆车体检（5 辆车：GT1 / 996 Turbo / F40 / Model Y / 桑塔纳 2003：着地 / 怠速 / 起步时间 / 加速） |
+| `auto_test.gd` | 主菜单 → **Options 覆盖层：点分类标签切页 → 点选项行改值（值变 + 行内文字跟着变）→ Keys 页：点键位格收键 → 按 Y 改键（InputMap + 格子文字跟上）→ 落盘（`settings.cfg` 的 bindings 段）→ 抹掉 InputMap 重跑 `register_all()` 读回 Y → 同键再按清空该格 → 收键期间 `Esc` 取消（绑定不动、面板不关）→ `RESET TO DEFAULTS` 回到出厂键位 → 还原玩家原键位 → 点 BACK 关闭回主菜单（还原用户设置）→ 再开一次点 APPLY 关闭** → **i18n：三张翻译表 key 对齐 / 值非空、未知 key 回退 key 名、`I18n.detect()` 地区映射（zh* → zh_CN、ja* → ja、其余 → en）→ Language 页点行循环切语言：English → 简体中文 → 日本語 → English，验证设置页 / 主菜单按钮 / 键名跟着变、语言落盘、还原玩家语言** → Quick Race 进选地图页（点 ATOLL CIRCUIT 缩略图选赛道）→ 点 NEXT 进选车页（点 996 缩略图选车）→ **点色板：新进选车页默认原厂配色 → 点配色色块切换 + 3D 车模当场换漆 → 点第一块原厂配色还原 GLB 原始车漆色（车色不落盘，验完清回默认原厂配色）** → 点 START 加载赛道与车辆 → 四轮着地、怠速不漂移 → **画质项跟随设置**（屏幕空间反射 / 环境光遮蔽 / 辉光 / 天空背景 / 抗锯齿逐项核对，防「环境被别的 WorldEnvironment 抢走」）→ 起步 → 转向改变航向 → 刹车到停 → 暂停 → **暂停菜单点「设置」进设置页 → BACK 关掉回暂停菜单 → 「继续游戏」回驾驶** → 物理 `R` 键重置 → **Restart Race 重开同一局（同赛道 + 同车 + 新 session）** → **掉出世界不自动复位（`R` 仍能救回）** → 停住后自动倒挡 → 倒挡中回 1 挡 → 返回主菜单释放会话 → 两页里真实点缩略图 + 点 NEXT + 点 START（ATOLL CIRCUIT + 996）→ 逐辆车体检（5 辆车：GT1 / 996 Turbo / F40 / Model Y / 桑塔纳 2003：着地 / 怠速 / 起步时间 / 加速） |
+| `test_model_map.gd` | 模型地图（`assets/maps/<id>/`）：`MapAsset` 看得到地图目录、`<id>.glb` 导入成 PackedScene、`route.json` 自洽（长度 / 闭环 / 7 个检查点在中心线上 / 起跑点与朝向对切线）→ `session.build()` 成功、`MapModel` 进场景、4 个 `COL_*` 网格都在且隐藏、`RoadBody` 第一个组是 `Road`（轮胎按 `groups[0]` 查抓地）、`MapGroundBody` 进 `Grass` 组并带 3 个碰撞体（路肩 / 护栏 / 地形）→ 从出生点向下打射线打在 `RoadBody` 上、高度和 `route.json` 一致 → 四轮着地、怠速不漂 → 7 个检查点门都在路面上 → 小地图链条 > 200 点且出生点周围有路。这些错全是静默的：glb 没导入、`COL_*` 改名、轴向反了、碰撞体忘了分组，程序都不报错 |
 | `verify_tracks.gd` | 每条赛道：地图加载成功 → 四轮着地 → 怠速停在出生点附近 → 油门能起步并驶离出生点 |
 | `test_camera.gd` | 视角表自洽（每个视角的参数齐全、鼠标模式标对）→ 车外横移时绕车转且机位距离恒定 → 引擎盖视角鼠标位移不动 → **车内视角：纵向位移无效、横向原地扭头且限幅 60°** → 切视角后偏转清零 → 每个视角的 FOV 等于视角表写死的值 → 第一人称藏车身其余露车身 → **车内视角：机位落在驾驶位眼点、车身保留（内饰可见）、方向盘跟着前轮转（同向）** → 高速时机位距离不变 → **五车驾驶位与方向盘同侧（左舵）、速度表空挡指 225° / 满量程指 135°** → **五车眼点 = 座椅基准 + 逐车微调（微调确实生效、离地高度合理、眼点仍在方向盘轮心后方）** → **拍照模式：`P` 键进出、进场机位不跳、车瞬移 40 m 相机原地不动（已脱离车）、驾驶输入被屏蔽（踩油门车不加速）、按住上升键相机升高、**松手后相机立刻停住（残余滑行 ≤ 0.5 m，不许自己滑出去）**、鼠标上下能转且俯仰限在 85°、退出后滑回追尾机位并重新跟车、`U` 键把整个 HUD 藏起来 / 放回来、**拍照模式里车自己刹停（18 → 0 m/s）** |
 | `test_suspension.gd` | 每辆车：落地（从高处落下）与急刹两种工况下 —— 胎顶有效上抬量 ≤ 轮拱余量、底盘碰撞盒不入地、**车壳最低点始终在地面之上**、轮胎最低点始终贴地 |
@@ -116,12 +121,12 @@ Makefile 里的窗口类命令（`test-tracks` / `test-auto` / `smoke` / `screen
 | `smoke_realtime.gd` | 不锁帧率跑一段驾驶，统计平均 FPS 与最差帧，截图存证（不是门禁，看性能用） |
 | `bench_perf.gd` | 动力基准：在平直路面全油门，量每台车的 0-100 / 0-200 / 0-300 与极速，用来核对 `car_specs.gd` 的扭矩 / 齿比 / 风阻（不是门禁，是调参工具） |
 
-每次 push 时 GitHub runner 会跑 `.github/workflows/gates.yml`：9 个无头门禁 `test_camera` / `test_suspension` / `test_paint` / `test_minimap` / `test_dial` / `test_audio` / `test_track` / `test_chunks` / `verify_tracks` + 纯 Node 的 `test_track_yaml.mjs`（合计约 15s，外加 Godot 下载与资源导入）。`auto_test` 要开窗口，runner 上跑不了，只在本地跑 `make test-auto`。
+每次 push 时 GitHub runner 会跑 `.github/workflows/gates.yml`：10 个无头门禁 `test_camera` / `test_suspension` / `test_paint` / `test_minimap` / `test_dial` / `test_audio` / `test_track` / `test_model_map` / `test_chunks` / `verify_tracks` + 纯 Node 的 `test_track_yaml.mjs`（合计约 15s，外加 Godot 下载与资源导入）。`auto_test` 要开窗口，runner 上跑不了，只在本地跑 `make test-auto`。
 发版走 `.github/workflows/release.yml`（`release: published` / 手动触发）：只导入资源 + 打包 Windows 版 + 挂到 Release，**不跑门禁**。
 
 ## 注意事项
 
-- **`auto_test.gd` 必须开窗口跑**（别加 `--headless`）：合成鼠标事件要经过窗口的 GUI 命中测试，无头模式下按不到任何控件 —— 主菜单卡片和暂停菜单按钮都不响应，门禁会从「暂停菜单点设置」那一步整片变红，后面全是连锁反应。其余门禁（`test_camera` / `test_suspension` / `test_paint` / `test_minimap` / `test_dial` / `test_track` / `verify_tracks`）都不点鼠标，无头跑即可 —— `verify_tracks` 无头比开窗口快 9 倍（5.4s vs 48s）。
+- **`auto_test.gd` 必须开窗口跑**（别加 `--headless`）：合成鼠标事件要经过窗口的 GUI 命中测试，无头模式下按不到任何控件 —— 主菜单卡片和暂停菜单按钮都不响应，门禁会从「暂停菜单点设置」那一步整片变红，后面全是连锁反应。其余门禁（`test_camera` / `test_suspension` / `test_paint` / `test_minimap` / `test_dial` / `test_track` / `test_model_map` / `verify_tracks`）都不点鼠标，无头跑即可 —— `verify_tracks` 无头比开窗口快 9 倍（5.4s vs 48s）。
 - **关截图时加 `--disable-render-loop`**：门禁逻辑不依赖渲染，关掉渲染循环后固定帧率下帧跑满，`auto_test` 从 45s 降到 11s。只有要截图时才需要真渲染。
 - **截图等待不要死等 `RenderingServer.frame_post_draw`**：窗口被别的窗口盖住时它可能永远不触发，整个门禁会静默挂在这里。现在的做法是有界帧等待（`for i in 4: await process_frame`）。
 - **别在门禁运行时另开 Godot 窗口**：会抢渲染资源。

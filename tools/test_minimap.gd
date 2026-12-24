@@ -81,18 +81,11 @@ func _test_view_center() -> void:
 
 ## 5) 每条赛道都有路网数据
 func _test_data() -> void:
-	for tid in CarSpecs.TRACK_ORDER:
-		var path := "res://generated/minimap/%s.json" % tid
-		if not FileAccess.file_exists(path):
-			_ok(false, "%s 有路网数据" % tid, "缺 %s" % path)
-			continue
-		var f := FileAccess.open(path, FileAccess.READ)
-		var parsed = JSON.parse_string(f.get_as_text())
-		f.close()
-		var chains: Array = parsed.get("chains", []) if typeof(parsed) == TYPE_DICTIONARY else []
+	for tid in CarSpecs.TRACKS.keys():
+		var chains: Array[PackedVector3Array] = MapAsset.chains(tid)
 		var pts := 0
 		for c in chains:
-			pts += (c.get("pts", []) as Array).size()
+			pts += c.size()
 		_ok(pts > 200, "%s 有路网数据" % tid, "只有 %d 个点" % pts)
 
 ## 6) 真实赛道：出生点在路网上；车周围有路面（地图上看得见路）
@@ -101,28 +94,19 @@ func _test_data() -> void:
 ## 出生时的车头方向是赛道的行车方向，在路口上常常指向另一条岔路，
 ## 拿它去卡路网会误报。
 func _test_real_track() -> void:
-	for tid in CarSpecs.TRACK_ORDER:
-		var path := "res://generated/minimap/%s.json" % tid
-		if not FileAccess.file_exists(path):
+	for tid in CarSpecs.TRACKS.keys():
+		var chains: Array[PackedVector3Array] = MapAsset.chains(tid)
+		if chains.is_empty():
 			continue
-		var f := FileAccess.open(path, FileAccess.READ)
-		var parsed = JSON.parse_string(f.get_as_text())
-		f.close()
-		var chains: Array = parsed.get("chains", [])
-		# The start line comes from the track model — the same place the car
-		# spawns on. CarSpecs only has the fallback for a level without one.
-		var spawn := Vector3.ZERO
-		var td := TrackData.load(tid)
-		if td != null:
-			spawn = td.start_point
-		else:
-			spawn = CarSpecs.TRACKS[tid].get("game_spawn", Vector3.ZERO)
+		# The start line comes from the map itself — the same place the car spawns on
+		# (MapAsset.start：模型地图读 route.json，自研赛道读 TrackData，最后才兜底 CarSpecs)。
+		var spawn: Vector3 = MapAsset.start(tid).get("point", Vector3.ZERO)
 		var spawn_xz := Vector2(spawn.x, spawn.z)
 
 		var nearest := INF
 		for c in chains:
-			for p in c.get("pts", []):
-				var d := Vector2(float(p[0]), float(p[1])).distance_to(spawn_xz)
+			for p in c:
+				var d := Vector2(p.x, p.y).distance_to(spawn_xz)
 				if d < nearest:
 					nearest = d
 		# 路网是路面的中轴：出生点在路沿上时，中轴最远也就是半个路宽
@@ -131,8 +115,8 @@ func _test_real_track() -> void:
 		# 地图上看得见路：车周围 40 m 内必须有路点
 		var around := 0
 		for c in chains:
-			for p in c.get("pts", []):
-				if Vector2(float(p[0]), float(p[1])).distance_to(spawn_xz) < 40.0:
+			for p in c:
+				if Vector2(p.x, p.y).distance_to(spawn_xz) < 40.0:
 					around += 1
 					break
 		_ok(around > 0, "%s 车周围 40 m 内有路面" % tid)

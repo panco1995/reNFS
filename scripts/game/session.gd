@@ -123,15 +123,20 @@ func build(p_track_id: String, p_car_id: String) -> bool:
 
 	_build_environment()
 
-	# The track is rebuilt from its data: the road comes from the route the
-	# description compiles to, the terrain and the scenery are generated.
-	track_data = TrackData.load(map_id)
-	if track_data == null:
-		push_error("RaceSession: no track data for %s" % map_id)
-		return false
-	if not _build_map_from_track(track_data):
-		push_error("RaceSession: failed to build track %s" % map_id)
-		return false
+	# 模型地图（assets/maps/<id>/）直接加载 Blender 导出的 .glb，几何 / 材质 / 碰撞都在模型里；
+	# 老的自研赛道才需要从赛道数据重建路面与地形（已下线，留作编辑器与旧门禁的后路）。
+	if MapAsset.has_model(map_id):
+		if not _build_map_from_model(map_id):
+			push_error("RaceSession: failed to build map model %s" % map_id)
+			return false
+	else:
+		track_data = TrackData.load(map_id)
+		if track_data == null:
+			push_error("RaceSession: no track data for %s" % map_id)
+			return false
+		if not _build_map_from_track(track_data):
+			push_error("RaceSession: failed to build track %s" % map_id)
+			return false
 
 	# Let the physics server register the new concave body before probing the ground.
 	await get_tree().physics_frame
@@ -582,8 +587,86 @@ func _build_map_from_track(td: TrackData) -> bool:
 		if not settlement.is_empty():
 			_build_scenery(settlement.get("instances", {}), "Building")
 
-	_build_checkpoints(td)
+	_build_checkpoints(TrackBuilder.checkpoint_specs(td))
 	return true
+
+
+## 模型地图：整张地图是一个 .glb（见 MapAsset），Blender 建好后原样搬进游戏。
+##
+## 几何、材质、顶点色都在模型里，这里只做两件事：
+##   1) 把模型里隐藏的 COL_* 网格变成碰撞体 —— COL_Road 进 Road 组（轮胎按 body 的
+##      组决定抓地力，见 GEVP wheel.gd 的 get_groups()[0]），COL_Shoulder /
+##      COL_Barrier / COL_Terrain 进 Grass 组；COL_* 自己不再渲染。
+##   2) 检查点门读 route.json（MapAsset.checkpoint_specs）—— 门架是模型里的静态几何，
+##      过线判定靠这里的 Area3D。
+##
+## COL_* 的名字和 extras.collision 是 source/maps/<id>/scripts/track.py 与
+## terrain.py 出的约定；少一个就会掉进虚空，所以这里一个也找不到直接判失败。
+func _build_map_from_model(map_id: String) -> bool:
+	var path := MapAsset.model_path(map_id)
+	var packed: PackedScene = null
+	if ResourceLoader.exists(path):
+		packed = load(path) as PackedScene
+	if packed == null:
+		push_error("RaceSession: cannot load map model %s" % path)
+		return false
+	var model := packed.instantiate()
+	model.name = "MapModel"
+	add_child(model)
+
+	var road_body := StaticBody3D.new()
+	road_body.name = "RoadBody"
+	road_body.collision_layer = 1
+	road_body.collision_mask = 0
+	road_body.add_to_group(ROAD_GROUP)
+	add_child(road_body)
+	map_body = road_body
+
+	var ground_body := StaticBody3D.new()
+	ground_body.name = "MapGroundBody"
+	ground_body.collision_layer = 1
+	ground_body.collision_mask = 0
+	ground_body.add_to_group(SCENERY_GROUP)
+	add_child(ground_body)
+
+	var shapes := 0
+	for node in _mesh_instances(model):
+		var mi := node as MeshInstance3D
+		var nm := String(mi.name)
+		if not nm.begins_with("COL_"):
+			continue
+		mi.visible = false
+		var mesh: Mesh = mi.mesh
+		if mesh == null:
+			continue
+		var shape: ConcavePolygonShape3D = mesh.create_trimesh_shape()
+		if shape == null:
+			continue
+		shape.backface_collision = true
+		var col := CollisionShape3D.new()
+		col.name = nm
+		col.shape = shape
+		col.transform = mi.global_transform
+		if nm == "COL_Road":
+			road_body.add_child(col)
+		else:
+			ground_body.add_child(col)
+		shapes += 1
+	if shapes == 0:
+		push_error("RaceSession: %s has no COL_* collision meshes" % path)
+		return false
+	_build_checkpoints(MapAsset.checkpoint_specs(map_id))
+	return true
+
+
+## 模型里所有 MeshInstance3D（glb 导出的节点是平铺的，但这里按树递归，层级变了也不怕）。
+static func _mesh_instances(node: Node) -> Array:
+	var out: Array = []
+	if node is MeshInstance3D:
+		out.append(node)
+	for c in node.get_children():
+		out.append_array(_mesh_instances(c))
+	return out
 
 
 ## Builds the vegetation: one MultiMesh per part of the model **and chunk of
@@ -809,11 +892,14 @@ func _update_traffic(delta: float) -> void:
 
 ## The checkpoint gates along the route. They are the anchors the lap logic
 ## will use; the driving rules are not in yet.
-func _build_checkpoints(td: TrackData) -> void:
+##
+## `specs` 是 [{ index, s, position, forward }] —— 自研赛道来自 TrackData（经
+## TrackBuilder.checkpoint_specs），模型地图来自 route.json（MapAsset.checkpoint_specs）。
+func _build_checkpoints(specs: Array) -> void:
 	var gates := Node3D.new()
 	gates.name = "Checkpoints"
 	add_child(gates)
-	for cp in TrackBuilder.checkpoint_specs(td):
+	for cp in specs:
 		var area := Area3D.new()
 		area.name = "Checkpoint%02d" % int(cp.index)
 		# The car is on collision layer 2 — without this the gate would never
@@ -833,7 +919,11 @@ func _build_checkpoints(td: TrackData) -> void:
 		gates.add_child(area)
 
 func _find_ground() -> void:
-	if track_data != null:
+	if MapAsset.has_model(map_id):
+		var st := MapAsset.start(map_id)
+		spawn_point = st.get("point", Vector3.ZERO)
+		spawn_yaw = float(st.get("yaw", 0.0))
+	elif track_data != null:
 		# The track model knows where the start line is.
 		spawn_point = track_data.start_point
 		spawn_yaw = track_data.start_yaw

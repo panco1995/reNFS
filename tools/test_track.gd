@@ -88,7 +88,12 @@ func _run() -> void:
 			only = arg
 			break
 
-	var ids: Array = CarSpecs.TRACK_ORDER
+	# 选图页只剩模型地图（TRACK_ORDER），它们没有 TrackData —— 这个门禁守的是
+	# 老的自研赛道编译管线，所以按「有 generated/tracks/<id>.json」来挑。
+	var ids: Array = []
+	for id in CarSpecs.TRACKS.keys():
+		if TrackData.exists(str(id)):
+			ids.append(id)
 	if only != "":
 		ids = [only]
 	for id in ids:

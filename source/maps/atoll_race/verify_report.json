@@ -1,0 +1,399 @@
+{
+ "passed": 34,
+ "failed": [],
+ "checks": {
+  "centerline_is_curve_object": {
+   "ok": true,
+   "detail": {
+    "type": "CURVE",
+    "cyclic": true
+   }
+  },
+  "track_length_about_4_6km": {
+   "ok": true,
+   "detail": {
+    "length_m": 4599.7,
+    "samples": 2607,
+    "target_m": 4600.0
+   }
+  },
+  "road_width_12m": {
+   "ok": true,
+   "detail": {
+    "road_width_m": 12.0
+   }
+  },
+  "centerline_matches_reference_route": {
+   "ok": true,
+   "detail": {
+    "max_deviation_m": 0.881,
+    "mean_deviation_m": 0.442,
+    "trace_points": 1630,
+    "turns_in_trace": null
+   }
+  },
+  "driving_direction_clockwise": {
+   "ok": true,
+   "detail": {
+    "signed_area_m2": -325631.8
+   }
+  },
+  "eight_top_level_collections": {
+   "ok": true,
+   "detail": {
+    "present": {
+     "Track": 6,
+     "Kerbs": 2,
+     "Barriers": 6,
+     "Signage": 71,
+     "Props": 695,
+     "Vegetation": 1376,
+     "Water": 1,
+     "Sky": 12
+    },
+    "extra": []
+   }
+  },
+  "no_drivers_no_animation": {
+   "ok": true,
+   "detail": {
+    "drivers": [],
+    "animated": [],
+    "actions": 0
+   }
+  },
+  "no_modifiers": {
+   "ok": true,
+   "detail": {
+    "modifiers": [],
+    "objects_with_modifiers": 0
+   }
+  },
+  "no_textures_or_node_groups": {
+   "ok": true,
+   "detail": {
+    "textures": 0,
+    "node_groups": 0,
+    "images": 0
+   }
+  },
+  "flat_principled_materials": {
+   "ok": true,
+   "detail": {
+    "materials": 54,
+    "with_extra_nodes": {}
+   }
+  },
+  "material_names_prefixed": {
+   "ok": true,
+   "detail": {
+    "materials": [
+     "Barrier_Concrete",
+     "Barrier_Steel",
+     "Barrier_TireWall",
+     "Barrier_TireWall_Band",
+     "Coral_Brain",
+     "Coral_Fan_Purple",
+     "Coral_Fan_Red",
+     "Coral_Staghorn_Blue",
+     "Coral_Staghorn_Orange",
+     "Coral_Staghorn_Purple",
+     "Fish_Blue",
+     "Fish_Orange",
+     "Fish_Yellow",
+     "Kerb_Red",
+     "Kerb_White",
+     "Palm_Coconut",
+     "Palm_Frond",
+     "Palm_Trunk",
+     "Pit_GarageDoor",
+     "Pit_Glass",
+     "Pit_Roof",
+     "Pit_Wall",
+     "Reef_Rock",
+     "Shell_Conch",
+     "Shell_Cowrie",
+     "Shell_Cowrie_Lip",
+     "Shell_Nacre",
+     "Shell_Nacre_Pink",
+     "Shell_Scallop",
+     "Shrub_Leaf",
+     "Shrub_Stem",
+     "Sign_Arrow_Yellow",
+     "Sign_Banner_Back",
+     "Sign_Banner_Black",
+     "Sign_Banner_Blue",
+     "Sign_Banner_White",
+     "Sign_Board_Black",
+     "Sign_Text_Black",
+     "Sign_Text_White",
+     "Terrain_ReefRock",
+     "Terrain_Sand",
+     "Terrain_Soil",
+     "Timber",
+     "Timber_Dark",
+     "Track_Asphalt",
+     "Track_Deck_Planks",
+     "Track_Paint",
+     "Track_Paint_Black",
+     "Villa_Door",
+     "Villa_Glass",
+     "Villa_Thatch",
+     "Villa_Wall_Cladding",
+     "Water_Lagoon",
+     "Water_Ocean"
+    ]
+   }
+  },
+  "collision_meshes": {
+   "ok": true,
+   "detail": {
+    "COL_Road": {
+     "tris": 5214,
+     "hide_render": true,
+     "collision_prop": true
+    },
+    "COL_Shoulder": {
+     "tris": 10428,
+     "hide_render": true,
+     "collision_prop": true
+    },
+    "COL_Barrier": {
+     "tris": 10428,
+     "hide_render": true,
+     "collision_prop": true
+    },
+    "COL_Terrain": {
+     "tris": 36186,
+     "hide_render": true,
+     "collision_prop": true
+    }
+   }
+  },
+  "road_cross_section_planar": {
+   "ok": true,
+   "detail": {
+    "max_residual_m": 0.0,
+    "rows": 2607
+   }
+  },
+  "road_no_steps": {
+   "ok": true,
+   "detail": {
+    "max_dz_between_rows_m": 0.0666,
+    "max_grade_pct": 3.78,
+    "rows_checked": 2607
+   }
+  },
+  "corner_banking_3_to_5_deg": {
+   "ok": true,
+   "detail": {
+    "max_bank_deg": 4.981,
+    "rows_bank_ge_3deg": 841,
+    "rows_total": 2607
+   }
+  },
+  "deck_over_water": {
+   "ok": true,
+   "detail": {
+    "road_z_min": 1.0,
+    "road_z_max": 2.6
+   }
+  },
+  "kerbs_red_and_white": {
+   "ok": true,
+   "detail": {
+    "tris": 9552,
+    "materials": [
+     "Kerb_Red",
+     "Kerb_White"
+    ]
+   }
+  },
+  "barriers": {
+   "ok": true,
+   "detail": {
+    "objects": [
+     "Barrier_Guardrail",
+     "Barrier_Guardrail_Posts",
+     "Barrier_PitWall",
+     "Barrier_TireWall",
+     "COL_Barrier",
+     "Track_Deck_Rails"
+    ]
+   }
+  },
+  "gantries_start_plus_6_checkpoints": {
+   "ok": true,
+   "detail": {
+    "gantries": [
+     "Sign_Gantry_CHECKPOINT_1",
+     "Sign_Gantry_CHECKPOINT_2",
+     "Sign_Gantry_CHECKPOINT_3",
+     "Sign_Gantry_CHECKPOINT_4",
+     "Sign_Gantry_CHECKPOINT_5",
+     "Sign_Gantry_CHECKPOINT_6",
+     "Sign_Gantry_CHECKPOINT_7",
+     "Sign_Gantry_START___FINISH"
+    ],
+    "checkpoints": 7
+   }
+  },
+  "sign_text_is_mesh": {
+   "ok": true,
+   "detail": {
+    "text_objects": 53,
+    "curves": []
+   }
+  },
+  "distance_and_arrow_boards": {
+   "ok": true,
+   "detail": {
+    "distance_texts": 45,
+    "arrow_board_tris": 680,
+    "arrow_materials": [
+     "Sign_Board_Black",
+     "Sign_Arrow_Yellow"
+    ]
+   }
+  },
+  "three_palm_poses": {
+   "ok": true,
+   "detail": {
+    "poses": [
+     "Pose1",
+     "Pose2",
+     "Pose3"
+    ],
+    "palm_instances": 500,
+    "shrub_instances": 876,
+    "source_meshes": [
+     "Palm_Pose1_1",
+     "Palm_Pose1_2",
+     "Palm_Pose2_1",
+     "Palm_Pose2_2",
+     "Palm_Pose3_1",
+     "Palm_Pose3_2",
+     "Shrub_1",
+     "Shrub_2",
+     "Shrub_3",
+     "Shrub_4"
+    ]
+   }
+  },
+  "wind_weights_are_vertex_colours": {
+   "ok": true,
+   "detail": {
+    "meshes_with_wind_attribute": 10,
+    "of": 10,
+    "sample": [
+     "Palm_Pose1_1",
+     "Palm_Pose1_2",
+     "Palm_Pose2_1"
+    ]
+   }
+  },
+  "vegetation_clear_of_driving_line": {
+   "ok": true,
+   "detail": {
+    "vertices_inside_road_corridor": 0,
+    "min_lateral_m": 8.26,
+    "worst": null,
+    "limit_lat_m": 7.5
+   }
+  },
+  "shells_15_three_kinds": {
+   "ok": true,
+   "detail": {
+    "total": 25,
+    "kinds": {
+     "conch": 7,
+     "cowrie": 8,
+     "scallop": 10
+    }
+   }
+  },
+  "overwater_villas_5plus": {
+   "ok": true,
+   "detail": {
+    "villas": [
+     "Villa_1",
+     "Villa_2",
+     "Villa_3",
+     "Villa_4",
+     "Villa_5",
+     "Villa_6"
+    ],
+    "boardwalk": true
+   }
+  },
+  "corals_three_kinds": {
+   "ok": true,
+   "detail": {
+    "counts": {
+     "Brain": 100,
+     "Fan": 100,
+     "Staghorn": 100
+    }
+   }
+  },
+  "fish_schools": {
+   "ok": true,
+   "detail": {
+    "schools": 9,
+    "fish": 513
+   }
+  },
+  "shore_rocks": {
+   "ok": true,
+   "detail": {
+    "rocks": 220
+   }
+  },
+  "static_water_surface": {
+   "ok": true,
+   "detail": {
+    "materials": [
+     "Water_Lagoon",
+     "Water_Ocean"
+    ],
+    "modifiers": [],
+    "tris": 53392
+   }
+  },
+  "glb_exported": {
+   "ok": true,
+   "detail": {
+    "path": "/Users/tm00013/reNFS/assets/maps/atoll_race/atoll_race.glb",
+    "size_mb": 24.35
+   }
+  },
+  "centerline_json_exported": {
+   "ok": true,
+   "detail": {
+    "path": "/Users/tm00013/reNFS/source/maps/atoll_race/track_centerline.json",
+    "size_kb": 97.2
+   }
+  },
+  "route_json_in_godot_axes": {
+   "ok": true,
+   "detail": {
+    "points": 2607,
+    "axis_error_m": 0.005,
+    "start_error_m": 0.0002,
+    "checkpoints": 7,
+    "length_m": 4600.0
+   }
+  },
+  "instancing_and_budget": {
+   "ok": true,
+   "detail": {
+    "mesh_objects": 2152,
+    "unique_meshes": 121,
+    "unique_tris": 674112,
+    "instanced_tris": 1436868,
+    "collision_tris": 62256
+   }
+  }
+ }
+}

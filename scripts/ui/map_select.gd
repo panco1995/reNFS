@@ -1,7 +1,7 @@
 extends SelectPage
 ## MAP SELECT 页 —— 按 design/map_select.png 重做。
 ##
-## 版面：左边一列赛道缩略图（2 条，滚动），右边大预览 + 赛道名 +
+## 版面：左边一列地图缩略图（CarSpecs.TRACK_ORDER，滚动），右边大预览 + 地图名 +
 ## 赛道长度 / 圈数 / 最好单圈，右下角是路线轮廓图（带红色起点标记），
 ## 底部是 BACK 和 NEXT。
 
@@ -22,7 +22,7 @@ const STAT_POS := Vector2(330, 512)
 const ROUTE_POS := Vector2(944, 462)
 const ROUTE_SIZE := Vector2(300, 152)
 
-var selected_track := "alpine_pass"
+var selected_track := "atoll_race"
 ## 开赛用哪台车（由 main.gd 同步过来）
 var selected_car := "gt1"
 
@@ -207,10 +207,10 @@ func _load_tex(path: String) -> Texture2D:
 
 # ---------------------------------------------------------------- 内部控件
 
-## 路线轮廓：把 generated/minimap/<赛道>.json 里的路网缩放到框里画成白线，
-## 再在起点画一个红色箭头（对应设计稿右下角那个红色标记）。
+## 路线轮廓：把路网（MapAsset.chains：模型地图读 route.json，自研赛道读
+## generated/minimap/<id>.json）缩放到框里画成白线，再在起点画一个红色箭头。
 class RouteOutline extends Control:
-	var _chains: Array = []
+	var _chains: Array[PackedVector3Array] = []
 	var _min := Vector2.ZERO
 	var _max := Vector2.ZERO
 	var _length_m := 0.0
@@ -219,51 +219,23 @@ class RouteOutline extends Control:
 	var _has_spawn := false
 
 	func setup(track_id: String) -> void:
-		_chains = _load_chains(track_id)
+		_chains = MapAsset.chains(track_id)
 		# The arrow marks the start line of the *route* — the same numbers the
 		# car spawns on. The fallback is the original game coordinate, which
 		# sits next to the route centreline and was off by kilometres on two
 		# tracks (see CarSpecs.game_spawn).
-		var td := TrackData.load(track_id)
-		if td != null:
-			_spawn = Vector2(td.start_point.x, td.start_point.z)
-			# 车头方向：Godot 的 yaw 下车头指向 (-sin yaw, -cos yaw)
-			_heading = Vector2(-sin(td.start_yaw), -cos(td.start_yaw))
-			_has_spawn = true
-		else:
-			var t: Dictionary = CarSpecs.TRACKS.get(track_id, {})
-			var sp = t.get("game_spawn", null)
-			if sp != null:
-				_spawn = Vector2(float(sp.x), float(sp.z))
-				var yaw := float(t.get("game_yaw", 0.0))
-				_heading = Vector2(-sin(yaw), -cos(yaw))
-				_has_spawn = true
+		var st := MapAsset.start(track_id)
+		var p0: Vector3 = st.get("point", Vector3.ZERO)
+		var yaw := float(st.get("yaw", 0.0))
+		_spawn = Vector2(p0.x, p0.z)
+		# 车头方向：Godot 的 yaw 下车头指向 (-sin yaw, -cos yaw)
+		_heading = Vector2(-sin(yaw), -cos(yaw))
+		_has_spawn = true
 		_recompute()
 		queue_redraw()
 
 	func length_km() -> float:
 		return _length_m / 1000.0
-
-	## 路网数据（同一赛道只读一次盘）。
-	static var _cache: Dictionary = {}
-
-	static func _load_chains(track_id: String) -> Array:
-		if _cache.has(track_id):
-			return _cache[track_id]
-		var out: Array = []
-		var path := "res://generated/minimap/%s.json" % track_id
-		if FileAccess.file_exists(path):
-			var f := FileAccess.open(path, FileAccess.READ)
-			if f != null:
-				var parsed = JSON.parse_string(f.get_as_text())
-				f.close()
-				if typeof(parsed) == TYPE_DICTIONARY:
-					for chain in parsed.get("chains", []):
-						var raw: Array = chain.get("pts", [])
-						if raw.size() >= 2:
-							out.append(raw)
-		_cache[track_id] = out
-		return out
 
 	func _recompute() -> void:
 		_length_m = 0.0
@@ -272,8 +244,9 @@ class RouteOutline extends Control:
 		var first := true
 		for raw in _chains:
 			var pts := PackedVector2Array()
-			for p in raw:
-				var v := Vector2(float(p[0]), float(p[1]))
+			var p_raw: PackedVector3Array = raw
+			for p in p_raw:
+				var v := Vector2(p.x, p.y)
 				pts.append(v)
 				if first:
 					_min = v
@@ -298,8 +271,9 @@ class RouteOutline extends Control:
 
 		for raw in _chains:
 			var pts := PackedVector2Array()
-			for p in raw:
-				pts.append(Vector2(float(p[0]), float(p[1])) * k + off - _min * k)
+			var p_raw2: PackedVector3Array = raw
+			for p in p_raw2:
+				pts.append(Vector2(p.x, p.y) * k + off - _min * k)
 			if pts.size() >= 2:
 				draw_polyline(pts, Color(0.86, 0.89, 0.94, 0.9), 2.0, true)
 

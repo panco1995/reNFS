@@ -286,7 +286,9 @@ func _run() -> void:
 	GameSettings.save_config(restore_cfg)
 	I18n.force("en")
 
-	# ---------- session 1: alpine_pass + gt1 (default selection)
+	# ---------- session 1: alpine_pass + gt1
+	# 老的自研赛道已从选图页下线（TRACK_ORDER 只剩模型地图），但数据与程序化构建仍在 ——
+	# 这一段显式按 id 开它，顺带守住「旧路径没被改坏」这条后路。
 	main._on_start_requested("alpine_pass", "gt1")
 	var ok := await _wait_driving()
 	_check(ok, "alpine_pass/gt1 session loaded")
@@ -481,13 +483,13 @@ func _run() -> void:
 	await _frames(8)
 	_check(main.map_select.visible and not main.main_menu.visible, "Quick Race opens the map select screen")
 	await _shot("test_map_select.png")
-	var alps_btn: SlantedThumb = main.map_select._list.thumb_of("alpine_pass")
-	_check(alps_btn != null, "map select has an ALPINE PASS entry")
-	if alps_btn != null:
-		_click_at(alps_btn.get_global_rect().get_center())
+	var atoll_btn: SlantedThumb = main.map_select._list.thumb_of("atoll_race")
+	_check(atoll_btn != null, "map select has an ATOLL CIRCUIT entry")
+	if atoll_btn != null:
+		_click_at(atoll_btn.get_global_rect().get_center())
 	await _frames(4)
-	_check(main.selected_track == "alpine_pass", "clicking the ALPINE PASS entry selects it (selected=%s)" % main.selected_track)
-	await _shot("test_map_alpine_pass.png")
+	_check(main.selected_track == "atoll_race", "clicking the ATOLL CIRCUIT entry selects it (selected=%s)" % main.selected_track)
+	await _shot("test_map_atoll_race.png")
 	# 地图选完点下一步 → 选车页
 	_click_at(main.map_select._next_btn.get_global_rect().get_center())
 	await _frames(8)
@@ -541,22 +543,22 @@ func _run() -> void:
 	if ok:
 		s = main.session
 		v = s.vehicle
-		_check(s.map_id == "alpine_pass" and s.car_id == "996", "session uses ALPINE PASS + 996 Turbo (%s/%s)" % [s.map_id, s.car_id])
+		_check(s.map_id == "atoll_race" and s.car_id == "996", "session uses ATOLL CIRCUIT + 996 Turbo (%s/%s)" % [s.map_id, s.car_id])
 		await _frames(150)
-		_log("alpine_pass settle: pos=%s contact=%d spawn=%s" % [str(v.global_position), v.get_wheel_contact_count(), str(s.spawn_point)])
-		_check(v.get_wheel_contact_count() >= 3, "alpine_pass: wheels rest on the ground (contacts=%d)" % v.get_wheel_contact_count())
-		await _shot("test_alpine_pass_idle.png")
+		_log("atoll_race settle: pos=%s contact=%d spawn=%s" % [str(v.global_position), v.get_wheel_contact_count(), str(s.spawn_point)])
+		_check(v.get_wheel_contact_count() >= 3, "atoll_race: wheels rest on the road (contacts=%d)" % v.get_wheel_contact_count())
+		await _shot("test_atoll_race_idle.png")
 		Input.action_press("throttle")
 		for i in 4:
 			await _frames(60)
-			_log("alpine_pass t+%ds speed=%.1f km/h gear=%d rpm=%.0f pos=%s" % [i + 1, v.speed * 3.6, v.current_gear, v.motor_rpm, str(v.global_position.snapped(Vector3(0.1, 0.1, 0.1)))])
+			_log("atoll_race t+%ds speed=%.1f km/h gear=%d rpm=%.0f pos=%s" % [i + 1, v.speed * 3.6, v.current_gear, v.motor_rpm, str(v.global_position.snapped(Vector3(0.1, 0.1, 0.1)))])
 			if i == 2:
-				await _shot("test_alpine_pass_drive.png")
+				await _shot("test_atoll_race_drive.png")
 		Input.action_release("throttle")
-		# alpine_pass 是贴山岩壁的窄路，全油门几秒后可能撞墙被弹停，
-		# 所以用"确实驶离出生点"来判定加速，而不是某一瞬间的速度。
-		var alps_travelled: float = v.global_position.distance_to(s.spawn_point)
-		_check(alps_travelled > 15.0, "alpine_pass: car drives away from spawn under throttle (%.1f m, %.1f km/h)" % [alps_travelled, v.speed * 3.6])
+		# 出生点在主直道上（12 m 宽、笔直），全油门 4 s 应该已经跑出去很远；
+		# 用"确实驶离出生点"判定加速，而不是某一瞬间的速度。
+		var atoll_travelled: float = v.global_position.distance_to(s.spawn_point)
+		_check(atoll_travelled > 15.0, "atoll_race: car drives away from spawn under throttle (%.1f m, %.1f km/h)" % [atoll_travelled, v.speed * 3.6])
 
 	# ---------- per-car sweep: every car loads, rests on its wheels and drives
 	# 3 s 全油门后的最低速度门槛（km/h）：按各车动力水平给（双涡轮 / 纯电都远超

@@ -37,3 +37,7 @@ desktop.ini
 # what Godot pulls out on import and puts back on the next one.
 /assets/scenery/models/vegetation/*.webp
 /assets/scenery/models/vegetation/*.webp.import
+
+# Blender map scripts leave Python bytecode behind (source/maps/)
+__pycache__/
+*.pyc

@@ -96,6 +96,11 @@ func _render_car(id: String, size_px: Vector2i, cam_pos: Vector3, cam_target: Ve
 	await process_frame
 
 func _render_map(id: String, size_px: Vector2i) -> void:
+	# 模型地图的缩略图是 Blender 侧从俯视渲染裁出来的（assets/maps/<id>/<id>_thumb.png），
+	# 不从赛道数据重建路面 —— 这里跳过，别拿空数据去渲一张黑图把它覆盖掉。
+	if MapAsset.has_model(id):
+		print("model map ", id, ": thumbnail comes from assets/maps/", id, "/", id, "_thumb.png, skipped")
+		return
 	var vp := SubViewport.new()
 	vp.size = size_px
 	vp.transparent_bg = true

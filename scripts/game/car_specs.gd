@@ -137,8 +137,33 @@ extends RefCounted
 ## 调参工具：tools/bench_perf.gd（平直路面全油门，量 0-100 / 0-200 / 极速）。
 
 const TRACKS := {
-	# 自研赛道：路线由 source/tracks/straight_test.yaml 编译而来（make tracks-yaml），
-	# 没有导入模型 —— 路面完全由赛道数据重建，地形和布景是 M1 以后的活。
+	# 模型地图（当前唯一的正式地图）：整张地图是 Blender 建好的 assets/maps/atoll_race/atoll_race.glb，
+	# 路面 / 地形 / 布景 / 碰撞（COL_*）全在模型里，游戏不再程序化生成；路线读同目录的
+	# atoll_race.route.json（见 MapAsset）。天空 / 太阳 / 雾这些环境参数只在这里给。
+	"atoll_race": {
+		"id": "atoll_race",
+		"display": "ATOLL CIRCUIT",
+		"cn": "环礁赛道",
+		"tagline": "4.6 km · 16 弯 · 跨海木栈桥",
+		"surface": "沥青路面",
+		"thumb": "res://assets/maps/atoll_race/atoll_race_thumb.png",
+		"game_spawn": Vector3(-124.55, 2.6, -245.73),
+		"game_yaw": -1.54705,
+		"sky_top": Color(0.10, 0.35, 0.71),
+		"sky_horizon": Color(0.64, 0.81, 0.93),
+		"ground_horizon": Color(0.52, 0.78, 0.86),
+		"ground_bottom": Color(0.04, 0.20, 0.32),
+		"sun_rot": Vector3(-58.0, -32.0, 0.0),
+		"sun_color": Color(1.0, 0.97, 0.90),
+		"sun_energy": 1.25,
+		"ambient": 0.85,
+		"fog_color": Color(0.72, 0.85, 0.93),
+		"fog_density": 0.00012,
+		"exposure": 0.95,
+	},
+	# 老的自研赛道（source/tracks/*.yaml → generated/tracks/*.json，路面 / 地形 / 布景
+	# 运行时程序化生成）：已下线，不再出现在选图页（TRACK_ORDER）。条目留着，是给地图
+	# 编辑器与旧门禁（tools/auto_test.gd 的显式 alpine_pass 请求）用的。
 	# 出生点 / 朝向只是「没有赛道数据时」的兜底，实际读的是赛道数据里的 start。
 	"straight_test": {
 		"id": "straight_test",
@@ -543,10 +568,11 @@ const CARS := {
 	},
 }
 
+## 选图页列出来的地图 —— 全部是模型地图（assets/maps/<id>/），
+## 老的自研赛道（straight_test / alpine_pass）已下线：数据还在 TRACKS 和 generated/ 里，
+## 但不再出现在游戏里。新地图往这里加一行 + 一个 assets/maps/<id>/ 目录即可。
 const TRACK_ORDER := [
-	# 自研赛道（source/tracks/*.yaml）：没有导入模型，路面由赛道数据生成。
-	# 导入地图已于 M7 下线，赛道全部自研。
-	"straight_test", "alpine_pass",
+	"atoll_race",
 ]
 
 const STAT_NAMES := ["动力", "操控", "极速"]

@@ -1,0 +1,226 @@
+extends SceneTree
+## 模型地图门禁（assets/maps/<id>/）：模型能加载、碰撞在、出生点在路上、检查点齐全。
+##
+## 为什么要有这个门禁：模型地图接入出错**全是静默的** ——
+## glb 没导入、COL_* 改了名、route.json 轴向反了、碰撞体忘了进 Road 组，
+## 程序一个错都不报：车只是掉进虚空、生成在地底下，或者轮胎抓地力悄悄变成草地。
+##
+## 判据：
+##   1) MapAsset.has_model()，glb 能 load 成 PackedScene
+##   2) route.json 自洽：长度 / 闭合 / 7 个检查点都在中心线上 / 起跑点与朝向对得上切线
+##   3) session.build() 成功；COL_* 全部隐藏，并且都变成了 CollisionShape3D
+##   4) RoadBody 的第一个组是 Road（GEVP 读 get_groups()[0] 决定抓地力），
+##      其余碰撞体（COL_Shoulder / COL_Barrier / COL_Terrain）在 Grass 组
+##   5) 出生点落在路面碰撞体上（向下的射线打在 RoadBody 上，高度就是中心线高度）
+##   6) 轮子落地（contact >= 3）
+##   7) 检查点门 7 个，位置在路面上
+##   8) 小地图链条够密（> 200 点）
+##
+## 跑法: godot --headless --fixed-fps 60 --path . --script res://tools/test_model_map.gd -- [map_id]
+
+const ROAD_HALF := 6.0
+
+var failed := 0
+var _center: Array = []
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _log(msg: String) -> void:
+	print("[MAP] " + msg)
+
+
+func _check(cond: bool, msg: String) -> void:
+	if cond:
+		_log("ok: " + msg)
+	else:
+		failed += 1
+		_log("FAIL: " + msg)
+
+
+func _run() -> void:
+	await process_frame
+	KeyBindings.register_all()
+	var args := OS.get_cmdline_user_args()
+	var map_id := "atoll_race" if args.size() < 1 else str(args[0])
+	_log("=== model map: %s ===" % map_id)
+
+	# --- 1) the files
+	_check(MapAsset.has_model(map_id), "%s: MapAsset sees the map model" % map_id)
+	var glb := MapAsset.model_path(map_id)
+	_check(ResourceLoader.exists(glb), "%s: %s is imported" % [map_id, glb.get_file()])
+	var packed: PackedScene = load(glb) as PackedScene if ResourceLoader.exists(glb) else null
+	_check(packed != null, "%s: the glb loads as a PackedScene" % map_id)
+	if packed == null:
+		_finish()
+		return
+
+	# --- 2) the route data
+	var route := MapAsset.route(map_id)
+	_check(not route.is_empty(), "%s: route.json parses" % map_id)
+	var length := float(route.get("length_m", 0.0))
+	_check(length > 4400.0 and length < 4800.0, "%s: route is %.0f m long" % [map_id, length])
+	_check(bool(route.get("closed", false)), "%s: route is a closed circuit" % map_id)
+	var cps: Array = route.get("checkpoints", [])
+	_check(cps.size() == 7, "%s: 7 checkpoints in the route (%d)" % [map_id, cps.size()])
+	_center = route.get("centerline", [])
+	_check(_center.size() > 1000, "%s: %d centreline points" % [map_id, _center.size()])
+	if _center.size() < 2:
+		_finish()
+		return
+	var first := _pt(_center[0])
+	var last := _pt(_center[_center.size() - 1])
+	_check(first.distance_to(last) < 4.0, "%s: the centreline closes on itself (%.2f m gap)" % [
+		map_id, first.distance_to(last)])
+
+	var st: Dictionary = route.get("start", {})
+	var sp := Vector3(float(st.get("x", 0.0)), float(st.get("y", 0.0)), float(st.get("z", 0.0)))
+	_check(_dist_to_centerline(sp) < 0.5, "%s: the start line sits on the centreline (%.2f m off)" % [
+		map_id, _dist_to_centerline(sp)])
+	var want_yaw := atan2(-float(st.get("tx", 0.0)), -float(st.get("tz", 1.0)))
+	_check(absf(angle_difference(float(st.get("yaw", 0.0)), want_yaw)) < 0.01,
+		"%s: start yaw follows the tangent" % map_id)
+	var bad_cp := 0
+	var worst_cp := 0.0
+	for raw in cps:
+		var cp: Dictionary = raw
+		var d := _dist_to_centerline(Vector3(float(cp.get("x", 0.0)), float(cp.get("y", 0.0)), float(cp.get("z", 0.0))))
+		worst_cp = maxf(worst_cp, d)
+		if d > 1.5:
+			bad_cp += 1
+	_check(bad_cp == 0, "%s: every checkpoint sits on the centreline (worst %.2f m off)" % [
+		map_id, worst_cp])
+
+	# --- 3) the session: the model goes into the game
+	var sess := RaceSession.new()
+	sess.name = "MapGateSession"
+	get_root().add_child(sess)
+	await process_frame
+	var ok: bool = await sess.build(map_id, "gt1")
+	_check(ok, "%s: the session builds" % map_id)
+	if not ok:
+		sess.queue_free()
+		_finish()
+		return
+	_check(sess.track_data == null, "%s: a model map does not build a TrackData" % map_id)
+
+	var model := sess.get_node_or_null("MapModel")
+	_check(model != null, "%s: MapModel is in the session" % map_id)
+	var meshes: Array = RaceSession._mesh_instances(model) if model != null else []
+	_check(meshes.size() > 100, "%s: the model brings its geometry (%d mesh nodes)" % [map_id, meshes.size()])
+	var col_nodes: Array = []
+	var visible_cols: Array = []
+	for n in meshes:
+		var mi := n as MeshInstance3D
+		if String(mi.name).begins_with("COL_"):
+			col_nodes.append(String(mi.name))
+			if mi.visible:
+				visible_cols.append(String(mi.name))
+	_check(col_nodes.size() == 4, "%s: 4 COL_* meshes in the model (%s)" % [map_id, str(col_nodes)])
+	_check(visible_cols.is_empty(), "%s: every COL_* mesh is hidden (%s)" % [map_id, str(visible_cols)])
+
+	# --- 4) the collision bodies
+	var road_body := sess.get_node_or_null("RoadBody") as StaticBody3D
+	var ground_body := sess.get_node_or_null("MapGroundBody") as StaticBody3D
+	_check(road_body != null and ground_body != null, "%s: the collision bodies exist" % map_id)
+	if road_body != null:
+		var groups := road_body.get_groups()
+		_check(groups.size() > 0 and String(groups[0]) == RaceSession.ROAD_GROUP,
+			"%s: RoadBody's first group is Road (tyre grip reads groups[0])" % map_id)
+		var road_shapes := 0
+		var road_faces := 0
+		for c in road_body.get_children():
+			if c is CollisionShape3D and (c as CollisionShape3D).shape is ConcavePolygonShape3D:
+				road_shapes += 1
+				road_faces += ((c as CollisionShape3D).shape as ConcavePolygonShape3D).get_faces().size() / 3
+		_check(road_shapes == 1 and road_faces > 4000,
+			"%s: RoadBody carries the road trimesh (%d shapes, %d tris)" % [map_id, road_shapes, road_faces])
+	if ground_body != null:
+		var groups2 := ground_body.get_groups()
+		_check(groups2.size() > 0 and String(groups2[0]) == RaceSession.SCENERY_GROUP,
+			"%s: the ground body is in the Grass group (%s)" % [map_id, str(groups2)])
+		_check(ground_body.get_child_count() == 3,
+			"%s: shoulder + barrier + terrain collision (%d shapes)" % [map_id, ground_body.get_child_count()])
+
+	# --- 5) the spawn point rests on the road collision
+	var space := sess.get_world_3d().direct_space_state
+	var from := sess.spawn_point + Vector3(0.0, 3.0, 0.0)
+	var to := sess.spawn_point - Vector3(0.0, 10.0, 0.0)
+	var q := PhysicsRayQueryParameters3D.create(from, to)
+	q.collision_mask = 1
+	var hit: Dictionary = space.intersect_ray(q)
+	_check(not hit.is_empty(), "%s: a downward ray from the spawn hits the map" % map_id)
+	if not hit.is_empty():
+		var hy := float((hit.position as Vector3).y)
+		_check(absf(hy - sess.spawn_point.y) < 0.3,
+			"%s: spawn rests on the road surface (ray %.2f, spawn %.2f)" % [map_id, hy, sess.spawn_point.y])
+		_check(hit.collider == road_body, "%s: the spawn ray hits RoadBody" % map_id)
+		_check(absf(hy - sp.y) < 0.3, "%s: road height at the start matches route.json (y=%.2f)" % [map_id, hy])
+
+	# --- 6) the wheels rest on the ground
+	for i in 150:
+		await process_frame
+	var v: Vehicle = sess.vehicle
+	_check(v != null and v.get_wheel_contact_count() >= 3,
+		"%s: wheels rest on the road (contacts=%d)" % [map_id, v.get_wheel_contact_count() if v != null else -1])
+	if v != null:
+		var drift := v.global_position.distance_to(sess.spawn_point)
+		_check(drift < 4.0, "%s: the car stays on its spawn while idle (%.2f m)" % [map_id, drift])
+
+	# --- 7) the checkpoint gates
+	var gates := sess.get_node_or_null("Checkpoints")
+	_check(gates != null and gates.get_child_count() == 7,
+		"%s: 7 checkpoint gates in the session (%d)" % [map_id, gates.get_child_count() if gates != null else -1])
+	if gates != null:
+		var off := 0
+		for g in gates.get_children():
+			var area := g as Area3D
+			if area == null:
+				off += 1
+				continue
+			var d2 := _dist_to_centerline(area.position - Vector3(0.0, 3.0, 0.0))
+			if d2 > ROAD_HALF:
+				off += 1
+		_check(off == 0, "%s: every gate stands over the road (%d off)" % [map_id, off])
+
+	# --- 8) the minimap chain
+	var chains: Array[PackedVector3Array] = MapAsset.chains(map_id)
+	var pts := 0
+	for c in chains:
+		pts += c.size()
+	_check(pts > 200, "%s: the minimap ribbon has %d points" % [map_id, pts])
+	var near_spawn := false
+	for c in chains:
+		for p in c:
+			if Vector2(p.x, p.y).distance_to(Vector2(sess.spawn_point.x, sess.spawn_point.z)) < 40.0:
+				near_spawn = true
+				break
+	_check(near_spawn, "%s: the minimap shows road around the spawn" % map_id)
+
+	sess.queue_free()
+	for i in 3:
+		await process_frame
+	_finish()
+
+
+func _pt(raw: Array) -> Vector3:
+	return Vector3(float(raw[0]), float(raw[1]), float(raw[2]))
+
+
+func _dist_to_centerline(p: Vector3) -> float:
+	var best := INF
+	var px := p.x
+	var pz := p.z
+	for raw in _center:
+		var q: Array = raw
+		var d := Vector2(float(q[0]) - px, float(q[2]) - pz).length()
+		if d < best:
+			best = d
+	return best
+
+
+func _finish() -> void:
+	_log("%d failures" % failed)
+	quit(1 if failed > 0 else 0)

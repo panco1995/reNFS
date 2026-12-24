@@ -1,0 +1,326 @@
+"""Acceptance checks on the delivered map.
+
+    blender -b source/maps/atoll_race/atoll_race.blend --python source/maps/atoll_race/scripts/verify.py
+
+Reads only the delivered files (no rebuild) and writes verify_report.json next to them.
+Every check is derived from the confirmed brief; FAIL lines are the ones to fix.
+"""
+import json
+import math
+import os
+import sys
+
+import bpy
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+REPO = os.path.abspath(os.path.join(ROOT, "..", "..", ".."))
+MAP_ID = "atoll_race"
+ASSET_DIR = os.path.join(REPO, "assets", "maps", MAP_ID)
+ROAD_HALF = 6.0
+TARGET_LENGTH = 4600.0
+
+report = {}
+failed = []
+
+
+def check(name, passed, detail):
+    report[name] = dict(ok=bool(passed), detail=detail)
+    if not passed:
+        failed.append(name)
+    print(("PASS  " if passed else "FAIL  ") + name + " :: " + json.dumps(detail, ensure_ascii=False, default=str))
+
+
+def world_verts(ob):
+    me = ob.data
+    co = np.empty(len(me.vertices) * 3, dtype=np.float32)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3).astype(np.float64)
+    M = np.array(ob.matrix_world)
+    return co @ M[:3, :3].T + M[:3, 3]
+
+
+def tri_count(me):
+    n = len(me.polygons)
+    tot = np.empty(n, dtype=np.int32)
+    me.polygons.foreach_get("loop_total", tot)
+    return int((tot - 2).sum())
+
+
+def nearest(P, C):
+    """Index of the nearest centreline point for every row of P (chunked brute force)."""
+    out = np.empty(len(P), dtype=np.int64)
+    for a in range(0, len(P), 4096):
+        d = P[a:a + 4096, None, :2] - C[None, :, :2]
+        out[a:a + 4096] = np.argmin((d ** 2).sum(-1), axis=1)
+    return out
+
+
+# --------------------------------------------------------------------------
+# centreline: a cyclic curve of ~4.6 km that matches the traced reference route
+# --------------------------------------------------------------------------
+cl = bpy.data.objects.get("Track_Centerline")
+check("centerline_is_curve_object",
+      cl is not None and cl.type == "CURVE" and cl.data.splines[0].use_cyclic_u,
+      dict(type=cl.type if cl else None, cyclic=bool(cl.data.splines[0].use_cyclic_u) if cl else None))
+pts = np.empty(len(cl.data.splines[0].points) * 4, dtype=np.float32)
+cl.data.splines[0].points.foreach_get("co", pts)
+C = pts.reshape(-1, 4)[:, :3].astype(np.float64)
+seg = np.linalg.norm(np.roll(C, -1, axis=0) - C, axis=1)
+length = float(seg.sum())
+check("track_length_about_4_6km", abs(length - TARGET_LENGTH) < 15.0,
+      dict(length_m=round(length, 2), samples=len(C), target_m=TARGET_LENGTH))
+check("road_width_12m", abs(float(cl.get("road_width_m", 0.0)) - 12.0) < 0.01, dict(road_width_m=cl.get("road_width_m")))
+
+with open(os.path.join(ROOT, "route_trace.json")) as f:
+    route = json.load(f)
+P = np.array(route["points"], dtype=np.float64)
+x0, y0, x1, y1 = route["bbox"]
+P[:, 0] -= 0.5 * (x0 + x1)
+P[:, 1] = -(P[:, 1] - 0.5 * (y0 + y1))
+scale = TARGET_LENGTH / float(np.linalg.norm(np.diff(np.vstack([P, P[:1]]), axis=0), axis=1).sum())
+P *= scale
+d = np.linalg.norm(P[:, None, :2] - C[None, :, :2], axis=2).min(axis=1)
+check("centerline_matches_reference_route", float(d.max()) < 4.0,
+      dict(max_deviation_m=round(float(d.max()), 3), mean_deviation_m=round(float(d.mean()), 3),
+           trace_points=len(P), turns_in_trace=route.get("turns")))
+
+t = np.roll(C, -1, axis=0) - np.roll(C, 1, axis=0)
+t /= np.linalg.norm(t, axis=1)[:, None]
+N = np.stack([-t[:, 1], t[:, 0]], axis=1)          # left normal (xy)
+area = 0.5 * float(np.sum(C[:, 0] * np.roll(C[:, 1], -1) - np.roll(C[:, 0], -1) * C[:, 1]))
+check("driving_direction_clockwise", area < 0.0, dict(signed_area_m2=round(area, 1)))
+
+# --------------------------------------------------------------------------
+# collections
+# --------------------------------------------------------------------------
+need = ["Track", "Kerbs", "Barriers", "Signage", "Props", "Vegetation", "Water", "Sky"]
+have = [c.name for c in bpy.context.scene.collection.children]
+check("eight_top_level_collections", all(n in have for n in need) and not [h for h in have if h not in need],
+      dict(present={n: len(bpy.data.collections[n].all_objects) for n in need if n in bpy.data.collections},
+           extra=[h for h in have if h not in need]))
+
+# --------------------------------------------------------------------------
+# nothing that Godot would silently drop: drivers, modifiers, actions, textures
+# --------------------------------------------------------------------------
+ids = []
+for coll in (bpy.data.objects, bpy.data.materials, bpy.data.worlds, bpy.data.node_groups, bpy.data.lights,
+             bpy.data.scenes, bpy.data.curves, bpy.data.textures, bpy.data.meshes):
+    ids.extend(list(coll))
+drivers = []
+animated = []
+for idb in ids:
+    for label, ad in ((idb.name, getattr(idb, "animation_data", None)),
+                      (idb.name + ".node_tree", getattr(getattr(idb, "node_tree", None), "animation_data", None))):
+        if ad:
+            drivers.extend([(label, fc.data_path) for fc in ad.drivers])
+            animated.append(label)
+check("no_drivers_no_animation", not drivers and not animated,
+      dict(drivers=drivers[:6], animated=animated[:6], actions=len(bpy.data.actions)))
+mods = [(o.name, m.type) for o in bpy.data.objects for m in o.modifiers]
+check("no_modifiers", not mods, dict(modifiers=mods[:8], objects_with_modifiers=len({m[0] for m in mods})))
+check("no_textures_or_node_groups", not bpy.data.textures and not bpy.data.node_groups and not bpy.data.images,
+      dict(textures=len(bpy.data.textures), node_groups=len(bpy.data.node_groups), images=len(bpy.data.images)))
+
+# --------------------------------------------------------------------------
+# materials: flat Principled only
+# --------------------------------------------------------------------------
+allowed = {"ShaderNodeOutputMaterial", "ShaderNodeBsdfPrincipled"}
+bad_mats = {}
+for m in bpy.data.materials:
+    if not m.use_nodes:
+        continue
+    extra = sorted({n.bl_idname for n in m.node_tree.nodes} - allowed)
+    if extra:
+        bad_mats[m.name] = extra
+check("flat_principled_materials", not bad_mats,
+      dict(materials=len(bpy.data.materials), with_extra_nodes=bad_mats))
+named = sorted(m.name for m in bpy.data.materials)
+check("material_names_prefixed", all(n.split("_")[0] in ("Track", "Kerb", "Barrier", "Sign", "Terrain", "Water", "Palm",
+                                                         "Shrub", "Coral", "Fish", "Shell", "Reef", "Timber", "Pit",
+                                                         "Villa") for n in named),
+      dict(materials=named))
+
+# --------------------------------------------------------------------------
+# collision meshes
+# --------------------------------------------------------------------------
+cols = {}
+for n in ("COL_Road", "COL_Shoulder", "COL_Barrier", "COL_Terrain"):
+    ob = bpy.data.objects.get(n)
+    cols[n] = None if ob is None else dict(tris=tri_count(ob.data), hide_render=ob.hide_render,
+                                           collision_prop=bool(ob.get("collision")))
+check("collision_meshes", all(v and v["hide_render"] and v["collision_prop"] for v in cols.values()), cols)
+
+# --------------------------------------------------------------------------
+# road surface: planar cross-sections, no steps, banking 3-5 deg in the corners
+# --------------------------------------------------------------------------
+road = bpy.data.objects["Track_Road"]
+V = world_verts(road)
+idx = nearest(V, C)
+lat = ((V[:, :2] - C[idx, :2]) * N[idx]).sum(1)
+surf = np.abs(lat) <= ROAD_HALF - 0.05
+a_row = np.full(len(C), np.nan)
+b_row = np.full(len(C), np.nan)
+res = np.zeros(len(C))
+for i in np.unique(idx[surf]):
+    m = surf & (idx == i)
+    A = np.stack([np.ones(m.sum()), lat[m]], axis=1)
+    sol, *_ = np.linalg.lstsq(A, V[m, 2], rcond=None)
+    a_row[i], b_row[i] = sol
+    res[i] = np.abs(A @ sol - V[m, 2]).max()
+ok_rows = ~np.isnan(a_row)
+bank = np.degrees(np.arctan(np.abs(b_row[ok_rows])))
+da = np.abs(np.diff(a_row[ok_rows]))
+check("road_cross_section_planar", float(res[ok_rows].max()) < 0.01,
+      dict(max_residual_m=round(float(res[ok_rows].max()), 5), rows=int(ok_rows.sum())))
+check("road_no_steps", float(da.max()) < 0.15,
+      dict(max_dz_between_rows_m=round(float(da.max()), 4),
+           max_grade_pct=round(float(da.max() / np.median(seg)) * 100, 2), rows_checked=int(ok_rows.sum())))
+check("corner_banking_3_to_5_deg", 3.0 <= float(bank.max()) <= 5.2,
+      dict(max_bank_deg=round(float(bank.max()), 3), rows_bank_ge_3deg=int((bank >= 3.0).sum()),
+           rows_total=int(bank.size)))
+check("deck_over_water", float(C[:, 2].min()) > 0.5,
+      dict(road_z_min=round(float(C[:, 2].min()), 3), road_z_max=round(float(C[:, 2].max()), 3)))
+
+# --------------------------------------------------------------------------
+# kerbs / barriers / signage
+# --------------------------------------------------------------------------
+kerbs = bpy.data.objects.get("Track_Kerbs")
+km = [m.name for m in kerbs.data.materials] if kerbs else []
+check("kerbs_red_and_white", kerbs is not None and set(km) == {"Kerb_Red", "Kerb_White"},
+      dict(tris=tri_count(kerbs.data) if kerbs else 0, materials=km))
+bars = sorted(o.name for o in bpy.data.collections["Barriers"].all_objects)
+check("barriers", all(n in bars for n in ("Barrier_Guardrail", "Barrier_TireWall", "Barrier_PitWall", "Track_Deck_Rails")),
+      dict(objects=bars))
+gantries = sorted(o.name for o in bpy.data.collections["Signage"].all_objects
+                  if o.name.startswith("Sign_Gantry_") and not o.name.endswith(("_Banner", "_Text")))
+cps = [g for g in gantries if "CHECKPOINT" in g]
+check("gantries_start_plus_6_checkpoints", len(cps) >= 6 and any("START" in g for g in gantries),
+      dict(gantries=gantries, checkpoints=len(cps)))
+texts = [o for o in bpy.data.collections["Signage"].all_objects if o.name.endswith("_Text") or o.name.startswith("Sign_Dist_")]
+check("sign_text_is_mesh", texts and all(o.type == "MESH" for o in texts),
+      dict(text_objects=len(texts), curves=[o.name for o in texts if o.type != "MESH"][:4]))
+arrows = bpy.data.objects.get("Sign_Arrow_Boards")
+check("distance_and_arrow_boards",
+      bpy.data.objects.get("Sign_Board_Frames") is not None and arrows is not None
+      and {m.name for m in arrows.data.materials} == {"Sign_Board_Black", "Sign_Arrow_Yellow"},
+      dict(distance_texts=len([o for o in texts if o.name.startswith("Sign_Dist_")]),
+           arrow_board_tris=tri_count(arrows.data) if arrows else 0,
+           arrow_materials=[m.name for m in arrows.data.materials] if arrows else None))
+
+# --------------------------------------------------------------------------
+# vegetation: 3 palm poses, wind weights as a colour attribute, clear of the driving line
+# --------------------------------------------------------------------------
+veg = bpy.data.collections["Vegetation"]
+palms = [o for o in veg.all_objects if o.name.startswith("Palm_")]
+shrubs = [o for o in veg.all_objects if o.name.startswith("Shrub_")]
+poses = sorted({o.data.name.split("_")[1] for o in palms})
+src_meshes = {o.data.name for o in palms + shrubs}
+wind = {o.data.name for o in palms + shrubs if "Wind" in o.data.color_attributes}
+check("three_palm_poses", len(poses) >= 3,
+      dict(poses=poses, palm_instances=len(palms), shrub_instances=len(shrubs),
+           source_meshes=sorted(src_meshes)))
+check("wind_weights_are_vertex_colours", wind == src_meshes and bool(wind),
+      dict(meshes_with_wind_attribute=len(wind), of=len(src_meshes), sample=sorted(wind)[:3]))
+
+viol = 0
+min_lat = 1e9
+worst = None
+for o in palms + shrubs:
+    W = world_verts(o)
+    oi = int(np.argmin(((C[:, :2] - np.array(o.matrix_world.translation[:2])) ** 2).sum(1)))
+    lo, hi = max(0, oi - 60), min(len(C), oi + 61)
+    j = lo + np.argmin(((W[:, None, :2] - C[None, lo:hi, :2]) ** 2).sum(-1), axis=1)
+    la = ((W[:, :2] - C[j, :2]) * N[j]).sum(1)
+    inside = np.abs(la) < ROAD_HALF + 1.5          # at any height: nothing may overhang the road
+    if inside.any():
+        viol += int(inside.sum())
+        worst = o.name
+    min_lat = min(min_lat, float(np.abs(la).min()))
+check("vegetation_clear_of_driving_line", viol == 0,
+      dict(vertices_inside_road_corridor=viol, min_lateral_m=round(min_lat, 2), worst=worst,
+           limit_lat_m=ROAD_HALF + 1.5))
+
+# --------------------------------------------------------------------------
+# props: shells, villas, corals, fish, rocks
+# --------------------------------------------------------------------------
+shells = [o for o in bpy.data.objects if o.get("shell_kind")]
+kinds = {}
+for o in shells:
+    kinds[o.get("shell_kind")] = kinds.get(o.get("shell_kind"), 0) + 1
+check("shells_15_three_kinds", len(shells) >= 15 and len(kinds) >= 3, dict(total=len(shells), kinds=kinds))
+villas = [o.name for o in bpy.data.objects if o.get("villa")]
+bw = bpy.data.objects.get("Boardwalk")
+check("overwater_villas_5plus", len(villas) >= 5 and bw is not None, dict(villas=villas, boardwalk=bool(bw)))
+corals = [o.name for o in bpy.data.objects if o.name.startswith("Coral_") and o.type == "MESH"
+          and not o.name.startswith(("Coral_Brain_1", "Coral_Brain_2", "Coral_Brain_3",
+                                     "Coral_Staghorn_1", "Coral_Staghorn_2", "Coral_Staghorn_3",
+                                     "Coral_Fan_1", "Coral_Fan_2"))]
+coral_kinds = {}
+for n in corals:
+    k = n.split("_")[1]
+    coral_kinds[k] = coral_kinds.get(k, 0) + 1
+check("corals_three_kinds", all(k in coral_kinds for k in ("Brain", "Staghorn", "Fan")), dict(counts=coral_kinds))
+schools = [o for o in bpy.data.objects if o.name.startswith("Fish_School_")]
+check("fish_schools", len(schools) >= 3,
+      dict(schools=len(schools), fish=sum(tri_count(o.data) // 44 for o in schools)))
+rocks = [o for o in bpy.data.objects if o.name.startswith("Rock_") and o.type == "MESH"]
+check("shore_rocks", len(rocks) >= 20, dict(rocks=len(rocks)))
+
+# --------------------------------------------------------------------------
+# water
+# --------------------------------------------------------------------------
+w = bpy.data.objects.get("Water_Surface")
+wm = [m.name for m in w.data.materials] if w else []
+check("static_water_surface", w is not None and not w.modifiers and set(wm) == {"Water_Lagoon", "Water_Ocean"},
+      dict(materials=wm, modifiers=[m.type for m in w.modifiers] if w else None,
+           tris=tri_count(w.data) if w else 0))
+
+# --------------------------------------------------------------------------
+# deliverables on disk
+# --------------------------------------------------------------------------
+glb = os.path.join(ASSET_DIR, MAP_ID + ".glb")
+cjson = os.path.join(ROOT, "track_centerline.json")
+route_json = os.path.join(ASSET_DIR, MAP_ID + ".route.json")
+check("glb_exported", os.path.isfile(glb) and os.path.getsize(glb) > 1_000_000,
+      dict(path=glb, size_mb=round(os.path.getsize(glb) / 1e6, 2) if os.path.isfile(glb) else None))
+check("centerline_json_exported", os.path.isfile(cjson),
+      dict(path=cjson, size_kb=round(os.path.getsize(cjson) / 1e3, 1) if os.path.isfile(cjson) else None))
+
+# The game reads the route in Godot axes (x, y up, z = -Blender y).  A wrong axis does not
+# raise an error in the game — the car just spawns underground or the minimap draws a
+# mirrored track — so the conversion is checked against the centreline here.
+if os.path.isfile(route_json):
+    with open(route_json) as f:
+        rt = json.load(f)
+    GP = np.array(rt["centerline"], dtype=np.float64)
+    want = np.stack([C[:, 0], C[:, 2], -C[:, 1]], axis=1)
+    dev = float(np.abs(GP - want).max()) if len(GP) == len(want) else 1e9
+    st = rt["start"]
+    s_dev = float(np.linalg.norm(np.array([st["x"], st["y"], st["z"]]) - want[int(cl.get("start_index", 0))]))
+    check("route_json_in_godot_axes",
+          dev < 0.02 and s_dev < 0.05 and len(rt["checkpoints"]) == 7 and rt["closed"] and
+          abs(rt["length_m"] - length) < 2.0 and abs(rt["road_width_m"] - 12.0) < 0.01,
+          dict(points=len(GP), axis_error_m=round(dev, 4), start_error_m=round(s_dev, 4),
+               checkpoints=len(rt["checkpoints"]), length_m=rt["length_m"]))
+else:
+    check("route_json_in_godot_axes", False, dict(path=route_json, exists=False))
+
+# --------------------------------------------------------------------------
+# budget
+# --------------------------------------------------------------------------
+meshes = [o for o in bpy.data.objects if o.type == "MESH" and not o.name.startswith("COL_")]
+uniq = {}
+for o in meshes:
+    uniq[o.data.name] = tri_count(o.data)
+inst = sum(uniq[o.data.name] for o in meshes)
+check("instancing_and_budget", len(uniq) < len(meshes) and inst < 3_000_000,
+      dict(mesh_objects=len(meshes), unique_meshes=len(uniq), unique_tris=int(sum(uniq.values())),
+           instanced_tris=int(inst),
+           collision_tris=sum(tri_count(o.data) for o in bpy.data.objects if o.name.startswith("COL_"))))
+
+out = os.path.join(ROOT, "verify_report.json")
+with open(out, "w") as f:
+    json.dump(dict(passed=len(report) - len(failed), failed=failed, checks=report), f, indent=1, default=str)
+print("\n[verify] %d checks, %d failed -> %s" % (len(report), len(failed), out))

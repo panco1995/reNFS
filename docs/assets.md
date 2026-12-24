@@ -4,17 +4,38 @@
 
 | 来源 | 内容 | 位置 | 备注 |
 | --- | --- | --- | --- |
-| **自研赛道描述** | 赛道的手写描述（YAML） | `source/tracks/`（入库） | **赛道的唯一事实来源**；怎么改见[赛道编辑指南](track-generator.md) |
+| **模型地图** | Blender 建好的整张地图（几何 + 纯色材质 + 顶点色 + `COL_*` 碰撞）+ 路线数据 + 缩略图 | `assets/maps/<id>/`（入库） | **当前正式地图**（`atoll_race` 环礁赛道）；约定见 [`assets/maps/README.md`](../assets/maps/README.md) |
+| **模型地图源** | 模型地图的 Blender 工作区（脚本 / `.blend` / 参考路线 / 预览渲染） | `source/maps/<id>/`（入库，`.gdignore`） | 只在 Blender 里用，Godot 不扫；`make maps` 重新构建 |
+| **自研赛道描述** | 老的自研赛道手写描述（YAML） | `source/tracks/`（入库） | 已下线（选图页不再列出），数据与编辑器管线保留；见[赛道编辑指南](track-generator.md) |
 | **自研赛道素材** | CC0 PBR 贴图 + 低模模型；植被里的棕榈 / 草是 BlendKit 素材（用户提供） | `assets/scenery/`（入库） | 逐文件的来源、许可证与缩放系数见 `assets/scenery/MANIFEST.json` |
 | **reNFS-assets 车模** | 五辆程序化 PBR 车辆的 GLB（保留完整零件树） | `assets/vehicles/`（入库） | 911 GT1 / 996 Turbo / F40 / Model Y / 桑塔纳 2003（车模唯一来源）；源工程在上一级仓库 `../reNFS-assets`，详见 `assets/vehicles/README.md` |
 | **第三方库** | 车辆物理 GEVP（MIT） | `addons/gevp/`（入库） | 含多处 reNFS 补丁，见[车辆物理与配色](vehicle-physics.md) |
 | **字体** | UI 字体（英文 / 简体中文 / 日文） | `assets/fonts/`（入库） | 开源 **SIL OFL 1.1**：Anton（拉丁展示）+ Noto Sans SC / JP 可变字重（`wght` 轴）；许可全文随文件（`*-OFL.txt`） |
 | **音效 / 音乐 / 界面图** | 界面与环境音效、4 首循环 BGM、菜单底图 | `assets/sounds/`、`assets/music/`、`assets/image/`（入库） | 音效包自带 `LICENSE.txt` |
 
-## 离线资产流水线
+## 模型地图（`assets/maps/`）—— 现在的地图方式
 
-赛道的整条管线是**描述 → 编译 → 运行时重建**：`source/tracks/<id>.yaml` 是事实来源，
-`generated/tracks/<id>.json` 只是它的编译产物，运行时不加载任何地图网格资产。
+**一张地图一个目录**：`assets/maps/<id>/<id>.glb`（整张地图，Godot 导入）+ `<id>.route.json`
+（起跑点 / 检查点 / 中心线，Godot 轴向）+ `<id>_thumb.png`（选图页缩略图）。
+游戏不再程序化生成路面地形：`scripts/core/map_asset.gd`（`MapAsset`）读地图目录，
+`RaceSession._build_map_from_model()` 把模型里的 `COL_*` 网格变成碰撞体（`COL_Road` 进
+`Road` 组、其余进 `Grass` 组），检查点门按 `route.json` 摆。
+
+```bash
+make maps        # source/maps/atoll_race → assets/maps/atoll_race/{atoll_race.glb, atoll_race.route.json}
+make map-check   # Blender 侧验收 34 项（轴向换算 / 碰撞网格 / 面数预算 / 场景内容）
+make test-map    # Godot 侧门禁：模型加载 / COL_* 碰撞 / 出生点 / 检查点 / 小地图（无头）
+```
+
+细节（目录约定、`COL_*` 命名、轴向、加新地图的步骤）写在 [`assets/maps/README.md`](../assets/maps/README.md)。
+
+## 离线资产流水线（老的自研赛道，已下线）
+
+老管线的整条管线是**描述 → 编译 → 运行时重建**：`source/tracks/<id>.yaml` 是事实来源，
+`generated/tracks/<id>.json` 只是它的编译产物。两条老赛道（`straight_test` / `alpine_pass`）
+已从选图页下线（`CarSpecs.TRACK_ORDER` 只剩模型地图），但数据、程序和地图编辑器都还在 ——
+`CarSpecs.TRACKS` 里仍能按 id 显式开，`make test-track` / `test-track-yaml` / `test-editor`
+这些门禁守的就是它。
 字段、素材目录和编辑方法都在[赛道编辑指南](track-generator.md)里，这里只列产物与命令。
 
 ```bash

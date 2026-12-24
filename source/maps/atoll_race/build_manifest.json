@@ -1,0 +1,345 @@
+{
+ "scale_m_per_design_unit": 0.7057877830429771,
+ "terrain": {
+  "nx": 561,
+  "ny": 313,
+  "quads": 174720,
+  "sand": 100989,
+  "soil": 22681,
+  "reef": 51050,
+  "collision_quads": 18093
+ },
+ "track": {
+  "length": 4600.0,
+  "width": 12.0,
+  "samples": 2607,
+  "min_radius": 17.55520884370898,
+  "bank_max_deg": 5.000000000000001,
+  "kerb_len": 1434.5224395857308,
+  "deck_len": 419.9462984273111,
+  "z_min": 1.0,
+  "z_max": 2.6,
+  "tire_wall_len": 891.0625239739165,
+  "guardrail_posts": 2184,
+  "signage": {
+   "gantries": [
+    "START / FINISH",
+    "CHECKPOINT 1",
+    "CHECKPOINT 2",
+    "CHECKPOINT 3",
+    "CHECKPOINT 4",
+    "CHECKPOINT 5",
+    "CHECKPOINT 6",
+    "CHECKPOINT 7"
+   ],
+   "distance_boards": 45,
+   "arrow_boards": 68,
+   "corners": [
+    {
+     "entry": 633.4484081319524,
+     "exit": 689.9117759877254,
+     "direction": "R",
+     "min_radius": 18.956884679714452
+    },
+    {
+     "entry": 704.0276179516686,
+     "exit": 748.1396240889912,
+     "direction": "L",
+     "min_radius": 23.10081981247817
+    },
+    {
+     "entry": 802.8385116992713,
+     "exit": 859.3018795550441,
+     "direction": "R",
+     "min_radius": 37.99449217436259
+    },
+    {
+     "entry": 961.6417337936326,
+     "exit": 1032.2209436133487,
+     "direction": "R",
+     "min_radius": 20.508027580302727
+    },
+    {
+     "entry": 1101.035673187572,
+     "exit": 1175.143843498274,
+     "direction": "L",
+     "min_radius": 47.5216468260792
+    },
+    {
+     "entry": 1679.7851937092444,
+     "exit": 1750.3644035289606,
+     "direction": "L",
+     "min_radius": 17.55520884370898
+    },
+    {
+     "entry": 2140.3145377828923,
+     "exit": 2202.071346375144,
+     "direction": "R",
+     "min_radius": 43.350510628982654
+    },
+    {
+     "entry": 2286.7663981588034,
+     "exit": 2359.1100882240125,
+     "direction": "R",
+     "min_radius": 26.487776586520756
+    },
+    {
+     "entry": 2690.832374376678,
+     "exit": 2724.3574990410434,
+     "direction": "L",
+     "min_radius": 70.60451842604263
+    },
+    {
+     "entry": 2906.0989643268126,
+     "exit": 2941.3885692366707,
+     "direction": "R",
+     "min_radius": 59.816240843193576
+    },
+    {
+     "entry": 2978.4426543920217,
+     "exit": 3027.848101265823,
+     "direction": "R",
+     "min_radius": 25.466836166989143
+    },
+    {
+     "entry": 3188.4158036056774,
+     "exit": 3207.8250863060994,
+     "direction": "L",
+     "min_radius": 69.8264947664694
+    },
+    {
+     "entry": 3244.8791714614504,
+     "exit": 3260.759493670886,
+     "direction": "L",
+     "min_radius": 84.80788703138631
+    },
+    {
+     "entry": 3391.331031837361,
+     "exit": 3472.4971231300347,
+     "direction": "L",
+     "min_radius": 23.81662005207359
+    },
+    {
+     "entry": 3611.891062523974,
+     "exit": 3712.4664365170697,
+     "direction": "R",
+     "min_radius": 30.87638729455323
+    },
+    {
+     "entry": 3723.053317990027,
+     "exit": 3786.5746068277717,
+     "direction": "R",
+     "min_radius": 67.20426801268425
+    }
+   ]
+  }
+ },
+ "water": {
+  "nx": 189,
+  "ny": 143,
+  "quads": 26696,
+  "lagoon_faces": 8684,
+  "ocean_faces": 18012
+ },
+ "props": {
+  "rocks": {
+   "total": 220,
+   "shore": 130,
+   "reef": 90
+  },
+  "corals": {
+   "brain": 135,
+   "staghorn": 176,
+   "fan": 120
+  },
+  "fish_schools": 9,
+  "fish": 455,
+  "shells": {
+   "counts": {
+    "scallop": 10,
+    "conch": 7,
+    "cowrie": 8
+   },
+   "total": 25,
+   "names": [
+    "Shell_Scallop_01",
+    "Shell_Scallop_02",
+    "Shell_Conch_01",
+    "Shell_Cowrie_01",
+    "Shell_Cowrie_02",
+    "Shell_Scallop_03",
+    "Shell_Conch_02",
+    "Shell_Conch_03",
+    "Shell_Cowrie_03",
+    "Shell_Scallop_04",
+    "Shell_Scallop_05",
+    "Shell_Conch_04",
+    "Shell_Cowrie_04",
+    "Shell_Cowrie_05",
+    "Shell_Scallop_06",
+    "Shell_Scallop_07",
+    "Shell_Scallop_08",
+    "Shell_Conch_05",
+    "Shell_Cowrie_06",
+    "Shell_Conch_06",
+    "Shell_Conch_07",
+    "Shell_Scallop_09",
+    "Shell_Cowrie_07",
+    "Shell_Scallop_10",
+    "Shell_Cowrie_08"
+   ],
+   "sites": [
+    [
+     -375.48,
+     -269.61
+    ],
+    [
+     93.16,
+     -280.9
+    ],
+    [
+     652.15,
+     1.41
+    ],
+    [
+     93.16,
+     289.37
+    ],
+    [
+     -381.13,
+     278.08
+    ]
+   ]
+  }
+ },
+ "flora": {
+  "palms": 500,
+  "palms_by_pose": [
+   271,
+   126,
+   103
+  ],
+  "shrubs": 876,
+  "grove_sections": [
+   [
+    631.7,
+    861.1
+   ],
+   [
+    959.9,
+    1176.9
+   ]
+  ],
+  "palm_source_meshes": 6,
+  "shrub_source_meshes": 4
+ },
+ "buildings": {
+  "villas": 6,
+  "villa_names": [
+   "Villa_1",
+   "Villa_2",
+   "Villa_3",
+   "Villa_4",
+   "Villa_5",
+   "Villa_6"
+  ],
+  "boardwalk": "Boardwalk",
+  "boardwalk_length": 420.0730574192959,
+  "boardwalk_a": [
+   382.14154718455524,
+   69.80201452599763
+  ],
+  "boardwalk_b": [
+   -37.9315101911409,
+   69.79596223731384
+  ],
+  "deck_z": 1.0
+ },
+ "drivers": 0,
+ "bad_drivers": [],
+ "objects": 2169,
+ "mesh_objects": 2152,
+ "unique_meshes": 121,
+ "unique_tris": 674112,
+ "instanced_tris": 1436868,
+ "col_tris": 62256,
+ "collections": {
+  "Track": 6,
+  "Kerbs": 2,
+  "Barriers": 6,
+  "Signage": 71,
+  "Props": 695,
+  "Vegetation": 1376,
+  "Water": 1,
+  "Sky": 12
+ },
+ "materials": [
+  "Barrier_Concrete",
+  "Barrier_Steel",
+  "Barrier_TireWall",
+  "Barrier_TireWall_Band",
+  "Coral_Brain",
+  "Coral_Fan_Purple",
+  "Coral_Fan_Red",
+  "Coral_Staghorn_Blue",
+  "Coral_Staghorn_Orange",
+  "Coral_Staghorn_Purple",
+  "Fish_Blue",
+  "Fish_Orange",
+  "Fish_Yellow",
+  "Kerb_Red",
+  "Kerb_White",
+  "Palm_Coconut",
+  "Palm_Frond",
+  "Palm_Trunk",
+  "Pit_GarageDoor",
+  "Pit_Glass",
+  "Pit_Roof",
+  "Pit_Wall",
+  "Reef_Rock",
+  "Shell_Conch",
+  "Shell_Cowrie",
+  "Shell_Cowrie_Lip",
+  "Shell_Nacre",
+  "Shell_Nacre_Pink",
+  "Shell_Scallop",
+  "Shrub_Leaf",
+  "Shrub_Stem",
+  "Sign_Arrow_Yellow",
+  "Sign_Banner_Back",
+  "Sign_Banner_Black",
+  "Sign_Banner_Blue",
+  "Sign_Banner_White",
+  "Sign_Board_Black",
+  "Sign_Text_Black",
+  "Sign_Text_White",
+  "Terrain_ReefRock",
+  "Terrain_Sand",
+  "Terrain_Soil",
+  "Timber",
+  "Timber_Dark",
+  "Track_Asphalt",
+  "Track_Deck_Planks",
+  "Track_Paint",
+  "Track_Paint_Black",
+  "Villa_Door",
+  "Villa_Glass",
+  "Villa_Thatch",
+  "Villa_Wall_Cladding",
+  "Water_Lagoon",
+  "Water_Ocean"
+ ],
+ "cameras": [
+  "Cam_Aerial",
+  "Cam_AerialLagoon",
+  "Cam_Causeway",
+  "Cam_Corals",
+  "Cam_Loop",
+  "Cam_Pit",
+  "Cam_SBends",
+  "Cam_Shells",
+  "Cam_StartStraight",
+  "Cam_Top",
+  "Cam_Villas"
+ ]
+}

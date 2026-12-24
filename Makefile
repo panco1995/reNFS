@@ -37,7 +37,7 @@ NO_SHOTS ?= $(RENFS_TEST_NO_SHOTS)
 FAST_AUTO_FLAGS := $(if $(filter 1,$(NO_SHOTS)),--disable-render-loop,)
 
 .DEFAULT_GOAL := help
-.PHONY: help vehicles art menu-bars gaps tracks-yaml import run test test-camera test-suspension test-paint test-minimap test-dial test-audio test-track test-track-yaml test-tracks test-editor test-editor-yaml track-stats test-chunks preview-track preview-editor test-auto smoke bench probe screenshots export clean
+.PHONY: help vehicles art menu-bars gaps tracks-yaml maps map-check import run test test-camera test-suspension test-paint test-minimap test-dial test-audio test-track test-track-yaml test-tracks test-editor test-editor-yaml test-map track-stats test-chunks preview-track preview-editor test-auto smoke bench probe screenshots export clean
 
 help: ## 显示这份帮助
 	@echo reNFS 常用命令：
@@ -46,6 +46,8 @@ help: ## 显示这份帮助
 	@echo   make menu-bars       重新生成主菜单的菜单条底图
 	@echo   make gaps            重新实测各车轮拱余量（写回 generated/arch_gaps.json）
 	@echo   make tracks-yaml    从手写赛道描述编译赛道数据（source/tracks/*.yaml → generated/tracks/*.json）
+	@echo   make maps            构建模型地图（Blender 侧，需 Blender）→ assets/maps/<id>/{<id>.glb,<id>.route.json}
+	@echo   make map-check       模型地图验收（Blender 侧 34 项，只读交付文件）
 	@echo   make import          导入资源（首次拉仓库后跑一次）
 	@echo   make run             启动游戏
 	@echo   make test            跑全部门禁（无截图快速模式，~20s）
@@ -56,6 +58,7 @@ help: ## 显示这份帮助
 	@echo   make test-dial       只跑速度表盘门禁
 	@echo   make test-audio      只跑音频门禁
 	@echo   make test-track      只跑赛道模型门禁
+	@echo   make test-map        只跑模型地图门禁（模型加载 / COL_* 碰撞 / 出生点 / 检查点，无头可跑）
 	@echo   make test-track-yaml 只跑赛道编译门禁（YAML → 赛道数据的一致性）
 	@echo   make test-tracks     全赛道批量验证（无头，~5s）
 	@echo   make test-editor     地图编辑器门禁（场景加载 / 逐分类编辑 / 保存回读，无头可跑）
@@ -89,6 +92,12 @@ gaps: ## 重新实测各车轮拱余量 → generated/arch_gaps.json
 
 tracks-yaml: ## 从手写赛道描述编译赛道数据 → generated/tracks/*.json + generated/minimap/*.json
 	$(NODE) tools/compile_tracks.mjs
+
+maps: ## 构建模型地图（Blender 侧）：source/maps/<id>/ → assets/maps/<id>/{<id>.glb,<id>.route.json}
+	$(BLENDER) -b --factory-startup --python source/maps/atoll_race/scripts/build.py -- --save
+
+map-check: ## 模型地图验收（Blender 侧，只读交付文件）
+	$(BLENDER) -b source/maps/atoll_race/atoll_race.blend --python source/maps/atoll_race/scripts/verify.py
 
 scenery: ## 拉取自研赛道的素材（Poly Haven 贴图 + Kenney 模型，CC0）→ assets/scenery/
 	$(NODE) tools/fetch_scenery_assets.mjs all
@@ -126,6 +135,9 @@ test-audio: ## 音频门禁（无头可跑）
 
 test-track: ## 赛道模型门禁（路线 / 重建路面 / 检查点，无头可跑）
 	$(GODOT) --headless --fixed-fps 60 --path . --script res://tools/test_track.gd
+
+test-map: ## 模型地图门禁（模型加载 / COL_* 碰撞 / 出生点 / 检查点 / 小地图，无头可跑）
+	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/test_model_map.gd
 
 test-track-yaml: ## 赛道编译门禁（YAML 读取器 / 样条 / 编译出来的模型）
 	$(NODE) tools/test_track_yaml.mjs
@@ -165,7 +177,7 @@ probe: ## 操控手感探针（量化直行噪声 / 转向响应 / 定舵滑梯 
 	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/probe_handling.gd
 
 test: ## 跑全部门禁（无截图快速模式，~25s；要看截图单独跑 make test-auto）
-	$(MAKE) NO_SHOTS=1 test-camera test-suspension test-paint test-minimap test-dial test-audio test-track test-track-yaml test-tracks test-editor test-editor-yaml track-stats test-chunks test-auto
+	$(MAKE) NO_SHOTS=1 test-camera test-suspension test-paint test-minimap test-dial test-audio test-track test-map test-track-yaml test-tracks test-editor test-editor-yaml track-stats test-chunks test-auto
 
 screenshots: ## 重新生成 README 的交付截图（docs/screenshots/，需开窗口）
 	$(GODOT) --path . --resolution 1280x720 --position $(GUI_POS) --fixed-fps 60 --script res://tools/capture_docs.gd
