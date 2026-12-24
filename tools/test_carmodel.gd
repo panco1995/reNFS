@@ -10,6 +10,9 @@ extends SceneTree
 ## 4) 内饰：方向盘能转、指针能读、眼点与不合并时一致；
 ## 5) 材质细节：P1 金属漆带 flake 贴图、纯色漆不带、碳纤带织纹、灯罩 specular 拉满；
 ##    P2 车窗（风挡 / 侧窗）换 car_glass.gdshader、灯罩保持 StandardMaterial3D。
+## 6) 车牌：前后两块 Plate_Front / Plate_Rear 都在、材质名 Plate_Base、带 0..1 平面 UV；
+##    合并后车身里只剩 1 份车牌材质且就是 CarPlate.material_for(cid)（号码贴图来自
+##    CarSpecs.CARS[cid].plate）—— 丢 UV / 号码串错 / 漏车都是静默故障。
 ##
 ## 跑法：
 ## godot --headless --fixed-fps 60 --path . -s res://tools/test_carmodel.gd
@@ -69,6 +72,13 @@ func _collect_materials(node: Node, out: Dictionary) -> void:
 				out[mat.get_instance_id()] = mat
 	for c in node.get_children():
 		_collect_materials(c, out)
+
+
+func _collect_plate_nodes(node: Node, out: Array) -> void:
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null and str(node.name).begins_with("Plate_"):
+		out.append(node)
+	for c in node.get_children():
+		_collect_plate_nodes(c, out)
 
 
 func _lamp_channels(cid: String, body: Node3D) -> Dictionary:
@@ -220,6 +230,40 @@ func _test_car(cid: String) -> void:
 		_fail("%s: no transparent lamp lens material found" % cid)
 	if cid == "gt1" and carbon_count < 2:
 		_fail("%s: expected Carbon_Weave + Carbon_Matte, got %d" % [cid, carbon_count])
+
+	# 6) 车牌：前后两块几何 + Plate_Base 材质 + UV；合并后共用车牌号贴图材质
+	# 几何要在 GLB 原始零件树里看（合并后节点名没了）—— 直接实例化一份 GLB。
+	var raw_scene := (load(glb) as PackedScene).instantiate()
+	var raw_plates: Array = []
+	_collect_plate_nodes(raw_scene, raw_plates)
+	var raw_plate_names: Array = []
+	for p in raw_plates:
+		var pmi := p as MeshInstance3D
+		raw_plate_names.append(str(pmi.name))
+		var pmat := pmi.mesh.surface_get_material(0) as BaseMaterial3D
+		if pmat == null or pmat.resource_name != CarPlate.PLATE_MATERIAL:
+			_fail("%s: plate node %s material is '%s' (want Plate_Base)" % [cid, pmi.name, str(pmat.resource_name) if pmat != null else "null"])
+		if pmi.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV] == null:
+			_fail("%s: plate node %s has no UV (export_vehicles.py 4b missing)" % [cid, pmi.name])
+	if raw_plates.size() != 2 or not raw_plate_names.has("Plate_Front") or not raw_plate_names.has("Plate_Rear"):
+		_fail("%s: expected Plate_Front + Plate_Rear, got %s" % [cid, str(raw_plate_names)])
+	raw_scene.free()
+	var plate_spec := str(spec.get("plate", ""))
+	if plate_spec == "" or CarPlate.number_for(cid) != plate_spec:
+		_fail("%s: CarSpecs plate '%s' vs CarPlate.number_for '%s'" % [cid, plate_spec, CarPlate.number_for(cid)])
+	var plate_count := 0
+	var want_plate := CarPlate.material_for(cid)
+	for id in mats:
+		var pm := mats[id] as Material
+		if pm.resource_name != CarPlate.PLATE_MATERIAL:
+			continue
+		plate_count += 1
+		if pm != want_plate:
+			_fail("%s: merged plate material is not CarPlate.material_for(%s)" % [cid, cid])
+		elif (pm as BaseMaterial3D).albedo_texture == null:
+			_fail("%s: merged plate material lost its albedo texture" % cid)
+	if plate_count != 1:
+		_fail("%s: expected 1 plate material after merge (front + rear share it), got %d" % [cid, plate_count])
 
 	if _fails == 0:
 		_ok("%s: %d -> %d nodes, spots=%d, lamps %d -> %d, needles=%d, steer=%.2f, glass=%d, lens=%d, carbon=%d" % [

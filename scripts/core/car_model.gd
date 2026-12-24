@@ -86,7 +86,7 @@ static func build_from_packed(glb_path: String, packed: PackedScene, car_id: Str
 	## 清漆与背面剔除都在合并**之前**做：它们改的是材质资源，合并后的网格
 	## 用的是同一批材质对象，顺序改到后面也行但这里改一次覆盖所有源节点。
 	_restore_clearcoat(body, glb_path)
-	_apply_material_look(scene_root)
+	_apply_material_look(scene_root, car_id)
 	_apply_cull(scene_root)
 	var interior_meshes := _merge_scene(scene_root, car_id)
 	for wroot in wroots:
@@ -606,13 +606,33 @@ static var _flake_tex := {}
 static var _weave_tex := {}
 
 
-## 材质细节入口：车窗折射 shader + 玻璃镜面近似 + 碳纤维织纹
+## 材质细节入口：车窗折射 shader + 玻璃镜面近似 + 碳纤维织纹 + 车牌号码贴图
 ## （车漆 flake 在 _duplicate_paint_material）。在合并之前改（合并后的网格引用
 ## 同一批材质 / 覆盖材质）。
-static func _apply_material_look(root: Node) -> void:
+static func _apply_material_look(root: Node, car_id: String = "") -> void:
 	_apply_glass_shader(root)
 	_apply_glass_specular(root)
 	_apply_carbon_weave_walk(root, {})
+	_apply_plate_texture(root, car_id)
+
+
+## 车牌：GLB 里 `Plate_Base` 只是 440×140 mm 白板（UV 由导出脚本铺满 0..1），
+## 这里换成 CarPlate 生成的车牌号贴图材质（`CarSpecs.CARS[car].plate`）。
+static func _apply_plate_texture(root: Node, car_id: String) -> void:
+	var plate_mat := CarPlate.material_for(car_id)
+	_apply_plate_texture_walk(root, plate_mat)
+
+
+static func _apply_plate_texture_walk(node: Node, plate_mat: StandardMaterial3D) -> void:
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		var mi := node as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			var mat := mi.mesh.surface_get_material(s) as BaseMaterial3D
+			if mat == null or mat.resource_name != CarPlate.PLATE_MATERIAL:
+				continue
+			mi.set_surface_override_material(s, plate_mat)
+	for c in node.get_children():
+		_apply_plate_texture_walk(c, plate_mat)
 
 
 # ---------------------------------------------------------------- 车窗折射

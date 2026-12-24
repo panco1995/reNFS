@@ -27,12 +27,13 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
   零件树（每个零件一个带语义名的对象）        ──►    完整零件树 + 扁平 Principled +        ──►   CarModel.build(glb, car_id)
   扁平材质（无贴图）                                KHR_materials_clearcoat 等扩展（无贴图）        ├─ 朝向 / 拆轮组 / 补清漆
         │  make vehicles（tools/export_vehicles.py）                                     ├─ 背面剔除（make solids 名单）+ 材质细节（flake / 织纹 / 车窗折射 shader）
-        ▼                                                                                 ├─ 按材质合并（_merge_scene）
-  assets/vehicles/<id>/exports/<Name>_game.glb  ──►                                     ├─ 换车漆 / CarLights / CarInterior
+        ▼                                                                                 ├─ 车牌印号（CarPlate，Plate_Front / Plate_Rear）
+  assets/vehicles/<id>/exports/<Name>_game.glb  ──►                                     ├─ 按材质合并（_merge_scene）
+                                                                                      ├─ 换车漆 / CarLights / CarInterior
   make solids（tools/measure_vehicle_solidity.py）→ generated/car_solid_materials.json ──┘
 ```
 
-- **Blender 侧负责几何与命名**（零件名、材质名、principled 标量、清漆 / transmission 等 glTF 扩展）；**Godot 侧负责一切写实化与运行时动作**（清漆补回、背面剔除、合并、材质细节、车窗折射 shader、换色、灯光、方向盘 / 仪表），跟地图的「材质写实化一律留到 Godot 侧做」一致 —— 车模 GLB 里**没有贴图**。
+- **Blender 侧负责几何与命名**（零件名、材质名、principled 标量、清漆 / transmission 等 glTF 扩展）；**Godot 侧负责一切写实化与运行时动作**（清漆补回、背面剔除、合并、材质细节、车窗折射 shader、车牌印号、换色、灯光、方向盘 / 仪表），跟地图的「材质写实化一律留到 Godot 侧做」一致 —— 车模 GLB 里**没有贴图**。
 - **按名取件的契约**（改名 / 挪零件前先查这张表；对不上不会报错，只是静默失效）：
 
 | 节点名 | 谁用 | 约定 |
@@ -44,8 +45,9 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `Interior_Seat_[LR]_Cushion` / `_Backrest` | `car_interior.gd` | 推驾驶位眼点（座舱机位） |
 | `Body_Shell` | `tools/test_paint.gd` | 门禁按名取它验「表面 0 是 Paint_ 材质」 |
 | 材质名 `Paint_*` | `CarModel._collect_paint_materials` | 每车只此一类上漆材质；换色只改它的副本 |
+| `Plate_Front` / `Plate_Rear` + 材质名 `Plate_Base` | `car_plate.gd` / `CarModel._apply_plate_texture` | 车牌本体是 440×140×10 mm 的白板 box（`details.py::build_plates`，中心 y = 该车最外表面 ± 11 mm，即 6 mm 间隙；z 按车型调）；`tools/export_vehicles.py` 4b 段按牌面矩形给 0..1 平面 UV（前牌 u 从车左→右，后牌 u 从车后视角左→右；v 在 glTF 导出后 Godot 顶 = 0），覆盖 smart UV。号码文字由 Godot 侧 `CarPlate` 印，GLB 保持无贴图；缺任一牌面 / UV / `Plate_Base` 名字 → `test_carmodel` 报错 |
 
-- **合并（`CarModel._merge_scene` / `_merge_wheel`）在 Godot 运行时做，不改 GLB**：上屏网格节点 286（GT1）/ 294（996）/ 297（F40）/ 220（ModelY）/ 259（Santana）→ ~28–40，实机车本身 draw call ~865 → ~195。粒度由上面的契约决定：静态车身、内饰各 1 节点（按材质分 surface）；灯组按 **(通道集合 × 左右) × 材质** 各 1 节点、节点名沿用组里最短的源名字；轮组每轮 1 节点；表里「按名取件」的零件保持独立（`_keep_separate`）。内饰与灯组不投阴影。
+- **合并（`CarModel._merge_scene` / `_merge_wheel`）在 Godot 运行时做，不改 GLB**：上屏网格节点 288（GT1）/ 296（996）/ 299（F40）/ 222（ModelY）/ 261（Santana）→ ~28–40，实机车本身 draw call ~865 → ~195。粒度由上面的契约决定：静态车身、内饰各 1 节点（按材质分 surface）；灯组按 **(通道集合 × 左右) × 材质** 各 1 节点、节点名沿用组里最短的源名字；轮组每轮 1 节点；表里「按名取件」的零件保持独立（`_keep_separate`）。内饰与灯组不投阴影。
 - **背面剔除的名单是量出来的**：`make solids` 在 Blender 里 import 每份 GLB、焊掉 UV 接缝后逐个网格验 `BMEdge.is_manifold` + 绕序一致 + 有向体积 > 0，只有**五辆车里所有用它生成的网格都封闭**的材质才写进 `solid_materials`（`_apply_cull` 给它们 `CULL_BACK`，其余保持双面 —— GLB 里材质全是 `doubleSided`）。改了资产 / 新增材质后重跑 `make solids`；薄片件（玻璃、灯罩、格栅网、表盘贴片）永远进不了名单。
 - **材质细节在 Godot 侧补（`CarModel._apply_material_look`）**：GLB 里没有贴图，材质只有纯标量。
   - **金属漆颗粒**（`metallic >= 0.3` 的车漆副本）：roughness 细颗粒（0.72–1.28）+ 法线微凸起（`normal_scale 0.25`），物体空间三平面 0.10 m；纯色漆（GT1 0.06 / F40 0.15）不加，保持干净。
@@ -56,7 +58,8 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
   - **别按 1/距离放大折射偏移**：座舱机位里风挡离相机只有 0.3 m，`normal.xy / dist` 会把偏移放大到 0.2 UV，采到仪表盘 / 车身的像素（实测座舱 58% 像素变样）。
   - 灯罩（`Headlight_ClearLens` / `Indicator_Amber`）**不换 shader**：`CarLights` 要按通道改它们的 `emission`，必须保持 `StandardMaterial3D`。
   - 实测（固定时序截图对比 P1）：座舱 mean 差 7.8（风挡略偏蓝、略暗）、影棚侧视 2.31% 像素有变化（玻璃反射更亮）、追尾视角 0.00%（车外远距离玻璃占比小）。
-- 重导车模后：`make import` → `make gaps` → `make solids` → `make test-carmodel test-camera test-paint test-suspension`。
+- **车牌号在 Godot 侧印（`scripts/core/car_plate.gd`，`CarModel._apply_plate_texture`）**：号码取 `CarSpecs.CARS[car].plate`（8 字符 A-Z / 0-9 / 空格 / `-`，缺省 `RNFS 000`），用内置 5×7 点阵在 264×84 RGB8 图里画蓝底白字（2 px 深色包边 + 4 px 白边，`GLYPH_SCALE = 5`），`generate_mipmaps()`，再按 `surface_override_material` 换掉 `Plate_Base`。不用字体资源 / SubViewport —— headless 门禁里也能生成同一张贴图。材质 `resource_name` 保持 `Plate_Base`、roughness 0.38、metallic 0、`TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC`，按号码串缓存（`static var _cache`）；前 / 后牌共用同一份材质，合并后进 `Body_Static_Merged` 的一个 surface。`Plate_Base` 是封闭 box → 已进 `make solids` 名单。
+- 重导车模后：`make import` → `make gaps` → `make solids` → `make test-carmodel test-camera test-paint test-suspension`。车牌位置改动后逐车拍前后特写目检（`tools/preview_built.gd` 自定义机位，车尾 +Z）。
 
 ## 材质名约定
 

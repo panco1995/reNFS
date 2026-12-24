@@ -9,7 +9,7 @@
 | `make test-camera` | `test_camera.gd` | 视角表自洽、追尾机位独立于车身、第一人称藏车身、车内视角转向 / 眼点 / 五车同侧、拍照模式（进出不跳、脱离车、屏蔽驾驶输入、俯仰限 85°、HUD 开关、车自动刹停） | 无头 |
 | `make test-suspension` | `test_suspension.gd` | 落地与急刹：胎顶上抬 ≤ 轮拱余量、底盘不入地、车壳最低点在地面之上、轮胎贴地 | 无头 |
 | `make test-paint` | `test_paint.gd` | 每车 4 轮 + `Paint_` 材质、卡钳不在轮组、原厂 / 方案配色与还原、选色语义、不写 `settings.cfg` | 无头 |
-| `make test-carmodel` | `test_carmodel.gd` | 车模按材质合并（`CarModel._merge_scene` / `_merge_wheel`）：上屏节点数确实降到 ≤ 60、包围盒 / 车漆材料数 / `Body_Shell` 不变、灯光各通道与左右转向灯都在、SpotLight 仍 2 盏、方向盘能转 / 指针数量 / 眼点与不合并时一致、材质细节（金属漆 flake 贴图、纯色漆不带、碳纤织纹、灯罩 specular 1.0、三平面为物体空间）、P2 车窗换 `car_glass.gdshader`（风挡 / 侧窗 2 个、灯罩仍是 StandardMaterial3D） | 无头 |
+| `make test-carmodel` | `test_carmodel.gd` | 车模按材质合并（`CarModel._merge_scene` / `_merge_wheel`）：上屏节点数确实降到 ≤ 60、包围盒 / 车漆材料数 / `Body_Shell` 不变、灯光各通道与左右转向灯都在、SpotLight 仍 2 盏、方向盘能转 / 指针数量 / 眼点与不合并时一致、材质细节（金属漆 flake 贴图、纯色漆不带、碳纤织纹、灯罩 specular 1.0、三平面为物体空间）、P2 车窗换 `car_glass.gdshader`（风挡 / 侧窗 2 个、灯罩仍是 StandardMaterial3D）、车牌（GLB 零件树里 `Plate_Front` + `Plate_Rear` 都在且材质名 `Plate_Base`、带 UV；`CarPlate.number_for(cid)` 与 `CarSpecs.CARS[cid].plate` 一致；合并后只有 1 份车牌材质且就是 `CarPlate.material_for(cid)`、带号码贴图） | 无头 |
 | `make test-minimap` | `test_minimap.gd` | 小地图投影（车头朝上、左右不反、四朝向的北向、面板量程与前瞻）、每张地图有路网且出生点在路网上、闭环链首尾相接、里程 / 下一个检查点（按里程顺移、跑过最后一个回到第一个）/ 终点门 | 无头 |
 | `make test-dial` | `test_dial.gd` | 速度表盘指针角度随速度线性、刻度与量程对齐 | 无头 |
 | `make test-audio` | `test_audio.gd` | 总线结构、BGM 随机轮播、音量、UI 与车辆音效 | 无头 |
