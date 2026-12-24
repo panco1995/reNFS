@@ -12,6 +12,9 @@ extends SceneTree
 ##   4) 视点中心 = 车 + 前向 × LOOK_AHEAD（车标因此落在面板中心偏下）
 ##   5) 真实赛道：出生点在路上；车前方 50 m 的路面点落在屏幕上方
 ##   6) 每条赛道都有路网数据
+##   7) 闭环赛道链首尾相接（小地图不在起跑线留缺口）
+##   8) 里程 / 下一个检查点 / 终点：起跑点在 0 附近、检查点里程对得上
+##      route.json，下一个检查点按里程顺移，跑过最后一个回到第一个
 ##
 ## 跑法: godot --headless --path . -s res://tools/test_minimap.gd
 
@@ -28,6 +31,8 @@ func _initialize() -> void:
 	_test_view_center()
 	_test_data()
 	_test_real_track()
+	_test_closed_chain()
+	_test_route_features()
 	print("")
 	if _bad == 0:
 		print(">>> 小地图投影全部通过")
@@ -120,3 +125,56 @@ func _test_real_track() -> void:
 					around += 1
 					break
 		_ok(around > 0, "%s 车周围 40 m 内有路面" % tid)
+
+## 7) 闭环链首尾相接：小地图路带和选图页路线图都在起跑线闭合
+func _test_closed_chain() -> void:
+	for tid in CarSpecs.TRACKS.keys():
+		if not MapAsset.is_closed(tid):
+			continue
+		var chains: Array[PackedVector3Array] = MapAsset.chains(tid)
+		if chains.is_empty():
+			continue
+		var c := chains[0]
+		var gap := Vector2(c[c.size() - 1].x - c[0].x, c[c.size() - 1].y - c[0].y).length()
+		_ok(gap < 0.05, "%s 闭环路网首尾相接" % tid, "首尾差 %.2f m" % gap)
+
+## 8) 里程 / 下一个检查点：投影和顺移不能错（错了不会报错，只会把标记指到
+## 错误的门上）
+func _test_route_features() -> void:
+	for tid in CarSpecs.TRACKS.keys():
+		var gates := MapAsset.gate_specs(tid)
+		if gates.size() < 2:
+			_ok(false, "%s 缺少起终点 / 检查点数据" % tid)
+			continue
+		var map := Minimap.new()
+		map.setup(tid)
+		var start: Dictionary = MapAsset.start_spec(tid)
+		var p0: Vector3 = start.get("position", Vector3.ZERO)
+		var s0 := map.progress_at(p0.x, p0.z)
+		var total := MapAsset.length(tid)
+		_ok(s0 < 15.0 or absf(s0 - total) < 15.0,
+			"%s 起跑点里程在起点 / 终点线附近" % tid, "s=%.1f / %.1f m" % [s0, total])
+
+		var cps: Array = MapAsset.checkpoint_specs(tid)
+		var cp1: Dictionary = cps[0]
+		var p1: Vector3 = cp1.get("position", Vector3.ZERO)
+		var s1 := map.progress_at(p1.x, p1.z)
+		_ok(absf(s1 - float(cp1.get("s", 0.0))) < 15.0,
+			"%s 检查点 1 里程与 route.json 一致" % tid,
+			"投影 %.1f vs 数据 %.1f" % [s1, float(cp1.get("s", 0.0))])
+
+		var before := map.next_checkpoint(s1 - 50.0)
+		_ok(int(before.get("index", -1)) == int(cp1.get("index", -2)),
+			"%s 检查点 1 之前的下一个检查点是 1" % tid, "实际 %s" % str(before.get("index", -1)))
+		var after := map.next_checkpoint(s1 + 20.0)
+		_ok(int(after.get("index", -1)) == int(cps[1].get("index", -2)),
+			"%s 过了检查点 1 之后的下一个是 2" % tid, "实际 %s" % str(after.get("index", -1)))
+
+		var last_cp: Dictionary = cps[cps.size() - 1]
+		var wrap := map.next_checkpoint(float(last_cp.get("s", 0.0)) + 20.0)
+		_ok(int(wrap.get("index", -1)) == int(cp1.get("index", -2)),
+			"%s 跑过最后一个检查点后回到检查点 1" % tid,
+			"实际 %s" % str(wrap.get("index", -1)))
+		var fin := map.finish_gate()
+		_ok(str(fin.get("kind", "")) == "start" and int(fin.get("index", -1)) == 0,
+			"%s 有终点门（kind=start, index=0）" % tid)

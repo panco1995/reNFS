@@ -18,8 +18,9 @@ extends RefCounted
 ## 所以轴向换算在导出时就用 verify.py 钉子钉住，这里只负责按同一约定读。
 
 const ROOT := "res://assets/maps"
-## 小地图的取点步长（m）。
-const MINIMAP_STEP := 4.0
+## 小地图的取点步长（m）。2 m 时曲线上相邻弦高差 < 0.05 px（最小弯半径
+## 17.6 m），画出来的路带不会看出一段段的折线。
+const MINIMAP_STEP := 2.0
 
 static var _routes: Dictionary = {}
 static var _chains: Dictionary = {}
@@ -123,9 +124,17 @@ static func gate_specs(map_id: String) -> Array:
 	return out
 
 
+## 赛道是不是闭环（`route.json` 的 `closed`）。
+static func is_closed(map_id: String) -> bool:
+	var r := route(map_id)
+	return bool(r.get("closed", false)) if not r.is_empty() else false
+
+
 ## 小地图 / 选图页用的路网链条：每条链是一串 Vector3(x, z, 半路宽 m)。
 ##
-## 由中心线按 MINIMAP_STEP 抽点，除封闭赛道首尾之外不重复取点。
+## 由中心线按 MINIMAP_STEP 抽点；闭环赛道会把起点补在链尾，首尾坐标相同 ——
+## 不补的话最后一采样点距起点约一个步长，小地图和选图页路线图都在起跑线处
+## 留一条缺口。
 ##
 ## 每次返回一份**新数组**（外层拷贝；里面的 PackedVector3Array 是写时拷贝值类型，
 ## 不额外占内存）。原因：调用方会就地清空手里的数组（Minimap.setup 先
@@ -157,6 +166,14 @@ static func chains(map_id: String) -> Array[PackedVector3Array]:
 				next_s = acc + step
 			prev = v
 			first = false
+		# 闭环：把起点接回链尾，路带和小地图里程都以它作为终点线
+		if bool(r.get("closed", false)) and pts.size() >= 2:
+			var tail_gap := Vector2(pts[pts.size() - 1].x - pts[0].x,
+				pts[pts.size() - 1].y - pts[0].y).length()
+			if tail_gap < 0.05:
+				pts[pts.size() - 1] = pts[0]
+			else:
+				pts.append(pts[0])
 		if pts.size() >= 2:
 			out.append(pts)
 	_chains[map_id] = out
