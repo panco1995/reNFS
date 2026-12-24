@@ -14,8 +14,11 @@ extends RefCounted
 ## 2. **主要材质换成贴图版**：albedo + 法线 + ORM（R=AO / G=粗糙度 / B=金属度）三张
 ##    图，来自 CC0 贴图集 `assets/textures/pbr/`（Poly Haven，见那里的 README）。
 ##    - 有米制 UV 的（路面 / 木桥面：u = 横向米数、v = 沿路里程米数）走 UV 平铺；
-##    - 没 UV 的（地形 / 树干 / 茅草 / 礁石）走**世界空间三平面投影**（triplanar），
-##      贴图密度按「米」统一，不依赖 UV、不拉伸。
+##    - 没 UV 的（地形 / 树干 / 茅草 / 礁石 / 护栏 / 路缘）走**世界空间三平面投影**
+##      （triplanar），贴图密度按「米」统一，不依赖 UV、不拉伸。
+## 3. **没有合适贴图的材质加噪声微变化**（NOISE 表）：保留 glb 原色 / 金属度 / 粗糙度，
+##    只叠一层运行时生成的灰度噪声当 roughness_texture、噪声法线当 normal_texture，
+##    同样走三平面。用来打破「整块光滑塑料」的观感（护栏镀锌钢、轮胎墙、路面油漆）。
 ##    没进表的材质保持 glb 原色（只做第 1 步）。
 
 ## 贴图集根目录：`<root><集名>/<集名>_{diff,nor_gl,arm}_1k.jpg`
@@ -88,6 +91,38 @@ const MATERIALS := {
 	"Villa_Thatch": {
 		"tex": "reed_roof_04", "map": "triplanar", "tile": 1.6,
 		"tint": Color(0.95, 0.93, 0.90), "rough": 1.0, "normal": 1.0,
+	},
+	# --- 赛道护栏 / 路缘（混凝土贴图 + 乘色，无 UV 走三平面）
+	"Barrier_Concrete": {
+		"tex": "concrete_wall_009", "map": "triplanar", "tile": 2.4,
+		"tint": Color(0.96, 0.95, 0.92), "rough": 1.0, "normal": 0.8,
+	},
+	"Kerb_Red": {
+		"tex": "concrete_wall_009", "map": "triplanar", "tile": 1.0,
+		"tint": Color(1.0, 0.24, 0.20), "rough": 0.9, "normal": 0.7,
+	},
+	"Kerb_White": {
+		"tex": "concrete_wall_009", "map": "triplanar", "tile": 1.0,
+		"tint": Color(0.97, 0.97, 0.95), "rough": 0.9, "normal": 0.7,
+	},
+}
+
+## 噪声微变化材质（按 glb 材质名）：不换 albedo，保留 glb 原色 / 金属度 / 粗糙度。
+## - `kind`：噪声档位（见 _make_surface_noise）：`steel` = 细颗粒镀锌钢，`soft` = 低频橡胶 / 漆面
+## - `tile`：一张噪声覆盖的米数（三平面）
+## - `rough`：roughness = glb 原值 × 该倍率 × 噪声（噪声均值 ~0.5，所以倍率一般 > 1）
+## - `normal`：噪声法线强度
+## - `tint`：可选，覆盖 albedo_color（sRGB）；不给就保留 glb 原色
+const NOISE := {
+	"Barrier_Steel": {
+		"kind": "steel", "tile": 0.8, "rough": 1.7, "normal": 0.15,
+		"tint": Color(0.74, 0.75, 0.77),
+	},
+	"Barrier_TireWall": {
+		"kind": "soft", "tile": 0.9, "rough": 1.9, "normal": 0.30,
+	},
+	"Track_Paint": {
+		"kind": "soft", "tile": 1.2, "rough": 1.4, "normal": 0.10,
 	},
 }
 
@@ -177,6 +212,8 @@ static func apply(model: Node) -> int:
 	var water_noise := {}  ## 懒加载：只有模型里真的有水面材质才生成
 	# 植被：叶片用的世界空间斑驳噪声，也是运行时生成
 	var foliage_noise: Texture2D = null
+	# 噪声微变化材质：粗糙度噪声 + 法线噪声，同上懒加载
+	var surface_noise := {}
 	var textured := 0
 	for mat_name in sources:
 		if terrain != null and TERRAIN_LAYERS.has(mat_name):
@@ -190,6 +227,11 @@ static func apply(model: Node) -> int:
 			if foliage_noise == null:
 				foliage_noise = _noise_tex(7104, 0.05, 256, false, 0.0, 3)
 			built[mat_name] = _build_foliage_material(mat_name, sources[mat_name], foliage_noise)
+			textured += 1
+		elif NOISE.has(mat_name):
+			if surface_noise.is_empty():
+				surface_noise = _make_surface_noise()
+			built[mat_name] = _build_noise_material(mat_name, sources[mat_name], surface_noise)
 			textured += 1
 		elif MATERIALS.has(mat_name):
 			built[mat_name] = _build_material(mat_name, sources[mat_name])
@@ -275,6 +317,34 @@ static func _make_water_noise() -> Dictionary:
 		"wave_normal_b": _noise_tex(7102, 0.030, 512, true, 3.5, 3),
 		"foam_noise": _noise_tex(7103, 0.035, 256, false, 0.0, 3),
 	}
+
+
+## 噪声微变化材质用到的噪声图（运行时生成，不入库），分两档：
+##   steel：细颗粒 roughness 噪声（镀锌钢的晶花）+ 很轻的法线噪声
+##   soft ：低频 roughness 噪声（橡胶 / 漆面的磨损斑）+ 稍强的法线噪声
+## roughness 噪声用 color_ramp 收窄到中间段（0.30–0.70），避免出现全亮 / 全暗的大斑块。
+static func _make_surface_noise() -> Dictionary:
+	return {
+		"steel": {
+			"rough": _ramp_tex(7201, 0.11, 256, 3, 0.32, 0.68),
+			"normal": _noise_tex(7202, 0.05, 256, true, 3.0, 3),
+		},
+		"soft": {
+			"rough": _ramp_tex(7203, 0.015, 256, 3, 0.30, 0.70),
+			"normal": _noise_tex(7204, 0.03, 256, true, 4.0, 3),
+		},
+	}
+
+
+## 灰度噪声贴图：把 _noise_tex 的输出映射到 [lo, hi] 灰阶（乘在 albedo 上时用来缩对比）。
+static func _ramp_tex(seed_value: int, frequency: float, size: int, octaves: int,
+		lo: float, hi: float) -> NoiseTexture2D:
+	var tex := _noise_tex(seed_value, frequency, size, false, 0.0, octaves)
+	var g := Gradient.new()
+	g.set_color(0, Color(lo, lo, lo))
+	g.set_color(1, Color(hi, hi, hi))
+	tex.color_ramp = g
+	return tex
 
 
 static func _noise_tex(seed_value: int, frequency: float, size: int, as_normal: bool,
@@ -416,6 +486,34 @@ static func _build_material(mat_name: String, src: StandardMaterial3D) -> Standa
 		m.uv1_world_triplanar = true
 		m.uv1_scale = Vector3.ONE / maxf(tile_m, 0.01)
 	# 掠射角（路面 / 远处地形）各向异性过滤，避免贴图糊成一片
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return m
+
+
+## 按 NOISE 表的一项造一份噪声微变化材质：从 glb 原材质复制，保留原色 / 金属度，
+## 只叠 roughness 噪声 + 噪声法线（三平面投影，按米）。
+static func _build_noise_material(mat_name: String, src: StandardMaterial3D,
+		noise: Dictionary) -> StandardMaterial3D:
+	var spec: Dictionary = NOISE[mat_name]
+	var m := src.duplicate() as StandardMaterial3D
+	m.resource_name = mat_name
+	m.vertex_color_use_as_albedo = false
+	if spec.has("tint"):
+		m.albedo_color = spec.tint
+
+	var kind := String(spec.get("kind", "soft"))
+	var noise_set: Dictionary = noise[kind]
+	m.roughness_texture = noise_set.rough
+	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GRAYSCALE
+	m.roughness *= float(spec.get("rough", 1.0))
+	m.normal_enabled = true
+	m.normal_texture = noise_set.normal
+	m.normal_scale = float(spec.get("normal", 0.2))
+
+	var tile_m := float(spec.get("tile", 1.5))
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE / maxf(tile_m, 0.01)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return m
 

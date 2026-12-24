@@ -179,6 +179,15 @@ func _run() -> void:
 	_check(foliage_bad.is_empty(),
 		"%s: every foliage material runs the foliage shader (sway + noise + bark) (%s)" % [
 			map_id, str(foliage_bad)])
+	var noise_bad: Array = []
+	for mat_name in MapMaterials.NOISE:
+		var nm := mats.get(mat_name) as StandardMaterial3D
+		if nm == null or nm.roughness_texture == null or nm.normal_texture == null \
+				or not nm.uv1_world_triplanar:
+			noise_bad.append(mat_name)
+	_check(noise_bad.is_empty(),
+		"%s: every noise material has its roughness + normal noise (triplanar) (%s)" % [
+			map_id, str(noise_bad)])
 
 	# --- 3c) 天空 / 环境：地图配了 HDRI 但没挂上会静默退回程序化渐变（画面看着正常但没反射）
 	var we := sess.get_node_or_null("WorldEnvironment") as WorldEnvironment

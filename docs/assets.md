@@ -9,7 +9,7 @@
 | **车模 GLB** | 五辆程序化 PBR 车辆的 GLB（保留完整零件树） | `assets/vehicles/<id>/exports/`（入库） | 见 [`assets/vehicles/README.md`](../assets/vehicles/README.md) |
 | **车模源码** | 五辆车的 Blender 工作区（`.blend` + 建模脚本 + 零件清单 + 验证渲染）与工具脚本 | `source/vehicles/<id>/`、`source/vehicles/tools/`（`.gdignore`） | `make vehicles` 重新导出；工具见 [`source/vehicles/tools/README.md`](../source/vehicles/tools/README.md) |
 | **第三方库** | 车辆物理 GEVP（MIT） | `addons/gevp/`（入库） | 含多处 reNFS 补丁，见[车辆物理与配色](vehicle-physics.md) |
-| **地图 PBR 贴图** | 7 套 CC0 贴图（albedo / 法线 / ORM，1k JPG） | `assets/textures/pbr/`（入库） | Poly Haven CC0，见 [`assets/textures/README.md`](../assets/textures/README.md)；映射表在 `scripts/game/map_materials.gd` |
+| **地图 PBR 贴图** | 8 套 CC0 贴图（albedo / 法线 / ORM，1k JPG） | `assets/textures/pbr/`（入库） | Poly Haven CC0，见 [`assets/textures/README.md`](../assets/textures/README.md)；映射表在 `scripts/game/map_materials.gd` |
 | **天空 HDRI** | 1 张 CC0 全景 HDRI（4k equirect HDR，约 21 MB） | `assets/textures/sky/`（入库） | Poly Haven CC0，见 [`assets/textures/README.md`](../assets/textures/README.md)；按地图配在 `CarSpecs.TRACKS` 的 `sky_hdri` / `sky_rotation` / `sky_energy` |
 | **字体** | UI 字体（英文 / 简体中文 / 日文） | `assets/fonts/`（入库） | SIL OFL 1.1：Anton + Noto Sans SC / JP（许可全文随文件） |
 | **音效 / 音乐 / 界面图** | 界面与环境音效、4 首循环 BGM、菜单底图 | `assets/sounds/`、`assets/music/`、`assets/image/` | 音效包自带 `LICENSE.txt` |
@@ -18,7 +18,7 @@
 
 `assets/maps/<id>/`：`<id>.glb` + `<id>.route.json` + `<id>_thumb.png`（列表缩略图）+ `<id>_shot.png`（选图页大截图）。约定、`COL_*` 碰撞命名、做新图的步骤都写在 [`assets/maps/README.md`](../assets/maps/README.md)。
 
-glb 本身只有纯色材质；写实材质在 Godot 侧按**材质名**补：`scripts/game/map_materials.gd`（`MATERIALS` 表：贴图集 / 平铺米数 / 投影方式 / 色调 / 粗糙度倍率 / 法线强度）+ `scripts/game/terrain_blend.gdshader`（地形沙 / 土 / 礁石三层按顶点色 masks 混合、三平面投影）。Blender 与 Godot 两端在材质名 / 顶点色 / UV / 节点名上的约定见 [`docs/blender-godot.md`](blender-godot.md)。
+glb 本身只有纯色材质；写实材质在 Godot 侧按**材质名**补：`scripts/game/map_materials.gd`（`MATERIALS` 表：贴图集 / 平铺米数 / 投影方式 / 色调 / 粗糙度倍率 / 法线强度；`NOISE` 表：无贴图材质只叠粗糙度 / 法线噪声）+ `scripts/game/terrain_blend.gdshader`（地形沙 / 土 / 礁石三层按顶点色 masks 混合、三平面投影）。Blender 与 Godot 两端在材质名 / 顶点色 / UV / 节点名上的约定见 [`docs/blender-godot.md`](blender-godot.md)。
 
 ```bash
 make maps        # Blender 侧重新构建 → assets/maps/atoll_race/

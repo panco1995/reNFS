@@ -37,12 +37,17 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
 | `Palm_Trunk` | `flora.py` | `FOLIAGE["Palm_Trunk"]`（`"mat"` 指向 `MATERIALS` 同名项） | 三平面 0.9 m · `palm_bark` + 风摆 |
 | `Palm_Frond` / `Palm_Coconut` / `Shrub_Leaf` / `Shrub_Stem` | `flora.py` | `FOLIAGE`（纯色路径） | 无贴图：底色→叶尖色渐变 + 三平面噪声斑驳 + 风摆 + 逆光 |
 | `Water_Lagoon` / `Water_Ocean` | `water.py`（`Water_Surface` 两个材质槽，按面分配） | `WATER` → `water.gdshader` | 无贴图；水深 / 泡沫 / 折射 / 运行时噪声法线 |
+| `Barrier_Concrete` | `track.py`（维修区墙 `Barrier_PitWall`） | `MATERIALS` | 三平面 2.4 m · `concrete_wall_009` |
+| `Kerb_Red` / `Kerb_White` | `track.py`（`Track_Kerbs`） | `MATERIALS`（同一张混凝土贴图乘红 / 白色） | 三平面 1.0 m · `concrete_wall_009` |
+| `Barrier_Steel` | `track.py`（护栏条带 + 立柱 + 门架桁架） | `NOISE`（噪声微变化，保留原色 / 金属度） | 三平面 0.8 m · 细颗粒 roughness 噪声 + 轻法线噪声 |
+| `Barrier_TireWall` | `track.py`（轮胎墙黑色段） | `NOISE` | 三平面 0.9 m · 低频 roughness 噪声 + 法线噪声 |
+| `Track_Paint` | `track.py`（路面边线 / 维修区车道） | `NOISE` | 三平面 1.2 m · 低频 roughness 噪声 + 轻法线噪声 |
 
 ### 未接管（保持 glb 纯色 + 原 roughness / metallic）
 
-`Barrier_Steel`（护栏条带 + 立柱 + 门架桁架）、`Barrier_TireWall` / `Barrier_TireWall_Band`、`Barrier_Concrete`（维修区墙）、`Kerb_Red` / `Kerb_White`、`Track_Paint` / `Track_Paint_Black`、`Coral_*`（6 种）、`Fish_*`（3 种）、`Shell_*`（6 种）、`Sign_*`、`Villa_Glass` / `Villa_Door` / `Villa_Wall_Cladding`、`Pit_Glass` / `Pit_Wall` / `Pit_Roof` / `Pit_GarageDoor`。
+`Barrier_TireWall_Band`、`Track_Paint_Black`、`Coral_*`（6 种）、`Fish_*`（3 种）、`Shell_*`（6 种）、`Sign_*`、`Villa_Glass` / `Villa_Door` / `Villa_Wall_Cladding`、`Pit_Glass` / `Pit_Wall` / `Pit_Roof` / `Pit_GarageDoor`。
 
-按 2026-12 统计共 38 个（最大的是 `Barrier_Steel` 10.9 万面、珊瑚 12.3 万面、贝壳 3.2 万面、鱼 2.3 万面）。`MapMaterials.apply()` 对它们只做一件事：关掉 `vertex_color_use_as_albedo`。
+按 2026-12 统计共 32 个（主要是珊瑚、贝壳、鱼和标牌）。`MapMaterials.apply()` 对它们只做一件事：关掉 `vertex_color_use_as_albedo`。
 
 ### 材质侧硬约束（`verify.py` 会挡）
 
@@ -73,7 +78,7 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
 | `common.py::MB`（`box` / `cyl`） | **不生成 UV**（除非显式 `uvs=`） | 护栏立柱、门架桁架、桥桩、标牌立柱等箱体件 |
 
 - Godot 侧 `MATERIALS` 里 `"map": "uv"` 只给**米制 UV** 的材质用（`tile` 是「一张贴图覆盖多少米」）；其余全部走世界空间三平面（`"map": "triplanar"`），不需要 UV。
-- 注意**同一材质可能同时挂在不同 UV 的网格上**：`Barrier_Steel` 的护栏条带来自 `ribbon()`（米制 UV），立柱和门架桁架来自 `MB`（**没有 UV**）。这种材质以后进 `MATERIALS` 只能用 `triplanar`（或者先给 `MB` 补米制 UV），用 `"map": "uv"` 会在无 UV 的网格上糊成一团。
+- 注意**同一材质可能同时挂在不同 UV 的网格上**：`Barrier_Steel` 的护栏条带来自 `ribbon()`（米制 UV），立柱和门架桁架来自 `MB`（**没有 UV**）。这种材质进 `MATERIALS` 只能用 `triplanar`（或者先给 `MB` 补米制 UV），用 `"map": "uv"` 会在无 UV 的网格上糊成一团；所以 `Barrier_Steel` 走的是 `NOISE`（三平面噪声），不是贴图。
 - `UVQ()` 的 0..1 UV 材质（标牌 / 地面标线）如果以后要贴图，得按 0..1 调 `tile`，不能套米制假设。
 
 ## 网格名约定
@@ -113,11 +118,12 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
 | --- | --- | --- |
 | 保持纯色 | `simple_material("Prefix_Name", color, rough, metallic)`，前缀在白名单里 | 不用改（`apply()` 自动只关顶点色乘色） |
 | 换贴图 PBR | 正确材质名；若要 UV 平铺，网格给**米制 UV**（`ribbon()` 或手给）；否则留空走三平面 | `MapMaterials.MATERIALS["Prefix_Name"] = { tex, map, tile, tint, rough, normal }`；贴图集放 `assets/textures/pbr/<id>/`（`diff` / `nor_gl` / `arm` 三张，法线图按 BC7 三通道 `.import`，见 [`assets/textures/README.md`](../assets/textures/README.md)） |
+| 只加噪声微变化（没有合适贴图） | 正确材质名，扁平 Principled 给好原色 / 金属度 / 粗糙度 | `MapMaterials.NOISE["Prefix_Name"] = { kind, tile, rough, normal, tint? }`（`kind` 选 `steel` 细颗粒 / `soft` 低频；三平面，保留原色与金属度） |
 | 风摆 / 双面薄片 | 几何 + 顶点色通道（如 `Wind`）+ 占位材质名 | 在 `MapMaterials.FOLIAGE` 表加一项（或照 `foliage.gdshader` 写新 shader + `apply()` 分支 + 门禁） |
 | 其他自定义 shader（水面 / 地形那种） | 占位纯色材质 + 需要的顶点色 / 分面材质 | 新 `scripts/game/<name>.gdshader` + `MapMaterials` 表 + `apply()` 分支 + `make import` 生成 `.uid` + `test_model_map.gd` 加检查 + 本文档补一行 |
 
 - 自定义 shader 的几条硬经验：双面薄片要 `cull_disabled` + 按 `FRONT_FACING` 翻法线；法线贴图用 BC7 三通道（不加 `hint_normal`）；同一个采样 helper 函数接收的 `sampler2D` 必须 hint 一致（见[已解决的问题](solved.md)）。
-- 新增 `MapMaterials` 表项后，`test_model_map.gd` 会自动查它：材质在 glb 里存在时必须有 albedo / 法线 / 粗糙度（或对应 shader 参数）。
+- 新增 `MapMaterials` 表项后，`test_model_map.gd` 会自动查它：`MATERIALS` 的材质在 glb 里存在时必须有 albedo / 法线 / 粗糙度，`NOISE` 的材质必须有粗糙度 + 法线噪声且开了世界三平面（或对应 shader 参数）。
 
 **新碰撞体**
 
@@ -159,8 +165,8 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
 | --- | --- |
 | `scripts/core/map_asset.gd` | 读 `<id>.glb` / `<id>.route.json` 的唯一入口 |
 | `scripts/game/session.gd` | `_build_map_from_model()`：实例化 → `MapMaterials.apply()` → `COL_*` → 碰撞体 → 检查点门 |
-| `scripts/game/map_materials.gd` | `MATERIALS` / `WATER` / `FOLIAGE` 表、`apply()` 三分支、噪声贴图生成 |
+| `scripts/game/map_materials.gd` | `MATERIALS` / `NOISE` / `WATER` / `FOLIAGE` 表、`apply()` 分支、噪声贴图生成 |
 | `scripts/game/terrain_blend.gdshader` / `water.gdshader` / `foliage.gdshader` | 地形混合 / 水面 / 植被 |
 | `scripts/game/car_specs.gd` | `TRACKS`：显示名、缩略图 / 大截图、天空 HDRI / 太阳 / 雾 / 曝光 |
 | `tools/test_model_map.gd` | 模型地图门禁（glb / route / `COL_*` / 出生点 / 检查点 / 小地图 / 材质表） |
-| `assets/textures/pbr/` | 7 套 CC0 贴图（`<id>/<id>_{diff,nor_gl,arm}_1k.jpg`） |
+| `assets/textures/pbr/` | 8 套 CC0 贴图（`<id>/<id>_{diff,nor_gl,arm}_1k.jpg`） |

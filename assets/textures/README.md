@@ -13,11 +13,13 @@
 
 游戏侧按 **glb 材质名**把这些贴图配上去，映射表在 `scripts/game/map_materials.gd`
 （`MATERIALS`：贴图集 / 平铺米数 / 投影方式 / 色调 / 粗糙度倍率 / 法线强度）。
+另有 `NOISE` 表：没有合适贴图的材质（护栏镀锌钢、轮胎墙、路漆）不换 albedo，只叠一层
+运行时 `NoiseTexture2D` 生成的粗糙度 + 法线噪声（三平面，按米）。
 **加贴图集或改平铺尺寸只改那张表**，不用动模型；换贴图集 = 换表里的 `tex` 并往这里加目录。
 
 ### 导入设置
 
-`.import` 随文件入库，21 张都是：`compress/mode=2`（VRAM 压缩）、`mipmaps/generate=true`、
+`.import` 随文件入库，24 张都是：`compress/mode=2`（VRAM 压缩）、`mipmaps/generate=true`、
 `detect_3d/compress_to=0`（不让编辑器自动改回去）；`_diff_` 与 `_nor_gl_` 另加
 `compress/high_quality=true`（BC7 三通道）。法线图**不能**开 `compress/normal_map=1`
 （RGTC 只有 R/G 两通道，自定义 shader 直接采样会丢蓝通道，见 [docs/solved.md](../../docs/solved.md)），
@@ -35,6 +37,7 @@
 | `weathered_brown_planks` | `Track_Deck_Planks`、`Timber`、`Timber_Dark` | [diff](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg) / [nor_gl](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg) / [arm](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg) |
 | `palm_bark` | `Palm_Trunk` | [diff](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/palm_bark/palm_bark_diff_1k.jpg) / [nor_gl](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/palm_bark/palm_bark_nor_gl_1k.jpg) / [arm](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/palm_bark/palm_bark_arm_1k.jpg) |
 | `reed_roof_04` | `Villa_Thatch` | [diff](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/reed_roof_04/reed_roof_04_diff_1k.jpg) / [nor_gl](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/reed_roof_04/reed_roof_04_nor_gl_1k.jpg) / [arm](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/reed_roof_04/reed_roof_04_arm_1k.jpg) |
+| `concrete_wall_009` | `Barrier_Concrete`（维修区墙）、`Kerb_Red` / `Kerb_White`（乘色件） | [diff](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_009/concrete_wall_009_diff_1k.jpg) / [nor_gl](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_009/concrete_wall_009_nor_gl_1k.jpg) / [arm](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_009/concrete_wall_009_arm_1k.jpg) |
 
 许可：Poly Haven 全部资产 CC0 1.0（公有领域，可商用、无需署名）；
 <https://polyhaven.com/license>。

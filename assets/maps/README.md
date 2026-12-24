@@ -78,7 +78,7 @@ source/maps/atoll_race/
 ## 已知取舍
 
 - `atoll_race.glb` 是 2156 个平铺的 MeshInstance3D（124 个共享 Mesh 资源）——桌面端没问题；要压 draw call 的话可以在 Godot 里把 `Palm_*` / `Shrub_*` / `Rock_*` / `Coral_*` 转成 MultiMeshInstance3D（模型不改）。
-- 模型只带纯色材质与顶点色（`masks` 植被/礁石权重、`Wind` 摆动权重在顶点色里）。**顶点色是数据不是颜色**：`MapMaterials.apply()` 会把所有材质的 `vertex_color_use_as_albedo` 关掉（否则 B 通道 0 会把地形 / 植物乘黑、乘黄），并把材质表里的 10 个材质换成贴图版（贴图集在 `assets/textures/pbr/`，映射表在 `scripts/game/map_materials.gd`）；地形沙 / 土 / 礁石由 `scripts/game/terrain_blend.gdshader` 按 `masks` 的 R（礁石）/ G（植被）平滑混合。
+- 模型只带纯色材质与顶点色（`masks` 植被/礁石权重、`Wind` 摆动权重在顶点色里）。**顶点色是数据不是颜色**：`MapMaterials.apply()` 会把所有材质的 `vertex_color_use_as_albedo` 关掉（否则 B 通道 0 会把地形 / 植物乘黑、乘黄），并把材质表里的 13 个材质换成贴图版（贴图集在 `assets/textures/pbr/`，映射表在 `scripts/game/map_materials.gd`）；地形沙 / 土 / 礁石由 `scripts/game/terrain_blend.gdshader` 按 `masks` 的 R（礁石）/ G（植被）平滑混合；`Barrier_Steel` / `Barrier_TireWall` / `Track_Paint` 走 `NOISE` 表，保留 glb 原色 / 金属度，只叠一层运行时生成的粗糙度 + 法线噪声（三平面）。
 - **水面**（`Water_Lagoon` / `Water_Ocean`）是 `scripts/game/water.gdshader`：按屏幕深度算垂直水深做浅→深水色与不透明度，屏幕纹理做折射（背景走 `EMISSION`，水体走 `ALBEDO`，`ALPHA = 1` 手动合成），两层噪声法线按世界 xz 滚动，岸线泡沫用水深 + 噪声打散，反射交给引擎镜面。波浪法线 / 泡沫噪声是运行时 `NoiseTexture2D` 生成的（不入库），参数在 `MapMaterials.WATER` 表；水面网格不投影（`cast_shadow` 在 `apply()` 里关掉，否则水下地形被挡光发黑）。
 - **植被**（`Palm_Trunk` / `Palm_Frond` / `Palm_Coconut` / `Shrub_Leaf` / `Shrub_Stem`）是 `scripts/game/foliage.gdshader`：`cull_disabled` 双面（模型是单面薄片几何）、按 `FRONT_FACING` 翻法线、`BACKLIGHT` 逆光透光；顶点着色器用顶点色 `Wind`（R = 摆动权重、G = 高度比例）做风摆（整株按实例原点相位慢摆 + 按世界坐标快抖，位移换算回模型空间）；叶色从底色到叶尖色按 R 渐变，再叠世界空间三平面噪声做明暗斑驳；`Palm_Trunk` 用 `use_texture` 分支走三平面树皮贴图（复用 `MATERIALS` 表里的 `Palm_Trunk` 贴图配置）。参数在 `MapMaterials.FOLIAGE` 表，噪声是运行时 `NoiseTexture2D` 生成（不入库）。植物的轮廓仍是几何薄片，不做 alpha 贴图。
-- 金属 / 混凝土 / 珊瑚 / 贝壳 / 鱼等小材质仍是纯色。
+- 珊瑚 / 贝壳 / 鱼 / 标牌 / 建筑小件（玻璃、门、外墙板）等材质仍是纯色。

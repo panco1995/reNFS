@@ -166,5 +166,5 @@ Godot 不在 PATH 时：`make GODOT="/path/to/godot" <目标>`。Blender 侧命�
 
 - 车辆物理：[Godot Easy Vehicle Physics](https://github.com/DAShoe1/Godot-Easy-Vehicle-Physics)，MIT，许可见 `addons/gevp/LICENSE`。
 - 字体（SIL OFL 1.1，许可全文在 `assets/fonts/`）：[Anton](https://fonts.google.com/specimen/Anton)、[Noto Sans SC](https://fonts.google.com/noto/specimen/Noto+Sans+SC) / [Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP)。
-- 地图 PBR 贴图与天空 HDRI：[Poly Haven](https://polyhaven.com) 的 CC0 资产（7 套 1k 贴图 + 1 张 4k 全景 HDRI），见 [`assets/textures/README.md`](assets/textures/README.md)。
+- 地图 PBR 贴图与天空 HDRI：[Poly Haven](https://polyhaven.com) 的 CC0 资产（8 套 1k 贴图 + 1 张 4k 全景 HDRI），见 [`assets/textures/README.md`](assets/textures/README.md)。
 - 模型地图布景是 Blender 侧自建几何（glb 里只有纯色材质，贴图在 Godot 侧按材质名补，见 `scripts/game/map_materials.gd`）；车辆模型由 `source/vehicles/` 的 Blender 脚本程序化建模导出（无品牌标识）。
