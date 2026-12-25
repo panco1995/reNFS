@@ -6,8 +6,8 @@
   "objects": 5145,
   "mesh_objects": 5128,
   "unique_meshes": 207,
-  "unique_tris": 748004,
-  "instanced_tris": 2585781,
+  "unique_tris": 753604,
+  "instanced_tris": 2708021,
   "collision_tris": 62256,
   "materials": 68,
   "families": 72
@@ -316,7 +316,7 @@
     "Beach_Towel_09",
     "Beach_Towel_10"
    ],
-   "tris_total": 160,
+   "tris_total": 3600,
    "materials": [
     "Prop_Canvas_Cream",
     "Prop_Canvas_Red"
@@ -1668,7 +1668,7 @@
     "Tree_3",
     "Tree_4"
    ],
-   "tris_total": 104720,
+   "tris_total": 223520,
    "materials": [
     "Palm_Trunk",
     "Tree_Leaf"

@@ -289,3 +289,87 @@ def crate_mesh(rng, size=0.62):
     for sz in (0.0, 1.0):
         mb.box((0.0, 0.0, sz * s), (s * 1.02, s * 1.02, 0.045), mat=1)
     return mb.v, mb.f, mb.m
+
+
+def towel_mesh(rng, width=0.85, length=1.75, thick=0.016, nx=6, ny=12):
+    """Beach towel: a cloth with real thickness, soft wrinkles and woven stripe bands.
+
+    Local frame: x = across the width, y = along the length, z = up; origin at the centre
+    of the underside (z = 0).  Place it on the sand by sampling the terrain at each
+    vertex's xy (the map does that) — the towel conforms to the slope like a laid cloth.
+
+    Slots: 0 body, 1 accent stripes (two wide bands near the ends + one thin centre band).
+    """
+    hw, hl = width * 0.5, length * 0.5
+    ph = rng.uniform(0.0, 6.283, 3)
+    xs = np.linspace(-1.0, 1.0, nx + 1)
+    ys = np.linspace(-1.0, 1.0, ny + 1)
+
+    def top_z(u, v):
+        # 长度方向的长褶 + 靠两端更翘一点的卷边 + 细碎起伏，都压在 2~3 cm 以内
+        ridge = 0.012 * math.sin(u * math.pi * 3.1 + ph[0]) * (0.55 + 0.45 * math.sin(v * math.pi + 0.4))
+        ripple = 0.005 * math.sin(v * math.pi * 5.3 + ph[1]) * math.sin(u * math.pi * 2.2 + ph[2])
+        curl = 0.018 * (abs(v) ** 4) * (0.5 + 0.5 * math.sin(u * math.pi * 2.0 + ph[1]))
+        return thick + ridge + ripple + curl
+
+    V, F, M = [], [], []
+
+    def vid(i, j, z):
+        u, v = xs[i], ys[j]
+        # 圆角：四个角往内收一点（只动最外圈的角附近，避免像硬纸板矩形）
+        cu = max(0.0, abs(u) - 0.82) / 0.18
+        cv = max(0.0, abs(v) - 0.90) / 0.10
+        pull = 1.0 - 0.10 * cu * cv * cu * cv
+        return (u * hw * pull, v * hl * (1.0 - 0.03 * cu * cv), z)
+
+    # top grid
+    for j in range(ny + 1):
+        for i in range(nx + 1):
+            V.append(vid(i, j, top_z(xs[i], ys[j])))
+    top_n = len(V)
+
+    def bands(v):
+        return (0.68 < abs(v) < 0.90) or abs(v) < 0.075
+
+    for j in range(ny):
+        for i in range(nx):
+            a = j * (nx + 1) + i
+            b = a + 1
+            c = a + nx + 2
+            d = a + nx + 1
+            F.append((a, b, c, d))
+            vm = 0.5 * (ys[j] + ys[j + 1])
+            M.append(1 if bands(vm) else 0)
+
+    # underside: same outline corner-pulling, flat at z = 0.004, reversed winding
+    base_bot = len(V)
+    for j in range(ny + 1):
+        for i in range(nx + 1):
+            V.append(vid(i, j, 0.004))
+    for j in range(ny):
+        for i in range(nx):
+            a = base_bot + j * (nx + 1) + i
+            b = a + 1
+            c = a + nx + 2
+            d = a + nx + 1
+            F.append((d, c, b, a))
+            M.append(0)
+
+    # hem: connect the border of the top grid to the underside
+    def border_edge(i0, j0, i1, j1, flip):
+        a = j0 * (nx + 1) + i0
+        b = j1 * (nx + 1) + i1
+        ab = base_bot + a
+        bb = base_bot + b
+        quad = (a, b, bb, ab) if flip else (ab, bb, b, a)
+        F.append(quad)
+        M.append(0)
+
+    for i in range(nx):
+        border_edge(i, 0, i + 1, 0, False)            # -y edge
+        border_edge(i + 1, ny, i, ny, False)          # +y edge
+    for j in range(ny):
+        border_edge(0, j + 1, 0, j, False)            # -x edge
+        border_edge(nx, j, nx, j + 1, False)          # +x edge
+
+    return V, F, M

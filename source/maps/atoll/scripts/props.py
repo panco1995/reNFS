@@ -17,7 +17,7 @@ from reef_kit import (
 )
 from beach_kit import (
     boat_mesh, kayak_mesh, surfboard_mesh, umbrella_mesh, buoy_mesh,
-    life_ring_mesh, crate_mesh,
+    life_ring_mesh, crate_mesh, towel_mesh,
 )
 # Mesh generators (rock / coral / fish / shell) live in source/maps/lib/reef_kit.py;
 # beach life props (boat / kayak / surfboard / umbrella / buoy / life ring / crate) in
@@ -345,22 +345,20 @@ def build_props(tr, tmats):
                 return px, py
         return None
 
-    def towel_object(name, x, y, rot, mat, w=0.85, l=1.75):
-        nx, nz = 3, 5
-        V, F = [], []
+    towel_rng = np.random.default_rng(47)   # 毛巾自己的 rng：不打乱海边道具的挑选序列
+
+    def towel_object(name, x, y, rot, mat, stripe, w=0.85, l=1.75):
+        """Laid beach towel: 带厚度的布（`beach_kit.towel_mesh`，上下两层 + 卷边 + 条纹），
+        每个顶点按它脚下的地形抬起来铺在沙面上，不再是一张平纸片。"""
+        V, F, FM = towel_mesh(towel_rng, width=w, length=l)
         ca, sa = math.cos(rot), math.sin(rot)
-        for j in range(nz):
-            v = -l * 0.5 + l * j / (nz - 1)
-            for i in range(nx):
-                u = -w * 0.5 + w * i / (nx - 1)
-                px = x + ca * u - sa * v
-                py = y + sa * u + ca * v
-                V.append((px, py, float(L.terrain(px, py)) + 0.028))
-        for j in range(nz - 1):
-            for i in range(nx - 1):
-                a = j * nx + i
-                F.append((a, a + 1, a + 1 + nx, a + nx))
-        return C.make_mesh(name, V, F, "Props", mats=[mat])
+        Vw = []
+        for (lx, ly, lz) in V:
+            px = x + ca * lx - sa * ly
+            py = y + sa * lx + ca * ly
+            # 0.032 m 抬升：沙地渲染网格比解析地形稀，贴太近会被沙面戳出来
+            Vw.append((px, py, float(L.terrain(px, py)) + 0.032 + lz))
+        return C.make_mesh(name, Vw, F, "Props", mats=[mat, stripe], face_mat=FM)
 
     beach = dict(boats=0, kayaks=0, surfboards=0, umbrellas=0, towels=0,
                  buoys=0, life_rings=0, crates=0)
@@ -395,9 +393,12 @@ def build_props(tr, tmats):
                 continue
             if not take(tx, ty, 0.55, ignore=(ux, uy)):
                 continue
-            mat = m_canvas_cream if k % 2 == 0 else m_canvas_red
-            towel_object("Beach_Towel_%02d" % (beach["towels"] + 1), tx, ty,
-                         float(brng.uniform(0.0, 6.283)), mat)
+            if k % 2 == 0:
+                towel_object("Beach_Towel_%02d" % (beach["towels"] + 1), tx, ty,
+                             float(brng.uniform(0.0, 6.283)), m_canvas_cream, m_canvas_red)
+            else:
+                towel_object("Beach_Towel_%02d" % (beach["towels"] + 1), tx, ty,
+                             float(brng.uniform(0.0, 6.283)), m_canvas_red, m_canvas_cream)
             beach["towels"] += 1
             break
 

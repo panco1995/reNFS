@@ -95,13 +95,16 @@ SPECS = {
     "Shell_Cowrie": dict(color=(0.62, 0.48, 0.30), rough=0.12),
     "Shell_Cowrie_Lip": dict(color=(0.95, 0.92, 0.88), rough=0.12),
     # ---- beach life props (boats / kayaks / umbrellas / buoys / life rings) ---
-    "Prop_Boat_Hull": dict(color=(0.80, 0.82, 0.82), rough=0.35),
-    "Prop_Boat_Trim": dict(color=(0.055, 0.17, 0.36), rough=0.42),
-    "Prop_Kayak_Orange": dict(color=(0.90, 0.42, 0.08), rough=0.35),
-    "Prop_Canvas_Red": dict(color=(0.72, 0.16, 0.10), rough=0.8),
-    "Prop_Canvas_Cream": dict(color=(0.86, 0.80, 0.62), rough=0.85),
-    "Prop_Buoy_Red": dict(color=(0.80, 0.08, 0.05), rough=0.32),
-    "Prop_Buoy_White": dict(color=(0.86, 0.87, 0.84), rough=0.32),
+    # Prop_* 的颜色是按「屏幕看到的 sRGB」挑的（别的块是老管线按线性调的，别动）：
+    # Blender / glTF 的 baseColorFactor 是线性空间，直接写 sRGB 数值会被当成线性色
+    # → 显示时再提亮一次：红伞变粉、奶油毛巾变纯白。material() 按 srgb=True 转线性。
+    "Prop_Boat_Hull": dict(color=(0.80, 0.82, 0.82), rough=0.35, srgb=True),
+    "Prop_Boat_Trim": dict(color=(0.055, 0.17, 0.36), rough=0.42, srgb=True),
+    "Prop_Kayak_Orange": dict(color=(0.90, 0.42, 0.08), rough=0.35, srgb=True),
+    "Prop_Canvas_Red": dict(color=(0.72, 0.16, 0.10), rough=0.8, srgb=True),
+    "Prop_Canvas_Cream": dict(color=(0.86, 0.80, 0.62), rough=0.85, srgb=True),
+    "Prop_Buoy_Red": dict(color=(0.80, 0.08, 0.05), rough=0.32, srgb=True),
+    "Prop_Buoy_White": dict(color=(0.86, 0.87, 0.84), rough=0.32, srgb=True),
     # ---- flora -------------------------------------------------------------
     "Palm_Trunk": dict(color=(0.27, 0.21, 0.15), rough=0.85),
     "Palm_Frond": dict(color=(0.075, 0.19, 0.035), rough=0.45),
@@ -128,6 +131,11 @@ NAME_PREFIXES = ("Track", "Kerb", "Barrier", "Sign", "Terrain", "Water", "Palm",
                  "Coral", "Fish", "Shell", "Reef", "Timber", "Pit", "Villa", "Prop")
 
 
+def _srgb_to_linear(c):
+    """sRGB (0..1) -> scene-linear, for SPECS entries marked `srgb=True`."""
+    return tuple((v / 12.92) if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c)
+
+
 def _blend(mat):
     """Mark a material as alpha-blended for the Blender viewport / Cycles preview."""
     for attr, val in (("blend_method", "BLEND"), ("surface_render_method", "BLENDED")):
@@ -146,7 +154,8 @@ def material(name):
     if name not in SPECS:
         raise KeyError("palette: unknown material '%s' (prefixes allowed: %s)" % (name, ", ".join(NAME_PREFIXES)))
     s = SPECS[name]
-    mat = C.simple_material(name, s["color"], s.get("rough", 0.6), s.get("metallic", 0.0),
+    color = _srgb_to_linear(s["color"]) if s.get("srgb") else s["color"]
+    mat = C.simple_material(name, color, s.get("rough", 0.6), s.get("metallic", 0.0),
                             s.get("spec", 0.5), alpha=s.get("alpha", 1.0))
     if s.get("blend"):
         _blend(mat)

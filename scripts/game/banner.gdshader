@@ -46,7 +46,9 @@ float vnoise(vec2 p) {
 }
 
 float cloth_fold(vec2 p) {
-	return vnoise(p) * 0.62 + vnoise(p * 2.17 + vec2(7.3, 1.9)) * 0.38;
+	// 低频为主（特征尺寸 ~1 m / ~0.6 m）：横幅网格 0.275 m 一格，再高频就会被顶点
+	// 采样率欠采样、插值成一格一格的假褶皱
+	return vnoise(p) * 0.70 + vnoise(p * 1.63 + vec2(7.3, 1.9)) * 0.30;
 }
 
 void vertex() {
@@ -70,7 +72,7 @@ void vertex() {
 	float flutter = sin(VERTEX.z * 5.3 - t * 3.7 + phase * 2.1) * 0.18
 			* smoothstep(0.55, 1.0, drop) * hang;
 	// 静态褶皱：低频值噪声高度场（每块门架的相位不同）
-	vec2 wp = vec2(VERTEX.z, VERTEX.y) * 1.15 + vec2(phase * 3.1, phase * 1.7);
+	vec2 wp = vec2(VERTEX.z, VERTEX.y) * 0.92 + vec2(phase * 3.1, phase * 1.7);
 	float w0 = cloth_fold(wp);
 	float gz = (cloth_fold(wp + vec2(0.07, 0.0)) - w0) / 0.07;
 	float gy = (cloth_fold(wp + vec2(0.0, 0.07)) - w0) / 0.07;
@@ -90,14 +92,17 @@ void fragment() {
 	// 世界空间法线 → 观察空间
 	NORMAL = normalize(transpose(mat3(INV_VIEW_MATRIX)) * wave_normal);
 	vec2 p = local_pos.zy;
-	// 细布纹：距离远了按屏幕导数淡出，避免摩尔纹
+	// 像素在布面上的足迹（米）：布纹 / 褶皱都按它淡出 —— 白格上的高频细噪点就是
+	// 布纹在远处接近像素采样率时的走样，亮底上特别显眼
+	float fw = max(fwidth(p.x), fwidth(p.y));
 	float weave = sin(p.y * weave_freq) * sin(p.x * weave_freq);
-	float fade = clamp(1.0 - max(fwidth(p.x), fwidth(p.y)) * weave_freq * 0.8, 0.0, 1.0);
-	float fold = fold_h - 0.5;
+	float weave_fade = 1.0 - smoothstep(0.022, 0.065, fw);   // 周期 0.22 m：<~4 像素就几乎消失
+	float fold_fade = 1.0 - smoothstep(0.07, 0.20, fw);      // 褶皱（明暗 / 粗糙度）远处摊平
+	float fold = (fold_h - 0.5) * fold_fade;
 	// 上缘贴近桁架 / 吊带处压暗一点（接触阴影），布面有前后层次
 	float drop = clamp((center_y + half_height - local_pos.y) / max(2.0 * half_height, 0.001), 0.0, 1.0);
 	float ao = mix(0.84, 1.0, smoothstep(0.0, 0.30, drop));
-	ALBEDO = base_color * clamp((1.0 + 0.06 * weave * fade + 0.18 * fold) * ao, 0.62, 1.25);
+	ALBEDO = base_color * clamp((1.0 + 0.06 * weave * weave_fade + 0.18 * fold) * ao, 0.62, 1.25);
 	ROUGHNESS = clamp(base_roughness + 0.14 - 0.16 * fold, 0.05, 1.0);
 	METALLIC = 0.0;
 	SPECULAR = 0.45;

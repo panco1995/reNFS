@@ -79,7 +79,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `Palm_Frond` / `Palm_Coconut` / `Shrub_Leaf` / `Shrub_Stem` / `Tree_Leaf` / `Banana_Leaf` / `Banana_Stem` / `Pandanus_Leaf` / `Grass_Blade` | `flora.py` | `FOLIAGE`（纯色路径） | 无贴图：底色→叶尖色渐变 + 三平面噪声斑驳 + 风摆 + 逆光 + alpha 轮廓（按叶卡 UV `discard` 裁出叶形 / 锯齿 / 撕裂边，不用贴图；参数 `cut`）+ 叶片级细节（叶脉 `vein` / 枯边 `dry` / 每叶色相抖动 `hue`；树干 / 椰子 / 茎不写 = 关闭） |
 | `Water_Lagoon` / `Water_Ocean` | `water.py`（`Water_Surface` 两个材质槽，按面分配） | `WATER` → `water.gdshader` (+ `WaterReflection` 平面反射纹理)；`CarSpecs.TRACKS[<id>]["water"]` 可按材质覆盖任意 `WATER` 键 | 无贴图：深度 RGB 吸收水色 / 4 层噪声法线（域扭曲 + 距离淡出）+ 解析远波 / 顶点位移波浪（`Wave` 权重）/ 平面反射 + Fresnel 天空 / 动态泡沫 + 浪尖白沫 / 运行时噪声 |
 | `Barrier_Concrete` | `track.py`（维修区墙 `Barrier_PitWall`） | `MATERIALS` | 三平面 2.4 m · `concrete_wall_009` |
-| `Kerb_Red` / `Kerb_White` | `track.py`（`Track_Kerbs`；红也用在维修区工具箱盖 / 抽屉拉手、气瓶、计时塔色带与信标 `Pit_GarageClutter` / `Pit_TimingTower`） | `MATERIALS`（同一张混凝土贴图乘红 / 白色） | 三平面 1.0 m · `concrete_wall_009` |
+| `Kerb_Red` / `Kerb_White` | `track.py`（`Track_Kerbs`；红也用在维修区工具箱盖 / 抽屉拉手、气瓶、计时塔色带与信标 `Pit_GarageClutter` / `Pit_TimingTower`） | `MATERIALS`（同一张混凝土贴图乘红 / 白色；tint 压在混凝土中灰上做旧：红 (0.62, 0.17, 0.13)、白 (0.83, 0.81, 0.77)） | 三平面 1.0 m · `concrete_wall_009` |
 | `Barrier_Steel` | `track.py`（护栏条带 + 立柱 + 门架桁架） | `NOISE`（噪声微变化，保留原色 / 金属度） | 三平面 0.8 m · 细颗粒 roughness 噪声 + 轻法线噪声 |
 | `Barrier_TireWall` | `track.py`（轮胎墙黑色段；维修区门口轮胎堆 `Pit_TireStacks`） | `NOISE` | 三平面 0.9 m · 低频 roughness 噪声 + 法线噪声 |
 | `Barrier_TireWall_Band` | `track.py`（轮胎墙白色段） | `NOISE`（`soft`） | 三平面 0.9 m · 同轮胎墙 + tint 压成旧白 |
@@ -102,9 +102,9 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 
 ### 未接管（保持 glb 纯色 + 原 roughness / metallic）
 
-`Sign_*` 里只剩 3 种：门架横幅蓝 / 背（`Sign_Banner_Blue` / `Sign_Banner_Back`）和起步灯占位 `Sign_StartLight`（`Sign_Banner_Blue` 也用在维修区旗面 `Pit_Flags`，旗面与门牌一样是硬板，不挂 `banner.gdshader`）。海边道具的 `Prop_*` 7 种（`Prop_Boat_Hull` / `Prop_Boat_Trim` / `Prop_Kayak_Orange` / `Prop_Canvas_Red` / `Prop_Canvas_Cream` / `Prop_Buoy_Red` / `Prop_Buoy_White`，见 `lib/beach_kit.py`）同样保持 glb 纯色。
+`Sign_*` 里只剩 3 种：门架横幅蓝 / 背（`Sign_Banner_Blue` / `Sign_Banner_Back`）和起步灯占位 `Sign_StartLight`（`Sign_Banner_Blue` 也用在维修区旗面 `Pit_Flags`，旗面与门牌一样是硬板，不挂 `banner.gdshader`）。海边道具的 `Prop_*` 7 种（`Prop_Boat_Hull` / `Prop_Boat_Trim` / `Prop_Kayak_Orange` / `Prop_Canvas_Red` / `Prop_Canvas_Cream` / `Prop_Buoy_Red` / `Prop_Buoy_White`，见 `lib/beach_kit.py`）同样保持 glb 纯色 —— 这些色值是设计 sRGB，在 `palette.py` 里按 `srgb=True` 先转线性再写进 Principled Base Color，这样 glTF / Godot 导入后（导入器再线性→sRGB）最终 albedo 正好等于设计色；其他已按线性调好的材质不加 `srgb`。
 
-其余 5 种（横幅白 / 牌面黑 / 箭头黄 / 文字黑 / 文字白）已走 `NOISE`（见上表）。这些未接管材质在 `MapMaterials.apply()` 里只做一件事：关掉 `vertex_color_use_as_albedo`；门架横幅实例（`Sign_Gantry_*_Banner`）另外加 surface override → `banner.gdshader`（布面：上缘吊死、下缘放开的风浪 + 静态褶皱 / 布纹 / 接触阴影 / 透光；共享材质本身不改，维修区门牌 / 距离牌背板等硬板不受影响；布面底色 / 粗糙度从 `Sign_Banner_*` 材质读）；起步灯 `Sign_StartLight` 由 `scripts/game/start_lights.gd`（`StartLights`）按节点名逐盏挂 surface override 的发光材质（红 / 绿 / 灭），共享材质同样不改。
+其余 5 种（横幅白 / 牌面黑 / 箭头黄 / 文字黑 / 文字白）已走 `NOISE`（见上表）。这些未接管材质在 `MapMaterials.apply()` 里只做一件事：关掉 `vertex_color_use_as_albedo`；门架横幅实例（`Sign_Gantry_*_Banner`）另外加 surface override → `banner.gdshader`（布面：上缘吊死、下缘放开的风浪 + 静态褶皱 / 布纹 / 接触阴影 / 透光；布纹 `weave` 和褶皱 `fold` 按布面像素足迹 `fwidth` 距离淡出，低频 `cloth_fold` 防远处白格细噪点；共享材质本身不改，维修区门牌 / 距离牌背板等硬板不受影响；布面底色 / 粗糙度从 `Sign_Banner_*` 材质读）；起步灯 `Sign_StartLight` 由 `scripts/game/start_lights.gd`（`StartLights`）按节点名逐盏挂 surface override 的发光材质（红 / 绿 / 灭），共享材质同样不改。
 
 ### 材质侧硬约束（`verify.py` 会挡）
 
@@ -244,8 +244,8 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `palette.py` | **68 个地图材质的唯一来源**（名字 / 默认色 / 粗糙度 / 金属度）+ 材质前缀白名单 `NAME_PREFIXES` |
 | `track_kit.py` | 路面 / 路缘 / 护栏 / 轮胎墙 / 桥面 / 维修区 / 起跑线 + 发车格 + 格号 / 标牌与门架 / 维修楼 / 碰撞体 / 中心线（`build_track()`） |
 | `reef_kit.py` | 礁石 / 珊瑚 / 鱼群（`school_mesh` 返回 `(V, F, uv, attrs)`，attrs 带 `Swim`）/ 贝壳网格生成器（纯几何） |
-| `beach_kit.py` | 海边生活道具网格生成器（`boat_mesh` / `kayak_mesh` / `surfboard_mesh` / `umbrella_mesh` / `buoy_mesh` / `life_ring_mesh` / `crate_mesh`，材质 `Prop_*` + `Timber*`） |
-| `flora_kit.py` | 六类植被网格生成器（椰树 `palm_mesh` / 阔叶树 `tree_mesh` / 芭蕉 `banana_mesh` / 露兜 `pandanus_mesh` / 灌木 `shrub_mesh` / 草丛 `grass_mesh`，均含 `Wind` 顶点色 + 叶卡 UV）+ `plant_data` |
+| `beach_kit.py` | 海边生活道具网格生成器（`boat_mesh` / `kayak_mesh` / `surfboard_mesh` / `umbrella_mesh` / `towel_mesh` / `buoy_mesh` / `life_ring_mesh` / `crate_mesh`，材质 `Prop_*` + `Timber*`；`towel_mesh` 返回 `(V, F, M)` 双材质槽：上下两层布 + 卷边 + 圆角 + 3 道织纹色带） |
+| `flora_kit.py` | 六类植被网格生成器（椰树 `palm_mesh` / 阔叶树 `tree_mesh` / 芭蕉 `banana_mesh` / 露兜 `pandanus_mesh` / 灌木 `shrub_mesh` / 草丛 `grass_mesh`，均含 `Wind` 顶点色 + 叶卡 UV）+ `plant_data`；`tree_mesh(rng, height, crown_r, trunk_r, leaves=15)` 是两层 13 簇密冠（1 顶 + 5 内环主枝 + 6 外环次枝，冠幅仍收在 `crown_r` 内） |
 | `villa_kit.py` | 水上茅草屋 `villa_mesh` + 木栈桥 `jetty(..., terrain=)` |
 | `scene_kit.py` | 预览用世界 / 太阳 / Cycles 渲染设置 |
 | `water_kit.py` | 静态海面 `build_water(fine_x, fine_y, extent, split, detail=None, weight=None)` → `Water_Surface`（z=0 平面，按 `split<0` 分 `Water_Lagoon` / `Water_Ocean`）；`detail` 矩形列表加密成细格 + 顶点色 `Wave`（`weight` 回调 × 边缘渐隐） |
@@ -262,7 +262,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `terrain.py` | `Terrain_Island_Seabed`（3 材质 + `masks`）与 `COL_Terrain`（atoll 高度场模板） |
 | `water.py` ★ | 薄封装：`FINE_X` / `FINE_Y` / `EXTENT` + `L.ring_dist` 传给 `water_kit.build_water`（`Water_Surface` 网格生成在 `lib/water_kit.py`） |
 | `flora.py` ★ | 摆放（`grove_sections` / `build_flora`：道路行道树 / 路边绿篱草带 / 岛内网格行 / S 弯椰林行 / 海岸带）；网格生成器来自 `flora_kit` |
-| `props.py` ★ | 摆放（`_seg_dist` / `_water_spot` / `build_props`：礁石 / 珊瑚 / 鱼群 / 贝壳 + 海边生活道具 8 类，`info["beach"]` 计数；`place_coral` 按源 mesh 高度 × 缩放把珊瑚顶压在水面下 ≥1.2 m，`CORAL_CLEAR`）；生成器来自 `reef_kit` / `beach_kit` |
+| `props.py` ★ | 摆放（`_seg_dist` / `_water_spot` / `build_props`：礁石 / 珊瑚 / 鱼群 / 贝壳 + 海边生活道具 8 类，`info["beach"]` 计数；`place_coral` 按源 mesh 高度 × 缩放把珊瑚顶压在水面下 ≥1.2 m，`CORAL_CLEAR`；毛巾 `towel_object` 用 `beach_kit.towel_mesh` 并逐顶点贴地形（`+0.032 m`，沙面粗网格会戳穿更低的抬升），红 / 奶油布身交替、条纹用另一个 canvas 槽）；生成器来自 `reef_kit` / `beach_kit` |
 | `buildings.py` ★ | 摆放（`build_buildings`）；几何来自 `villa_kit` |
 | `scene_setup.py` / `preview_map.py` | 预览用相机 / 灯光 / 渲染（相机与预设 atoll 私有，世界/太阳/渲染调 `scene_kit`；不进 glb） |
 | `common.py` ★ | 薄 shim：`from blender_kit import *`（+ atoll 场景名） |
@@ -280,7 +280,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `scripts/game/start_lights.gd` | 起步灯控制（`StartLights`）：按节点名找 `Sign_StartLight_01..05`，共享 off / red / green 发光材质用 surface override 逐盏切换；`show_state()` / `flash_green()` / `all_off()` |
 | `scripts/game/map_materials.gd` | `MATERIALS` / `NOISE` / `WATER` / `FOLIAGE` / `SWIM` / `CORAL` / `WET` 表、`apply()` 分支（本局 `rain > 0` 时 `apply_wet()` 湿化路面 / 路缘 / 混凝土 + `apply_rain_ripples()` 把水面 `rain_ripple` 设成本局雨强；override 显式写了 `rain_ripple` 的尊重覆盖值）、噪声贴图生成 |
 | `scripts/game/rain_overlay.gd` | 雨丝遮罩 `RainOverlay`（`CanvasLayer` layer 5，HUD 之下）：`setup(intensity)` 建全屏 `ColorRect`（节点名 `RainScreen`）挂 `rain_screen.gdshader`，随 viewport `size_changed` 更新 `aspect`；`intensity` = 本局实际雨强 `session.rain`（掷中时 = 天气表的 `rain`） |
-| `scripts/game/terrain_blend.gdshader` / `water.gdshader` / `foliage.gdshader` / `banner.gdshader` / `reef_swim.gdshader` / `sky_drift.gdshader` / `coral.gdshader` | 地形混合 / 水面 / 植被（风摆 + 双面逆光 + 程序化 alpha 轮廓 + 叶脉 / 枯边 / 色相抖动）/ 门架横幅布面（风摆 + 褶皱 + 布纹 + 接触阴影 + 透光；按实例 surface override，只作用于 `Sign_Gantry_*_Banner`）/ 鱼群（群转 + 浮动 + 摆尾，`SWIM` 表）/ 天空全景（缓慢漂移 + 呼吸）/ 珊瑚 + 珠光贝壳（脑纹 Voronoi / 扇面肋条 / 鹿角环纹 / Fresnel 虹彩，`CORAL` 表）/ 雨丝遮罩（`rain_screen.gdshader`：canvas_item，三层斜落雨丝，湿度来自天气 `rain`） |
+| `scripts/game/terrain_blend.gdshader` / `water.gdshader` / `foliage.gdshader` / `banner.gdshader` / `reef_swim.gdshader` / `sky_drift.gdshader` / `coral.gdshader` | 地形混合 / 水面 / 植被（风摆 + 双面逆光 + 程序化 alpha 轮廓 + 叶脉 / 枯边 / 色相抖动）/ 门架横幅布面（风摆 + 褶皱 + 布纹 + 接触阴影 + 透光；布纹 / 褶皱按 `fwidth` 像素足迹距离淡出、低频 `cloth_fold` 防远处细噪点；按实例 surface override，只作用于 `Sign_Gantry_*_Banner`）/ 鱼群（群转 + 浮动 + 摆尾，`SWIM` 表）/ 天空全景（缓慢漂移 + 呼吸）/ 珊瑚 + 珠光贝壳（脑纹 Voronoi / 扇面肋条 / 鹿角环纹 / Fresnel 虹彩，`CORAL` 表）/ 雨丝遮罩（`rain_screen.gdshader`：canvas_item，三层斜落雨丝，湿度来自天气 `rain`） |
 | `scripts/game/skid_marks.gd` | `SkidMarks`：胎痕（`Road` 组 + `Wheel.slip_vector` 超阈值时留痕；MultiMesh 环形缓冲 2048 段、`skid.gdshader` 里按 `INSTANCE_CUSTOM = (strength, birth, life, seed)` 淡出，`now` uniform 由脚本喂，暂停时冻结） |
 | `scripts/game/wheel_fx.gd` | `WheelFx`：每轮 3 套 GPUParticles3D —— 胎烟（干路打滑）/ 离地扬尘（非 `Road` 组 + 车速）/ 雨天水雾（`rain > 0` + 湿路高速）；`amount_ratio` 按强度写、平时 `emitting = false` |
 | `scripts/game/exhaust_fx.gd` | `ExhaustFx`：每根尾管（`CarModel.exhaust_tips`）一组尾气烟 + 回火 one_shot；换挡 `puff()`、高转收油（油门明显回落 + 转速 > 62% + 车在动）`restart()`，0.45 s 冷却 |

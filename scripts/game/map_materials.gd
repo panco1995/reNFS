@@ -111,11 +111,11 @@ const MATERIALS := {
 	},
 	"Kerb_Red": {
 		"tex": "concrete_wall_009", "map": "triplanar", "tile": 1.0,
-		"tint": Color(1.0, 0.24, 0.20), "rough": 0.9, "normal": 0.7,
+		"tint": Color(0.62, 0.17, 0.13), "rough": 0.9, "normal": 0.7,
 	},
 	"Kerb_White": {
 		"tex": "concrete_wall_009", "map": "triplanar", "tile": 1.0,
-		"tint": Color(0.97, 0.97, 0.95), "rough": 0.9, "normal": 0.7,
+		"tint": Color(0.83, 0.81, 0.77), "rough": 0.9, "normal": 0.7,
 	},
 	# --- 维修区大楼 / 水上屋（无 UV，走三平面）
 	"Pit_Wall": {

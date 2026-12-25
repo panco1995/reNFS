@@ -238,37 +238,59 @@ def shrub_mesh(rng, radius, height, leaves):
     return V, F, M, W, U
 
 
-def tree_mesh(rng, height=6.6, crown_r=2.7, trunk_r=0.26, clusters=7, leaves=10):
-    """Broadleaf coastal tree: trunk, one branch per crown cluster (so nothing floats),
-    dome of small folded leaves."""
+def tree_mesh(rng, height=6.6, crown_r=2.7, trunk_r=0.26, leaves=15):
+    """Broadleaf coastal tree: flared trunk, forked main limbs, two-tier dome of branch
+    tips carrying many small folded leaves (full crown, not a few bare sticks with giant
+    leaves).  Leaves per cluster `leaves`; the crown stays inside `crown_r` so the
+    roadside-clearance envelope is unchanged."""
     V, F, M, W, U = [], [], [], [], []
-    fork = np.array([rng.uniform(-0.18, 0.18), rng.uniform(-0.2, 0.2), height * 0.42])
-    _limb(V, F, M, W, U, (0.0, 0.0, 0.0), fork, trunk_r * 1.25, trunk_r * 0.82,
-          sides=7, segs=4, mat=0, w0=0.0, w1=0.10, bend=(0.12, 0.05, 0.0))
-    crown_c = np.array([fork[0], fork[1], height * 0.72])
-    centers = []
-    for c in range(clusters):
-        if c == 0:
-            cc = crown_c + np.array([0.0, 0.0, crown_r * 0.30])
+    fork = np.array([rng.uniform(-0.16, 0.16), rng.uniform(-0.18, 0.18), height * 0.40])
+    _limb(V, F, M, W, U, (0.0, 0.0, 0.0), fork, trunk_r * 1.30, trunk_r * 0.80,
+          sides=7, segs=4, mat=0, w0=0.0, w1=0.10, bend=(0.10, 0.04, 0.0))
+    crown_c = np.array([fork[0], fork[1], height * 0.68])
+    centers = []                    # branch-tip cluster centres
+    parents = []                    # index of the cluster the branch hangs off (-1 = fork)
+    # top of the dome
+    centers.append(crown_c + np.array([0.0, 0.0, crown_r * 0.36]))
+    parents.append(-1)
+    # tier 1: inner ring of 5 — main limbs straight from the fork
+    n_in = 5
+    a0 = rng.uniform(0.0, 6.283)
+    for k in range(n_in):
+        a = a0 + 2.0 * math.pi * k / n_in + rng.uniform(-0.25, 0.25)
+        rr = crown_r * rng.uniform(0.32, 0.52)
+        zz = crown_c[2] + rng.uniform(-0.04, 0.16) * crown_r
+        centers.append(np.array([crown_c[0] + math.cos(a) * rr,
+                                 crown_c[1] + math.sin(a) * rr, zz]))
+        parents.append(-1)
+    # tier 2: outer ring of 6 — secondary branches off the nearest inner limb
+    n_out = 6
+    for k in range(n_out):
+        a = a0 + 2.0 * math.pi * (k + 0.5) / n_out + rng.uniform(-0.18, 0.18)
+        rr = crown_r * rng.uniform(0.62, 0.82)
+        zz = crown_c[2] + rng.uniform(-0.16, 0.03) * crown_r
+        centers.append(np.array([crown_c[0] + math.cos(a) * rr,
+                                 crown_c[1] + math.sin(a) * rr, zz]))
+        rel = (a - a0) % (2.0 * math.pi)
+        k_near = int(round(rel / (2.0 * math.pi / n_in))) % n_in
+        parents.append(1 + k_near)
+    for i, cc in enumerate(centers):
+        if parents[i] < 0:
+            p0 = fork
         else:
-            a = 2 * math.pi * (c - 1) / max(clusters - 1, 1) + rng.uniform(-0.2, 0.2)
-            rr = crown_r * rng.uniform(0.35, 0.75)
-            cc = crown_c + np.array([math.cos(a) * rr, math.sin(a) * rr,
-                                     rng.uniform(-0.35, 0.30) * height * 0.30])
-        centers.append(cc)
-        end = fork + (cc - fork) * 0.82
-        _limb(V, F, M, W, U, fork, end, trunk_r * 0.50, trunk_r * 0.16,
+            p0 = fork + (centers[parents[i]] - fork) * 0.58
+        end = fork + (cc - fork) * 0.86
+        _limb(V, F, M, W, U, p0, end, trunk_r * 0.44, trunk_r * 0.14,
               sides=5, segs=2, mat=0, w0=0.10, w1=0.26)
     for cc in centers:
-        out = _norm(cc - crown_c + np.array([0.0, 0.0, 0.4]))
+        out = _norm(cc - crown_c + np.array([0.0, 0.0, 0.45]))
         for _ in range(leaves):
-            d = _norm(out * 0.5 + rng.normal(0.0, 0.70, 3))
-            l = rng.uniform(0.55, 0.95)
-            base = cc - d * l * rng.uniform(0.35, 0.6)
-            _folded_leaf(V, F, M, W, U, base, d, l, l * rng.uniform(0.50, 0.72), rng,
-                         mat=1, w0=0.35, w1=0.78, ridge=0.22)
+            d = _norm(out * 0.45 + rng.normal(0.0, 0.72, 3))
+            l = rng.uniform(0.42, 0.74)
+            base = cc - d * l * rng.uniform(0.30, 0.58)
+            _folded_leaf(V, F, M, W, U, base, d, l, l * rng.uniform(0.58, 0.80), rng,
+                         mat=1, w0=0.35, w1=0.80, ridge=0.22)
     return V, F, M, W, U
-
 
 def banana_mesh(rng, height=2.4, shoots=3, leaves=4):
     """Banana clump: several pseudostems carrying big arching paddle leaves

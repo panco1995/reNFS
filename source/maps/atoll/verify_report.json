@@ -511,7 +511,7 @@
      "life_rings": 5,
      "crates": 6
     },
-    "tris": 7402
+    "tris": 10842
    }
   },
   "pit_details": {
@@ -621,7 +621,7 @@
    "ok": true,
    "detail": {
     "path": "/Users/tm00013/reNFS/assets/maps/atoll/atoll.glb",
-    "size_mb": 28.93
+    "size_mb": 29.24
    }
   },
   "centerline_json_exported": {
@@ -652,8 +652,8 @@
    "detail": {
     "mesh_objects": 5128,
     "unique_meshes": 207,
-    "unique_tris": 748004,
-    "instanced_tris": 2585781,
+    "unique_tris": 753604,
+    "instanced_tris": 2708021,
     "collision_tris": 62256
    }
   }
