@@ -1,0 +1,746 @@
+{
+ "map": "alpine",
+ "generated_by": "source/maps/alpine/scripts/inventory.py",
+ "blend": "source/maps/alpine/alpine.blend",
+ "totals": {
+  "objects": 4813,
+  "mesh_objects": 4801,
+  "unique_meshes": 122,
+  "unique_tris": 662850,
+  "instanced_tris": 1570926,
+  "collision_tris": 184156,
+  "materials": 25,
+  "families": 31
+ },
+ "collections": {
+  "Track": 4,
+  "Kerbs": 2,
+  "Barriers": 3,
+  "Signage": 95,
+  "Props": 192,
+  "Vegetation": 4510,
+  "Water": 0,
+  "Sky": 7
+ },
+ "materials": [
+  "Barrier_Steel",
+  "Grass_Blade",
+  "Kerb_Red",
+  "Kerb_White",
+  "Palm_Trunk",
+  "Pine_Needle",
+  "Pine_Trunk",
+  "Rock_Granite",
+  "Shrub_Leaf",
+  "Shrub_Stem",
+  "Sign_Arrow_Yellow",
+  "Sign_Banner_Back",
+  "Sign_Banner_Blue",
+  "Sign_Banner_White",
+  "Sign_Board_Black",
+  "Sign_StartLight",
+  "Sign_Text_Black",
+  "Terrain_Grass",
+  "Terrain_Rock",
+  "Terrain_Snow",
+  "Timber_Dark",
+  "Track_Asphalt",
+  "Track_Deck_Planks",
+  "Track_Paint",
+  "Tree_Leaf"
+ ],
+ "families": {
+  "Barrier_Guardrail": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Barriers"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Barrier_Guardrail"
+   ],
+   "tris_total": 61068,
+   "materials": [
+    "Barrier_Steel"
+   ],
+   "examples": [
+    "Barrier_Guardrail"
+   ]
+  },
+  "Barrier_Guardrail_Posts": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Barriers"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Barrier_Guardrail_Posts"
+   ],
+   "tris_total": 26184,
+   "materials": [
+    "Barrier_Steel"
+   ],
+   "examples": [
+    "Barrier_Guardrail_Posts"
+   ]
+  },
+  "COL_Barrier": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Barriers"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "COL_Barrier"
+   ],
+   "tris_total": 8728,
+   "materials": [],
+   "examples": [
+    "COL_Barrier"
+   ]
+  },
+  "COL_Road": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Track"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "COL_Road"
+   ],
+   "tris_total": 4364,
+   "materials": [],
+   "examples": [
+    "COL_Road"
+   ]
+  },
+  "COL_Shoulder": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Kerbs"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "COL_Shoulder"
+   ],
+   "tris_total": 8728,
+   "materials": [],
+   "examples": [
+    "COL_Shoulder"
+   ]
+  },
+  "COL_Terrain": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "COL_Terrain"
+   ],
+   "tris_total": 162336,
+   "materials": [],
+   "examples": [
+    "COL_Terrain"
+   ]
+  },
+  "Cam_Aerial": {
+   "count": 1,
+   "types": [
+    "CAMERA"
+   ],
+   "collections": [
+    "Sky"
+   ],
+   "unique_meshes": 0,
+   "mesh_names": [],
+   "tris_total": 0,
+   "materials": [],
+   "examples": [
+    "Cam_Aerial"
+   ]
+  },
+  "Cam_Climb": {
+   "count": 1,
+   "types": [
+    "CAMERA"
+   ],
+   "collections": [
+    "Sky"
+   ],
+   "unique_meshes": 0,
+   "mesh_names": [],
+   "tris_total": 0,
+   "materials": [],
+   "examples": [
+    "Cam_Climb"
+   ]
+  },
+  "Cam_Hairpin": {
+   "count": 1,
+   "types": [
+    "CAMERA"
+   ],
+   "collections": [
+    "Sky"
+   ],
+   "unique_meshes": 0,
+   "mesh_names": [],
+   "tris_total": 0,
+   "materials": [],
+   "examples": [
+    "Cam_Hairpin"
+   ]
+  },
+  "Cam_Start": {
+   "count": 1,
+   "types": [
+    "CAMERA"
+   ],
+   "collections": [
+    "Sky"
+   ],
+   "unique_meshes": 0,
+   "mesh_names": [],
+   "tris_total": 0,
+   "materials": [],
+   "examples": [
+    "Cam_Start"
+   ]
+  },
+  "Cam_Top": {
+   "count": 1,
+   "types": [
+    "CAMERA"
+   ],
+   "collections": [
+    "Sky"
+   ],
+   "unique_meshes": 0,
+   "mesh_names": [],
+   "tris_total": 0,
+   "materials": [],
+   "examples": [
+    "Cam_Top"
+   ]
+  },
+  "Cam_Valley": {
+   "count": 1,
+   "types": [
+    "CAMERA"
+   ],
+   "collections": [
+    "Sky"
+   ],
+   "unique_meshes": 0,
+   "mesh_names": [],
+   "tris_total": 0,
+   "materials": [],
+   "examples": [
+    "Cam_Valley"
+   ]
+  },
+  "Grass": {
+   "count": 2200,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Vegetation"
+   ],
+   "unique_meshes": 4,
+   "mesh_names": [
+    "Grass_1",
+    "Grass_2",
+    "Grass_3",
+    "Grass_4"
+   ],
+   "tris_total": 123200,
+   "materials": [
+    "Grass_Blade"
+   ],
+   "examples": [
+    "Grass_000",
+    "Grass_001",
+    "Grass_002"
+   ]
+  },
+  "Pine": {
+   "count": 1350,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Vegetation"
+   ],
+   "unique_meshes": 4,
+   "mesh_names": [
+    "Pine_1",
+    "Pine_2",
+    "Pine_3",
+    "Pine_4"
+   ],
+   "tris_total": 372600,
+   "materials": [
+    "Pine_Needle",
+    "Pine_Trunk"
+   ],
+   "examples": [
+    "Pine_000",
+    "Pine_001",
+    "Pine_002"
+   ]
+  },
+  "Rock": {
+   "count": 190,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 5,
+   "mesh_names": [
+    "Rock_1",
+    "Rock_2",
+    "Rock_3",
+    "Rock_4",
+    "Rock_5"
+   ],
+   "tris_total": 100320,
+   "materials": [
+    "Rock_Granite"
+   ],
+   "examples": [
+    "Rock_000",
+    "Rock_001",
+    "Rock_002"
+   ]
+  },
+  "Shrub": {
+   "count": 900,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Vegetation"
+   ],
+   "unique_meshes": 4,
+   "mesh_names": [
+    "Shrub_1",
+    "Shrub_2",
+    "Shrub_3",
+    "Shrub_4"
+   ],
+   "tris_total": 260172,
+   "materials": [
+    "Shrub_Leaf",
+    "Shrub_Stem"
+   ],
+   "examples": [
+    "Shrub_000",
+    "Shrub_001",
+    "Shrub_002"
+   ]
+  },
+  "Sign_Arrow_Boards": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Signage"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Sign_Arrow_Boards"
+   ],
+   "tris_total": 590,
+   "materials": [
+    "Sign_Arrow_Yellow",
+    "Sign_Board_Black"
+   ],
+   "examples": [
+    "Sign_Arrow_Boards"
+   ]
+  },
+  "Sign_Board_Frames": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Signage"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Sign_Board_Frames"
+   ],
+   "tris_total": 3144,
+   "materials": [
+    "Barrier_Steel",
+    "Sign_Banner_White"
+   ],
+   "examples": [
+    "Sign_Board_Frames"
+   ]
+  },
+  "Sign_Dist": {
+   "count": 48,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Signage"
+   ],
+   "unique_meshes": 48,
+   "mesh_names": [
+    "Sign_Dist_1357_100",
+    "Sign_Dist_1357_150",
+    "Sign_Dist_1357_50",
+    "Sign_Dist_1389_100",
+    "Sign_Dist_1389_150",
+    "Sign_Dist_1389_50",
+    "Sign_Dist_1530_100",
+    "Sign_Dist_1530_150",
+    "Sign_Dist_1530_50",
+    "Sign_Dist_1709_100",
+    "Sign_Dist_1709_150",
+    "Sign_Dist_1709_50",
+    "Sign_Dist_1744_100",
+    "Sign_Dist_1744_150",
+    "Sign_Dist_1744_50",
+    "Sign_Dist_1810_100",
+    "Sign_Dist_1810_150",
+    "Sign_Dist_1810_50",
+    "Sign_Dist_1853_100",
+    "Sign_Dist_1853_150",
+    "Sign_Dist_1853_50",
+    "Sign_Dist_2091_100",
+    "Sign_Dist_2091_150",
+    "Sign_Dist_2091_50"
+   ],
+   "tris_total": 3008,
+   "materials": [
+    "Sign_Text_Black"
+   ],
+   "examples": [
+    "Sign_Dist_1357_100",
+    "Sign_Dist_1357_150",
+    "Sign_Dist_1357_50"
+   ]
+  },
+  "Sign_Gantry": {
+   "count": 13,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Signage"
+   ],
+   "unique_meshes": 13,
+   "mesh_names": [
+    "Sign_Gantry_CHECKPOINT_01",
+    "Sign_Gantry_CHECKPOINT_02",
+    "Sign_Gantry_CHECKPOINT_03",
+    "Sign_Gantry_CHECKPOINT_04",
+    "Sign_Gantry_CHECKPOINT_05",
+    "Sign_Gantry_CHECKPOINT_06",
+    "Sign_Gantry_CHECKPOINT_07",
+    "Sign_Gantry_CHECKPOINT_08",
+    "Sign_Gantry_CHECKPOINT_09",
+    "Sign_Gantry_CHECKPOINT_10",
+    "Sign_Gantry_CHECKPOINT_11",
+    "Sign_Gantry_CHECKPOINT_12",
+    "Sign_Gantry_START_FINISH"
+   ],
+   "tris_total": 31132,
+   "materials": [
+    "Barrier_Steel"
+   ],
+   "examples": [
+    "Sign_Gantry_CHECKPOINT_01",
+    "Sign_Gantry_CHECKPOINT_02",
+    "Sign_Gantry_CHECKPOINT_03"
+   ]
+  },
+  "Sign_Gantry_Banner": {
+   "count": 13,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Signage"
+   ],
+   "unique_meshes": 13,
+   "mesh_names": [
+    "Sign_Gantry_CHECKPOINT_01_Banner",
+    "Sign_Gantry_CHECKPOINT_02_Banner",
+    "Sign_Gantry_CHECKPOINT_03_Banner",
+    "Sign_Gantry_CHECKPOINT_04_Banner",
+    "Sign_Gantry_CHECKPOINT_05_Banner",
+    "Sign_Gantry_CHECKPOINT_06_Banner",
+    "Sign_Gantry_CHECKPOINT_07_Banner",
+    "Sign_Gantry_CHECKPOINT_08_Banner",
+    "Sign_Gantry_CHECKPOINT_09_Banner",
+    "Sign_Gantry_CHECKPOINT_10_Banner",
+    "Sign_Gantry_CHECKPOINT_11_Banner",
+    "Sign_Gantry_CHECKPOINT_12_Banner",
+    "Sign_Gantry_START_FINISH_Banner"
+   ],
+   "tris_total": 33280,
+   "materials": [
+    "Sign_Banner_Back",
+    "Sign_Banner_Blue",
+    "Sign_Banner_White"
+   ],
+   "examples": [
+    "Sign_Gantry_CHECKPOINT_01_Banner",
+    "Sign_Gantry_CHECKPOINT_02_Banner",
+    "Sign_Gantry_CHECKPOINT_03_Banner"
+   ]
+  },
+  "Sign_Gantry_Hang": {
+   "count": 13,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Signage"
+   ],
+   "unique_meshes": 13,
+   "mesh_names": [
+    "Sign_Gantry_CHECKPOINT_01_Hang",
+    "Sign_Gantry_CHECKPOINT_02_Hang",
+    "Sign_Gantry_CHECKPOINT_03_Hang",
+    "Sign_Gantry_CHECKPOINT_04_Hang",
+    "Sign_Gantry_CHECKPOINT_05_Hang",
+    "Sign_Gantry_CHECKPOINT_06_Hang",
+    "Sign_Gantry_CHECKPOINT_07_Hang",
+    "Sign_Gantry_CHECKPOINT_08_Hang",
+    "Sign_Gantry_CHECKPOINT_09_Hang",
+    "Sign_Gantry_CHECKPOINT_10_Hang",
+    "Sign_Gantry_CHECKPOINT_11_Hang",
+    "Sign_Gantry_CHECKPOINT_12_Hang",
+    "Sign_Gantry_START_FINISH_Hang"
+   ],
+   "tris_total": 1404,
+   "materials": [
+    "Barrier_Steel"
+   ],
+   "examples": [
+    "Sign_Gantry_CHECKPOINT_01_Hang",
+    "Sign_Gantry_CHECKPOINT_02_Hang",
+    "Sign_Gantry_CHECKPOINT_03_Hang"
+   ]
+  },
+  "Sign_StartLight": {
+   "count": 5,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Signage"
+   ],
+   "unique_meshes": 5,
+   "mesh_names": [
+    "Sign_StartLight_01",
+    "Sign_StartLight_02",
+    "Sign_StartLight_03",
+    "Sign_StartLight_04",
+    "Sign_StartLight_05"
+   ],
+   "tris_total": 380,
+   "materials": [
+    "Sign_StartLight"
+   ],
+   "examples": [
+    "Sign_StartLight_01",
+    "Sign_StartLight_02",
+    "Sign_StartLight_03"
+   ]
+  },
+  "Sign_StartLight_Housing": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Signage"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Sign_StartLight_Housing"
+   ],
+   "tris_total": 12,
+   "materials": [
+    "Sign_Board_Black"
+   ],
+   "examples": [
+    "Sign_StartLight_Housing"
+   ]
+  },
+  "Sun": {
+   "count": 1,
+   "types": [
+    "LIGHT"
+   ],
+   "collections": [
+    "Sky"
+   ],
+   "unique_meshes": 0,
+   "mesh_names": [],
+   "tris_total": 0,
+   "materials": [],
+   "examples": [
+    "Sun"
+   ]
+  },
+  "Terrain_Alpine_Range": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Terrain_Alpine_Range"
+   ],
+   "tris_total": 453348,
+   "materials": [
+    "Terrain_Grass",
+    "Terrain_Rock",
+    "Terrain_Snow"
+   ],
+   "examples": [
+    "Terrain_Alpine_Range"
+   ]
+  },
+  "Track_Centerline": {
+   "count": 1,
+   "types": [
+    "CURVE"
+   ],
+   "collections": [
+    "Track"
+   ],
+   "unique_meshes": 0,
+   "mesh_names": [],
+   "tris_total": 0,
+   "materials": [],
+   "examples": [
+    "Track_Centerline"
+   ]
+  },
+  "Track_Kerbs": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Kerbs"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Track_Kerbs"
+   ],
+   "tris_total": 9588,
+   "materials": [
+    "Kerb_Red",
+    "Kerb_White"
+   ],
+   "examples": [
+    "Track_Kerbs"
+   ]
+  },
+  "Track_Road": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Track"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Track_Road"
+   ],
+   "tris_total": 30534,
+   "materials": [
+    "Timber_Dark",
+    "Track_Asphalt",
+    "Track_Deck_Planks",
+    "Track_Paint"
+   ],
+   "examples": [
+    "Track_Road"
+   ]
+  },
+  "Track_StartLine": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Track"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Track_StartLine"
+   ],
+   "tris_total": 2,
+   "materials": [
+    "Track_Paint"
+   ],
+   "examples": [
+    "Track_StartLine"
+   ]
+  },
+  "Tree": {
+   "count": 60,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Vegetation"
+   ],
+   "unique_meshes": 4,
+   "mesh_names": [
+    "Tree_1",
+    "Tree_2",
+    "Tree_3",
+    "Tree_4"
+   ],
+   "tris_total": 60960,
+   "materials": [
+    "Palm_Trunk",
+    "Tree_Leaf"
+   ],
+   "examples": [
+    "Tree_000",
+    "Tree_001",
+    "Tree_002"
+   ]
+  }
+ }
+}

@@ -1,0 +1,227 @@
+{
+ "scale_m_per_design_unit": 0.8065949817095643,
+ "terrain": {
+  "nx": 515,
+  "ny": 442,
+  "quads": 226674,
+  "grass": 167522,
+  "rock": 33890,
+  "snow": 25262,
+  "z_min": 36.74,
+  "z_max": 524.63,
+  "collision_quads": 81168
+ },
+ "track": {
+  "length": 4400.0,
+  "width": 12.0,
+  "samples": 2182,
+  "min_radius": 16.16089838557341,
+  "bank_max_deg": 4.000000000000005,
+  "kerb_len": 1641.4298808432632,
+  "z_min": 37.59512260360802,
+  "z_max": 109.78745084998496,
+  "grade_min": -0.0905722005484788,
+  "grade_max": 0.09852292455583149,
+  "guardrail_posts": 2182,
+  "signage": {
+   "gantries": [
+    "START_FINISH",
+    "CHECKPOINT_01",
+    "CHECKPOINT_02",
+    "CHECKPOINT_03",
+    "CHECKPOINT_04",
+    "CHECKPOINT_05",
+    "CHECKPOINT_06",
+    "CHECKPOINT_07",
+    "CHECKPOINT_08",
+    "CHECKPOINT_09",
+    "CHECKPOINT_10",
+    "CHECKPOINT_11",
+    "CHECKPOINT_12"
+   ],
+   "distance_boards": 48,
+   "arrow_boards": 59,
+   "corners": [
+    {
+     "entry": 312.55728689275895,
+     "exit": 443.6296975252062,
+     "direction": "R",
+     "min_radius": 36.15959311354564
+    },
+    {
+     "entry": 673.5105407882677,
+     "exit": 727.9560036663611,
+     "direction": "R",
+     "min_radius": 41.81945077243346
+    },
+    {
+     "entry": 818.6984417965169,
+     "exit": 935.6553620531622,
+     "direction": "L",
+     "min_radius": 31.131642533789417
+    },
+    {
+     "entry": 1357.103574702108,
+     "exit": 1383.3180568285977,
+     "direction": "R",
+     "min_radius": 26.617487571688738
+    },
+    {
+     "entry": 1389.3675527039413,
+     "exit": 1423.6480293308891,
+     "direction": "L",
+     "min_radius": 20.273115922834457
+    },
+    {
+     "entry": 1530.5224564619616,
+     "exit": 1542.621448212649,
+     "direction": "R",
+     "min_radius": 93.18540569163024
+    },
+    {
+     "entry": 1709.9908340971585,
+     "exit": 1720.0733272227315,
+     "direction": "R",
+     "min_radius": 91.83392950043618
+    },
+    {
+     "entry": 1744.2713107241063,
+     "exit": 1766.4527956003667,
+     "direction": "R",
+     "min_radius": 73.00802611506944
+    },
+    {
+     "entry": 1810.8157653528872,
+     "exit": 1832.9972502291475,
+     "direction": "R",
+     "min_radius": 78.91571201398763
+    },
+    {
+     "entry": 1853.1622364802934,
+     "exit": 1863.2447296058663,
+     "direction": "R",
+     "min_radius": 72.46381688433732
+    },
+    {
+     "entry": 2091.109074243813,
+     "exit": 2139.505041246563,
+     "direction": "R",
+     "min_radius": 44.42778820836032
+    },
+    {
+     "entry": 2323.0064161319888,
+     "exit": 2387.5343721356553,
+     "direction": "R",
+     "min_radius": 25.33237479847386
+    },
+    {
+     "entry": 2540.788267644363,
+     "exit": 2673.877176901925,
+     "direction": "L",
+     "min_radius": 39.96168431666211
+    },
+    {
+     "entry": 3186.0678276810268,
+     "exit": 3222.364802933089,
+     "direction": "R",
+     "min_radius": 16.16089838557341
+    },
+    {
+     "entry": 3232.447296058662,
+     "exit": 3339.3217231897343,
+     "direction": "L",
+     "min_radius": 32.397240283137826
+    },
+    {
+     "entry": 3587.3510540788266,
+     "exit": 3676.076993583868,
+     "direction": "R",
+     "min_radius": 45.03699614068418
+    }
+   ],
+   "start_lights": 5
+  }
+ },
+ "props": {
+  "rocks": 190,
+  "buckets": {
+   "verge": 100,
+   "slope": 90
+  },
+  "rock_source_meshes": 5,
+  "rock_tri_per_mesh": 528
+ },
+ "flora": {
+  "pines": 1350,
+  "trees": 60,
+  "shrubs": 900,
+  "grass": 2200,
+  "grass_by_bucket": {
+   "verge": 521,
+   "meadow": 1679
+  }
+ },
+ "drivers": 0,
+ "bad_drivers": [],
+ "objects": 4813,
+ "mesh_objects": 4801,
+ "unique_meshes": 122,
+ "unique_tris": 662850,
+ "instanced_tris": 1570926,
+ "col_tris": 184156,
+ "collections": {
+  "Track": 4,
+  "Kerbs": 2,
+  "Barriers": 3,
+  "Signage": 95,
+  "Props": 192,
+  "Vegetation": 4510,
+  "Water": 0,
+  "Sky": 7
+ },
+ "materials": [
+  "Barrier_Concrete",
+  "Barrier_Steel",
+  "Barrier_TireWall",
+  "Barrier_TireWall_Band",
+  "Grass_Blade",
+  "Kerb_Red",
+  "Kerb_White",
+  "Palm_Trunk",
+  "Pine_Needle",
+  "Pine_Trunk",
+  "Pit_GarageDoor",
+  "Pit_Glass",
+  "Pit_Roof",
+  "Pit_Trim",
+  "Pit_Wall",
+  "Rock_Granite",
+  "Shrub_Leaf",
+  "Shrub_Stem",
+  "Sign_Arrow_Yellow",
+  "Sign_Banner_Back",
+  "Sign_Banner_Blue",
+  "Sign_Banner_White",
+  "Sign_Board_Black",
+  "Sign_StartLight",
+  "Sign_Text_Black",
+  "Sign_Text_White",
+  "Terrain_Grass",
+  "Terrain_Rock",
+  "Terrain_Snow",
+  "Timber",
+  "Timber_Dark",
+  "Track_Asphalt",
+  "Track_Deck_Planks",
+  "Track_Paint",
+  "Tree_Leaf"
+ ],
+ "cameras": [
+  "Cam_Aerial",
+  "Cam_Climb",
+  "Cam_Hairpin",
+  "Cam_Start",
+  "Cam_Top",
+  "Cam_Valley"
+ ]
+}
