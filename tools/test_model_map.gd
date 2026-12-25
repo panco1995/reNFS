@@ -248,6 +248,8 @@ func _run() -> void:
 				continue
 			if not CarSpecs.WEATHER_ENV_KEYS.has(key):
 				w_bad.append("%s.%s (unknown env key)" % [wid, key])
+		if wdef.has("rain") and (float(wdef["rain"]) < 0.0 or float(wdef["rain"]) > 1.0):
+			w_bad.append("%s.rain (out of 0..1: %s)" % [wid, str(wdef["rain"])])
 		var icon_path := str(wdef.get("icon", ""))
 		if icon_path.is_empty() or not ResourceLoader.exists(icon_path):
 			w_bad.append("%s.icon (missing %s)" % [wid, icon_path])
@@ -284,6 +286,21 @@ func _run() -> void:
 					w_merge_ok = false
 	_check(w_merge_ok,
 		"%s: weather water overrides merge over the map's own water overrides" % map_id)
+	# 有雨的天气要在水面 override 里开雨点涟漪（只加了 rain 忘了水面 → 雨里湖面纹丝不动）
+	var rain_water_bad: Array = []
+	for wid in wl:
+		if not CarSpecs.WEATHERS.has(wid):
+			continue
+		if float(CarSpecs.WEATHERS[wid].get("rain", 0.0)) <= 0.0:
+			continue
+		var merged_r := CarSpecs.weather_water(map_id, wid)
+		for om in MapMaterials.WATER:
+			var r_uni: Dictionary = MapMaterials.water_uniforms(om, merged_r.get(om, {}))
+			if float(r_uni.get("rain_ripple", 0.0)) <= 0.0:
+				rain_water_bad.append(str(wid) + "." + str(om))
+	_check(rain_water_bad.is_empty(),
+		"%s: every rainy weather turns on the water rain ripples (%s)" % [
+			map_id, str(rain_water_bad)])
 	# 空 / 未知天气 id 收束成地图默认天气（选图页与 session 共用这条规则）
 	_check(CarSpecs.resolve_weather(map_id, "") == CarSpecs.default_weather(map_id)
 		and CarSpecs.resolve_weather(map_id, "bogus") == CarSpecs.default_weather(map_id),
@@ -467,6 +484,14 @@ func _run() -> void:
 	_check(sess.weather_id == CarSpecs.default_weather(map_id),
 		"%s: the session starts on the map's default weather (%s)" % [map_id, sess.weather_id])
 	var def_env: Dictionary = CarSpecs.weather_env(map_id, CarSpecs.default_weather(map_id))
+	# 雨丝遮罩 / 湿路面只在配了 rain > 0 的天气出现；晴天不该有 —— 反过来漏建是雨天「看着没下雨」
+	var want_rain_def := float(def_env.get("rain", 0.0))
+	_check((sess.get_node_or_null("RainOverlay") != null) == (want_rain_def > 0.0),
+		"%s: the rain overlay is built only for rainy weather (rain=%s)" % [map_id, str(want_rain_def)])
+	if want_rain_def <= 0.0:
+		var dry_road_m := mats.get("Track_Asphalt") as StandardMaterial3D
+		_check(dry_road_m != null and not dry_road_m.clearcoat_enabled,
+			"%s: dry weather leaves the road material dry (no clearcoat water film)" % map_id)
 	var hdri := String(def_env.get("sky_hdri", ""))
 	if not hdri.is_empty() and env != null and env.sky != null:
 		# HDRI 天空走 sky_drift.gdshader（全景图 uniform `panorama` + 云层漂移）；
@@ -525,6 +550,19 @@ func _run() -> void:
 			var fd := float(cfg.get("fog_density", 0.0))
 			if fd > 0.0 and (not penv.fog_enabled or absf(penv.fog_density - fd) > 0.00001):
 				wx_env_bad.append("%s:fog" % wid)
+		var want_rain := float(cfg.get("rain", 0.0))
+		var rain_fx := probe.get_node_or_null("RainOverlay")
+		if want_rain > 0.0:
+			var rain_mat: ShaderMaterial = null
+			if rain_fx != null:
+				var rr := rain_fx.get_node_or_null("RainScreen") as ColorRect
+				if rr != null:
+					rain_mat = rr.material as ShaderMaterial
+			if rain_mat == null or rain_mat.shader == null \
+					or absf(float(rain_mat.get_shader_parameter("intensity")) - want_rain) > 0.001:
+				wx_env_bad.append("%s:rain-overlay" % wid)
+		elif rain_fx != null:
+			wx_env_bad.append("%s:unexpected-rain-overlay" % wid)
 		if psun == null \
 				or absf(psun.light_energy - float(cfg.get("sun_energy", 1.2))) > 0.001 \
 				or not psun.rotation_degrees.is_equal_approx(cfg.get("sun_rot", Vector3(-48, -32, 0))) \
@@ -668,7 +706,70 @@ func _run() -> void:
 	_check(pts2 == pts, "%s: clearing a fetched chain copy leaves the cache intact (%d vs %d)" % [map_id, pts2, pts])
 
 	sess.queue_free()
+	# 清掉测试里留下的节点引用，让旧的 Mesh 资源可以被释放
+	model = null
+	meshes = []
+	line_mi = null
 	for i in 3:
+		await process_frame
+	# --- 9) 雨天档真的落到地图材质上：再开一个雨档 session，验路面变湿 + 水面雨点涟漪
+	# 参数都从天气表 / water override 推出来 —— 忘了把 rain 传进 MapMaterials.apply、
+	# 或水面 override 没写，都能在这里抓到。session 用 CACHE_MODE_IGNORE 载模型，
+	# 两局不会共享 Mesh / 材质，所以这里也顺带验了「换天气重开不会残留上一局的材质」。
+	var rain_wid := ""
+	for wid in wl:
+		if CarSpecs.WEATHERS.has(wid) and float(CarSpecs.WEATHERS[wid].get("rain", 0.0)) > 0.0:
+			rain_wid = str(wid)
+			break
+	if rain_wid != "" and ResourceLoader.exists(glb):
+		var wet_probe := RaceSession.new()
+		wet_probe.name = "WetProbe"
+		wet_probe.map_id = map_id
+		wet_probe.weather_id = rain_wid
+		wet_probe.track = CarSpecs.TRACKS[map_id]
+		wet_probe.env_cfg = CarSpecs.weather_env(map_id, rain_wid)
+		wet_probe.water_cfg = CarSpecs.weather_water(map_id, rain_wid)
+		get_root().add_child(wet_probe)
+		await process_frame
+		var wet_built := false
+		var wet_detail := "map build failed"
+		if wet_probe._build_map_from_model(map_id):
+			wet_built = true
+			var wmodel := wet_probe.get_node_or_null("MapModel")
+			var wmats := {}
+			for n in RaceSession._mesh_instances(wmodel):
+				var wmi := n as MeshInstance3D
+				if wmi.mesh == null or String(wmi.name).begins_with("COL_"):
+					continue
+				for s in wmi.mesh.get_surface_count():
+					var m2 := wmi.mesh.surface_get_material(s)
+					if m2 != null and not String(m2.resource_name).is_empty():
+						wmats[String(m2.resource_name)] = m2
+			var dry_road := mats.get("Track_Asphalt") as StandardMaterial3D
+			var wet_road := wmats.get("Track_Asphalt") as StandardMaterial3D
+			var wet_water := wmats.get("Water_Ocean") as ShaderMaterial
+			var want_rip := float(CarSpecs.weather_water(map_id, rain_wid).get(
+				"Water_Ocean", {}).get("rain_ripple", MapMaterials.WATER_DEFAULTS.get("rain_ripple", 0.0)))
+			var road_wet := dry_road != null and wet_road != null and wet_road != dry_road \
+				and wet_road.roughness < dry_road.roughness * 0.8 \
+				and wet_road.clearcoat_enabled and wet_road.clearcoat > 0.2 \
+				and wet_road.albedo_color.v < dry_road.albedo_color.v
+			var rip_ok := wet_water != null and want_rip > 0.0 \
+				and wet_water.get_shader_parameter("rain_ripple") != null \
+				and absf(float(wet_water.get_shader_parameter("rain_ripple")) - want_rip) < 0.001
+			wet_detail = "road rough %s, clearcoat=%s, albedo %.2f->%.2f, water_ripple=%s (want %.2f)" % [
+				"%.3f->%.3f" % [dry_road.roughness if dry_road else -1.0, wet_road.roughness if wet_road else -1.0],
+				str(wet_road.clearcoat_enabled if wet_road else false),
+				dry_road.albedo_color.v if dry_road else -1.0,
+				wet_road.albedo_color.v if wet_road else -1.0,
+				str(wet_water.get_shader_parameter("rain_ripple")) if wet_water != null else "null", want_rip]
+			_check(road_wet and rip_ok,
+				"%s: rainy weather (%s) wets the road + turns on water ripples (%s)" % [
+					map_id, rain_wid, wet_detail])
+		else:
+			_check(false, "%s: rainy weather (%s) map build failed (%s)" % [map_id, rain_wid, wet_detail])
+		wet_probe.free()
+	for i in 2:
 		await process_frame
 	_finish()
 

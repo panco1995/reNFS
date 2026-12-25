@@ -19,6 +19,8 @@ render_mode blend_mix, cull_back, diffuse_burley, specular_schlick_ggx;
 //    写进 EMISSION；太阳高光仍交给引擎 DirectionalLight3D（roughness 由噪声调制）。
 // 6. 岸线泡沫：深度带随正弦「涌动」推拉（swash），噪声两层错位打散；浪尖白沫由
 //    噪声尖峰 × 波面坡度 × crest_foam 生成。
+// 7. 雨点涟漪（rain_ripple > 0，overcast 档）：两层错位网格的圆环扩散，圆环斜率叠加
+//    到波面法线 + 环峰淡色高光；远处按距离淡出。
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
@@ -54,6 +56,7 @@ uniform float rough_max = 0.20;      // 粗糙度上限
 uniform vec3 sky_horizon = vec3(0.70, 0.83, 0.91); // 反射天空地平线色（线性）
 uniform vec3 sky_zenith = vec3(0.20, 0.42, 0.68);  // 反射天空天顶色（线性）
 uniform float refl_strength = 0.85;  // 反射强度（菲涅尔上限系数）
+uniform float rain_ripple = 0.0;     // 雨点涟漪强度（0 = 无雨；overcast 档在天气 water 里开）
 
 // 解析天空反射：反射向量越朝天顶越蓝，越贴地平线越白；
 // 朝下的向量（浪面背向天空）看到的是深水色，否则整片水会发白。
@@ -76,6 +79,35 @@ vec3 geo_wave(vec2 p, float t) {
 	float h = 0.90 * sin(ph1) + 0.60 * sin(ph2) + 0.35 * sin(ph3);
 	vec2 g = 0.90 * k1 * cos(ph1) + 0.60 * k2 * cos(ph2) + 0.35 * k3 * cos(ph3);
 	return vec3(h, g);
+}
+
+vec2 hash22(vec2 p) {
+	return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453);
+}
+
+// 雨点涟漪（overcast 档）：两层错位网格（1.15 m / 1.90 m 一格），每格随机一个落点 + 相位；
+// 圆环随相位扩散、变宽、衰减。返回 xz 斜率扰动 + 环峰高（给高光提亮用）。
+vec3 rain_rings(vec2 p, float t) {
+	vec2 slope = vec2(0.0);
+	float glow = 0.0;
+	for (int layer = 0; layer < 2; layer++) {
+		float sc = layer == 0 ? 1.15 : 1.90;
+		vec2 q = p / sc + vec2(float(layer) * 13.7, float(layer) * 7.3);
+		vec2 cell = floor(q);
+		vec2 f = fract(q);
+		vec2 h = hash22(cell + float(layer) * 41.3);
+		vec2 c = 0.2 + 0.6 * h;
+		float ph = fract(t * (1.10 + 0.55 * h.x) + h.y * 5.7);
+		vec2 to = f - c;
+		float d = length(to);
+		float x = d - ph * 0.42;
+		float w = 0.05 + 0.05 * ph;
+		float env = exp(-(x * x) / (w * w)) * (1.0 - ph) * (1.0 - ph);
+		float wave = sin(x * 70.0) * env;
+		slope += to / max(d, 1e-4) * wave * 0.35;
+		glow += max(wave, 0.0);
+	}
+	return vec3(slope, glow);
 }
 
 void vertex() {
@@ -137,6 +169,14 @@ void fragment() {
 	vec2 geo_slope = -gw.yz * (wave_amp * COLOR.r / max(wave_strength, 0.05));
 	vec2 slope = na.xy + nb.xy * 0.75 + nc.xy * 0.42 * fade_c + nd.xy * 0.30 * fade_d
 		+ gw.yz * far_mix + geo_slope;
+	// 雨点涟漪：圆环斜率叠到波面（远处淡出防闪烁）
+	float rain_glow = 0.0;
+	if (rain_ripple > 0.001) {
+		float rain_fade = 1.0 - smoothstep(45.0, 140.0, cam_dist);
+		vec3 rr = rain_rings(wp.xz, TIME);
+		slope += rr.xy * (rain_ripple * rain_fade);
+		rain_glow = rr.z * rain_ripple * rain_fade;
+	}
 	// 法线图 UV=(x,z)：切线的 x 对应世界 X、y 对应世界 Z
 	vec3 n_world = normalize(vec3(slope.x * wave_strength, 1.0, slope.y * wave_strength));
 
@@ -188,6 +228,8 @@ void fragment() {
 	float keep = 1.0 - fres * (1.0 - foam);
 	ALBEDO = mix(body * alpha, vec3(0.92, 0.94, 0.93), foam) * keep;
 	EMISSION = bg * trans * see_through * (1.0 - fres) + sky_refl * fres * (1.0 - foam);
+	// 雨圈环峰的淡色高光（只在 rain_ripple > 0 时非零）
+	EMISSION += vec3(0.78, 0.83, 0.88) * (rain_glow * 0.09);
 	ALPHA = 1.0;
 	// 粗糙度由泡沫噪声调制（碎高光不能糊成一整片白）；泡沫处更糙
 	float rn = texture(foam_noise, wp.xz / (foam_tile * 1.7) + vec2(-0.02, 0.03) * TIME).r;

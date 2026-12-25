@@ -200,6 +200,8 @@ const TRACKS := {
 ##
 ## 覆盖规则（见 `weather_env()` / `weather_water()`）：
 ##   - 环境只覆盖 `WEATHER_ENV_KEYS` 里的键（键名写错会被 test_model_map 挡下）；
+##     其中 `"rain"`（0..1）不是 Environment 字段：session 用它建屏幕空间雨丝遮罩
+##     （`rain_overlay.gd`）+ 把 `MapMaterials.WET` 表湿化到路面 + 水面 `rain_ripple`；
 ##   - 水面沿用 `TRACKS[<id>]["water"]` 的格式，按「地图 water ← 天气 water」逐材质、
 ##     逐键叠上去 —— 天气没写的键沿用地图 / MapMaterials.WATER 默认值。
 ##   - `day` 不写任何覆盖字段：沿用地图自己的天空（atoll 是晴天 HDRI）。
@@ -268,7 +270,8 @@ const WEATHERS := {
 			},
 		},
 	},
-	# 阴天：灰白低对比天空，偏弱的漫射光 + 更浓的雾，水面反光压低
+	# 阴天：灰白低对比天空，偏弱的漫射光 + 更浓的雾，水面反光压低；下雨（雨丝 + 湿路面 +
+	# 水面雨点涟漪：rain 0.85 / 水的 rain_ripple 0.85）
 	"overcast": {
 		"display": "Overcast",
 		"icon": "res://assets/icons/weather/overcast.svg",
@@ -284,16 +287,17 @@ const WEATHERS := {
 		"fog_color": Color(0.54, 0.58, 0.62),
 		"fog_density": 0.00026,
 		"exposure": 0.72,
+		"rain": 0.85,
 		"water": {
 			"Water_Lagoon": {
 				"shallow": Color(0.24, 0.42, 0.46), "deep": Color(0.05, 0.12, 0.18),
 				"sky_horizon": Color(0.58, 0.62, 0.67), "sky_zenith": Color(0.30, 0.35, 0.42),
-				"refl_strength": 0.62,
+				"refl_strength": 0.62, "rain_ripple": 0.85,
 			},
 			"Water_Ocean": {
 				"shallow": Color(0.10, 0.23, 0.30), "deep": Color(0.025, 0.07, 0.13),
 				"sky_horizon": Color(0.56, 0.60, 0.65), "sky_zenith": Color(0.28, 0.33, 0.40),
-				"refl_strength": 0.62,
+				"refl_strength": 0.62, "rain_ripple": 0.85,
 			},
 		},
 	},
@@ -335,11 +339,13 @@ const WEATHER_ORDER := ["day", "dawn", "sunset", "overcast", "night"]
 
 ## 天气预设允许覆盖的环境字段（= session.gd::_build_environment 读的那组字段）。
 ## 写错键名（如 sky_top_color）会被 test_model_map 挡下 —— 否则静默不生效。
+## `"rain"`（0..1）不在 Environment 上：session 按它建屏幕空间雨丝遮罩 + 湿路面 + 水面涟漪。
 const WEATHER_ENV_KEYS := [
 	"sky_hdri", "sky_rotation", "sky_energy",
 	"sky_top", "sky_horizon", "ground_horizon", "ground_bottom",
 	"sun_rot", "sun_color", "sun_energy",
 	"ambient", "fog_color", "fog_density", "exposure", "glow",
+	"rain",
 ]
 
 const CAR_ORDER := ["gt1", "996", "f40", "model_y", "santana"]

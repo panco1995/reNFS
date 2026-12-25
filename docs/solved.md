@@ -53,6 +53,8 @@
 
 ## 工程与工具
 
+- **同一进程里第二次加载 glb 地图材质不生效 / 湿化乘两遍**：`load(glb)` 的 `PackedScene` 走资源缓存，多局实例共享同一批 `Mesh`；`MapMaterials.apply()` 把表面材质原地换成了新资源（水 / 植被 / 地形 / 珊瑚是 `ShaderMaterial`），下一局 apply 第一遍 `as StandardMaterial3D` 拿到 null 就跳过、旧的 `StandardMaterial3D` 又被当原材质再加工一遍。做法：`session.gd::_build_map_from_model()` 用 `ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)` 每局拿一份独立资源（glb 无内嵌贴图，约 70 ms）。防复发：`test_model_map` 的雨档探针同时验两局材质不是同一个对象。
+
 - **门禁跑到一半静默挂住**：同样是死等 `frame_post_draw`，已改有界帧等待。
 - **CI 导出 Windows 失败**：Godot 版本号两种格式别用混 —— release tag / 资产文件名用短横线（`4.8-stable`），导出模板目录名用点（`4.8.stable`）。
 - **CI 导出显示成功但没产物**：Windows 版 Godot 是 GUI 程序，PowerShell 用 `&` 不等待。改在 `ubuntu-latest` 用 Linux 版交叉导出；每步查退出码并扫日志里的脚本错误（Godot 编译失败也返回 0）。

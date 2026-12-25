@@ -262,9 +262,23 @@ func _build_environment() -> void:
 
 	# 画质项：屏幕空间反射 / 环境光遮蔽 / 抗锯齿（都在设置里，默认开）。
 	_apply_quality(env)
+	# 雨天：屏幕空间雨丝遮罩（天气表 "rain" > 0 才建；0 档不建节点）
+	var rain := float(env_cfg.get("rain", 0.0))
+	if rain > 0.0:
+		_build_rain_overlay(rain)
 	var vp := get_viewport()
 	if vp != null:
 		vp.msaa_3d = RenderSettings.msaa_level()
+
+
+## 雨天屏幕空间雨丝遮罩（见 rain_overlay.gd / rain_screen.gdshader）：
+## 强度来自天气表 `WEATHERS[<id>]["rain"]`（0..1），节点名固定 `RainOverlay`
+## （test_model_map 按名字查）。没有雨的天气不建节点。
+func _build_rain_overlay(intensity: float) -> void:
+	var rain_fx := RainOverlay.new()
+	rain_fx.name = "RainOverlay"
+	rain_fx.setup(intensity)
+	add_child(rain_fx)
 
 
 ## 把画质设置写进环境。
@@ -323,7 +337,11 @@ func _build_map_from_model(map_id: String) -> bool:
 	var path := MapAsset.model_path(map_id)
 	var packed: PackedScene = null
 	if ResourceLoader.exists(path):
-		packed = load(path) as PackedScene
+		# CACHE_MODE_IGNORE：每局自己解析一份模型资源。glb 的 Mesh 在实例间共享，走资源缓存的话
+		# 上一局 apply 换过的材质（水 / 植被 / 地形是 ShaderMaterial，路面是湿过的
+		# StandardMaterial3D）会留在缓存场景里，下一局重开 / 换天气时 apply 会跳过它们、
+		# 或把湿化再乘一遍。glb 没有内嵌贴图，重新加载约 70 ms，比材质残留的代价低。
+		packed = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
 	if packed == null:
 		push_error("RaceSession: cannot load map model %s" % path)
 		return false
@@ -331,9 +349,10 @@ func _build_map_from_model(map_id: String) -> bool:
 	model.name = "MapModel"
 	add_child(model)
 	# 纯色材质 → 贴图 PBR 材质（按材质名换，见 map_materials.gd）。
-	# water_cfg 是合并后的水面参数覆盖（地图 water ← 天气 water，材质名 → WATER 表的键 → 新值），
-	# 换天空 / 换天气只改 car_specs.gd 的 TRACKS / WEATHERS 条目，不动 MapMaterials.WATER 默认表。
-	MapMaterials.apply(model, water_cfg)
+	# water_cfg 是合并后的水面参数覆盖（地图 water ← 天气 water，材质名 → WATER 表的键 → 新值）；
+	# 第三个参数是天气表的 "rain"（0..1）：> 0 时湿化路面 / 路缘 / 混凝土（MapMaterials.WET）。
+	# 换天空 / 换天气只改 car_specs.gd 的 TRACKS / WEATHERS 条目，不动 MapMaterials 默认表。
+	MapMaterials.apply(model, water_cfg, float(env_cfg.get("rain", 0.0)))
 	# 水面平面反射：镜像相机渲染到 SubViewport，water.gdshader 采它当反射色
 	var wmats := MapMaterials.water_materials(model)
 	if not wmats.is_empty():

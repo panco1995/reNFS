@@ -340,6 +340,7 @@ const WATER_DEFAULTS := {
 	"rough_min": 0.05, "rough_max": 0.20,
 	"sky_horizon": Color(0.70, 0.83, 0.91), "sky_zenith": Color(0.20, 0.42, 0.68),
 	"refl_strength": 0.85,
+	"rain_ripple": 0.0,
 }
 
 ## WATER 表键名 → water.gdshader uniform 名（没列出的同名直传）
@@ -351,6 +352,23 @@ const WATER_UNIFORMS := {
 
 ## 值类型是 sRGB Color、要转成线性 Vector3 再传 shader 的键
 const WATER_COLOR_KEYS := ["shallow", "deep", "sky_horizon", "sky_zenith"]
+
+## 雨天湿化（天气表 `"rain"` > 0 时由 `apply()` 叠在已建好的 StandardMaterial3D 上，不换 shader）：
+## 材质名 → 湿化参数（全部按 rain 0..1 线性插值）：
+## - `rough`：roughness 乘的倍率（湿了更光滑 → 天空 / 车灯倒影更亮）
+## - `dark`：albedo 压暗比例（湿沥青 / 湿混凝土变深）
+## - `clear`：清漆层强度（水膜高光，Godot BaseMaterial3D clearcoat；0 = 不开）
+## - `clear_rough`：水膜粗糙度（越小越镜面）
+## 没列出的材质保持原样（植被 / 玻璃 / 珊瑚 / 远处礁石等）。
+const WET := {
+	"Track_Asphalt": {"rough": 0.40, "dark": 0.34, "clear": 0.85, "clear_rough": 0.10},
+	"Track_Paint": {"rough": 0.55, "dark": 0.16, "clear": 0.55, "clear_rough": 0.16},
+	"Track_Deck_Planks": {"rough": 0.62, "dark": 0.30, "clear": 0.45, "clear_rough": 0.18},
+	"Kerb_Red": {"rough": 0.55, "dark": 0.16, "clear": 0.40, "clear_rough": 0.18},
+	"Kerb_White": {"rough": 0.55, "dark": 0.14, "clear": 0.40, "clear_rough": 0.18},
+	"Barrier_Concrete": {"rough": 0.68, "dark": 0.24, "clear": 0.30, "clear_rough": 0.22},
+	"Pit_Wall": {"rough": 0.72, "dark": 0.20, "clear": 0.28, "clear_rough": 0.22},
+}
 
 
 ## 植被材质参数（按 glb 材质名，见 foliage.gdshader）：棕榈三件 + 灌木两件 +
@@ -447,8 +465,10 @@ const FOLIAGE := {
 ## 把整张地图模型的材质换成写实版（原地改 `model` 下各 MeshInstance3D 的网格材质）。
 ## `overrides`：可选的地图级材质参数覆盖（`CarSpecs.TRACKS[<id>]["water"]`）：
 ##   材质名 → WATER 表的键 → 新值（如 `{"Water_Ocean": {"sky_horizon": Color(...)}}`）。
+## `rain`：天气表 `"rain"`（0..1）；> 0 时把 WET 表里的路面 / 路缘 / 混凝土湿化
+##   （roughness 降低 + albedo 压暗 + 清漆层水膜高光），0 完全不动。
 ## 返回命中 MATERIALS 表的材质个数（给加载日志 / 门禁看）。
-static func apply(model: Node, overrides: Dictionary = {}) -> int:
+static func apply(model: Node, overrides: Dictionary = {}, rain: float = 0.0) -> int:
 	for om in overrides:
 		if not WATER.has(om):
 			push_warning("MapMaterials: water override names unknown material '%s'" % om)
@@ -527,9 +547,38 @@ static func apply(model: Node, overrides: Dictionary = {}) -> int:
 			if m is ShaderMaterial and WATER.has(String(m.resource_name)):
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				break
+	# 雨天：湿路面 / 湿混凝土（只有天气配了 rain > 0 才改，晴天材质完全不动）
+	if rain > 0.0:
+		apply_wet(built, rain)
 	# 门架横幅：风吹摆动（只改实例的 surface override，共享材质不动）
 	_apply_banner_sway(model)
 	return textured
+
+
+## 把湿化参数应用到 built 里已有的 StandardMaterial3D（返回改到的材质数）。
+## `rain` = 0 时什么都不做；1 = 完全湿透（按 rain 线性插值）。给 `apply()` 的 rain 用，
+## 门禁也可以直接拿复制材质调它验湿化逻辑。
+static func apply_wet(built: Dictionary, rain: float) -> int:
+	var k := clampf(rain, 0.0, 1.0)
+	if k <= 0.0:
+		return 0
+	var n := 0
+	for mat_name in WET:
+		var m := built.get(mat_name) as StandardMaterial3D
+		if m == null:
+			continue
+		var spec: Dictionary = WET[mat_name]
+		m.roughness = m.roughness * lerpf(1.0, float(spec.get("rough", 0.6)), k)
+		var dark := lerpf(1.0, 1.0 - float(spec.get("dark", 0.2)), k)
+		var c := m.albedo_color
+		m.albedo_color = Color(c.r * dark, c.g * dark, c.b * dark, c.a)
+		var coat := float(spec.get("clear", 0.0)) * k
+		if coat > 0.001:
+			m.clearcoat_enabled = true
+			m.clearcoat = coat
+			m.clearcoat_roughness = float(spec.get("clear_rough", 0.16))
+		n += 1
+	return n
 
 
 ## 给门架横幅（`Sign_Gantry_*_Banner`）挂风吹摆动的 shader。
