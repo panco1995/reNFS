@@ -38,7 +38,7 @@ NO_SHOTS ?= $(RENFS_TEST_NO_SHOTS)
 FAST_AUTO_FLAGS := $(if $(filter 1,$(NO_SHOTS)),--disable-render-loop,)
 
 .DEFAULT_GOAL := help
-.PHONY: help vehicles art map-shot menu-bars gaps solids maps map-check import run test test-camera test-suspension test-paint test-carmodel test-minimap test-dial test-audio test-map test-tracks test-auto smoke bench probe screenshots export clean
+.PHONY: help vehicles art map-shot menu-bars gaps solids maps map-check map-inventory import run test test-camera test-suspension test-paint test-carmodel test-minimap test-dial test-audio test-map test-tracks test-auto smoke bench probe screenshots export clean
 
 help: ## 显示这份帮助
 	@echo reNFS 常用命令：
@@ -50,6 +50,7 @@ help: ## 显示这份帮助
 	@echo   make solids          重新实测各车封闭材质（Blender，写回 generated/car_solid_materials.json）
 	@echo   make maps            构建模型地图（Blender 侧，需 Blender）→ assets/maps/atoll/（glb + route.json）
 	@echo   make map-check       模型地图验收（Blender 侧 36 项，只读交付文件）
+	@echo   make map-inventory   重新导出地图物体清单 → source/maps/atoll/objects.json（只读 .blend）
 	@echo   make import          导入资源（首次拉仓库后跑一次）
 	@echo   make run             启动游戏
 	@echo   make test            跑全部门禁（无截图快速模式，~20s）
@@ -97,6 +98,9 @@ maps: ## 构建模型地图（Blender 侧）：source/maps/<id>/ → assets/maps
 
 map-check: ## 模型地图验收（Blender 侧，只读交付文件）
 	$(BLENDER) -b source/maps/atoll/atoll.blend --python source/maps/atoll/scripts/verify.py
+
+map-inventory: ## 导出地图物体清单（读 .blend，写 source/maps/atoll/objects.json）
+	$(BLENDER) -b source/maps/atoll/atoll.blend --python source/maps/atoll/scripts/inventory.py
 
 import: ## 导入资源（首次拉仓库后跑一次）
 	$(GODOT) --headless --path . --import
