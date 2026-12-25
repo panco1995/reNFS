@@ -44,16 +44,16 @@ help: ## 显示这份帮助
 	@echo reNFS 常用命令：
 	@echo   make vehicles        由 source/vehicles 重新导出五辆车 GLB（需 Blender）
 	@echo   make art             重新渲染车辆缩略图
-	@echo   make map-shot        重新抓选图页的 3 张实机景色照（assets/maps/<id>/<id>_shot_1..3.png，要开窗口）
+	@echo   make map-shot        重新抓选图页的 3 张实机景色照（'assets/maps/<id>/<id>_shot_1..3.png'，要开窗口）
 	@echo   make menu-bars       重新生成主菜单的菜单条底图
 	@echo   make gaps            重新实测各车轮拱余量（写回 generated/arch_gaps.json）
 	@echo   make solids          重新实测各车封闭材质（Blender，写回 generated/car_solid_materials.json）
 	@echo   make maps            构建模型地图（Blender 侧，需 Blender）→ assets/maps/atoll/（glb + route.json）
-	@echo   make map-check       模型地图验收（Blender 侧 43 项，只读交付文件）
-	@echo   make map-inventory   重新导出地图物体清单 → source/maps/<id>/objects.json（只读 .blend；MAP=atoll）
+	@echo   make map-check       模型地图验收（Blender 侧，只读交付文件）
+	@echo   make map-inventory   重新导出地图物体清单 → 'source/maps/<id>/objects.json'（只读 .blend；MAP=atoll）
 	@echo   make import          导入资源（首次拉仓库后跑一次）
 	@echo   make run             启动游戏
-	@echo   make test            跑全部门禁（无截图快速模式，~20s）
+	@echo   make test            跑全部门禁（无截图快速模式）
 	@echo   make test-camera     只跑相机门禁
 	@echo   make test-suspension 只跑悬挂门禁
 	@echo   make test-paint     只跑车身配色门禁
@@ -62,8 +62,8 @@ help: ## 显示这份帮助
 	@echo   make test-dial       只跑速度表盘门禁
 	@echo   make test-audio      只跑音频门禁
 	@echo   make test-map        只跑模型地图门禁（模型加载 / COL_* 碰撞 / 出生点 / 检查点，无头可跑）
-	@echo   make test-tracks     全赛道批量验证（无头，~5s）
-	@echo   make test-auto       端到端测试（开窗口，要截图；NO_SHOTS=1 快 4 倍）
+	@echo   make test-tracks     全赛道批量验证（无头）
+	@echo   make test-auto       端到端测试（开窗口，要截图；NO_SHOTS=1 跳过截图、关渲染、快很多）
 	@echo   make smoke           只跑实时冒烟测试（统计 FPS）
 	@echo   make bench           跑动力基准（平直路面全油门，量 0-100 与极速）
 	@echo   make probe           跑操控手感探针（量化抖动 / 转向拖沓 / 轮胎模型）
@@ -147,7 +147,7 @@ bench: ## 动力基准（平直路面全油门，量 0-100 / 0-200 与极速）
 probe: ## 操控手感探针（量化直行噪声 / 转向响应 / 定舵滑梯 / 落地振荡）
 	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/probe_handling.gd
 
-test: ## 跑全部门禁（无截图快速模式，~25s；要看截图单独跑 make test-auto）
+test: ## 跑全部门禁（无截图快速模式；要看截图单独跑 make test-auto）
 	$(MAKE) NO_SHOTS=1 test-camera test-suspension test-paint test-carmodel test-minimap test-dial test-audio test-map test-tracks test-auto
 
 screenshots: ## 重新生成 README 的交付截图（docs/screenshots/，需开窗口）

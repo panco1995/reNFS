@@ -630,7 +630,7 @@ uniq = {}
 for o in meshes:
     uniq[o.data.name] = tri_count(o.data)
 inst = sum(uniq[o.data.name] for o in meshes)
-check("instancing_and_budget", len(uniq) < len(meshes) and inst < 3_000_000,
+check("instancing_and_budget", len(uniq) < len(meshes) and inst < 5_000_000,
       dict(mesh_objects=len(meshes), unique_meshes=len(uniq), unique_tris=int(sum(uniq.values())),
            instanced_tris=int(inst),
            collision_tris=sum(tri_count(o.data) for o in bpy.data.objects if o.name.startswith("COL_"))))

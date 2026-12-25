@@ -2,7 +2,7 @@
 
 门禁只留给**会静默出错、玩家自己看不出来**的核心逻辑；纯 UI 样式改动不写门禁。
 
-## 门禁（`make test` 跑全套，无截图快速模式 ~25s）
+## 门禁（`make test` 跑全套，无截图快速模式）
 
 | 命令 | 脚本（`tools/`） | 查什么 | 窗口 |
 | --- | --- | --- | --- |
@@ -13,13 +13,13 @@
 | `make test-minimap` | `test_minimap.gd` | 小地图投影（车头朝上、左右不反、四朝向的北向、面板量程与前瞻）、每张地图有路网且出生点在路网上、闭环链首尾相接、里程 / 下一个检查点（按里程顺移、跑过最后一个回到第一个）/ 终点门 | 无头 |
 | `make test-dial` | `test_dial.gd` | 速度表盘指针角度随速度线性、刻度与量程对齐 | 无头 |
 | `make test-audio` | `test_audio.gd` | 总线结构、BGM 随机轮播、音量、UI 与车辆音效 | 无头 |
-| `make test-map` | `test_model_map.gd` | 模型地图：glb 可加载、`route.json` 自洽、`COL_*` 碰撞体与分组、射线落在路面、通用标记门（起终点 `StartFinish` + 每个 `route.json` 检查点各一道门）都在路面上、小地图链条有数据且清空拷贝后缓存不丢、材质写实化（没有材质用顶点色当 albedo、贴图表里的材质都有 albedo/法线/粗糙度贴图、地形混合 shader 挂上贴图、两张水面材质都跑 water shader 且噪声贴图挂了、五个植被材质都跑 foliage shader 且噪声 / 摆幅 / 树干树皮贴图挂了、`NOISE` 表的材质都有粗糙度 + 法线噪声且开了世界三平面、`SWIM` 表的 3 个鱼材质挂 `reef_swim.gdshader` 且 `Fish_School_*` 带 `COLOR` + UV、`CORAL` 表的珊瑚 / 珠光贝壳材质挂 `coral.gdshader`（带花纹 / 虹彩参数）、配了 `sky_hdri` 的图天空挂 `PanoramaSkyMaterial`（`radiance_size=256`）或带 `panorama` 参数的 `sky_drift.gdshader` `ShaderMaterial`、起跑线 `Track_StartLine` 贴地落在起点采样上 + 12 个 `Track_SlotNum_*` 格号存在 + `MapAsset.start_line_crossed` 前进 +1 / 反向 -1 / 线外 20 m 为 0、天气预设表键名 / 默认档 / 水面合并校验、天气图标可加载、空 / 未知天气回退默认且不落盘、每档天气真的落到 `WorldEnvironment` + `Sun`（天空类型 / 太阳 / 曝光 / 环境光 / 雾；体积雾开关跟设置走、开着时密度 / 底色 / 各向异性 = 该档天气的 `vfog_*`）、海鸥群 `TRACKS[<id>]["birds"]` 配置合法（键名 / 数组长度 / sample 递增）且真建出 groups × 9 只（没配就不建节点）、雨景：每档天气都有 `rain_chance` / `rain`（0..1，概率>0 ⇒ 雨强>0）、`roll_rain` 边界（roll=0 必中且雨强=rain、roll≥概率必不下）、默认天气固定骰子干爽（无 `RainOverlay` + 路面无清漆水膜）、阴天固定骰子没掷中也不建 `RainOverlay`、每档 roll=0 探针 `RainOverlay.intensity` = 该档雨强、雨档 session（雨强最大档、roll=0）路面 roughness / albedo / clearcoat 真被湿化且水面 `rain_ripple` = 本局雨强） | 无头 |
+| `make test-map` | `test_model_map.gd` | 模型地图：glb 可加载、`route.json` 自洽、`COL_*` 碰撞体与分组、射线落在路面、通用标记门（起终点 `StartFinish` + 每个 `route.json` 检查点各一道门）都在路面上、小地图链条有数据且清空拷贝后缓存不丢、材质写实化（没有材质用顶点色当 albedo、贴图表里的材质都有 albedo/法线/粗糙度贴图、地形混合 shader 挂上贴图、两张水面材质都跑 water shader 且噪声贴图挂了、`FOLIAGE` 表里的植被材质都跑 foliage shader 且噪声 / 摆幅 / 树干树皮贴图挂了、`NOISE` 表的材质都有粗糙度 + 法线噪声且开了世界三平面、`SWIM` 表的 3 个鱼材质挂 `reef_swim.gdshader` 且 `Fish_School_*` 带 `COLOR` + UV、`CORAL` 表的珊瑚 / 珠光贝壳材质挂 `coral.gdshader`（带花纹 / 虹彩参数）、配了 `sky_hdri` 的图天空挂 `PanoramaSkyMaterial`（`radiance_size=256`）或带 `panorama` 参数的 `sky_drift.gdshader` `ShaderMaterial`、起跑线 `Track_StartLine` 贴地落在起点采样上 + 12 个 `Track_SlotNum_*` 格号存在 + `MapAsset.start_line_crossed` 前进 +1 / 反向 -1 / 线外 20 m 为 0、天气预设表键名 / 默认档 / 水面合并校验、天气图标可加载、空 / 未知天气回退默认且不落盘、每档天气真的落到 `WorldEnvironment` + `Sun`（天空类型 / 太阳 / 曝光 / 环境光 / 雾；体积雾开关跟设置走、开着时密度 / 底色 / 各向异性 = 该档天气的 `vfog_*`）、海鸥群 `TRACKS[<id>]["birds"]` 配置合法（键名 / 数组长度 / sample 递增）且真建出 groups × 9 只（没配就不建节点）、雨景：每档天气都有 `rain_chance` / `rain`（0..1，概率>0 ⇒ 雨强>0）、`roll_rain` 边界（roll=0 必中且雨强=rain、roll≥概率必不下）、默认天气固定骰子干爽（无 `RainOverlay` + 路面无清漆水膜）、阴天固定骰子没掷中也不建 `RainOverlay`、每档 roll=0 探针 `RainOverlay.intensity` = 该档雨强、雨档 session（雨强最大档、roll=0）路面 roughness / albedo / clearcoat 真被湿化且水面 `rain_ripple` = 本局雨强） | 无头 |
 | `make test-tracks` | `verify_tracks.gd` | 每个模型地图逐张：加载 → 四轮着地 → 怠速不漂 → 油门起步 | 无头（`--fixed-fps 60`） |
 | `make test-auto` | `auto_test.gd` | 真实主场景端到端：Options（选项 / Keys 改键落盘 / Language 切换）→ 选赛道页 → 选车页（配色）→ 开赛 → 画质项跟随设置 → 驾驶 / 转向 / 刹车 / 暂停 / 设置 / 重置 / 重开 / 掉出世界 / 倒挡 → 返回主菜单 → 逐车体检；输出截图到 `tools/shots/` | **必须窗口** |
 
 `make test-auto NO_SHOTS=1` 跳过截图并关渲染循环（45s → 11s）。其余调参工具：`make bench`（动力基准，`RENFS_PERF_CARS` / `RENFS_PERF_SECONDS`）、`make probe`（操控探针，`RENFS_PROBE_CARS` / `RENFS_PROBE_EXTRA`）、`make smoke`（实时 FPS）。单独跑脚本：`godot --headless --fixed-fps 60 --path . -s res://tools/<脚本>.gd`。
 
-CI（`.github/workflows/gates.yml`，每次 push）跑 9 个无头门禁；`auto_test` 要窗口，只在本地跑。发版 `.github/workflows/release.yml`（Release 发布 / 手动触发）只导入资源、导出 Windows 版、打包挂到 Release，不跑门禁。
+CI（`.github/workflows/gates.yml`，每次 push）跑无头门禁；`auto_test` 要窗口，只在本地跑。发版 `.github/workflows/release.yml`（Release 发布 / 手动触发）只导入资源、导出 Windows 版、打包挂到 Release，不跑门禁。
 
 ## 目视复核工具（需开窗口）
 

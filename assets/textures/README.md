@@ -19,7 +19,7 @@
 
 ### 导入设置
 
-`.import` 随文件入库，24 张都是：`compress/mode=2`（VRAM 压缩）、`mipmaps/generate=true`、
+`.import` 随文件入库，都是：`compress/mode=2`（VRAM 压缩）、`mipmaps/generate=true`、
 `detect_3d/compress_to=0`（不让编辑器自动改回去）；`_diff_` 与 `_nor_gl_` 另加
 `compress/high_quality=true`（BC7 三通道）。法线图**不能**开 `compress/normal_map=1`
 （RGTC 只有 R/G 两通道，自定义 shader 直接采样会丢蓝通道，见 [docs/solved.md](../../docs/solved.md)），

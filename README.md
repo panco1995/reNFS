@@ -26,7 +26,7 @@
 ```bash
 godot --path .        # 运行（主场景 scenes/main.tscn），或编辑器打开后 F5
 make help             # 所有快捷目标（Makefile 是统一入口）
-make test             # 全部门禁（无截图快速模式 ~25s）
+make test             # 全部门禁（无截图快速模式）
 make maps             # Blender 侧重新构建模型地图（source/maps/ → assets/maps/）
 make vehicles         # 由 source/vehicles 的 .blend 重新导出五辆车 GLB
 make screenshots      # 重新生成 README 截图
@@ -91,7 +91,7 @@ Video 默认值：**辉光关**（白天护栏金属反光会过曝发白，夜�
 
 ### 多语言
 
-界面支持 English / 简体中文 / 日本語，文案在 `res://locales/<lang>.json`（三张表 123 个 key，键对齐）。
+界面支持 English / 简体中文 / 日本語，文案在 `res://locales/<lang>.json`（三张表 key 对齐）。
 
 - 首次启动按 `OS.get_locale()` 自动选（`zh*` → 简体中文、`ja*` → 日文、其余英文）；之后以 Options → Language 的玩家选择为准。
 - 缺 key：当前语言 → 英文 → key 本身。不翻译的拉丁专名（LOGO / 版本号 / 赛道名 / 车型名）固定用拉丁展示字。
@@ -109,11 +109,11 @@ Video 默认值：**辉光关**（白天护栏金属反光会过曝发白，夜�
 
 | 车辆 | 模型 | 驱动 | 0-100 / 极速（`make bench`） |
 | --- | --- | --- | --- |
-| 911 GT1 | `assets/vehicles/911_gt1`（290 节点） | 四驱 | 3.31 s / 328.2 km/h |
-| 996 Turbo | `assets/vehicles/996_turbo`（298 节点） | 四驱 | 3.94 s / 303.8 km/h |
-| F40 | `assets/vehicles/f40`（301 节点） | 后驱 | 3.68 s / 322.3 km/h |
-| Model Y | `assets/vehicles/tesla_model_y`（224 节点） | 四驱 · 纯电单速 | 5.07 s / 217.0 km/h |
-| 桑塔纳 2003 | `assets/vehicles/santana_2003`（263 节点） | 前驱 | 12.60 s / 168.9 km/h |
+| 911 GT1 | `assets/vehicles/911_gt1` | 四驱 | 3.31 s / 328.2 km/h |
+| 996 Turbo | `assets/vehicles/996_turbo` | 四驱 | 3.94 s / 303.8 km/h |
+| F40 | `assets/vehicles/f40` | 后驱 | 3.68 s / 322.3 km/h |
+| Model Y | `assets/vehicles/tesla_model_y` | 四驱 · 纯电单速 | 5.07 s / 217.0 km/h |
+| 桑塔纳 2003 | `assets/vehicles/santana_2003` | 前驱 | 12.60 s / 168.9 km/h |
 
 ### 驾驶
 
@@ -146,7 +146,7 @@ Video 默认值：**辉光关**（白天护栏金属反光会过曝发白，夜�
 
 ## 下载与发版
 
-- push 到 GitHub 时 `.github/workflows/gates.yml` 在 `ubuntu-latest` 跑 8 个无头门禁。
+- push 到 GitHub 时 `.github/workflows/gates.yml` 在 `ubuntu-latest` 跑无头门禁（`auto_test` 要窗口，只在本地跑）。
 - 发布 Release 后 `.github/workflows/release.yml` 自动导入资源 → 导出 Windows 版 → 打包挂到 Release（也可手动触发）。发版不跑门禁。
 - 本地出包 `make export` → `build/`；导出预设 `export_presets.cfg` 入库，CI 共用。
 
@@ -168,5 +168,5 @@ Video 默认值：**辉光关**（白天护栏金属反光会过曝发白，夜�
 
 - 车辆物理：[Godot Easy Vehicle Physics](https://github.com/DAShoe1/Godot-Easy-Vehicle-Physics)，MIT，许可见 `addons/gevp/LICENSE`。
 - 字体（SIL OFL 1.1，许可全文在 `assets/fonts/`）：[Anton](https://fonts.google.com/specimen/Anton)、[Noto Sans SC](https://fonts.google.com/noto/specimen/Noto+Sans+SC) / [Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP)。
-- 地图 PBR 贴图与天空 HDRI：[Poly Haven](https://polyhaven.com) 的 CC0 资产（8 套 1k 贴图 + 1 张 4k 全景 HDRI），见 [`assets/textures/README.md`](assets/textures/README.md)。
+- 地图 PBR 贴图与天空 HDRI：[Poly Haven](https://polyhaven.com) 的 CC0 资产（1k 贴图 + 4k 全景 HDRI），见 [`assets/textures/README.md`](assets/textures/README.md)。
 - 模型地图布景是 Blender 侧自建几何（glb 里只有纯色材质，贴图在 Godot 侧按材质名补，见 `scripts/game/map_materials.gd`）；车辆模型由 `source/vehicles/` 的 Blender 脚本程序化建模导出（无品牌标识）。

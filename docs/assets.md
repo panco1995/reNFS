@@ -9,10 +9,10 @@
 | **车模 GLB** | 五辆程序化 PBR 车辆的 GLB（保留完整零件树） | `assets/vehicles/<id>/exports/`（入库） | 见 [`assets/vehicles/README.md`](../assets/vehicles/README.md) |
 | **车模源码** | 五辆车的 Blender 工作区（`.blend` + 建模脚本 + 零件清单 + 验证渲染）与工具脚本 | `source/vehicles/<id>/`、`source/vehicles/tools/`（`.gdignore`） | `make vehicles` 重新导出；工具见 [`source/vehicles/tools/README.md`](../source/vehicles/tools/README.md) |
 | **第三方库** | 车辆物理 GEVP（MIT） | `addons/gevp/`（入库） | 含多处 reNFS 补丁，见[车辆物理与配色](vehicle-physics.md) |
-| **地图 PBR 贴图** | 8 套 CC0 贴图（albedo / 法线 / ORM，1k JPG） | `assets/textures/pbr/`（入库） | Poly Haven CC0，见 [`assets/textures/README.md`](../assets/textures/README.md)；映射表在 `scripts/game/map_materials.gd` |
-| **天空 HDRI** | 1 张 CC0 全景 HDRI（4k equirect HDR，约 21 MB） | `assets/textures/sky/`（入库） | Poly Haven CC0，见 [`assets/textures/README.md`](../assets/textures/README.md)；按地图配在 `CarSpecs.TRACKS` 的 `sky_hdri` / `sky_rotation` / `sky_energy` |
+| **地图 PBR 贴图** | CC0 贴图（albedo / 法线 / ORM，1k JPG） | `assets/textures/pbr/`（入库） | Poly Haven CC0，见 [`assets/textures/README.md`](../assets/textures/README.md)；映射表在 `scripts/game/map_materials.gd` |
+| **天空 HDRI** | CC0 全景 HDRI（4k equirect HDR） | `assets/textures/sky/`（入库） | Poly Haven CC0，见 [`assets/textures/README.md`](../assets/textures/README.md)；按地图配在 `CarSpecs.TRACKS` 的 `sky_hdri` / `sky_rotation` / `sky_energy` |
 | **字体** | UI 字体（英文 / 简体中文 / 日文） | `assets/fonts/`（入库） | SIL OFL 1.1：Anton + Noto Sans SC / JP（许可全文随文件） |
-| **天气图标** | 5 张天气 SVG 图标（白天 / 清晨 / 日落 / 阴天 / 夜晚） | `assets/icons/weather/`（入库） | Meteocons（Bas Milius）MIT，静态 fill SVG；见 `assets/icons/weather/README.md` |
+| **天气图标** | 天气 SVG 图标（白天 / 清晨 / 日落 / 阴天 / 夜晚） | `assets/icons/weather/`（入库） | Meteocons（Bas Milius）MIT，静态 fill SVG；见 `assets/icons/weather/README.md` |
 | **音效 / 音乐 / 界面图** | 界面与环境音效、4 首循环 BGM、菜单底图 | `assets/sounds/`、`assets/music/`、`assets/image/` | 音效包自带 `LICENSE.txt` |
 
 ## 模型地图
@@ -23,7 +23,7 @@ glb 本身只有纯色材质；写实材质在 Godot 侧按**材质名**补：`s
 
 ```bash
 make maps        # Blender 侧重新构建 → assets/maps/atoll/
-make map-check   # Blender 侧验收 41 项（轴向 / 碰撞网格 / 面数预算 / 场景内容）
+make map-check   # Blender 侧验收（轴向 / 碰撞网格 / 面数预算 / 场景内容）
 make map-shot    # 选图页的 3 张实机景色照（自由机位、不拍车，要开窗口）
 make test-map    # Godot 侧模型地图门禁
 ```
