@@ -194,7 +194,8 @@ func _run() -> void:
 	for mat_name in MapMaterials.FOLIAGE:
 		var fm := mats.get(mat_name) as ShaderMaterial
 		if fm == null or fm.shader == null or fm.get_shader_parameter("detail_noise") == null \
-				or fm.get_shader_parameter("sway_amp") == null:
+				or fm.get_shader_parameter("sway_amp") == null \
+				or fm.get_shader_parameter("cut_shape") == null:
 			foliage_bad.append(mat_name)
 			continue
 		# 树干走三平面树皮贴图：三张图都得挂上
@@ -203,8 +204,29 @@ func _run() -> void:
 				if fm.get_shader_parameter(key) == null:
 					foliage_bad.append(mat_name + ":" + key)
 	_check(foliage_bad.is_empty(),
-		"%s: every foliage material runs the foliage shader (sway + noise + bark) (%s)" % [
+		"%s: every foliage material runs the foliage shader (sway + noise + bark + cutout) (%s)" % [
 			map_id, str(foliage_bad)])
+	# alpha 轮廓（foliage shader 按 UV 裁叶片剪影）：带 cut 的叶材质所在的网格必须有 UV，
+	# 少了 UV（全 0）整片叶子会被裁光 —— 这是静默掉叶子的坑
+	var cut_no_uv: Array = []
+	for n in meshes:
+		var cmi := n as MeshInstance3D
+		if cmi.mesh == null or String(cmi.name).begins_with("COL_"):
+			continue
+		for s in cmi.mesh.get_surface_count():
+			var cm := cmi.mesh.surface_get_material(s)
+			if cm == null:
+				continue
+			var cm_name := String(cm.resource_name)
+			if not MapMaterials.FOLIAGE.has(cm_name):
+				continue
+			if float(MapMaterials.FOLIAGE[cm_name].get("cut", 0)) <= 0.0:
+				continue
+			if (cmi.mesh.surface_get_format(s) & Mesh.ARRAY_FORMAT_TEX_UV) == 0:
+				cut_no_uv.append(String(cmi.name) + ":" + cm_name)
+	_check(cut_no_uv.is_empty(),
+		"%s: every leaf-card mesh carries UVs for the alpha cutout (%s)" % [
+			map_id, str(cut_no_uv)])
 	var noise_bad: Array = []
 	for mat_name in MapMaterials.NOISE:
 		var nm := mats.get(mat_name) as StandardMaterial3D

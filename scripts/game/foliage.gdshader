@@ -3,17 +3,21 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 // 植被（棕榈叶 / 树干 / 椰子 / 灌木叶 / 茎）共用的 shader。
 //
-// 模型的植物是**单面薄片几何**（棕榈叶是叶轴条 + 三角小叶，灌木叶是菱形四边形），
-// 没有 UV、不带 alpha 贴图，轮廓靠几何本身；顶点色 `Wind` 是风摆数据：
+// 模型的植物是**单面薄片几何**（棕榈叶是叶轴条 + 三角小叶，灌木叶是菱形四边形，
+// 芭蕉 / 露兜 / 草是条带），叶卡带 UV（u = 横向、v = 叶基 0 → 叶尖 1）；树干 / 茎 /
+// 椰子的 UV 恒为 (0.5, 0.5)，永远不被裁。顶点色 `Wind` 是风摆数据：
 //   R = 摆动权重（叶尖接近 1、树干顶 0.06）、G = 植株高度比例、B = 0、A = 1
 //
 // 1. 风摆（vertex）：整株按植株原点的相位慢摆（阵风），叶片再按世界坐标叠一层快抖；
-//    位移在模型空间里加回去（模型可能带旋转 / 缩放）。不用骨骼 / UV。
+//    位移在模型空间里加回去（模型可能带旋转 / 缩放）。不用骨骼。
 // 2. 双面 + 逆光透光：叶片是薄片，原纯色材质逆光看是一片黑（双面还按正面法线算）。
 //    这里 cull_disabled + FRONT_FACING 翻法线，再加 BACKLIGHT 让阳光透过叶片。
-// 3. 叶片颜色：底色 → 叶尖色渐变（棕榈沿叶轴用 R、灌木按每片叶的 R 抖动），
+// 3. alpha 轮廓（fragment，discard，不用贴图）：按 UV 在叶卡里裁出叶片剪影 ——
+//    菱形叶卡裁出带锯齿的叶缘，条带叶裁出收尖的叶形 + 撕裂 / 锯齿边；视距超过
+//    `cut_fade` 米就关掉裁切，避免远处细碎边缘闪烁。
+// 4. 叶片颜色：底色 → 叶尖色渐变（棕榈沿叶轴用 R、灌木按每片叶的 R 抖动），
 //    再按世界空间三平面采一点噪声做明暗斑驳。
-// 4. 树干：三平面贴树皮（和地形同一套 triplanar 写法），其余参数同。
+// 5. 树干：三平面贴树皮（和地形同一套 triplanar 写法），其余参数同。
 
 uniform float use_texture = 0.0;   // 1 = 三平面采样贴图（树干），0 = 纯色（叶片 / 椰子）
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -42,6 +46,18 @@ uniform vec2 wind_dir = vec2(0.8, 0.6);
 
 uniform float base_roughness = 0.5;
 uniform float base_specular = 0.45;
+
+// alpha 轮廓（程序化叶片剪影，不用贴图；参数在 MapMaterials.FOLIAGE 的 cut / cut_teeth / cut_serr / cut_taper）
+//   cut_shape：0 = 不裁（树干 / 椰子 / 茎），1 = 菱形叶卡（棕榈小叶、灌木 / 阔叶树叶），
+//              2 = 条带叶（芭蕉 / 露兜 / 草：u 横跨整条、v 沿叶长）
+//   cut_teeth：沿叶长的锯齿数；cut_serr：齿深（0 = 光滑叶缘）
+//   cut_taper：收尖指数（越小越饱满 / 圆钝，越大越尖；菱形叶卡 > 1 才会裁）
+//   cut_fade ：超过这个视距（米）就关掉裁切（细碎边缘在远处会闪）
+uniform float cut_shape = 0.0;
+uniform float cut_teeth = 0.0;
+uniform float cut_serr = 0.0;
+uniform float cut_taper = 0.7;
+uniform float cut_fade = 90.0;
 
 vec3 tri_weights(vec3 n) {
 	vec3 w = pow(abs(n), vec3(4.0));
@@ -82,13 +98,32 @@ void vertex() {
 }
 
 void fragment() {
+	vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+
+	// --- alpha 轮廓：按 UV 裁出叶片剪影（discard；不写 ALPHA，整株仍是不透明前向渲染）
+	if (cut_shape > 0.5 && length(VERTEX) < cut_fade) {
+		float v = clamp(UV.y, 0.0, 1.0);
+		float across = abs(UV.x - 0.5) * 2.0;      // 0 = 叶脉 / 中线，1 = 叶卡边缘
+		// 菱形叶卡：几何本身就是菱形（宽度 1 - 2|v-0.5|），cut_taper > 1 把它修成更尖的叶形；
+		// 条带：几何是矩形，用 sin 剖面裁出收尖叶形
+		float w = cut_shape < 1.5
+				? pow(max(1.0 - 2.0 * abs(v - 0.5), 0.0), cut_taper)
+				: pow(max(sin(PI * v), 0.0), cut_taper);
+		if (cut_serr > 0.001 && cut_teeth > 0.5) {
+			float tooth = abs(fract(v * cut_teeth) - 0.5) * 2.0;   // 0..1 三角波锯齿
+			w *= 1.0 - cut_serr * tooth;
+		}
+		if (across > w) {
+			discard;
+		}
+	}
+
 	vec3 n = normalize(NORMAL);
 	vec3 albedo = base_color;
 	float rough = base_roughness;
 	float ao = 1.0;
 
 	if (use_texture > 0.5) {
-		vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz);
 		vec3 w = tri_weights(wn);
 		vec3 ps = wp / max(tex_tile, 0.01);
@@ -101,7 +136,6 @@ void fragment() {
 		vec3 tn = tri_normal(normal_tex, ps, w, wn, normal_scale);
 		n = normalize((VIEW_MATRIX * vec4(tn, 0.0)).xyz);
 	} else {
-		vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 		float tip_t = clamp((COLOR.r - 0.25) / 0.75, 0.0, 1.0) * tip_mix;
 		albedo = mix(base_color, tip_color, clamp(tip_t, 0.0, 1.0));
 		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz);

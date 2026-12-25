@@ -76,7 +76,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `Timber` / `Timber_Dark` | `track.py`（桥栏杆 / 桥桩） | `MATERIALS` | 三平面 · `weathered_brown_planks` |
 | `Villa_Thatch` | `buildings.py`（茅草屋顶） | `MATERIALS` | 三平面 · `reed_roof_04` |
 | `Palm_Trunk` | `flora.py` | `FOLIAGE["Palm_Trunk"]`（`"mat"` 指向 `MATERIALS` 同名项） | 三平面 0.9 m · `palm_bark` + 风摆 |
-| `Palm_Frond` / `Palm_Coconut` / `Shrub_Leaf` / `Shrub_Stem` / `Tree_Leaf` / `Banana_Leaf` / `Banana_Stem` / `Pandanus_Leaf` / `Grass_Blade` | `flora.py` | `FOLIAGE`（纯色路径） | 无贴图：底色→叶尖色渐变 + 三平面噪声斑驳 + 风摆 + 逆光 |
+| `Palm_Frond` / `Palm_Coconut` / `Shrub_Leaf` / `Shrub_Stem` / `Tree_Leaf` / `Banana_Leaf` / `Banana_Stem` / `Pandanus_Leaf` / `Grass_Blade` | `flora.py` | `FOLIAGE`（纯色路径） | 无贴图：底色→叶尖色渐变 + 三平面噪声斑驳 + 风摆 + 逆光 + alpha 轮廓（按叶卡 UV `discard` 裁出叶形 / 锯齿 / 撕裂边，不用贴图；参数 `cut`） |
 | `Water_Lagoon` / `Water_Ocean` | `water.py`（`Water_Surface` 两个材质槽，按面分配） | `WATER` → `water.gdshader` (+ `WaterReflection` 平面反射纹理) | 无贴图：深度 RGB 吸收水色 / 4 层噪声法线（域扭曲 + 距离淡出）+ 解析远波 / 顶点位移波浪（`Wave` 权重）/ 平面反射 + Fresnel 天空 / 动态泡沫 + 浪尖白沫 / 运行时噪声 |
 | `Barrier_Concrete` | `track.py`（维修区墙 `Barrier_PitWall`） | `MATERIALS` | 三平面 2.4 m · `concrete_wall_009` |
 | `Kerb_Red` / `Kerb_White` | `track.py`（`Track_Kerbs`） | `MATERIALS`（同一张混凝土贴图乘红 / 白色） | 三平面 1.0 m · `concrete_wall_009` |
@@ -118,6 +118,8 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | --- | --- | --- | --- | --- |
 | `masks` | `Terrain_Island_Seabed` | R = 礁石（reef）权重、G = 植被（veg）权重、B = 0、A = 1 | `terrain.py::build_terrain()`（`layout.terrain_info` 的 `reef` / `veg`，路边 verge 切掉 veg） | `terrain_blend.gdshader`：按 R/G 用 `smoothstep`（`veg_range` 0.25–0.60、`reef_range` 0.30–0.65）混合三层 |
 | `Wind` | 全部植被共享 mesh（`Palm_*` / `Shrub_*` / `Tree_*` / `Banana_*` / `Pandanus_*` / `Grass_*`） | R = 摆动权重（叶尖 1、树干小）、G = 植株高度比例（顶点 z 归一化到 0–1）、B = 0、A = 1 | `flora_kit.plant_data()`（`col = [W, zf, 0, 1]`） | `foliage.gdshader`：位移 `COLOR.g * 0.12 + COLOR.r * (阵风 + 快抖)`；叶尖色混合用 `COLOR.r` |
+
+**UV 也是数据通道（只给叶卡用）**：`flora_kit` 给每张叶卡写 UV（u = 横向 0..1、v = 叶基 0 → 叶尖 1；菱形叶卡四角 / 脊点分别映射到 (0.5,0)/(0,0.5)/(0.5,0.5)/(1,0.5)/(0.5,1)，条带叶 u 横跨整条、v 沿叶长分段推进），树干 / 茎 / 椰子恒为 (0.5,0.5)。`foliage.gdshader` 用 `UV` 算叶片剪影：`|u-0.5|*2 > w(v)` 就 `discard`（`w` 按 `cut_shape` 取菱形剖面 `(1-2|v-0.5|)^cut_taper` 或条带剖面 `sin(πv)^cut_taper`，再乘锯齿 `1 - cut_serr * tooth(v)`），视距超 `cut_fade`（默认 90 m）关掉裁切避免远处闪烁。**新增叶材质必须给网格 UV**，全 0 会把整片叶子裁光（`test_model_map.gd` 查 `ARRAY_FORMAT_TEX_UV`）。
 | `Wave` | `Water_Surface` | R = 波幅权重（浅水 0 / 水道 1 / 加密块边缘渐隐到 0，粗网格恒 0）、G = B = 0、A = 1 | `water_kit.build_water()`（`detail` 矩形 + 地图 `weight(X, Y)` 浅水衰减回调） | `water.gdshader` 顶点阶段：位移 `VERTEX.y += geo_wave.x * wave_amp * COLOR.r`；片元用同一波梯度补法线 |
 
 **Godot 端要注意**：
@@ -188,7 +190,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | 保持纯色 | `simple_material("Prefix_Name", color, rough, metallic)`，前缀在白名单里 | 不用改（`apply()` 自动只关顶点色乘色） |
 | 换贴图 PBR | 正确材质名；若要 UV 平铺，网格给**米制 UV**（`ribbon()` 或手给）；否则留空走三平面 | `MapMaterials.MATERIALS["Prefix_Name"] = { tex, map, tile, tint, rough, normal }`；贴图集放 `assets/textures/pbr/<id>/`（`diff` / `nor_gl` / `arm` 三张，法线图按 BC7 三通道 `.import`，见 [`assets/textures/README.md`](../assets/textures/README.md)） |
 | 只加噪声微变化（没有合适贴图） | 正确材质名，扁平 Principled 给好原色 / 金属度 / 粗糙度 | `MapMaterials.NOISE["Prefix_Name"] = { kind, tile, rough, normal, tint?, metallic? }`（`kind` 选 `steel` 细颗粒 / `soft` 低频 / `ribbed` 横向条纹卷帘片；三平面；不给 `tint` / `metallic` 就保留 glb 原值） |
-| 风摆 / 双面薄片 | 几何 + 顶点色通道（如 `Wind`）+ 占位材质名 | 在 `MapMaterials.FOLIAGE` 表加一项（或照 `foliage.gdshader` 写新 shader + `apply()` 分支 + 门禁） |
+| 风摆 / 双面薄片 / 叶片剪影 | 几何 + 顶点色通道（如 `Wind`）+ 叶卡 UV + 占位材质名 | 在 `MapMaterials.FOLIAGE` 表加一项（`sway` / `cut` 等；或照 `foliage.gdshader` 写新 shader + `apply()` 分支 + 门禁） |
 | 其他自定义 shader（水面 / 地形那种） | 占位纯色材质 + 需要的顶点色 / 分面材质 | 新 `scripts/game/<name>.gdshader` + `MapMaterials` 表 + `apply()` 分支 + `make import` 生成 `.uid` + `test_model_map.gd` 加检查 + 本文档补一行 |
 
 - 自定义 shader 的几条硬经验：双面薄片要 `cull_disabled` + 按 `FRONT_FACING` 翻法线；法线贴图用 BC7 三通道（不加 `hint_normal`）；同一个采样 helper 函数接收的 `sampler2D` 必须 hint 一致（见[已解决的问题](solved.md)）。
@@ -222,7 +224,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `palette.py` | **61 个地图材质的唯一来源**（名字 / 默认色 / 粗糙度 / 金属度）+ 材质前缀白名单 `NAME_PREFIXES` |
 | `track_kit.py` | 路面 / 路缘 / 护栏 / 轮胎墙 / 桥面 / 维修区 / 标牌与门架 / 维修楼 / 碰撞体 / 中心线（`build_track()`） |
 | `reef_kit.py` | 礁石 / 珊瑚 / 鱼群 / 贝壳网格生成器（纯几何） |
-| `flora_kit.py` | 六类植被网格生成器（椰树 `palm_mesh` / 阔叶树 `tree_mesh` / 芭蕉 `banana_mesh` / 露兜 `pandanus_mesh` / 灌木 `shrub_mesh` / 草丛 `grass_mesh`，均含 `Wind` 顶点色）+ `plant_data` |
+| `flora_kit.py` | 六类植被网格生成器（椰树 `palm_mesh` / 阔叶树 `tree_mesh` / 芭蕉 `banana_mesh` / 露兜 `pandanus_mesh` / 灌木 `shrub_mesh` / 草丛 `grass_mesh`，均含 `Wind` 顶点色 + 叶卡 UV）+ `plant_data` |
 | `villa_kit.py` | 水上茅草屋 `villa_mesh` + 木栈桥 `jetty(..., terrain=)` |
 | `scene_kit.py` | 预览用世界 / 太阳 / Cycles 渲染设置 |
 | `water_kit.py` | 静态海面 `build_water(fine_x, fine_y, extent, split, detail=None, weight=None)` → `Water_Surface`（z=0 平面，按 `split<0` 分 `Water_Lagoon` / `Water_Ocean`）；`detail` 矩形列表加密成细格 + 顶点色 `Wave`（`weight` 回调 × 边缘渐隐） |
@@ -256,7 +258,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `scripts/game/water_reflection.gd` | 水面平面反射（`WaterReflection`）：关于水面 y=0 镜像的主相机渲染到半分辨率 `SubViewport`，`water.gdshader` 采它当反射色（纹理左右翻转 → `1-SCREEN_UV.x`）；没有水面材质的地图不建 |
 | `scripts/game/start_lights.gd` | 起步灯控制（`StartLights`）：按节点名找 `Sign_StartLight_01..05`，共享 off / red / green 发光材质用 surface override 逐盏切换；`show_state()` / `flash_green()` / `all_off()` |
 | `scripts/game/map_materials.gd` | `MATERIALS` / `NOISE` / `WATER` / `FOLIAGE` 表、`apply()` 分支、噪声贴图生成 |
-| `scripts/game/terrain_blend.gdshader` / `water.gdshader` / `foliage.gdshader` / `banner.gdshader` | 地形混合 / 水面 / 植被 / 门架横幅布面（风摆 + 褶皱 + 布纹 + 接触阴影 + 透光；按实例 surface override，只作用于 `Sign_Gantry_*_Banner`） |
+| `scripts/game/terrain_blend.gdshader` / `water.gdshader` / `foliage.gdshader` / `banner.gdshader` | 地形混合 / 水面 / 植被（风摆 + 双面逆光 + 程序化 alpha 轮廓）/ 门架横幅布面（风摆 + 褶皱 + 布纹 + 接触阴影 + 透光；按实例 surface override，只作用于 `Sign_Gantry_*_Banner`） |
 | `scripts/game/car_specs.gd` | `TRACKS`：显示名、3 张实机景色照 `shots`、天空 HDRI / 太阳 / 雾 / 曝光 |
 | `tools/test_model_map.gd` | 模型地图门禁（glb / route / `COL_*` / 出生点 / 通用标记门（起终点 + 检查点） / 小地图 / 材质表） |
 | `assets/textures/pbr/` | 8 套 CC0 贴图（`<id>/<id>_{diff,nor_gl,arm}_1k.jpg`） |

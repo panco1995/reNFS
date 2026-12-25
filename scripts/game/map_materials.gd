@@ -296,6 +296,9 @@ const WATER := {
 ## - `color` / `tip`：sRGB 底色 / 叶尖色（tip 按顶点色 R 混合，棕榈沿叶轴、灌木按叶片）
 ## - `backlight`：sRGB 透光色（逆光时阳光透过叶片）；不给就不透光
 ## - `sway`：摆动幅度（米，实际位移还要乘顶点色 R 的权重）；`speed`：阵风频率倍率
+## - `cut`：alpha 轮廓档位（见 foliage.gdshader）：0 = 不裁（树干 / 椰子 / 茎），
+##   1 = 菱形叶卡（棕榈小叶 / 灌木 / 阔叶树叶），2 = 条带叶（芭蕉 / 露兜 / 草叶）；
+##   `cut_teeth`：锯齿数、`cut_serr`：齿深（0 = 光滑叶缘）、`cut_taper`：条带叶收尖指数
 const FOLIAGE := {
 	"Palm_Trunk": {
 		"mat": "Palm_Trunk",       # palm_bark 贴图（三平面 0.9 m）
@@ -306,6 +309,7 @@ const FOLIAGE := {
 		"backlight": Color(0.34, 0.52, 0.14),
 		"rough": 0.48, "spec": 0.45, "noise": 0.16, "noise_tile": 2.4,
 		"sway": 0.28, "speed": 1.0,
+		"cut": 1, "cut_teeth": 8.0, "cut_serr": 0.16, "cut_taper": 1.25,
 	},
 	"Palm_Coconut": {
 		"color": Color(0.42, 0.37, 0.18), "tip_mix": 0.0,
@@ -317,6 +321,7 @@ const FOLIAGE := {
 		"backlight": Color(0.30, 0.48, 0.12),
 		"rough": 0.5, "spec": 0.45, "noise": 0.18, "noise_tile": 1.5,
 		"sway": 0.05, "speed": 1.15,
+		"cut": 1, "cut_teeth": 3.0, "cut_serr": 0.12, "cut_taper": 1.45,
 	},
 	"Shrub_Stem": {
 		"color": Color(0.34, 0.26, 0.16), "tip_mix": 0.0,
@@ -328,12 +333,14 @@ const FOLIAGE := {
 		"backlight": Color(0.24, 0.44, 0.12),
 		"rough": 0.5, "spec": 0.42, "noise": 0.18, "noise_tile": 1.4,
 		"sway": 0.20, "speed": 0.85,
+		"cut": 1, "cut_teeth": 4.0, "cut_serr": 0.12, "cut_taper": 1.40,
 	},
 	"Banana_Leaf": {
 		"color": Color(0.24, 0.46, 0.14), "tip": Color(0.48, 0.62, 0.20), "tip_mix": 0.9,
 		"backlight": Color(0.36, 0.54, 0.16),
 		"rough": 0.42, "spec": 0.5, "noise": 0.14, "noise_tile": 1.8,
 		"sway": 0.30, "speed": 1.05,
+		"cut": 2, "cut_teeth": 6.0, "cut_serr": 0.30, "cut_taper": 0.55,
 	},
 	"Banana_Stem": {
 		"color": Color(0.44, 0.48, 0.24), "tip_mix": 0.0,
@@ -345,12 +352,14 @@ const FOLIAGE := {
 		"backlight": Color(0.30, 0.48, 0.16),
 		"rough": 0.45, "spec": 0.48, "noise": 0.15, "noise_tile": 1.6,
 		"sway": 0.14, "speed": 1.1,
+		"cut": 2, "cut_teeth": 14.0, "cut_serr": 0.25, "cut_taper": 0.95,
 	},
 	"Grass_Blade": {
 		"color": Color(0.42, 0.46, 0.22), "tip": Color(0.66, 0.62, 0.32), "tip_mix": 0.9,
 		"backlight": Color(0.48, 0.50, 0.22),
 		"rough": 0.65, "spec": 0.35, "noise": 0.16, "noise_tile": 2.0,
 		"sway": 0.10, "speed": 1.5,
+		"cut": 2, "cut_teeth": 9.0, "cut_serr": 0.10, "cut_taper": 0.75,
 	},
 }
 
@@ -668,6 +677,10 @@ static func _build_foliage_material(mat_name: String, src: StandardMaterial3D,
 			sm.set_shader_parameter("backlight_color", Vector3.ZERO)
 		sm.set_shader_parameter("base_roughness", float(spec.get("rough", 0.5)))
 		sm.set_shader_parameter("base_specular", float(spec.get("spec", 0.45)))
+	sm.set_shader_parameter("cut_shape", float(spec.get("cut", 0)))
+	sm.set_shader_parameter("cut_teeth", float(spec.get("cut_teeth", 0.0)))
+	sm.set_shader_parameter("cut_serr", float(spec.get("cut_serr", 0.0)))
+	sm.set_shader_parameter("cut_taper", float(spec.get("cut_taper", 0.7)))
 	return sm
 
 

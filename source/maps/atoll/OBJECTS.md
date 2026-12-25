@@ -77,11 +77,11 @@
 | 家族 | 对象 | 三角 | 集合 | 材质 | 生成 | 复用 |
 | --- | ---: | ---: | --- | --- | --- | --- |
 | `Palm` | 1000 | 987,312 | Vegetation | `Palm_Trunk/Frond/Coconut` | `lib/flora_kit.py::palm_mesh` + `plant_data`（6 个源 mesh = 3 姿态 × 2 变体）；`flora.py` 摆放（行道树 430 / S 弯椰林 268 / 岛内网格行 222 / 海滩带 80） | 生成器复用；顶点色 `Wind`（R 摆动 / G 高度）给 Godot `foliage.gdshader`；弯度 ≤ 0.20，不再有歪树 |
-| `Shrub` | 1300 | 369,820 | Vegetation | `Shrub_Leaf` / `Shrub_Stem` | `flora_kit.shrub_mesh`（4 个源 mesh，圆顶折叶簇）；`flora.py` 摆放（路边双排绿篱 520 / 岛内网格 780） | 同上 |
+| `Shrub` | 1300 | 369,820 | Vegetation | `Shrub_Leaf` / `Shrub_Stem` | `flora_kit.shrub_mesh`（4 个源 mesh，圆顶折叶簇，叶卡 UV 裁锯齿叶缘）；`flora.py` 摆放（路边双排绿篱 520 / 岛内网格 780） | 同上 |
 | `Tree` | 220 | 104,720 | Vegetation | `Palm_Trunk` / `Tree_Leaf` | `flora_kit.tree_mesh`（4 个源 mesh：阔叶海岸树，树干 + 每簇一根枝 + 70 片折叶）；17×19 m 错位网格 | 同上 |
-| `Banana` | 180 | 71,280 | Vegetation | `Banana_Leaf` / `Banana_Stem` | `flora_kit.banana_mesh`（3 个源 mesh：3 杆假茎 + V 折宽叶）；路边 30 m 带网格 | 同上 |
-| `Pandanus` | 140 | 42,000 | Vegetation | `Palm_Trunk` / `Pandanus_Leaf` | `flora_kit.pandanus_mesh`（3 个源 mesh：分叉树干 + 螺旋条叶莲座）；海岸 16–46 m 带网格 | 同上 |
-| `Grass` | 1400 | 78,400 | Vegetation | `Grass_Blade` | `flora_kit.grass_mesh`（4 个源 mesh：14 片弯叶草丛）；`flora.py` 摆放（路肩 900 / 岛内与沙滩网格 500） | 同上 |
+| `Banana` | 180 | 71,280 | Vegetation | `Banana_Leaf` / `Banana_Stem` | `flora_kit.banana_mesh`（3 个源 mesh：3 杆假茎 + V 折宽叶，UV 裁撕裂桨形叶）；路边 30 m 带网格 | 同上 |
+| `Pandanus` | 140 | 42,000 | Vegetation | `Palm_Trunk` / `Pandanus_Leaf` | `flora_kit.pandanus_mesh`（3 个源 mesh：分叉树干 + 螺旋条叶莲座，UV 裁锯齿条叶）；海岸 16–46 m 带网格 | 同上 |
+| `Grass` | 1400 | 78,400 | Vegetation | `Grass_Blade` | `flora_kit.grass_mesh`（4 个源 mesh：14 片弯叶草丛，UV 裁尖叶）；`flora.py` 摆放（路肩 900 / 岛内与沙滩网格 500） | 同上 |
 
 ## 6. 地形与水面
 
@@ -115,7 +115,7 @@
 | `Coral` | 6 | `Coral_Brain`、`Coral_Staghorn_Orange/Purple/Blue`、`Coral_Fan_Red/Purple` | NOISE |
 | `Fish` | 3 | `Fish_Orange/Blue/Yellow` | NOISE |
 | `Shell` | 6 | `Shell_Scallop`、`Shell_Conch`、`Shell_Cowrie`、`Shell_Cowrie_Lip`、`Shell_Nacre`、`Shell_Nacre_Pink` | NOISE |
-| `Palm` | 3 | `Palm_Trunk`、`Palm_Frond`、`Palm_Coconut` | `foliage.gdshader`（Trunk 用贴图分支；树 / 露兜树干也复用它） |
+| `Palm` | 3 | `Palm_Trunk`、`Palm_Frond`、`Palm_Coconut` | `foliage.gdshader`（Trunk 用贴图分支；树 / 露兜树干也复用它）；叶卡 UV + 程序化 alpha 剪影（`Palm_Frond` / `Shrub_Leaf` / `Tree_Leaf` 菱形叶卡裁锯齿尖叶，`Banana_Leaf` / `Pandanus_Leaf` / `Grass_Blade` 条带裁撕裂 / 尖头叶） |
 | `Shrub` | 2 | `Shrub_Leaf`、`Shrub_Stem` | `foliage.gdshader` |
 | `Tree` | 1 | `Tree_Leaf` | `foliage.gdshader` |
 | `Banana` | 2 | `Banana_Leaf`、`Banana_Stem` | `foliage.gdshader` |
