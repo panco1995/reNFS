@@ -21,9 +21,8 @@ var map_select: Control
 ## 当前选中的车与赛道 —— 两个页面共用，开赛时用
 var selected_car := "gt1"
 var selected_track := "atoll"
-## 选中的天气选项：CarSpecs.WEATHER_RANDOM（随机，默认）或具体天气 id。
-## 不落盘 —— 每次启动回到随机，只在内存里传给下一局。
-var selected_weather := CarSpecs.WEATHER_RANDOM
+## 选中的天气 id（空 / 未知 = 跟随地图默认天气）。不落盘，只在内存里传给下一局。
+var selected_weather := ""
 var hud: CanvasLayer
 var pause_ui: CanvasLayer
 var loading: CanvasLayer
@@ -121,6 +120,9 @@ func _open_map_select() -> void:
 	map_select.selected_weather = selected_weather
 	map_select.selected_car = selected_car
 	map_select.refresh()
+	# 进选图页时若没选过天气（空）或旧天气不在当前地图里，上面 refresh 会收束成
+	# 地图默认天气 —— 同步回来，点下一步开赛用的就是画面上显示的那一档。
+	selected_weather = map_select.selected_weather
 	map_select.focus_selected.call_deferred()
 
 

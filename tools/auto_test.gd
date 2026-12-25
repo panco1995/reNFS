@@ -503,8 +503,9 @@ func _run() -> void:
 		_click_at(quick.get_global_rect().get_center())
 	await _frames(8)
 	_check(main.map_select.visible and not main.main_menu.visible, "Quick Race opens the map select screen")
-	_check(main.map_select._weather_list.item_of("random") != null and main.map_select.selected_weather == "random",
-		"the weather list starts on the random entry (selected=%s)" % main.map_select.selected_weather)
+	_check(main.map_select._weather_tiles.size() == CarSpecs.weathers_of("atoll").size()
+		and main.map_select.selected_weather == CarSpecs.default_weather("atoll"),
+		"the weather tiles start on the map default (%s)" % main.map_select.selected_weather)
 	await _shot("test_map_select.png")
 	var atoll_btn: Control = main.map_select._list.item_of("atoll")
 	_check(atoll_btn != null, "map select has an atoll entry")
@@ -513,9 +514,9 @@ func _run() -> void:
 	await _frames(4)
 	_check(main.selected_track == "atoll", "clicking the atoll entry selects it (selected=%s)" % main.selected_track)
 	await _shot("test_map_atoll.png")
-	# 天气：点“日落”，主流程同步天气并开赛用这档
-	var sunset_btn: Control = main.map_select._weather_list.item_of("sunset")
-	_check(sunset_btn != null, "map select has a sunset weather entry")
+	# 天气：点“日落”图标卡，主流程同步天气并开赛用这档
+	var sunset_btn: Control = main.map_select._weather_tiles.get("sunset", null) as Control
+	_check(sunset_btn != null, "map select has a sunset weather tile")
 	if sunset_btn != null:
 		_click_at(sunset_btn.get_global_rect().get_center())
 	await _frames(4)

@@ -4,8 +4,8 @@ extends SelectPage
 ## 版面：左边一列地图文字选项（CarSpecs.TRACK_ORDER，滚动）；右边上方是 2×2
 ## 四宫格：3 张实机景色照（`<id>_shot_1..3.png`，三个不同路段）+ 1 张路线图
 ## （白色路线轮廓 + 红色起点箭头，用同一条 route.json 中心线画）；右列是天气
-## 选项（第一项「随机」默认）；四宫格下面依次是地图名 + 赛道长度 / 圈数 /
-## 最好单圈 + 当前车辆，底部是 BACK 和 NEXT。
+## 图标卡（2 列 × 3 行：Meteocons 图标 + 天气名，第一档选中为地图默认天气）；
+## 四宫格下面依次是地图名 + 赛道长度 / 圈数 / 最好单圈 + 当前车辆，底部是 BACK 和 NEXT。
 
 signal back_requested
 ## 地图选好了，点下一步去选车
@@ -20,15 +20,16 @@ const LIST_X := 36.0
 const LIST_TOP := 150.0
 const LIST_W := 212.0
 const LIST_H := 470.0
-## 天气列表在右列，右边缘跟底部 NEXT 按钮对齐（988 + 240 = 1228）
+## 天气图标网格在右列，右边缘跟底部 NEXT 按钮对齐（988 + 240 = 1228）：
+## 2 列 × 3 行（每张卡 102×84，图标 44 + 名字），5 档一屏放得下。
 const WEATHER_X := 1016.0
-const WEATHER_LIST_W := 212.0
-## 天气标题跟文字项的内边距（TextItem.PAD_X = 14）对齐
+## 天气标题跟卡片内文字对齐（左缩进 14）
 const WEATHER_LABEL_POS := Vector2(1030, 142)
 const WEATHER_TOP := 170.0
-## 6 项（随机 + 5 档）× 40 + 5 × 6 间距 = 270：一屏放得下，不出现滚动箭头
-const WEATHER_LIST_H := 280.0
-const WEATHER_ITEM_H := 40.0
+const WEATHER_TILE_W := 102.0
+const WEATHER_TILE_H := 88.0
+const WEATHER_GAP := 8.0
+const WEATHER_COLS := 2
 const ART_POS := Vector2(330, 150)
 const ART_SIZE := Vector2(616, 296)
 const NAME_POS := Vector2(330, 450)
@@ -37,15 +38,15 @@ const STAT_ROW_GAP := 28.0
 const CAR_POS := Vector2(330, 604)
 
 var selected_track := "atoll"
-## 当前选中的天气选项：CarSpecs.WEATHER_RANDOM（随机，默认）或 WEATHERS 里的具体 id。
-## refresh() 会收束成这张地图真有的选项。
-var selected_weather := CarSpecs.WEATHER_RANDOM
+## 当前选中的天气 id（WEATHERS 的键）；空 / 未知时 refresh() 会收束成这张地图的默认天气。
+var selected_weather := ""
 ## 开赛用哪台车（由 main.gd 同步过来）
 var selected_car := "gt1"
 
 var _list: TextList
-var _weather_list: TextList
-var _weather_list_for := ""
+var _weather_grid: Control
+var _weather_grid_for := ""
+var _weather_tiles: Dictionary = {}
 var _art: ArtStack
 var _name: Label
 var _length: Label
@@ -75,8 +76,9 @@ func retranslate() -> void:
 # ---------------------------------------------------------------- build
 
 func _build() -> void:
-	_weather_list = null
-	_weather_list_for = ""
+	_weather_grid = null
+	_weather_grid_for = ""
+	_weather_tiles.clear()
 	_build_list()
 	_build_weather()
 	_build_art()
@@ -102,43 +104,61 @@ func _build_list() -> void:
 	add_child(_list)
 
 
-## 右列：天气标题 + 当前地图可选天气的列表（第一项「随机」+ CarSpecs.TRACKS[<id>]["weathers"]）。
+## 右列：天气标题 + 当前地图可选天气的图标卡（CarSpecs.TRACKS[<id>]["weathers"]）。
 func _build_weather() -> void:
 	var lbl := RenfsUI.make_label(I18n.t("map.weather"), 15, Color("8fa3bd"), 700)
 	lbl.position = WEATHER_LABEL_POS
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(lbl)
-	_rebuild_weather_list()
+	_weather_grid = Control.new()
+	_weather_grid.position = Vector2(WEATHER_X, WEATHER_TOP)
+	_weather_grid.size = Vector2(
+		WEATHER_COLS * WEATHER_TILE_W + (WEATHER_COLS - 1) * WEATHER_GAP,
+		3.0 * WEATHER_TILE_H + 2.0 * WEATHER_GAP)
+	_weather_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_weather_grid)
+	_rebuild_weather_tiles()
 
 
-## 按当前地图重建天气列表（换地图时天气档位可能不同）；同一张图只换选中项。
-func _rebuild_weather_list() -> void:
-	if _weather_list != null and _weather_list_for == selected_track:
-		_weather_list.select(selected_weather)
+## 按当前地图重建天气图标卡（换地图时档位可能不同）；同一张图只换选中态。
+func _rebuild_weather_tiles() -> void:
+	if _weather_grid == null:
 		return
-	if _weather_list != null:
-		remove_child(_weather_list)
-		_weather_list.queue_free()
-	var items: Array = []
-	var choices: Array = [CarSpecs.WEATHER_RANDOM]
-	choices.append_array(CarSpecs.weathers_of(selected_track))
-	for wid in choices:
+	if _weather_grid_for == selected_track:
+		_update_weather_selection()
+		return
+	for c in _weather_grid.get_children():
+		_weather_grid.remove_child(c)
+		c.queue_free()
+	_weather_tiles.clear()
+	var list: Array = CarSpecs.weathers_of(selected_track)
+	for i in list.size():
+		var wid := str(list[i])
 		var label := _weather_text(wid)
-		items.append({
-			"id": wid,
-			"text": label,
-			"tooltip": label,
-			"w": WEATHER_LIST_W,
-			"h": WEATHER_ITEM_H,
-		})
-	_weather_list = TextList.new()
-	_weather_list.setup(items)
-	_weather_list.position = Vector2(WEATHER_X, WEATHER_TOP)
-	_weather_list.size = Vector2(WEATHER_LIST_W, WEATHER_LIST_H)
-	_weather_list.item_selected.connect(func(id): _pick_weather(id))
-	add_child(_weather_list)
-	_weather_list_for = selected_track
-	_weather_list.select(selected_weather)
+		var def: Dictionary = CarSpecs.weather_def(wid)
+		var tile := WeatherTile.new()
+		tile.setup(label, _load_tex(str(def.get("icon", ""))), WEATHER_TILE_W, WEATHER_TILE_H)
+		tile.tooltip_text = label
+		var col := i % WEATHER_COLS
+		var row := int(i / float(WEATHER_COLS))
+		var offset_x := 0.0
+		# 5 档排成 2 列时最后一行只有一张：居中，不左悬
+		if col == 0 and i == list.size() - 1 and list.size() % WEATHER_COLS == 1:
+			offset_x = (WEATHER_TILE_W + WEATHER_GAP) * 0.5
+		tile.position = Vector2(
+			col * (WEATHER_TILE_W + WEATHER_GAP) + offset_x,
+			row * (WEATHER_TILE_H + WEATHER_GAP))
+		tile.pressed.connect(func(): _pick_weather(wid))
+		tile.focus_entered.connect(func(): _pick_weather(wid))
+		_weather_grid.add_child(tile)
+		_weather_tiles[wid] = tile
+	_weather_grid_for = selected_track
+	_update_weather_selection()
+
+
+func _update_weather_selection() -> void:
+	for wid in _weather_tiles:
+		(_weather_tiles[wid] as WeatherTile).set_selected(wid == selected_weather)
 
 
 func _build_art() -> void:
@@ -234,13 +254,12 @@ func refresh() -> void:
 	var t: Dictionary = CarSpecs.TRACKS.get(selected_track, {})
 	if t.is_empty():
 		return
-	# 天气收束：选了新地图后原来那档可能不在这张图的可选列表里 → 退回地图默认天气
-	# （「随机」是合法选项，保持不变）
-	selected_weather = CarSpecs.resolve_weather_choice(selected_track, selected_weather)
+	# 天气收束：空 / 选了新地图后原来那档不在这张图的可选列表里 → 退回地图默认天气
+	selected_weather = CarSpecs.resolve_weather(selected_track, selected_weather)
 	if _list != null:
 		_list.select(selected_track)
-	if _weather_list != null:
-		_rebuild_weather_list()
+	if _weather_grid != null:
+		_rebuild_weather_tiles()
 	if _art != null:
 		var photos: Array = []
 		var paths := _shot_paths_of(t)
@@ -287,18 +306,97 @@ func _map_text(kind: String, t: Dictionary, id: String, field: String) -> String
 	return str(t.get(field, ""))
 
 
-## 天气名：有翻译表的 key（`weather.<id>.name`）就走 I18n，没有就退回 WEATHERS 的 display
-## （「随机」不是 WEATHERS 的键，兜底用 Random）。
+## 天气名：有翻译表的 key（`weather.<id>.name`）就走 I18n，没有就退回 WEATHERS 的 display。
 func _weather_text(weather_id: String) -> String:
 	var key := "weather.%s.name" % weather_id
 	if I18n.has(key):
 		return I18n.t(key)
-	if weather_id == CarSpecs.WEATHER_RANDOM:
-		return "Random"
 	return str(CarSpecs.weather_def(weather_id).get("display", weather_id))
 
 
 # ---------------------------------------------------------------- 内部控件
+
+## 天气图标卡：深底 + 顶部彩色图标（Meteocons）+ 下方天气名；选中态蓝框发光
+## （跟左侧 TextList 的选中视觉同一套）。键盘焦点走上来也直接选中这一档。
+class WeatherTile extends Button:
+	const BG_IDLE := Color(0.03, 0.055, 0.095, 0.72)
+	const BG_SELECTED := Color(0.055, 0.12, 0.235, 0.94)
+	const BORDER_IDLE := Color(0.42, 0.52, 0.64, 0.5)
+	const BORDER_HOVER := Color(0.6, 0.72, 0.86, 0.85)
+	const BORDER_SELECTED := Color("63a8ff")
+	const GLOW := Color("2f7dff")
+	const TEXT_IDLE := Color("dbe5f0")
+	const TEXT_SELECTED := Color("ffffff")
+	const TEXT_OUTLINE := Color(0.02, 0.04, 0.08, 0.92)
+	const ICON_SIZE := 40.0
+	const ICON_TOP := 9.0
+	const CAPTION_SIZE := 15
+	const CAPTION_BASELINE := 76.0
+	const CAPTION_OUTLINE := 4
+
+	var _text := ""
+	var _icon: Texture2D
+	var _selected := false
+	var _hovered := false
+	var _font: Font
+
+	func setup(text: String, icon: Texture2D, w: float, h: float) -> void:
+		_text = text
+		_icon = icon
+		custom_minimum_size = Vector2(w, h)
+		size = custom_minimum_size
+		focus_mode = Control.FOCUS_ALL
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		for sb in ["normal", "hover", "pressed", "focus", "disabled"]:
+			add_theme_stylebox_override(sb, StyleBoxEmpty.new())
+		# 不带 latin=true：中文 / 日文走 SC / JP 字库并真正按 wght 调粗
+		# （latin=true 会强制 Anton，中文退回 SC 的默认发丝字重，15 号以下看不清）
+		_font = RenfsUI.display_font(800)
+		mouse_entered.connect(func(): _hovered = true; queue_redraw())
+		mouse_exited.connect(func(): _hovered = false; queue_redraw())
+		queue_redraw()
+
+	func set_selected(on: bool) -> void:
+		if _selected == on:
+			return
+		_selected = on
+		queue_redraw()
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		draw_rect(r, BG_SELECTED if _selected else BG_IDLE)
+		if _selected:
+			for i in 3:
+				var g := GLOW
+				g.a = 0.10 + 0.04 * float(i)
+				draw_polyline(_frame(r.grow(2.0 + 2.0 * float(i))), g,
+					4.0 + 2.0 * float(i), true)
+			draw_polyline(_frame(r), BORDER_SELECTED, 2.0, true)
+			draw_rect(Rect2(0.0, 0.0, 3.0, size.y), BORDER_SELECTED)
+		else:
+			draw_polyline(_frame(r), BORDER_HOVER if _hovered else BORDER_IDLE, 1.5, true)
+		if _icon != null:
+			var isz := Vector2(ICON_SIZE, ICON_SIZE)
+			var ip := Vector2((size.x - ICON_SIZE) * 0.5, ICON_TOP)
+			# 没选中的图标略压暗，选中那档最亮
+			draw_texture_rect(_icon, Rect2(ip, isz), false,
+				Color(1, 1, 1, 1.0 if _selected else 0.80))
+		var cap_col := TEXT_SELECTED if _selected else TEXT_IDLE
+		draw_string_outline(_font, Vector2(0.0, CAPTION_BASELINE), _text,
+			HORIZONTAL_ALIGNMENT_CENTER, size.x, CAPTION_SIZE,
+			CAPTION_OUTLINE, TEXT_OUTLINE)
+		draw_string(_font, Vector2(0.0, CAPTION_BASELINE), _text,
+			HORIZONTAL_ALIGNMENT_CENTER, size.x, CAPTION_SIZE, cap_col)
+
+	func _frame(r: Rect2) -> PackedVector2Array:
+		return PackedVector2Array([
+			r.position,
+			Vector2(r.end.x, r.position.y),
+			r.end,
+			Vector2(r.position.x, r.end.y),
+			r.position,
+		])
+
 
 ## 四宫格：3 张实机景色照 + 1 张路线图，正着摆（不歪、不重叠），每张都带
 ## 白边和轻微投影，路线图在右下格完整露出。

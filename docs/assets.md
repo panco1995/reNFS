@@ -12,6 +12,7 @@
 | **地图 PBR 贴图** | 8 套 CC0 贴图（albedo / 法线 / ORM，1k JPG） | `assets/textures/pbr/`（入库） | Poly Haven CC0，见 [`assets/textures/README.md`](../assets/textures/README.md)；映射表在 `scripts/game/map_materials.gd` |
 | **天空 HDRI** | 1 张 CC0 全景 HDRI（4k equirect HDR，约 21 MB） | `assets/textures/sky/`（入库） | Poly Haven CC0，见 [`assets/textures/README.md`](../assets/textures/README.md)；按地图配在 `CarSpecs.TRACKS` 的 `sky_hdri` / `sky_rotation` / `sky_energy` |
 | **字体** | UI 字体（英文 / 简体中文 / 日文） | `assets/fonts/`（入库） | SIL OFL 1.1：Anton + Noto Sans SC / JP（许可全文随文件） |
+| **天气图标** | 5 张天气 SVG 图标（白天 / 清晨 / 日落 / 阴天 / 夜晚） | `assets/icons/weather/`（入库） | Meteocons（Bas Milius）MIT，静态 fill SVG；见 `assets/icons/weather/README.md` |
 | **音效 / 音乐 / 界面图** | 界面与环境音效、4 首循环 BGM、菜单底图 | `assets/sounds/`、`assets/music/`、`assets/image/` | 音效包自带 `LICENSE.txt` |
 
 ## 模型地图

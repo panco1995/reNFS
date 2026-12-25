@@ -192,7 +192,7 @@ const TRACKS := {
 	},
 }
 
-## 天气预设表：选图页可选，session.gd 按「地图基础环境 ← 天气覆盖」建场景。
+## 天气预设表：选图页可选（图标 + 名字），session.gd 按「地图基础环境 ← 天气覆盖」建场景。
 ##
 ## 每张地图在 `TRACKS[<id>]["weathers"]` 里列出可用档位（从这张表按 id 挑），
 ## `"weather"` 是默认档。天气只覆盖环境（天空 / 太阳 / 雾 / 曝光 / 环境光 / 辉光）
@@ -210,10 +210,12 @@ const WEATHERS := {
 	# 白天：晴天正午，沿用地图自己的 HDRI 天空与太阳（= 原来的 atoll 默认画面）
 	"day": {
 		"display": "Day",
+		"icon": "res://assets/icons/weather/day.svg",
 	},
 	# 清晨：低角度的暖白太阳 + 偏粉的地平线，海面有一层薄雾
 	"dawn": {
 		"display": "Dawn",
+		"icon": "res://assets/icons/weather/dawn.svg",
 		"sky_hdri": "",
 		"sky_top": Color(0.17, 0.29, 0.56),
 		"sky_horizon": Color(0.92, 0.64, 0.50),
@@ -242,6 +244,7 @@ const WEATHERS := {
 	# 日落：贴地平线的橙色太阳 + 紫蓝高空，海面映晚霞（水面数值已在 atoll 实拍验证）
 	"sunset": {
 		"display": "Sunset",
+		"icon": "res://assets/icons/weather/sunset.svg",
 		"sky_hdri": "",
 		"sky_top": Color(0.16, 0.22, 0.46),
 		"sky_horizon": Color(0.96, 0.56, 0.32),
@@ -268,6 +271,7 @@ const WEATHERS := {
 	# 阴天：灰白低对比天空，偏弱的漫射光 + 更浓的雾，水面反光压低
 	"overcast": {
 		"display": "Overcast",
+		"icon": "res://assets/icons/weather/overcast.svg",
 		"sky_hdri": "",
 		"sky_top": Color(0.36, 0.40, 0.46),
 		"sky_horizon": Color(0.56, 0.60, 0.64),
@@ -296,6 +300,7 @@ const WEATHERS := {
 	# 夜晚：深蓝夜空 + 冷蓝月光（提高曝光 / 环境光保证能看清路面），水面映夜色
 	"night": {
 		"display": "Night",
+		"icon": "res://assets/icons/weather/night.svg",
 		"sky_hdri": "",
 		"sky_top": Color(0.03, 0.05, 0.11),
 		"sky_horizon": Color(0.10, 0.15, 0.26),
@@ -327,10 +332,6 @@ const WEATHERS := {
 
 ## 天气下拉顺序（选图页每个地图在自己 "weathers" 里的顺序为准，这里只是全局登记顺序）
 const WEATHER_ORDER := ["day", "dawn", "sunset", "overcast", "night"]
-
-## 选图页天气列表的第一项：随机（默认）。它不是 WEATHERS 里的一档 —— 开赛时从
-## 这张地图的 "weathers" 里现抽一档（见 session.gd::build），抽到的结果不落盘。
-const WEATHER_RANDOM := "random"
 
 ## 天气预设允许覆盖的环境字段（= session.gd::_build_environment 读的那组字段）。
 ## 写错键名（如 sky_top_color）会被 test_model_map 挡下 —— 否则静默不生效。
@@ -734,28 +735,6 @@ static func resolve_weather(track_id: String, weather_id: String) -> String:
 	if weathers_of(track_id).has(weather_id):
 		return weather_id
 	return default_weather(track_id)
-
-
-## 选图页的天气选项是否合法：具体档位，或 "random"（随机）。
-static func is_weather_choice(track_id: String, weather_id: String) -> bool:
-	return weather_id == WEATHER_RANDOM or weathers_of(track_id).has(weather_id)
-
-
-## 把选图页的天气选项收束成合法的：未知 / 空 → 地图默认天气；"random" 保留。
-static func resolve_weather_choice(track_id: String, weather_id: String) -> String:
-	if is_weather_choice(track_id, weather_id):
-		return weather_id
-	return default_weather(track_id)
-
-
-## 从地图可选天气里随机抽一档（session.gd 开赛时用；rng 给门禁做确定性测试）。
-static func pick_random_weather(track_id: String, rng: RandomNumberGenerator = null) -> String:
-	var list := weathers_of(track_id)
-	if list.is_empty():
-		return "day"
-	var idx := rng.randi_range(0, list.size() - 1) if rng != null \
-		else randi() % list.size()
-	return str(list[idx])
 
 
 ## 天气预设（未知 id 返回空 dict）。

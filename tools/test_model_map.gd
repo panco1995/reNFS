@@ -232,10 +232,15 @@ func _run() -> void:
 			continue
 		var wdef: Dictionary = CarSpecs.WEATHERS[wid]
 		for key in wdef:
-			if key == "display" or key == "water":
+			if key == "display" or key == "water" or key == "icon":
 				continue
 			if not CarSpecs.WEATHER_ENV_KEYS.has(key):
 				w_bad.append("%s.%s (unknown env key)" % [wid, key])
+		var icon_path := str(wdef.get("icon", ""))
+		if icon_path.is_empty() or not ResourceLoader.exists(icon_path):
+			w_bad.append("%s.icon (missing %s)" % [wid, icon_path])
+		elif not (load(icon_path) is Texture2D):
+			w_bad.append("%s.icon (not a Texture2D: %s)" % [wid, icon_path])
 		var ww = wdef.get("water", {})
 		if ww is Dictionary:
 			for om in ww:
@@ -267,22 +272,10 @@ func _run() -> void:
 					w_merge_ok = false
 	_check(w_merge_ok,
 		"%s: weather water overrides merge over the map's own water overrides" % map_id)
-	# 随机天气（WEATHER_RANDOM，选图页第一项默认）：只从地图自己的档位里抽，且会抽到不同档
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 20261225
-	var r_seen := {}
-	var r_bad := 0
-	for i in 40:
-		var rw := CarSpecs.pick_random_weather(map_id, rng)
-		if not wl.has(rw):
-			r_bad += 1
-		r_seen[rw] = true
-	_check(r_bad == 0 and (wl.size() <= 1 or r_seen.size() > 1),
-		"%s: the random weather picker draws from the map's weathers and varies (%s)" % [
-			map_id, str(r_seen.keys())])
-	_check(CarSpecs.resolve_weather_choice(map_id, CarSpecs.WEATHER_RANDOM) == CarSpecs.WEATHER_RANDOM
-		and CarSpecs.resolve_weather_choice(map_id, "bogus") == CarSpecs.default_weather(map_id),
-		"%s: the weather choice keeps 'random' and falls back to the map default for unknown ids" % map_id)
+	# 空 / 未知天气 id 收束成地图默认天气（选图页与 session 共用这条规则）
+	_check(CarSpecs.resolve_weather(map_id, "") == CarSpecs.default_weather(map_id)
+		and CarSpecs.resolve_weather(map_id, "bogus") == CarSpecs.default_weather(map_id),
+		"%s: an empty / unknown weather id falls back to the map default" % map_id)
 	# 不存储：天气选择不落盘（settings 里不该出现天气字段）
 	var cfg_path := "user://settings.cfg"
 	if FileAccess.file_exists(cfg_path):
