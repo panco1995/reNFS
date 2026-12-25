@@ -157,7 +157,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 
 ### 起点倒计时灯（`Sign_StartLight_*`）
 
-- **几何在 Blender**：`lib/track_kit.py::build_gantry(start=True)` 在 `Sign_Gantry_START_FINISH` 横幅下沿挂一条灯架 —— 外壳 `Sign_StartLight_Housing`（材质 `Sign_Board_Black`）+ 5 盏圆灯片 `Sign_StartLight_01..05`（各自独立对象，材质 `Sign_StartLight` 暗红占位，无 emission）。检查点门架不生成。
+- **几何在 Blender**：`lib/track_kit.py::build_gantry(start=True)` 在 `Sign_Gantry_START_FINISH` 桁架横梁正面、横幅上方贴一块灯盘（中心 6.70 m，落在 6.3–7.1 m 的横梁高度内，正面比横幅凸 8 cm）—— 外壳 `Sign_StartLight_Housing`（3.40 × 0.30 × 0.68 m，材质 `Sign_Board_Black`）+ 5 盏圆灯片 `Sign_StartLight_01..05`（间距 0.62 m、半径 0.20 m，各自独立对象，材质 `Sign_StartLight` 暗红占位，无 emission）。检查点门架不生成。
 - **Godot 侧**：`StartLights.build(model)`（`scripts/game/start_lights.gd`）按 `Sign_StartLight_<数字>` 节点名收集 5 盏，每盏 `set_surface_override_material` 挂共享的 off / red / green 发光材质（`Sign_StartLight` 不进 `MapMaterials` 表）；找不到灯就 0 盏，不报错。
 - **倒计时逻辑在 `session.gd`**：`_build_map_from_model` 末尾建 `start_lights`，`build()` 末尾 `_begin_countdown()` 置 `racing = false` → 每 `COUNTDOWN_STEP` (0.8 s) 亮一盏红灯（延时 0.5 s 起，5 盏共 4.5 s）→ 全灭 + 闪绿 `COUNTDOWN_GO` (1.2 s) = GO，`race_started.emit()`、`racing = true`。倒计时期间 `_physics_process` 把油门 / 刹车清零并用**手刹 + 离合**（`hand = 1.0`）锁车（不能用 `brake_input=1` 长压，GEVP 自动挡静止时会挂倒挡）；转向保留。暂停自动冻结（节点 PAUSABLE），拍照模式冻结倒计时。
 - **HUD**：`hud_state()` 多返回 `racing` 与 `countdown_text`（`"5"…"1"` / `"GO"` / `""`），`hud.gd` 居中大字显示；`skip_countdown()` 给截图工具 / 调试立即开赛并熄灯。

@@ -291,7 +291,7 @@
     ],
     "bad_materials": [],
     "bad_collections": [],
-    "start_offset_m": 0.49,
+    "start_offset_m": 0.36,
     "tol_m": 20.0
    }
   },
@@ -461,8 +461,8 @@
    "detail": {
     "mesh_objects": 2171,
     "unique_meshes": 140,
-    "unique_tris": 691245,
-    "instanced_tris": 1461661,
+    "unique_tris": 691221,
+    "instanced_tris": 1461637,
     "collision_tris": 62256
    }
   }

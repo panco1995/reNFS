@@ -30,7 +30,7 @@ assets/maps/<id>/
 
 - 4.6 km / 16 弯 / 顺时针，路宽 12 m，最小弯半径 17.6 m；跨海段 420 m 木桥面（路面降到 1.0 m，陆上 2.6 m）。
 - 检查点 12 个（`route.json` 的 `checkpoints`），门架是模型里的静态几何（`Sign_Gantry_*`，横幅无文字、外廓与格距一致：起终点红色细边 + 白色内框 + 满幅黑白棋、检查点蓝色细边 + 白色内框 + 中间黑白棋带；Godot 侧 `banner.gdshader` 给横幅加风吹摆动），过线判定是 session 按 `route.json` 摆的 Area3D（`Gates` 节点：起终点 `StartFinish` + `Checkpoint01..12`）。
-- 起步倒计时：起点门架横幅下沿挂 5 盏灯（`Sign_StartLight_01..05`，外壳 `Sign_StartLight_Housing`）。进入赛道后每 0.8 s 亮一盏红灯（0.5 s 起），5 盏全亮停 0.8 s → 全灭 + 闪绿 GO（1.2 s）；倒计时结束前驾驶输入被锁（手刹 + 离合锁车，转向保留），HUD 居中大字同步显示 5..1 / GO。见 `scripts/game/start_lights.gd` + `session.gd`。
+- 起步倒计时：起点门架桁架横梁正面、横幅上方贴一块灯盘（中心 6.70 m），5 盏灯（`Sign_StartLight_01..05`，外壳 `Sign_StartLight_Housing`）。进入赛道后每 0.8 s 亮一盏红灯（0.5 s 起），5 盏全亮停 0.8 s → 全灭 + 闪绿 GO（1.2 s）；倒计时结束前驾驶输入被锁（手刹 + 离合锁车，转向保留），HUD 居中大字同步显示 5..1 / GO。见 `scripts/game/start_lights.gd` + `session.gd`。
 - 发车位：车出生在起终点线**后方 8 m**（`layout.SPAWN_BACK_M`，`route.json` 的 `spawn` 字段），镜头里能看到完整的门架 + 倒计时灯 + 横幅；起步后过线进入第 1 圈。门架与 `StartFinish` 通用标记门仍在起点线上（`start` 字段）。
 - 环境参数（`CarSpecs.TRACKS`）：天空 HDRI `kloofendal_48d_partly_cloudy_puresky`（4k，`sky_energy` 0.7、`sky_rotation` 偏航 +2.1° 把贴图里的太阳转到 `sun_rot` 同方向）、`sun_rot` (-48, -32, 0)（太阳高度 48°）、`ambient` 0.45、曝光 0.75。见 [`assets/textures/README.md`](../textures/README.md#天空-hdrisky)。海面平面 ±4386 m，相机 far 已调到 9000 m（`camera_rig.gd`）。
 

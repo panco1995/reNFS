@@ -65,7 +65,7 @@ def terrain(x, y)         # 高度场（已按路面整平），真实米
   - 建筑：`Pit_Building`、`Boardwalk`、`Villa_*`
   - 水面：`Water_Surface`（无 modifier；材质 `Water_Lagoon` / `Water_Ocean`）；地形：`Terrain_Island_Seabed`（顶点色 `masks`：R 礁石 / G 植被）
   - 门架：`Sign_Gantry_<LABEL>` + `_Banner`（不能有文字；起点红边、检查点蓝边），`Sign_Board_Frames`、`Sign_Arrow_Boards`
-  - 起点倒计时灯（只有 `START_FINISH` 门架有，`lib/track_kit.py::build_gantry(start=True)` 自动生成）：`Sign_StartLight_Housing`（材质 `Sign_Board_Black`）+ 5 个独立灯片 `Sign_StartLight_01..05`（`Signage`，材质 `Sign_StartLight` 暗红占位），都在起点 20 m 内；Godot `StartLights`（`scripts/game/start_lights.gd`）按这 5 个节点名逐盏点亮，`session.gd` 倒计时 4.5 s 锁输入、全灭闪绿 GO。`verify_kit.check_start_lights` 验 Blender 侧，`test_model_map.gd` 验 5 盏 + 倒计时解锁
+  - 起点倒计时灯（只有 `START_FINISH` 门架有，`lib/track_kit.py::build_gantry(start=True)` 自动生成）：`Sign_StartLight_Housing`（贴在桁架横梁正面、横幅上方 6.70 m，材质 `Sign_Board_Black`）+ 5 个独立灯片 `Sign_StartLight_01..05`（间距 0.62 m、半径 0.20 m，`Signage`，材质 `Sign_StartLight` 暗红占位），都在起点 20 m 内；Godot `StartLights`（`scripts/game/start_lights.gd`）按这 5 个节点名逐盏点亮，`session.gd` 倒计时 4.5 s 锁输入、全灭闪绿 GO。`verify_kit.check_start_lights` 验 Blender 侧，`test_model_map.gd` 验 5 盏 + 倒计时解锁
 - **材质名就是 Blender ↔ Godot 的接口**：前缀必须在 `palette.NAME_PREFIXES` 白名单里（`Track_ Kerb_ Barrier_ Sign_ Terrain_ Water_ Palm_ Shrub_ Coral_ Fish_ Shell_ Reef_ Timber_ Pit_ Villa_`），新前缀要同时改 `palette.py`、`verify.py` 和 `scripts/game/map_materials.gd`（`MATERIALS` / `NOISE` / `FOLIAGE` / `WATER` 表按名字换 PBR / shader）。
 - **只能扁平 Principled**：无贴图、无节点组、无 modifier、无 driver、无曲线（文字要转 mesh）——`verify.py` 逐项检查。
 - **GLB 导出**不带灯光 / 相机 / 动画；只带几何 + 扁平材质 + 顶点色（`masks` / `Wind`）。

@@ -7,8 +7,8 @@
 | 项 | 数值 |
 | --- | --- |
 | 对象总数 | **2188** = 网格 2175（可见 2171 + 碰撞 `COL_*` 4）+ 曲线 1（`Track_Centerline`）+ 灯 1（`Sun`）+ 相机 11（`Cam_*`）；GLB 里也是 2175 个网格节点 / 144 个 mesh |
-| 共享 mesh 数 / 唯一三角 | **140** 个非碰撞 mesh / **691,245** tri |
-| 实例化三角（含重复摆放） | **1,461,661** tri（验收预算上限 3,000,000） |
+| 共享 mesh 数 / 唯一三角 | **140** 个非碰撞 mesh / **691,221** tri |
+| 实例化三角（含重复摆放） | **1,461,637** tri（验收预算上限 3,000,000） |
 | 碰撞三角（`COL_*`） | 62,256 tri |
 | 材质 | **58** 个，全部来自 `source/maps/lib/palette.py` |
 | 家族（`objects.json` 的 `families`） | 51 |
@@ -45,8 +45,8 @@
 | `Sign_Board_Frames` | 1 | 3,252 | Signage | `Barrier_Steel` / `Sign_Banner_White` | `track_kit.build_signage` | 直接复用（45 块距离牌框架） |
 | `Sign_Dist` | 45 | 1,500 | Signage | `Sign_Text_Black` | `track_kit._text` + `_flush_texts`（`build_signage` 调用） | 复用；文字已转 mesh（glTF 不带字体） |
 | `Sign_Arrow_Boards` | 1 | 680 | Signage | `Sign_Board_Black` / `Sign_Arrow_Yellow` | `track_kit.build_signage` | 复用（**68** 块弯道箭头牌） |
-| `Sign_StartLight`（`Sign_StartLight_01..05`） | 5 | 380 | Signage | `Sign_StartLight` | `lib/track_kit.py::build_gantry`（`start=True`，挂横幅下沿） | 直接复用；Godot `start_lights.gd` 按节点名逐盏点亮（红 / 绿 / 灭），倒计时结束前锁输入 |
-| `Sign_StartLight_Housing` | 1 | 36 | Signage | `Sign_Board_Black` | 同上（灯架外壳 + 两个吊耳） | 直接复用（跟着起点门架一起生成） |
+| `Sign_StartLight`（`Sign_StartLight_01..05`） | 5 | 380 | Signage | `Sign_StartLight` | `lib/track_kit.py::build_gantry`（`start=True`，贴桁架横梁正面、横幅上方） | 直接复用；Godot `start_lights.gd` 按节点名逐盏点亮（红 / 绿 / 灭），倒计时结束前锁输入 |
+| `Sign_StartLight_Housing` | 1 | 12 | Signage | `Sign_Board_Black` | 同上（灯盘外壳，贴横梁正面 3.40 × 0.30 × 0.68 m） | 直接复用（跟着起点门架一起生成） |
 
 ## 3. 建筑与水岸
 

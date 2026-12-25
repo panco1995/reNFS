@@ -3,7 +3,7 @@ extends RefCounted
 ## 起步倒计时灯：起点门架上 5 盏灯（模型里的 `Sign_StartLight_01..05`）。
 ##
 ## 契约（见 docs/blender-godot.md / source/maps/lib/README.md）：起点门架
-## `Sign_Gantry_START_FINISH` 下方挂着灯架 —— 每盏灯一个独立 MeshInstance3D，
+## `Sign_Gantry_START_FINISH` 桁架横梁正面（横幅上方）贴着灯盘 —— 每盏灯一个独立 MeshInstance3D，
 ## 名字 `Sign_StartLight_01..05`，材质 `Sign_StartLight`（GLB 里是扁平静态暗红，
 ## 没有 emission）。Godot 侧按节点名逐盏控制：每盏挂自己的 surface override
 ## 发光材质（跟 CarLights / 门架横幅风摆同一套做法），不改 GLB 的共享材质。

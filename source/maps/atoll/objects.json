@@ -6,8 +6,8 @@
   "objects": 2188,
   "mesh_objects": 2171,
   "unique_meshes": 140,
-  "unique_tris": 691245,
-  "instanced_tris": 1461661,
+  "unique_tris": 691221,
+  "instanced_tris": 1461637,
   "collision_tris": 62256,
   "materials": 58,
   "families": 51
@@ -968,7 +968,7 @@
    "mesh_names": [
     "Sign_StartLight_Housing"
    ],
-   "tris_total": 36,
+   "tris_total": 12,
    "materials": [
     "Sign_Board_Black"
    ],
