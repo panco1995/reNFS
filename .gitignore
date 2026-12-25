@@ -30,3 +30,7 @@ desktop.ini
 # Blender map scripts leave Python bytecode behind (source/maps/)
 __pycache__/
 *.pyc
+
+# Blender map preview renders are scratch output (preview_map.py / trace_route.py
+# recreate the folder on demand), not deliverables
+source/maps/**/renders/
