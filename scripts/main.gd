@@ -21,7 +21,9 @@ var map_select: Control
 ## 当前选中的车与赛道 —— 两个页面共用，开赛时用
 var selected_car := "gt1"
 var selected_track := "atoll"
-var selected_weather := "day"
+## 选中的天气选项：CarSpecs.WEATHER_RANDOM（随机，默认）或具体天气 id。
+## 不落盘 —— 每次启动回到随机，只在内存里传给下一局。
+var selected_weather := CarSpecs.WEATHER_RANDOM
 var hud: CanvasLayer
 var pause_ui: CanvasLayer
 var loading: CanvasLayer

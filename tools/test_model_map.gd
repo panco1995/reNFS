@@ -267,6 +267,27 @@ func _run() -> void:
 					w_merge_ok = false
 	_check(w_merge_ok,
 		"%s: weather water overrides merge over the map's own water overrides" % map_id)
+	# 随机天气（WEATHER_RANDOM，选图页第一项默认）：只从地图自己的档位里抽，且会抽到不同档
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261225
+	var r_seen := {}
+	var r_bad := 0
+	for i in 40:
+		var rw := CarSpecs.pick_random_weather(map_id, rng)
+		if not wl.has(rw):
+			r_bad += 1
+		r_seen[rw] = true
+	_check(r_bad == 0 and (wl.size() <= 1 or r_seen.size() > 1),
+		"%s: the random weather picker draws from the map's weathers and varies (%s)" % [
+			map_id, str(r_seen.keys())])
+	_check(CarSpecs.resolve_weather_choice(map_id, CarSpecs.WEATHER_RANDOM) == CarSpecs.WEATHER_RANDOM
+		and CarSpecs.resolve_weather_choice(map_id, "bogus") == CarSpecs.default_weather(map_id),
+		"%s: the weather choice keeps 'random' and falls back to the map default for unknown ids" % map_id)
+	# 不存储：天气选择不落盘（settings 里不该出现天气字段）
+	var cfg_path := "user://settings.cfg"
+	if FileAccess.file_exists(cfg_path):
+		var cfg_txt := FileAccess.get_file_as_string(cfg_path)
+		_check(not cfg_txt.contains("weather"), "%s: the weather choice is not persisted to settings" % map_id)
 	# 覆盖路径自检（不管这张图有没有配 override）：部分覆盖只改点名的键，其余沿用默认
 	var w_def := MapMaterials.water_uniforms("Water_Lagoon")
 	var w_one := MapMaterials.water_uniforms("Water_Lagoon", {

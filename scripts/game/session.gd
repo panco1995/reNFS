@@ -109,7 +109,12 @@ var _crash_cd := 0.0
 func build(p_track_id: String, p_car_id: String, p_weather_id: String = "") -> bool:
 	map_id = p_track_id
 	car_id = p_car_id
-	weather_id = CarSpecs.resolve_weather(map_id, p_weather_id)
+	# 选图页第一项「随机」开赛时现抽一档；空 / 未知按地图默认天气。抽到什么只记在
+	# 本局 session 上（不落盘），重开这一局沿用 session.weather_id。
+	if p_weather_id == CarSpecs.WEATHER_RANDOM:
+		weather_id = CarSpecs.pick_random_weather(map_id)
+	else:
+		weather_id = CarSpecs.resolve_weather(map_id, p_weather_id)
 	track = CarSpecs.TRACKS[map_id]
 	env_cfg = CarSpecs.weather_env(map_id, weather_id)
 	water_cfg = CarSpecs.weather_water(map_id, weather_id)

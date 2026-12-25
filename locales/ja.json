@@ -21,6 +21,7 @@
 
 
   "map.weather": "天気",
+  "weather.random.name": "ランダム",
   "weather.day.name": "昼",
   "weather.dawn.name": "早朝",
   "weather.sunset.name": "夕焼け",

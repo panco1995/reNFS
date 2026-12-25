@@ -328,6 +328,10 @@ const WEATHERS := {
 ## 天气下拉顺序（选图页每个地图在自己 "weathers" 里的顺序为准，这里只是全局登记顺序）
 const WEATHER_ORDER := ["day", "dawn", "sunset", "overcast", "night"]
 
+## 选图页天气列表的第一项：随机（默认）。它不是 WEATHERS 里的一档 —— 开赛时从
+## 这张地图的 "weathers" 里现抽一档（见 session.gd::build），抽到的结果不落盘。
+const WEATHER_RANDOM := "random"
+
 ## 天气预设允许覆盖的环境字段（= session.gd::_build_environment 读的那组字段）。
 ## 写错键名（如 sky_top_color）会被 test_model_map 挡下 —— 否则静默不生效。
 const WEATHER_ENV_KEYS := [
@@ -730,6 +734,28 @@ static func resolve_weather(track_id: String, weather_id: String) -> String:
 	if weathers_of(track_id).has(weather_id):
 		return weather_id
 	return default_weather(track_id)
+
+
+## 选图页的天气选项是否合法：具体档位，或 "random"（随机）。
+static func is_weather_choice(track_id: String, weather_id: String) -> bool:
+	return weather_id == WEATHER_RANDOM or weathers_of(track_id).has(weather_id)
+
+
+## 把选图页的天气选项收束成合法的：未知 / 空 → 地图默认天气；"random" 保留。
+static func resolve_weather_choice(track_id: String, weather_id: String) -> String:
+	if is_weather_choice(track_id, weather_id):
+		return weather_id
+	return default_weather(track_id)
+
+
+## 从地图可选天气里随机抽一档（session.gd 开赛时用；rng 给门禁做确定性测试）。
+static func pick_random_weather(track_id: String, rng: RandomNumberGenerator = null) -> String:
+	var list := weathers_of(track_id)
+	if list.is_empty():
+		return "day"
+	var idx := rng.randi_range(0, list.size() - 1) if rng != null \
+		else randi() % list.size()
+	return str(list[idx])
 
 
 ## 天气预设（未知 id 返回空 dict）。

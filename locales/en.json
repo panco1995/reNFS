@@ -21,6 +21,7 @@
 
 
   "map.weather": "WEATHER",
+  "weather.random.name": "Random",
   "weather.day.name": "Day",
   "weather.dawn.name": "Dawn",
   "weather.sunset.name": "Sunset",

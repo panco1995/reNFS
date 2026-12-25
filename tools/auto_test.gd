@@ -503,6 +503,8 @@ func _run() -> void:
 		_click_at(quick.get_global_rect().get_center())
 	await _frames(8)
 	_check(main.map_select.visible and not main.main_menu.visible, "Quick Race opens the map select screen")
+	_check(main.map_select._weather_list.item_of("random") != null and main.map_select.selected_weather == "random",
+		"the weather list starts on the random entry (selected=%s)" % main.map_select.selected_weather)
 	await _shot("test_map_select.png")
 	var atoll_btn: Control = main.map_select._list.item_of("atoll")
 	_check(atoll_btn != null, "map select has an atoll entry")

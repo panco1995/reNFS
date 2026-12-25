@@ -3,8 +3,9 @@ extends SelectPage
 ##
 ## 版面：左边一列地图文字选项（CarSpecs.TRACK_ORDER，滚动）；右边上方是 2×2
 ## 四宫格：3 张实机景色照（`<id>_shot_1..3.png`，三个不同路段）+ 1 张路线图
-## （白色路线轮廓 + 红色起点箭头，用同一条 route.json 中心线画）；下面依次是
-## 地图名 + 赛道长度 / 圈数 / 最好单圈 + 当前车辆，底部是 BACK 和 NEXT。
+## （白色路线轮廓 + 红色起点箭头，用同一条 route.json 中心线画）；右列是天气
+## 选项（第一项「随机」默认）；四宫格下面依次是地图名 + 赛道长度 / 圈数 /
+## 最好单圈 + 当前车辆，底部是 BACK 和 NEXT。
 
 signal back_requested
 ## 地图选好了，点下一步去选车
@@ -18,12 +19,15 @@ signal weather_changed(weather_id: String)
 const LIST_X := 36.0
 const LIST_TOP := 150.0
 const LIST_W := 212.0
-## 左列分两段：上面是地图列表，下面是天气列表（5 档天气一屏放得下）
-const MAP_LIST_H := 176.0
+const LIST_H := 470.0
+## 天气列表在右列，右边缘跟底部 NEXT 按钮对齐（988 + 240 = 1228）
+const WEATHER_X := 1016.0
+const WEATHER_LIST_W := 212.0
 ## 天气标题跟文字项的内边距（TextItem.PAD_X = 14）对齐
-const WEATHER_LABEL_POS := Vector2(50, 338)
-const WEATHER_TOP := 364.0
-const WEATHER_LIST_H := 234.0
+const WEATHER_LABEL_POS := Vector2(1030, 142)
+const WEATHER_TOP := 170.0
+## 6 项（随机 + 5 档）× 40 + 5 × 6 间距 = 270：一屏放得下，不出现滚动箭头
+const WEATHER_LIST_H := 280.0
 const WEATHER_ITEM_H := 40.0
 const ART_POS := Vector2(330, 150)
 const ART_SIZE := Vector2(616, 296)
@@ -33,8 +37,9 @@ const STAT_ROW_GAP := 28.0
 const CAR_POS := Vector2(330, 604)
 
 var selected_track := "atoll"
-## 当前选中的天气 id（CarSpecs.WEATHERS 的键）；refresh() 会收束成这张地图真有的档位
-var selected_weather := ""
+## 当前选中的天气选项：CarSpecs.WEATHER_RANDOM（随机，默认）或 WEATHERS 里的具体 id。
+## refresh() 会收束成这张地图真有的选项。
+var selected_weather := CarSpecs.WEATHER_RANDOM
 ## 开赛用哪台车（由 main.gd 同步过来）
 var selected_car := "gt1"
 
@@ -92,12 +97,12 @@ func _build_list() -> void:
 	_list = TextList.new()
 	_list.setup(items)
 	_list.position = Vector2(LIST_X, LIST_TOP)
-	_list.size = Vector2(LIST_W, MAP_LIST_H)
+	_list.size = Vector2(LIST_W, LIST_H)
 	_list.item_selected.connect(func(id): _pick_track(id))
 	add_child(_list)
 
 
-## 左列下半：天气标题 + 当前地图可选天气的列表（CarSpecs.TRACKS[<id>]["weathers"]）。
+## 右列：天气标题 + 当前地图可选天气的列表（第一项「随机」+ CarSpecs.TRACKS[<id>]["weathers"]）。
 func _build_weather() -> void:
 	var lbl := RenfsUI.make_label(I18n.t("map.weather"), 15, Color("8fa3bd"), 700)
 	lbl.position = WEATHER_LABEL_POS
@@ -115,18 +120,21 @@ func _rebuild_weather_list() -> void:
 		remove_child(_weather_list)
 		_weather_list.queue_free()
 	var items: Array = []
-	for wid in CarSpecs.weathers_of(selected_track):
+	var choices: Array = [CarSpecs.WEATHER_RANDOM]
+	choices.append_array(CarSpecs.weathers_of(selected_track))
+	for wid in choices:
 		var label := _weather_text(wid)
 		items.append({
 			"id": wid,
 			"text": label,
 			"tooltip": label,
+			"w": WEATHER_LIST_W,
 			"h": WEATHER_ITEM_H,
 		})
 	_weather_list = TextList.new()
 	_weather_list.setup(items)
-	_weather_list.position = Vector2(LIST_X, WEATHER_TOP)
-	_weather_list.size = Vector2(LIST_W, WEATHER_LIST_H)
+	_weather_list.position = Vector2(WEATHER_X, WEATHER_TOP)
+	_weather_list.size = Vector2(WEATHER_LIST_W, WEATHER_LIST_H)
 	_weather_list.item_selected.connect(func(id): _pick_weather(id))
 	add_child(_weather_list)
 	_weather_list_for = selected_track
@@ -227,7 +235,8 @@ func refresh() -> void:
 	if t.is_empty():
 		return
 	# 天气收束：选了新地图后原来那档可能不在这张图的可选列表里 → 退回地图默认天气
-	selected_weather = CarSpecs.resolve_weather(selected_track, selected_weather)
+	# （「随机」是合法选项，保持不变）
+	selected_weather = CarSpecs.resolve_weather_choice(selected_track, selected_weather)
 	if _list != null:
 		_list.select(selected_track)
 	if _weather_list != null:
@@ -278,11 +287,14 @@ func _map_text(kind: String, t: Dictionary, id: String, field: String) -> String
 	return str(t.get(field, ""))
 
 
-## 天气名：有翻译表的 key（`weather.<id>.name`）就走 I18n，没有就退回 WEATHERS 的 display。
+## 天气名：有翻译表的 key（`weather.<id>.name`）就走 I18n，没有就退回 WEATHERS 的 display
+## （「随机」不是 WEATHERS 的键，兜底用 Random）。
 func _weather_text(weather_id: String) -> String:
 	var key := "weather.%s.name" % weather_id
 	if I18n.has(key):
 		return I18n.t(key)
+	if weather_id == CarSpecs.WEATHER_RANDOM:
+		return "Random"
 	return str(CarSpecs.weather_def(weather_id).get("display", weather_id))
 
 

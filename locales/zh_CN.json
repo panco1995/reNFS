@@ -21,6 +21,7 @@
 
 
   "map.weather": "天气",
+  "weather.random.name": "随机",
   "weather.day.name": "白天",
   "weather.dawn.name": "清晨",
   "weather.sunset.name": "日落",
