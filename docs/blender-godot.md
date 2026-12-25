@@ -14,7 +14,7 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
         │  make maps（build.py -- --save）                     ▲                      ├─ COL_* → 碰撞体（RoadBody / MapGroundBody）
         ▼                                                      │ glTF Y-up            └─ route.json → 出生点 / 通用标记门（起终点 + 检查点） / 小地图中心线
   <id>.glb + <id>.route.json + track_centerline.json ──────────┘
-  verify.py（make map-check）只读交付文件做 36 项验收；test_model_map.gd（make test-map）验 Godot 侧加载结果
+  verify.py（make map-check）只读交付文件做 37 项验收；test_model_map.gd（make test-map）验 Godot 侧加载结果
 ```
 
 - `source/maps/.gdignore` 覆盖整个目录树，Godot 不扫描 Blender 源码 / `.blend`。
@@ -100,9 +100,9 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 
 ### 未接管（保持 glb 纯色 + 原 roughness / metallic）
 
-`Sign_*`（9 种：横幅红 / 蓝 / 白 / 黑 / 背面、文字黑 / 白、牌面黑、箭头黄）。
+`Sign_*`（10 种：横幅红 / 蓝 / 白 / 黑 / 背面、文字黑 / 白、牌面黑、箭头黄、起步灯 `Sign_StartLight`）。
 
-按 2026-12 统计共 8 个（只剩标牌平涂漆面 / 文字 / 箭头，本来就不需要噪声）。`MapMaterials.apply()` 对它们只做一件事：关掉 `vertex_color_use_as_albedo`；另外给门架横幅实例（`Sign_Gantry_*_Banner`）加 surface override → `banner.gdshader`（纯色 + 风吹摆动；共享材质本身不改，维修区门牌 / 距离牌背板等硬板不受影响）。
+按 2026-12 统计共 10 个（标牌平涂漆面 / 文字 / 箭头本来就不需要噪声；起步灯由下面的 `StartLights` 单独接管）。`MapMaterials.apply()` 对它们只做一件事：关掉 `vertex_color_use_as_albedo`；另外给门架横幅实例（`Sign_Gantry_*_Banner`）加 surface override → `banner.gdshader`（纯色 + 风吹摆动；共享材质本身不改，维修区门牌 / 距离牌背板等硬板不受影响）；起步灯 `Sign_StartLight` 由 `scripts/game/start_lights.gd`（`StartLights`）按节点名逐盏挂 surface override 的发光材质（红 / 绿 / 灭），共享材质同样不改。
 
 ### 材质侧硬约束（`verify.py` 会挡）
 
@@ -153,12 +153,20 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 
 - 碰撞体在 Blender 里必须 `hide_render=True` + 自定义属性 `collision=True`（`verify.py::collision_meshes` 会检查这 4 个名字都存在）。Godot 只按名字取：`COL_*` 前缀的都做成碰撞形状（`backface_collision=true`），只有 `COL_Road` 进 `RoadBody`。
 - 目前 `test_model_map.gd` 写死了：4 个 `COL_*`、`MapGroundBody` 3 个形状、`RoadBody` 至少 4000 三角 —— 加新 `COL_*` 或改路面面数要同步改门禁。
-- 除 `COL_*` 外 Godot 不靠节点名找东西（材质按材质名，其余全遍历 `MeshInstance3D`），改其他物体名只影响 `verify.py` 中按名字查的检查项。
+- 除 `COL_*` 外 Godot 只按节点名找起步倒计时灯（见下）；其余全遍历 `MeshInstance3D`，改其他物体名只影响 `verify.py` 中按名字查的检查项。
+
+### 起点倒计时灯（`Sign_StartLight_*`）
+
+- **几何在 Blender**：`lib/track_kit.py::build_gantry(start=True)` 在 `Sign_Gantry_START_FINISH` 横幅下沿挂一条灯架 —— 外壳 `Sign_StartLight_Housing`（材质 `Sign_Board_Black`）+ 5 盏圆灯片 `Sign_StartLight_01..05`（各自独立对象，材质 `Sign_StartLight` 暗红占位，无 emission）。检查点门架不生成。
+- **Godot 侧**：`StartLights.build(model)`（`scripts/game/start_lights.gd`）按 `Sign_StartLight_<数字>` 节点名收集 5 盏，每盏 `set_surface_override_material` 挂共享的 off / red / green 发光材质（`Sign_StartLight` 不进 `MapMaterials` 表）；找不到灯就 0 盏，不报错。
+- **倒计时逻辑在 `session.gd`**：`_build_map_from_model` 末尾建 `start_lights`，`build()` 末尾 `_begin_countdown()` 置 `racing = false` → 每 `COUNTDOWN_STEP` (0.8 s) 亮一盏红灯（延时 0.5 s 起，5 盏共 4.5 s）→ 全灭 + 闪绿 `COUNTDOWN_GO` (1.2 s) = GO，`race_started.emit()`、`racing = true`。倒计时期间 `_physics_process` 把油门 / 刹车清零并用**手刹 + 离合**（`hand = 1.0`）锁车（不能用 `brake_input=1` 长压，GEVP 自动挡静止时会挂倒挡）；转向保留。暂停自动冻结（节点 PAUSABLE），拍照模式冻结倒计时。
+- **HUD**：`hud_state()` 多返回 `racing` 与 `countdown_text`（`"5"…"1"` / `"GO"` / `""`），`hud.gd` 居中大字显示；`skip_countdown()` 给截图工具 / 调试立即开赛并熄灯。
+- **门禁**：`verify.py` 的 `start_gantry_countdown_lights`（`verify_kit.check_start_lights`：5 盏名字 / 材质 / 集合 / 距起点 ≤ 20 m）验 Blender 侧；`test_model_map.gd` 验 5 盏能找到、倒计时期间 `racing == false`、走完解锁且 HUD 报 GO；`auto_test` / `verify_tracks` / `smoke_realtime` / `probe_handling` / `test_camera` / `test_audio` 按油门前都等 `session.racing`（`_wait_go`）。
 
 ## 坐标、单位与 `route.json`
 
 - 单位米；Blender Z 朝上 → glTF / Godot Y 朝上：`(x, y, z)_Blender → (x, z, -y)_Godot`。`export_yup=True` 自动完成，`route.json` 由 `lib/route_export.py::write_route_json()`（`build.py` 调用）**直接按 Godot 轴写出**。
-- `route.json` 字段：`id` / `model` / `source` / `length_m` / `road_width_m` / `closed` / `spacing_m` / `axes`、`start{ x, y, z, tx, tz, s, yaw }`、`checkpoints[{ i, s, x, y, z, tx, tz }]`（atoll 12 个）、`centerline[[x, y, z], ...]`（>1000 点，首尾闭合）。`yaw = atan2(-tx, -tz)`。`verify.py` 逐点核对检查点 / 起跑点在中心线上。
+- `route.json` 字段：`id` / `model` / `source` / `length_m` / `road_width_m` / `closed` / `spacing_m` / `axes`、`start{ x, y, z, tx, tz, s, yaw }`（起终点线 / 第 0 道门）、可选 `spawn{ x, y, z, tx, tz, s, yaw }`（发车位：起点线后方 `layout.SPAWN_BACK_M` 米，车在这里出生、起步后过线；**`start` 仍是门与门架的位置**，Godot `MapAsset.start()` / `spawn_spec()` 读 `spawn`，没有该字段就退回 `start`）、`checkpoints[{ i, s, x, y, z, tx, tz }]`（atoll 12 个）、`centerline[[x, y, z], ...]`（>1000 点，首尾闭合）。`yaw = atan2(-tx, -tz)`。`verify.py` 逐点核对检查点 / 起跑点 / 发车位在中心线上（发车位还要在起点线后方、朝向切线）。
 - 游戏只认 `route.json`：出生点与朝向、**通用标记门**（起终点是第 0 道门 `StartFinish`，检查点 1..N；`MapAsset.gate_specs` 读出，`session.gd::_build_gates` 摆成 28×10×4 m Area3D，meta 带 `gate_kind` / `gate_index` / `gate_s` / `gate_forward`）、小地图中心线。门架 `Sign_Gantry_*` 只是装饰（横幅无文字：起终点红细边 + 满幅黑白棋，检查点蓝细边 + 中间黑白棋带，都是白色内框 + 黑白棋为主；Godot 侧 `banner.gdshader` 风吹摆动）。
 - 地图显示名（`locales/*.json` 的 `map.<id>.name`，选图页只显示地图名）、3 张实机景色照（`shots`）、环境参数（天空 HDRI `sky_hdri` / `sky_rotation` / `sky_energy`、太阳 `sun_rot`、雾、曝光）都在 Godot 侧，见 `scripts/game/car_specs.gd` 的 `TRACKS`。
 - 门禁里 `test_model_map.gd` 写死的只有通用契约：4 个 `COL_*`、3 个地面形状；路线长度 / 检查点数量 / 门数量都按 `route.json` 动态读（起终点与检查点是通用标记门，换地图模型不用改门禁）。
@@ -167,7 +175,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 
 **新地图**
 
-1. Blender：**先看 [`source/maps/lib/README.md`](../source/maps/lib/README.md)**（公共库模块表 + 地图私有 `layout` 协议 + 最低契约），再照 `source/maps/atoll/` 建 `source/maps/<id>/`。可复用的代码/素材在 `source/maps/lib/`（`blender_kit` / `palette` / `track_kit` / `reef_kit` / `flora_kit` / `villa_kit` / `scene_kit` / `route_export` / `verify_kit` + `math_kit`）；atoll 的脚本是一套现成模板，物体清单与复用速查见 [`source/maps/atoll/OBJECTS.md`](../source/maps/atoll/OBJECTS.md)（数据版 `objects.json`，`make map-inventory` 生成）。沿用 4 个 `COL_*`、`Terrain_*` + `masks`、`Water_*` + `Water_Surface`、`route.json` 的字段；**材质名沿用上表的名字就能直接复用写实材质**（材质只在 `palette.py` 定义一次），新材质名走前缀白名单。
+1. Blender：**先看 [`source/maps/lib/README.md`](../source/maps/lib/README.md)**（公共库模块表 + 地图私有 `layout` 协议 + 最低契约），再照 `source/maps/atoll/` 建 `source/maps/<id>/`。可复用的代码/素材在 `source/maps/lib/`（`blender_kit` / `palette` / `track_kit` / `reef_kit` / `flora_kit` / `villa_kit` / `scene_kit` / `route_export` / `verify_kit` + `math_kit`）；atoll 的脚本是一套现成模板，物体清单与复用速查见 [`source/maps/atoll/OBJECTS.md`](../source/maps/atoll/OBJECTS.md)（数据版 `objects.json`，`make map-inventory` 生成）。沿用 4 个 `COL_*`、`Terrain_*` + `masks`、`Water_*` + `Water_Surface`、`route.json` 的字段；**材质名沿用上表的名字就能直接复用写实材质**（材质只在 `palette.py` 定义一次），新材质名走前缀白名单。用 `track_kit.build_track()` 的门架会自动带起点倒计时灯（`Sign_StartLight_Housing` + `Sign_StartLight_01..05`），`make map-check` / `make test-map` 会验它。
 2. Godot：`car_specs.gd` 的 `TRACKS` / `TRACK_ORDER`（含 `sky_hdri` / `sky_rotation` / `sun_rot` / 曝光这组环境参数，抄 `atoll` 再按新图改）、`locales/` 三条翻译、`make import`、`make map-shot MAP=<id>`；`test_model_map.gd` 里 `atoll` 的硬编码数值按图参数化。
 3. 详细步骤见 [`assets/maps/README.md`](../assets/maps/README.md#做一张新地图)。
 
@@ -198,7 +206,8 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | 贴图在某物体上糊成一片 / 密度不对 | 材质混用了米制 UV 和无 UV 网格（如 `Barrier_Steel`），或把 0..1 UV 的材质按米制 `tile` 配 | 没 UV 的统一 `triplanar`；或者给生成网格的代码补米制 UV |
 | 车掉进虚空 / 撞空气 | `COL_*` 改名或没 `hide_render` / `collision=True` | `make map-check` + `make test-map` |
 | 出生点在地底下、门不在路上 | `route.json` 轴写反 / 检查点不在中心线上 | `verify.py` 核对 + `test_model_map.gd` 的射线 / 中心线检查 |
-| 新地图门禁全红 | 模型不符合通用契约（4 个 `COL_*`、3 个地面形状）或 `route.json` 缺 `start` / `checkpoints` | 按 [`assets/maps/README.md`](../assets/maps/README.md) 的模型约定导；检查点数量 / 门数量按 `route.json` 动态读 |
+| 新地图门禁全红 | 模型不符合通用契约（4 个 `COL_*`、3 个地面形状、5 盏 `Sign_StartLight_01..05`）或 `route.json` 缺 `start` / `checkpoints`（或 `spawn` 不落在中心线上 / 不在起点线后方） | 按 [`assets/maps/README.md`](../assets/maps/README.md) 的模型约定导；检查点数量 / 门数量按 `route.json` 动态读；发车位由 `layout.SPAWN_BACK_M` 生成 |
+| 起步灯不亮（但仍会按 4.5 s 自动解锁） | 模型缺 / 改名了 `Sign_StartLight_01..05`：`StartLights` 按名找不到就 0 盏，不报错 | `make map-check`（`start_gantry_countdown_lights`）+ `make test-map`（5 盏 + 倒计时解锁） |
 
 ## 文件索引
 
@@ -208,7 +217,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | --- | --- |
 | `math_kit.py` | 纯 numpy 数学（`smoothstep` / `perlin2` / `fbm2` / `se_dist` / `Spacing` 撒点 …） |
 | `blender_kit.py` | Blender 基础：`reset_scene`、8 个顶层集合、`mesh_data`（UV / 顶点色属性）、`MB`（箱体 / 圆柱）、`instance`、`simple_material`、`tri_count` |
-| `palette.py` | **57 个地图材质的唯一来源**（名字 / 默认色 / 粗糙度 / 金属度）+ 材质前缀白名单 `NAME_PREFIXES` |
+| `palette.py` | **58 个地图材质的唯一来源**（名字 / 默认色 / 粗糙度 / 金属度）+ 材质前缀白名单 `NAME_PREFIXES` |
 | `track_kit.py` | 路面 / 路缘 / 护栏 / 轮胎墙 / 桥面 / 维修区 / 标牌与门架 / 维修楼 / 碰撞体 / 中心线（`build_track()`） |
 | `reef_kit.py` | 礁石 / 珊瑚 / 鱼群 / 贝壳网格生成器（纯几何） |
 | `flora_kit.py` | 棕榈（含 `Wind` 顶点色）与灌木网格生成器 + `plant_data` |
@@ -232,7 +241,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `buildings.py` ★ | 摆放（`build_buildings`）；几何来自 `villa_kit` |
 | `scene_setup.py` / `preview_map.py` | 预览用相机 / 灯光 / 渲染（相机与预设 atoll 私有，世界/太阳/渲染调 `scene_kit`；不进 glb） |
 | `common.py` ★ | 薄 shim：`from blender_kit import *`（+ atoll 场景名） |
-| `verify.py` | 36 项验收（检查项 atoll 私有，框架调 `verify_kit`；只读交付文件） |
+| `verify.py` | 37 项验收（检查项 atoll 私有，框架调 `verify_kit`；只读交付文件） |
 | `inventory.py` | 读 `atoll.blend` 生成物体清单 `../objects.json`（`make map-inventory`） |
 | `trace_route.py` | 从 `route_reference.png` 提取中心线（一次性工具） |
 
@@ -240,8 +249,9 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 
 | 文件 | 管什么 |
 | --- | --- |
-| `scripts/core/map_asset.gd` | 读 `<id>.glb` / `<id>.route.json` 的唯一入口；起终点 / 检查点统一成通用标记门（`start_spec` / `checkpoint_specs` / `gate_specs`） |
-| `scripts/game/session.gd` | `_build_map_from_model()`：实例化 → `MapMaterials.apply()` → `COL_*` → 碰撞体 → 通用标记门（`_build_gates`：起终点 `StartFinish` + 检查点 `CheckpointNN`） |
+| `scripts/core/map_asset.gd` | 读 `<id>.glb` / `<id>.route.json` 的唯一入口；起终点 / 检查点统一成通用标记门（`start_spec` / `checkpoint_specs` / `gate_specs`）；`spawn_spec` / `start()` 给发车位（`spawn`，缺省回退 `start`） |
+| `scripts/game/session.gd` | `_build_map_from_model()`：实例化 → `MapMaterials.apply()` → `StartLights.build()` → `COL_*` → 碰撞体 → 通用标记门（`_build_gates`：起终点 `StartFinish` + 检查点 `CheckpointNN`）；起步倒计时 / 输入锁 / `race_started` / `skip_countdown()` |
+| `scripts/game/start_lights.gd` | 起步灯控制（`StartLights`）：按节点名找 `Sign_StartLight_01..05`，共享 off / red / green 发光材质用 surface override 逐盏切换；`show_state()` / `flash_green()` / `all_off()` |
 | `scripts/game/map_materials.gd` | `MATERIALS` / `NOISE` / `WATER` / `FOLIAGE` 表、`apply()` 分支、噪声贴图生成 |
 | `scripts/game/terrain_blend.gdshader` / `water.gdshader` / `foliage.gdshader` / `banner.gdshader` | 地形混合 / 水面 / 植被 / 门架横幅风摆（按实例 surface override，只作用于 `Sign_Gantry_*_Banner`） |
 | `scripts/game/car_specs.gd` | `TRACKS`：显示名、3 张实机景色照 `shots`、天空 HDRI / 太阳 / 雾 / 曝光 |

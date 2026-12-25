@@ -8,7 +8,7 @@
 assets/maps/<id>/
 ├─ <id>.glb            整张地图（Godot 导入，.import 一起入库）：
 │                      几何 + 纯色材质 + 顶点色 + COL_* 碰撞网格；不含相机 / 灯光 / 动画
-├─ <id>.route.json     路线数据（Godot 轴向）：起终点与朝向（通用标记门）、检查点、中心线
+├─ <id>.route.json     路线数据（Godot 轴向）：起终点与朝向（通用标记门）、可选发车位 spawn、检查点、中心线
 ├─ <id>_shot_1.png     选图页四宫格里的实机景色照 1（960×540，`make map-shot`，终点线前直道）
 ├─ <id>_shot_2.png     实机景色照 2（路面最低的一段；atoll = 跨海木栈桥）
 └─ <id>_shot_3.png     实机景色照 3（曲率最大的弯前）
@@ -30,6 +30,8 @@ assets/maps/<id>/
 
 - 4.6 km / 16 弯 / 顺时针，路宽 12 m，最小弯半径 17.6 m；跨海段 420 m 木桥面（路面降到 1.0 m，陆上 2.6 m）。
 - 检查点 12 个（`route.json` 的 `checkpoints`），门架是模型里的静态几何（`Sign_Gantry_*`，横幅无文字、外廓与格距一致：起终点红色细边 + 白色内框 + 满幅黑白棋、检查点蓝色细边 + 白色内框 + 中间黑白棋带；Godot 侧 `banner.gdshader` 给横幅加风吹摆动），过线判定是 session 按 `route.json` 摆的 Area3D（`Gates` 节点：起终点 `StartFinish` + `Checkpoint01..12`）。
+- 起步倒计时：起点门架横幅下沿挂 5 盏灯（`Sign_StartLight_01..05`，外壳 `Sign_StartLight_Housing`）。进入赛道后每 0.8 s 亮一盏红灯（0.5 s 起），5 盏全亮停 0.8 s → 全灭 + 闪绿 GO（1.2 s）；倒计时结束前驾驶输入被锁（手刹 + 离合锁车，转向保留），HUD 居中大字同步显示 5..1 / GO。见 `scripts/game/start_lights.gd` + `session.gd`。
+- 发车位：车出生在起终点线**后方 8 m**（`layout.SPAWN_BACK_M`，`route.json` 的 `spawn` 字段），镜头里能看到完整的门架 + 倒计时灯 + 横幅；起步后过线进入第 1 圈。门架与 `StartFinish` 通用标记门仍在起点线上（`start` 字段）。
 - 环境参数（`CarSpecs.TRACKS`）：天空 HDRI `kloofendal_48d_partly_cloudy_puresky`（4k，`sky_energy` 0.7、`sky_rotation` 偏航 +2.1° 把贴图里的太阳转到 `sun_rot` 同方向）、`sun_rot` (-48, -32, 0)（太阳高度 48°）、`ambient` 0.45、曝光 0.75。见 [`assets/textures/README.md`](../textures/README.md#天空-hdrisky)。海面平面 ±4386 m，相机 far 已调到 9000 m（`camera_rig.gd`）。
 
 ### Blender 侧（源在 `source/maps/atoll/`，`.gdignore` 不让 Godot 扫）
@@ -40,9 +42,9 @@ assets/maps/<id>/
 ```bash
 # 重新构建：写 atoll.blend / track_centerline.json / atoll.glb / atoll.route.json
 make maps
-# 验收 36 项（只读交付文件，写 source/maps/atoll/verify_report.json）
+# 验收 37 项（只读交付文件，写 source/maps/atoll/verify_report.json）
 make map-check
-# 重新导出物体清单（读 atoll.blend，写 source/maps/atoll/objects.json）
+# 重新导出物体清单（读 <id>.blend，写 source/maps/<id>/objects.json；默认 MAP=atoll）
 make map-inventory
 ```
 
@@ -75,7 +77,8 @@ source/maps/
 - 每个 `COL_*` 在 Blender 里是 `hide_render=True` + 自定义属性 `collision=true`（glTF 的 `extras`）；游戏里 `session.gd` 还会把它设成不可见，并用 `Mesh.create_trimesh_shape()` 建碰撞体。
 - 轮胎按碰撞体的**第一个 group** 查抓地力（`addons/gevp/scripts/wheel.gd` 的 `get_groups()[0]`）——`RoadBody` 的第一组必须是 `Road`。
 - 轴向：Blender `(x, y, z)`（Z 上）→ glTF / Godot `(x, z, -y)`（Y 上）。`route.json` 已经换算好并在 `verify.py` 里逐点核对过。
-- 检查点 / 起跑点由 `route.json` 给，不是从门架网格反推的 —— 门架是装饰，`route.json` 才是判定源。起终点（`start`）与检查点（`checkpoints`）是同一形状的通用标记门（`kind` / `index` / `s` / `position` / `forward` / `yaw`），换地图（模型可以不一样）也复用同一套游戏逻辑。
+- 检查点 / 起跑点由 `route.json` 给，不是从门架网格反推的 —— 门架是装饰，`route.json` 才是判定源。起终点（`start`）与检查点（`checkpoints`）是同一形状的通用标记门（`kind` / `index` / `s` / `position` / `forward` / `yaw`），换地图（模型可以不一样）也复用同一套游戏逻辑。车实际出生在 `spawn`（可选：起点线后的发车位，缺省 `start`），`MapAsset.start()` 读它。
+- 起点门架必须带 5 盏倒计时灯：`Sign_StartLight_01..05`（`Signage` 集合，各是独立 mesh 对象，材质 `Sign_StartLight`）+ 外壳 `Sign_StartLight_Housing`（`Sign_Board_Black`）。`make map-check` 的 `start_gantry_countdown_lights` 和 `make test-map` 都会验；模型缺灯时倒计时照常按时解锁，只是灯不亮（不报错）。
 
 ## 做一张新地图
 
@@ -89,7 +92,7 @@ source/maps/
 
 ## 已知取舍
 
-- `atoll.glb` 是 2156 个平铺的 MeshInstance3D（124 个共享 Mesh 资源）——桌面端没问题；要压 draw call 的话可以在 Godot 里把 `Palm_*` / `Shrub_*` / `Rock_*` / `Coral_*` 转成 MultiMeshInstance3D（模型不改）。
+- `atoll.glb` 是 2175 个平铺的网格节点（144 个共享 Mesh 资源）——桌面端没问题；要压 draw call 的话可以在 Godot 里把 `Palm_*` / `Shrub_*` / `Rock_*` / `Coral_*` 转成 MultiMeshInstance3D（模型不改）。
 - 模型只带纯色材质与顶点色（`masks` 植被/礁石权重、`Wind` 摆动权重在顶点色里）。**顶点色是数据不是颜色**：`MapMaterials.apply()` 会把所有材质的 `vertex_color_use_as_albedo` 关掉（否则 B 通道 0 会把地形 / 植物乘黑、乘黄），并把材质表里的 18 个材质换成贴图版（贴图集在 `assets/textures/pbr/`，映射表在 `scripts/game/map_materials.gd`）；地形沙 / 土 / 礁石由 `scripts/game/terrain_blend.gdshader` 按 `masks` 的 R（礁石）/ G（植被）平滑混合；`Barrier_Steel` / `Barrier_TireWall` / `Barrier_TireWall_Band` / `Track_Paint` / `Coral_*` / `Shell_*` / `Fish_*` / `Pit_Roof` / `Pit_GarageDoor`（条纹卷帘门）/ `Pit_Glass` / `Pit_Trim`（大楼腰线 / 雨棚 / 门窗框等深色金属件）/ `Villa_Glass` 走 `NOISE` 表，保留 glb 原色 / 金属度，叠一层运行时生成的粗糙度 + 法线噪声（条纹档另有程序生成的板条贴图，三平面）。
 - **水面**（`Water_Lagoon` / `Water_Ocean`）是 `scripts/game/water.gdshader`：按屏幕深度算垂直水深做浅→深水色与不透明度，屏幕纹理做折射（背景走 `EMISSION`，水体走 `ALBEDO`，`ALPHA = 1` 手动合成），两层噪声法线按世界 xz 滚动，岸线泡沫用水深 + 噪声打散，反射交给引擎镜面。波浪法线 / 泡沫噪声是运行时 `NoiseTexture2D` 生成的（不入库），参数在 `MapMaterials.WATER` 表；水面网格不投影（`cast_shadow` 在 `apply()` 里关掉，否则水下地形被挡光发黑）。
 - **植被**（`Palm_Trunk` / `Palm_Frond` / `Palm_Coconut` / `Shrub_Leaf` / `Shrub_Stem`）是 `scripts/game/foliage.gdshader`：`cull_disabled` 双面（模型是单面薄片几何）、按 `FRONT_FACING` 翻法线、`BACKLIGHT` 逆光透光；顶点着色器用顶点色 `Wind`（R = 摆动权重、G = 高度比例）做风摆（整株按实例原点相位慢摆 + 按世界坐标快抖，位移换算回模型空间）；叶色从底色到叶尖色按 R 渐变，再叠世界空间三平面噪声做明暗斑驳；`Palm_Trunk` 用 `use_texture` 分支走三平面树皮贴图（复用 `MATERIALS` 表里的 `Palm_Trunk` 贴图配置）。参数在 `MapMaterials.FOLIAGE` 表，噪声是运行时 `NoiseTexture2D` 生成（不入库）。植物的轮廓仍是几何薄片，不做 alpha 贴图。
