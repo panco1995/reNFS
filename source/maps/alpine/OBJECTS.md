@@ -71,10 +71,10 @@
 
 | 家族 | 对象 | 三角 | 集合 | 材质 | 生成 | 复用 |
 | --- | ---: | ---: | --- | --- | --- | --- |
-| `Terrain_Alpine_Range` | 1 | 453,348 | Props | `Terrain_Grass` / `Terrain_Rock` / `Terrain_Snow` + 顶点色 `masks`（R 裸岩 / G 草甸 / B 积雪） | `alpine/terrain.py`（515×442 网格、3 m 细格 ±600/±490 m、外圈几何增长到 ±2.6 km，226,674 quads；面分配 grass 167,522 / rock 33,890 / snow 25,262）；高度场 `alpine/layout.py::_terrain_base` + `_grade`（沿路走廊贴合路面，谷底向外抬升 `170t + 260t²` × `0.55+0.75·big`） | 高度场 / 范围是 alpine 私有；`grid_mesh`、调色板可复用；Godot 走新写 `terrain_alpine.gdshader`（三平面 + 顶点色三权重归一化混合，无海面湿沙 / 焦散） |
+| `Terrain_Alpine_Range` | 1 | 453,348 | Props | `Terrain_Grass` / `Terrain_Rock` / `Terrain_Snow` + 顶点色 `masks`（R 裸岩 / G 草甸 / B 积雪） | `alpine/terrain.py`（515×442 网格、3 m 细格 ±600/±490 m、外圈几何增长到 ±2.6 km，226,674 quads；面分配 grass 152,581 / rock 40,636 / snow 33,457）；高度场 `alpine/layout.py::_terrain_base` + `_grade`（沿路走廊贴合路面，谷底草甸基座 `55t + 85t²` + ridged 峰场 `430·t·ridge^2.6`(×`0.60+0.60·big`) + 300/130/62 m 三级岩架 `crag`/`ledge`/`grit`） | 高度场 / 范围是 alpine 私有；`grid_mesh`、调色板可复用；Godot 走新写 `terrain_alpine.gdshader`（三平面 + 顶点色三权重归一化混合，无海面湿沙 / 焦散） |
 
-> 地形 z 36.7..524.6 m；雪线 `SNOW_LINE = (280, 360)`（雪掩码均值 0.114，雪面积 ~11%）；岩壁阈值 `ALPINE_ROCK_SLOPE = (0.62, 0.95)`（tan 坡度）。
-> 高度场用的噪声是 `alpine/layout.py` 本地 `_p2` / `_fbm`（和 `math_kit.perlin2` 同一套格点哈希，但修正了顶部角点偏移 `fy - 1`，否则每格线都有台阶 —— atoll 的资产吃的是旧版，保持不动）。
+> 地形 z 36.7..650.5 m；雪线 `SNOW_LINE = (310, 430)`（陡坡衰减 `SNOW_STEEP_FADE = 0.30`，雪掩码均值 0.158）；高处裸岩 `ALPINE_HIGH_ROCK = (250, 360)`；岩壁阈值 `ALPINE_ROCK_SLOPE = (0.80, 1.30)`（tan 坡度，`ROCK_SLOPE_JITTER = 0.30` 用 38 m 噪声打散草 / 岩边界）。
+> 高度场用的噪声是 `alpine/layout.py` 本地 `_p2` / `_fbm` / `_ridged`（和 `math_kit.perlin2` 同一套格点哈希，但修正了顶部角点偏移 `fy - 1`，否则每格线都有台阶 —— atoll 的资产吃的是旧版，保持不动）；山脊与岩架用 `_ridged`（`1 - |n|`，零交叉处成尖脊）。
 > 没有 `Water_Surface` / `Water_*` 材质（`Water` 集合为空）。
 
 ## 6. 预览对象（不导出到游戏）

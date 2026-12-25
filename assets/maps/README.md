@@ -41,9 +41,9 @@ assets/maps/<id>/
 
 - 4.4 km / 16 弯 / 顺时针，路宽 12 m，最小弯半径 16.2 m；路线照用户提供的 Zandvoort（2009 Chicane）路线图描线（`source/maps/alpine/route_reference.png` → `trace_route.py` → `route_trace.json`，`layout.py` 放大到 4.4 km）。山路版设施：双侧连续护栏 + 13 座门架 + 距离牌 / 箭头牌，**没有**维修区 / 发车格 / 轮胎墙 / 跨海栈桥 / 水面。
 - 高程剖面：5 项周期谐波（`layout.py::Z_HARMONICS`）→ 路面 z 37.6–109.8 m、纵向坡度 -9.1%–+9.9%、2 段上坡 + 3 段下坡；起点直道 |grade| < 1%，近距路段 |Δz| ≤ ~1.5 m（走廊不叠台）。
-- 地形：`Terrain_Alpine_Range`（3 m 细格 ±600 m 内、外圈几何增长到 ±2.6 km，z 36.7–524.6 m）；顶点色 `masks` R=裸岩 / G=草甸 / B=积雪，材质 `Terrain_Grass` / `Terrain_Rock` / `Terrain_Snow` 由 `terrain_alpine.gdshader` 按三层归一化权重混合（三平面投影，两层尺度错位采样压平铺重复）；雪线 `SNOW_LINE=(280, 360)`，裸岩坡度阈值 `ALPINE_ROCK_SLOPE=(0.62, 0.95)`。
-- 植被 / 岩石：针叶树 1350 棵（`flora_kit.conifer_mesh`，`Pine_Trunk` / `Pine_Needle`，Godot 走 foliage shader：树干三平面树皮 + 折叶枝卡 `cut=1`）、阔叶树 60、灌木 900、草 2200；花岗岩巨石 190（`Rock_Granite`，`MATERIALS` 表走 `rock_face` 三平面）。
-- 环境参数（`CarSpecs.TRACKS["alpine"]`）：沿用 `kloofendal_48d_partly_cloudy_puresky` HDRI 与 `sun_rot (-48, -32, 0)`（与 atoll 同一套天空 / 太阳方向），雾略浓（`fog_density` 0.00018）给山谷纵深；天气档位同 atoll 5 档；没有 `water` / `birds`（无海面无海鸥，`test-map` 对缺水面材质的地图跳过涟漪断言）。
+- 地形：`Terrain_Alpine_Range`（3 m 细格 ±600 m 内、外圈几何增长到 ±2.6 km，z 36.7–650.5 m）；谷底草甸抬升 + ridged 噪声的尖峰 / 岩脊（山脊 450–650 m，路谷 80–110 m）；顶点色 `masks` R=裸岩 / G=草甸 / B=积雪，材质 `Terrain_Grass` / `Terrain_Rock` / `Terrain_Snow` 由 `terrain_alpine.gdshader` 按三层归一化权重混合（三平面投影，两层尺度错位采样压平铺重复，裸岩层另加岩层拉伸与大尺度明暗斑）；雪线 `SNOW_LINE=(310, 430)`（陡坡衰减 `SNOW_STEEP_FADE=0.30`）、高处裸岩 `ALPINE_HIGH_ROCK=(250, 360)`、裸岩坡度阈值 `ALPINE_ROCK_SLOPE=(0.80, 1.30)`（`ROCK_SLOPE_JITTER=0.30` 打散边界）。
+- 植被 / 岩石：针叶树 1350 棵（`flora_kit.conifer_mesh`，`Pine_Trunk` / `Pine_Needle`，Godot 走 foliage shader：树干三平面树皮 + 折叶枝卡 `cut=1`）、阔叶树 60、灌木 900、草 2200；花岗岩巨石 190（`Rock_Granite`，`MATERIALS` 表走 `rock_08` 三平面；地形裸岩层 `Terrain_Rock` 用 `rock_face_03` 三平面）。
+- 环境参数（`CarSpecs.TRACKS["alpine"]`）：沿用 `kloofendal_48d_partly_cloudy_puresky` HDRI 与 `sun_rot (-48, -32, 0)`（与 atoll 同一套天空 / 太阳方向），雾略浓（`fog_density` 0.00012）给山谷纵深；天气档位同 atoll 5 档；没有 `water` / `birds`（无海面无海鸥，`test-map` 对缺水面材质的地图跳过涟漪断言）。
 - 发车位：同样在起点线后方 8 m（`spawn` 字段）；起跑线是纯白横带（`Track_StartLine`），没有发车格框 / 格号（`build_markings(grid=False)`）。
 - 物体与生成代码：见 [`source/maps/alpine/OBJECTS.md`](../../source/maps/alpine/OBJECTS.md)（数据版 `objects.json`）。
 
