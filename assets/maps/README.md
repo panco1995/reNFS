@@ -34,24 +34,33 @@ assets/maps/<id>/
 
 ### Blender 侧（源在 `source/maps/atoll/`，`.gdignore` 不让 Godot 扫）
 
+可复用的地图素材与工具在 `source/maps/lib/`（公共库，新地图直接复用；模块表 / `layout` 协议 / 最低契约见 [`source/maps/lib/README.md`](../../source/maps/lib/README.md)）。
+当前物体清单见 [`source/maps/atoll/OBJECTS.md`](../../source/maps/atoll/OBJECTS.md)（人读：分类表 + 生成代码 + 复用速查）和 `objects.json`（机器可读，`make map-inventory` 生成）。
+
 ```bash
 # 重新构建：写 atoll.blend / track_centerline.json / atoll.glb / atoll.route.json
 make maps
 # 验收 36 项（只读交付文件，写 source/maps/atoll/verify_report.json）
 make map-check
+# 重新导出物体清单（读 atoll.blend，写 source/maps/atoll/objects.json）
+make map-inventory
 ```
 
 目录：
 
 ```
-source/maps/atoll/
-├─ scripts/             Blender Python（build.py 入口，layout / track / terrain / water / props / flora / buildings / scene_setup / verify）
-├─ atoll.blend     可编辑源文件（中心线是 cyclic 曲线对象 Track_Centerline）
-├─ route_reference.png  用户提供的参考路线图；route_trace.json 是从它提取的中心线（trace_route.py）
-├─ track_centerline.json 中心线采样（Blender 坐标，+Z 上；给 Path3D / AI 线用）
-├─ renders/             各机位的预览渲染
-├─ build_manifest.json  构建清单（面数 / 集合 / 材质 / 地形统计）
-└─ verify_report.json   验收明细
+source/maps/
+├─ lib/                 公共库（blender_kit / math_kit / palette / track_kit / reef_kit / flora_kit / villa_kit / scene_kit / route_export / verify_kit）+ README.md
+└─ atoll/
+   ├─ scripts/          atoll 模板脚本（build.py 入口；layout / terrain 等 atoll 私有，track / common / water 是 lib 的薄 shim）
+   ├─ OBJECTS.md        物体清单（人读：总览 / 分类表 / 生成代码 / 复用速查）
+   ├─ objects.json      物体清单（机器可读：objects / families / materials / collections）
+   ├─ atoll.blend    可编辑源文件（中心线是 cyclic 曲线对象 Track_Centerline）
+   ├─ route_reference.png  用户提供的参考路线图；route_trace.json 是从它提取的中心线（trace_route.py）
+   ├─ track_centerline.json 中心线采样（Blender 坐标，+Z 上；给 Path3D / AI 线用）
+   ├─ renders/           各机位的预览渲染
+   ├─ build_manifest.json  构建清单（面数 / 集合 / 材质 / 地形统计）
+   └─ verify_report.json   验收明细
 ```
 
 ## 模型里的硬约定（改名或删掉会**静默**坏掉，`make test-map` 会挡）
@@ -70,7 +79,8 @@ source/maps/atoll/
 
 ## 做一张新地图
 
-1. 在 `source/maps/<id>/` 建 Blender 工作区（照 `source/maps/atoll/scripts/` 改 `build.py` 的 `MAP_ID` 和输出路径），含 `.gdignore` 由 `source/maps/.gdignore` 覆盖。
+0. 先看 [`source/maps/lib/README.md`](../../source/maps/lib/README.md)（可复用模块 + 地图私有 `layout` 协议 + 最低契约）和 [`source/maps/atoll/OBJECTS.md`](../../source/maps/atoll/OBJECTS.md)（素材清单 + 复用速查）。`track_kit` / `reef_kit` / `flora_kit` / `villa_kit` / `palette` / `route_export` / `verify_kit` 直接可用，`layout`（路线 / 地形 / 海陆形状）和摆放逻辑要按新图写。
+1. 在 `source/maps/<id>/` 建 Blender 工作区：照 `source/maps/atoll/scripts/` 的薄适配层改 `build.py` 的 `MAP_ID` 和输出路径（顶部把 `../../lib` 加进 `sys.path`，照 atoll 的 `common.py` / `track.py` 的 shim 写法）；含 `.gdignore` 由 `source/maps/.gdignore` 覆盖。
 2. `make maps`（实际是 `Blender -b --factory-startup --python source/maps/atoll/scripts/build.py -- --save`；新地图换成自己的 build.py）→ `<id>.glb` + `<id>.route.json` 写进 `assets/maps/<id>/`；`route.json` 必须含 `start`（起终点通用标记门）与 `checkpoints`。
 3. 实机景色照：`make map-shot MAP=<id>`（隐藏车辆、自由风景机位，自动截 3 个路段：终点线前直道 / 路面最低的一段 / 最急弯外侧）→ `<id>_shot_1..3.png`。
 4. `scripts/game/car_specs.gd`：`TRACKS` 加一条（显示名、`shots`、环境参数），`TRACK_ORDER` 加 id；

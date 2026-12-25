@@ -111,7 +111,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 
 ## 顶点色数据通道
 
-顶点色**不是颜色，是数据**。Blender 里用 `mesh_data(..., attrs={"属性名": N×4 数组})` 建 `FLOAT_COLOR` / `POINT` 域属性；`common.py` 会把唯一的属性设为 active。glb 只导出 active 颜色属性 → Godot 里就是 `COLOR`。导出参数已含 `export_vertex_color="ACTIVE"` / `export_all_vertex_colors=True`。
+顶点色**不是颜色，是数据**。Blender 里用 `mesh_data(..., attrs={"属性名": N×4 数组})` 建 `FLOAT_COLOR` / `POINT` 域属性；`source/maps/lib/blender_kit.py` 会把唯一的属性设为 active（atoll 的 `common.py` 现在只是它的一层 shim）。glb 只导出 active 颜色属性 → Godot 里就是 `COLOR`。导出参数已含 `export_vertex_color="ACTIVE"` / `export_all_vertex_colors=True`。
 
 | 属性名 | 用在哪 | 通道语义 | 生成位置 | Godot 读取 |
 | --- | --- | --- | --- | --- |
@@ -130,7 +130,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `track.py::ribbon()` | **米制**：u = 横向偏移（m，`u0` 起算；路缘 / 路肩接着路面宽度延续），v = 沿中心线的弧长 s（m） | `Track_Road`（沥青 / 桥面 / 边线）、`Track_Kerbs`、`Barrier_Guardrail`、`Barrier_TireWall`、`Barrier_PitWall`、桥栏杆 / 桥桩、`Track_PitLane` |
 | `track.py::UVQ()` | 每块四边形 **0..1** 归一化 | `Track_Markings`（发车格）、门架 / 标牌牌面（`Sign_*`；门架横幅无文字，距离牌与维修区文字由 `_TEXT_JOBS` 按牌面 UV 生成） |
 | `buildings.py` 手给四边形 | **米制**（`dx, dy` / `width, ln`） | 别墅平台 / 木栈道甲板（`Track_Deck_Planks`） |
-| `common.py::MB`（`box` / `cyl`） | **不生成 UV**（除非显式 `uvs=`） | 护栏立柱、门架桁架、桥桩、标牌立柱等箱体件 |
+| `lib/blender_kit.py::MB`（`box` / `cyl`） | **不生成 UV**（除非显式 `uvs=`） | 护栏立柱、门架桁架、桥桩、标牌立柱等箱体件 |
 
 - Godot 侧 `MATERIALS` 里 `"map": "uv"` 只给**米制 UV** 的材质用（`tile` 是「一张贴图覆盖多少米」）；其余全部走世界空间三平面（`"map": "triplanar"`），不需要 UV。
 - 注意**同一材质可能同时挂在不同 UV 的网格上**：`Barrier_Steel` 的护栏条带来自 `ribbon()`（米制 UV），立柱和门架桁架来自 `MB`（**没有 UV**）。这种材质进 `MATERIALS` 只能用 `triplanar`（或者先给 `MB` 补米制 UV），用 `"map": "uv"` 会在无 UV 的网格上糊成一团；所以 `Barrier_Steel` 走的是 `NOISE`（三平面噪声），不是贴图。
@@ -157,7 +157,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 
 ## 坐标、单位与 `route.json`
 
-- 单位米；Blender Z 朝上 → glTF / Godot Y 朝上：`(x, y, z)_Blender → (x, z, -y)_Godot`。`export_yup=True` 自动完成，`route.json` 由 `build.py::write_route_json()` **直接按 Godot 轴写出**。
+- 单位米；Blender Z 朝上 → glTF / Godot Y 朝上：`(x, y, z)_Blender → (x, z, -y)_Godot`。`export_yup=True` 自动完成，`route.json` 由 `lib/route_export.py::write_route_json()`（`build.py` 调用）**直接按 Godot 轴写出**。
 - `route.json` 字段：`id` / `model` / `source` / `length_m` / `road_width_m` / `closed` / `spacing_m` / `axes`、`start{ x, y, z, tx, tz, s, yaw }`、`checkpoints[{ i, s, x, y, z, tx, tz }]`（atoll 12 个）、`centerline[[x, y, z], ...]`（>1000 点，首尾闭合）。`yaw = atan2(-tx, -tz)`。`verify.py` 逐点核对检查点 / 起跑点在中心线上。
 - 游戏只认 `route.json`：出生点与朝向、**通用标记门**（起终点是第 0 道门 `StartFinish`，检查点 1..N；`MapAsset.gate_specs` 读出，`session.gd::_build_gates` 摆成 28×10×4 m Area3D，meta 带 `gate_kind` / `gate_index` / `gate_s` / `gate_forward`）、小地图中心线。门架 `Sign_Gantry_*` 只是装饰（横幅无文字：起终点红细边 + 满幅黑白棋，检查点蓝细边 + 中间黑白棋带，都是白色内框 + 黑白棋为主；Godot 侧 `banner.gdshader` 风吹摆动）。
 - 地图显示名（`locales/*.json` 的 `map.<id>.name`，选图页只显示地图名）、3 张实机景色照（`shots`）、环境参数（天空 HDRI `sky_hdri` / `sky_rotation` / `sky_energy`、太阳 `sun_rot`、雾、曝光）都在 Godot 侧，见 `scripts/game/car_specs.gd` 的 `TRACKS`。
@@ -167,7 +167,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 
 **新地图**
 
-1. Blender：照 `source/maps/atoll/scripts/` 建 `source/maps/<id>/`，沿用 4 个 `COL_*`、`Terrain_*` + `masks`、`Water_*` + `Water_Surface`、`route.json` 的字段；**材质名沿用上表的名字就能直接复用写实材质**，新材质名走前缀白名单。
+1. Blender：**先看 [`source/maps/lib/README.md`](../source/maps/lib/README.md)**（公共库模块表 + 地图私有 `layout` 协议 + 最低契约），再照 `source/maps/atoll/` 建 `source/maps/<id>/`。可复用的代码/素材在 `source/maps/lib/`（`blender_kit` / `palette` / `track_kit` / `reef_kit` / `flora_kit` / `villa_kit` / `scene_kit` / `route_export` / `verify_kit` + `math_kit`）；atoll 的脚本是一套现成模板，物体清单与复用速查见 [`source/maps/atoll/OBJECTS.md`](../source/maps/atoll/OBJECTS.md)（数据版 `objects.json`，`make map-inventory` 生成）。沿用 4 个 `COL_*`、`Terrain_*` + `masks`、`Water_*` + `Water_Surface`、`route.json` 的字段；**材质名沿用上表的名字就能直接复用写实材质**（材质只在 `palette.py` 定义一次），新材质名走前缀白名单。
 2. Godot：`car_specs.gd` 的 `TRACKS` / `TRACK_ORDER`（含 `sky_hdri` / `sky_rotation` / `sun_rot` / 曝光这组环境参数，抄 `atoll` 再按新图改）、`locales/` 三条翻译、`make import`、`make map-shot MAP=<id>`；`test_model_map.gd` 里 `atoll` 的硬编码数值按图参数化。
 3. 详细步骤见 [`assets/maps/README.md`](../assets/maps/README.md#做一张新地图)。
 
@@ -202,21 +202,39 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 
 ## 文件索引
 
-**Blender 侧**（`source/maps/atoll/scripts/`）
+**Blender 侧公共库**（`source/maps/lib/`，通用，新地图直接复用；详见 [`source/maps/lib/README.md`](../source/maps/lib/README.md)）
 
 | 文件 | 管什么 |
 | --- | --- |
-| `build.py` | 入口：按序 build → `build_manifest.json` → `track_centerline.json` / `route.json` → `export_glb()` |
-| `layout.py` | 路线中心线、地形高度场与 reef / veg 权重（`terrain_info`） |
-| `track.py` | 路面 / 路缘 / 护栏 / 轮胎墙 / 桥面 / 维修区 / 标牌与门架、`COL_Road` / `COL_Shoulder` / `COL_Barrier` |
-| `terrain.py` | `Terrain_Island_Seabed`（3 材质 + `masks`）与 `COL_Terrain` |
-| `water.py` | `Water_Surface`（`Water_Lagoon` / `Water_Ocean` 分面） |
-| `flora.py` | 棕榈三件与灌木（共享 mesh + `Wind` 顶点色） |
-| `props.py` | 礁石 / 珊瑚 / 鱼 / 贝壳 |
-| `buildings.py` | 别墅（茅草屋） |
-| `scene_setup.py` / `preview_map.py` | 预览用相机 / 灯光 / 渲染（不进 glb） |
-| `common.py` | `mesh_data`（UV / 顶点色属性）、`simple_material`、`MB`（箱体 / 圆柱）、`instance`（链接副本） |
-| `verify.py` | 36 项验收（只读交付文件） |
+| `math_kit.py` | 纯 numpy 数学（`smoothstep` / `perlin2` / `fbm2` / `se_dist` / `Spacing` 撒点 …） |
+| `blender_kit.py` | Blender 基础：`reset_scene`、8 个顶层集合、`mesh_data`（UV / 顶点色属性）、`MB`（箱体 / 圆柱）、`instance`、`simple_material`、`tri_count` |
+| `palette.py` | **57 个地图材质的唯一来源**（名字 / 默认色 / 粗糙度 / 金属度）+ 材质前缀白名单 `NAME_PREFIXES` |
+| `track_kit.py` | 路面 / 路缘 / 护栏 / 轮胎墙 / 桥面 / 维修区 / 标牌与门架 / 维修楼 / 碰撞体 / 中心线（`build_track()`） |
+| `reef_kit.py` | 礁石 / 珊瑚 / 鱼群 / 贝壳网格生成器（纯几何） |
+| `flora_kit.py` | 棕榈（含 `Wind` 顶点色）与灌木网格生成器 + `plant_data` |
+| `villa_kit.py` | 水上茅草屋 `villa_mesh` + 木栈桥 `jetty(..., terrain=)` |
+| `scene_kit.py` | 预览用世界 / 太阳 / Cycles 渲染设置 |
+| `water_kit.py` | 静态海面 `build_water(fine_x, fine_y, extent, split)` → `Water_Surface`（z=0 平面，按 `split<0` 分 `Water_Lagoon` / `Water_Ocean`） |
+| `route_export.py` | `write_centerline_json` / `write_route_json`（Godot 轴换算）/ `export_glb` |
+| `verify_kit.py` | 验收框架 `CheckRunner`（PASS/FAIL + `verify_report.json`）+ `world_verts` / `tri_count` / `nearest` |
+
+**Blender 侧 atoll 模板**（`source/maps/atoll/scripts/`；标 ★ 的是 `lib/` 的薄适配层 / 只剩 atoll 私有的部分）
+
+| 文件 | 管什么 |
+| --- | --- |
+| `build.py` | 入口：按序 build → `build_manifest.json` → `track_centerline.json` / `route.json` → `export_glb()`（导出调 `route_export`） |
+| `layout.py` | 路线中心线、`Track` 类、地形高度场与 reef / veg 权重（`terrain_info`）—— 新地图必须自己写这类东西（协议见 `lib/README.md`） |
+| `track.py` ★ | 薄 shim：`from track_kit import *` |
+| `terrain.py` | `Terrain_Island_Seabed`（3 材质 + `masks`）与 `COL_Terrain`（atoll 高度场模板） |
+| `water.py` ★ | 薄封装：`FINE_X` / `FINE_Y` / `EXTENT` + `L.ring_dist` 传给 `water_kit.build_water`（`Water_Surface` 网格生成在 `lib/water_kit.py`） |
+| `flora.py` ★ | 摆放两个函数（`grove_sections` / `build_flora`）；网格生成器来自 `flora_kit` |
+| `props.py` ★ | 摆放（`_seg_dist` / `_water_spot` / `build_props`）；生成器来自 `reef_kit` |
+| `buildings.py` ★ | 摆放（`build_buildings`）；几何来自 `villa_kit` |
+| `scene_setup.py` / `preview_map.py` | 预览用相机 / 灯光 / 渲染（相机与预设 atoll 私有，世界/太阳/渲染调 `scene_kit`；不进 glb） |
+| `common.py` ★ | 薄 shim：`from blender_kit import *`（+ atoll 场景名） |
+| `verify.py` | 36 项验收（检查项 atoll 私有，框架调 `verify_kit`；只读交付文件） |
+| `inventory.py` | 读 `atoll.blend` 生成物体清单 `../objects.json`（`make map-inventory`） |
+| `trace_route.py` | 从 `route_reference.png` 提取中心线（一次性工具） |
 
 **Godot 侧**
 
