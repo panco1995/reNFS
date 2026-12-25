@@ -368,6 +368,153 @@ check("alpine_terrain_three_layers", masks_ok and faces_ok and ter_detail.get("z
       ter_detail)
 
 # --------------------------------------------------------------------------
+# tunnels: two rock tunnels the route drives through (liner / portals / lamps /
+# rock cap + headwalls), clear of the gantries and with the collision corridor cut
+# --------------------------------------------------------------------------
+TUNNEL_OBJECTS = ("Tunnel_Liner", "Tunnel_Portals", "Tunnel_Lamps", "Tunnel_Cap", "Tunnel_Headwalls")
+tun = {n: bpy.data.objects.get(n) for n in TUNNEL_OBJECTS}
+tun_mats = {n: sorted(m.name for m in o.data.materials) if o is not None else None for n, o in tun.items()}
+tun_cols = {n: [c.name for c in o.users_collection] if o is not None else None for n, o in tun.items()}
+check("alpine_tunnel_structures",
+      all(o is not None and o.type == "MESH" for o in tun.values())
+      and tun_mats["Tunnel_Liner"] == ["Tunnel_Concrete"]
+      and tun_mats["Tunnel_Lamps"] == ["Tunnel_Lamp"]
+      and tun_mats["Tunnel_Cap"] == ["Terrain_Rock"]
+      and tun_mats["Tunnel_Headwalls"] == ["Terrain_Rock"]
+      and set(tun_mats["Tunnel_Portals"] or []) == {"Tunnel_Concrete", "Tunnel_Concrete_Dark", "Tunnel_Portal"}
+      and all(c == ["Props"] for c in tun_cols.values()),
+      dict(materials=tun_mats, collections=tun_cols))
+
+cum = np.concatenate([[0.0], np.cumsum(seg)])   # arc length at each centreline sample
+tun_ok = False
+tun_detail = dict(present=tun["Tunnel_Liner"] is not None)
+if tun["Tunnel_Liner"] is not None and tun["Tunnel_Lamps"] is not None:
+    LV = world_verts(tun["Tunnel_Liner"])
+    li = nearest(LV, C)
+    llat = ((LV[:, :2] - C[li, :2]) * N[li]).sum(1)
+    lz = LV[:, 2] - C[li, 2]
+    covered = np.unique(li)
+    gaps = np.where(np.diff(covered) > 1)[0]
+    runs_s = []
+    st = covered[0]
+    for g in gaps:
+        runs_s.append((float(cum[st]), float(cum[covered[g]])))
+        st = covered[g + 1]
+    runs_s.append((float(cum[st]), float(cum[covered[-1]])))
+    runs_s = [r for r in runs_s if r[1] - r[0] > 20.0]
+    lv = world_verts(tun["Tunnel_Lamps"])
+    lp = nearest(lv, C)
+    lplat = np.abs(((lv[:, :2] - C[lp, :2]) * N[lp]).sum(1))
+    lpz = lv[:, 2] - C[lp, 2]
+    tun_detail.update(
+        spans=[[round(a, 1), round(b, 1)] for a, b in runs_s],
+        wall_half=round(float(np.abs(llat).max()), 2), roof_clear=round(float(lz.max()), 2),
+        floor_depth=round(float(lz.min()), 2),
+        lamp_verts=len(lv), lamp_lat=[round(float(lplat.min()), 2), round(float(lplat.max()), 2)],
+        lamp_z=[round(float(lpz.min()), 2), round(float(lpz.max()), 2)],
+    )
+    spans = runs_s
+    tun_ok = (len(spans) == 2
+              and all(b - a >= 130.0 for a, b in spans)
+              and abs(np.abs(llat).max() - 9.6) < 0.15
+              and abs(lz.max() - 7.9) < 0.15
+              and lz.min() < -0.5
+              and len(lv) >= 100 and lplat.max() < 5.0 and lpz.min() > 6.0)
+else:
+    spans = []
+check("tunnel_geometry_and_lamps", tun_ok, tun_detail)
+
+gate_s = []
+for g in gantries:
+    o = bpy.data.objects.get(g)
+    if o is None:
+        continue
+    bb = np.array([list(o.matrix_world @ __import__("mathutils").Vector(c)) for c in o.bound_box])
+    j = int(np.argmin(((C[:, :2] - bb.mean(axis=0)[:2]) ** 2).sum(1)))
+    gate_s.append(float(cum[j]))
+clear = all(abs(gs - (a + b) * 0.5) > (b - a) * 0.5 + 15.0 for gs in gate_s for a, b in spans)
+check("tunnel_spans_clear_of_gates",
+      bool(spans) and len(gate_s) == GATE_OBJECTS and clear
+      and all(b <= float(cum[-1]) for _, b in spans)
+      and all(spans[i][1] < spans[i + 1][0] for i in range(len(spans) - 1)),
+      dict(spans=[[round(a, 1), round(b, 1)] for a, b in spans],
+           gate_s=[round(x, 1) for x in sorted(gate_s)],
+           min_gate_gap_m=round(min((min(abs(gs - a), abs(gs - b)) for gs in gate_s for a, b in spans)), 1) if spans else None))
+
+col_ob = bpy.data.objects.get("COL_Terrain")
+col_clear = False
+col_detail = dict(present=col_ob is not None)
+if col_ob is not None and spans:
+    CW = world_verts(col_ob)
+    cme = col_ob.data
+    cnv = np.zeros(len(cme.polygons), dtype=np.int64)
+    cme.polygons.foreach_get("loop_total", cnv)
+    cloops = np.empty(len(cme.loops), dtype=np.int64)
+    cme.loops.foreach_get("vertex_index", cloops)
+    cstarts = np.zeros(len(cme.polygons), dtype=np.int64)
+    cstarts[1:] = np.cumsum(cnv)[:-1]
+    cc = np.array([CW[cloops[cstarts[p]:cstarts[p] + cnv[p]]].mean(axis=0) for p in range(len(cme.polygons))])
+    cidx = nearest(cc, C)
+    clat = ((cc[:, :2] - C[cidx, :2]) * N[cidx]).sum(1)
+    cdz = cc[:, 2] - C[cidx, 2]
+    cs = cum[cidx]
+    bad_quads = 0
+    for a, b in spans:
+        m = (cs > a - 8.0) & (cs < b + 8.0) & (np.abs(clat) < 10.0) & (cdz > 2.5)
+        bad_quads += int(m.sum())
+    col_detail.update(corridor_quads_above_road=bad_quads, col_quads=int(len(cc)))
+    col_clear = bad_quads == 0
+check("tunnel_collision_corridor_clear", col_clear, col_detail)
+
+lamp_mat = bpy.data.materials.get("Tunnel_Lamp")
+lamp_em = None
+if lamp_mat is not None and lamp_mat.use_nodes:
+    pr = next((n for n in lamp_mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if pr is not None:
+        lamp_em = float(pr.inputs["Emission Strength"].default_value)
+check("tunnel_lamps_emissive", lamp_em is not None and lamp_em >= 2.0, dict(emission_strength=lamp_em))
+
+# --------------------------------------------------------------------------
+# scenery: snow poles / chalets / pasture fences / hay bales / log stacks / signposts
+# --------------------------------------------------------------------------
+scenery_groups = {
+    "Pole_Snow_": dict(min_n=200, min_lat=8.0, no_tunnel=True),
+    "Chalet_": dict(min_n=5, min_lat=18.0, no_tunnel=True),
+    "Fence_": dict(min_n=40, min_lat=12.0, no_tunnel=True),
+    "Hay_": dict(min_n=10, min_lat=12.0, no_tunnel=True),
+    "Logs_": dict(min_n=4, min_lat=12.0, no_tunnel=True),
+    "TrailSign_": dict(min_n=3, min_lat=7.5, no_tunnel=True),
+}
+sc_detail = {}
+sc_ok = True
+for pref, rule in scenery_groups.items():
+    objs = [o for o in bpy.data.objects if o.name.startswith(pref) and o.type == "MESH"]
+    n = len(objs)
+    min_lat = 1e9
+    sides = set()
+    clash = 0
+    cols = set()
+    for o in objs:
+        cols.update(c.name for c in o.users_collection)
+        W = world_verts(o)
+        oi = nearest(W, C)
+        la = ((W[:, :2] - C[oi, :2]) * N[oi]).sum(1)
+        min_lat = min(min_lat, float(np.abs(la).min()))
+        sides.add("L" if float(la.mean()) > 0.0 else "R")
+        ss = cum[oi]
+        inside = np.zeros(len(W), dtype=bool)
+        for a, b in spans:
+            inside |= (ss > a - 2.0) & (ss < b + 2.0)
+        if inside.mean() > 0.5:
+            clash += 1
+    sc_detail[pref.rstrip("_")] = dict(n=n, min_lat=round(min_lat, 2) if n else None,
+                                       sides=sorted(sides), tunnel_clash=clash, collections=sorted(cols))
+    sc_ok = sc_ok and n >= rule["min_n"] and min_lat >= rule["min_lat"] and clash == 0 \
+        and cols == {"Props"}
+sc_ok = sc_ok and len(sc_detail["Pole_Snow"]["sides"]) == 2
+check("alpine_scenery_props", sc_ok, sc_detail)
+
+# --------------------------------------------------------------------------
 # vegetation: conifers / broadleaf / shrubs / grass, wind weights, clear of the road
 # --------------------------------------------------------------------------
 veg = bpy.data.collections["Vegetation"]

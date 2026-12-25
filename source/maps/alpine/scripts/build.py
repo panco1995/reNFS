@@ -28,9 +28,11 @@ import layout as L  # noqa: E402
 import flora  # noqa: E402
 import props  # noqa: E402
 import route_export  # noqa: E402
+import scenery  # noqa: E402
 import scene_setup  # noqa: E402
 import terrain  # noqa: E402
 import track as T  # noqa: E402
+import tunnel as TN  # noqa: E402
 
 ROOT = os.path.dirname(HERE)                      # source/maps/alpine
 REPO = os.path.abspath(os.path.join(ROOT, "..", "..", ".."))
@@ -80,6 +82,13 @@ def build_scene(opt):
     manifest["track"]["signage"] = tk["signage"]
     print("[build] track %.1fs" % (time.time() - t0))
 
+    tn = TN.build_tunnels(tr)
+    manifest["tunnels"] = dict(spans=tn["stats"], lamps=tn["lamps_count"],
+                               wall_half=tn["wall_half"], roof_clear=tn["roof_clear"])
+    print("[build] tunnels %.1fs" % (time.time() - t0))
+
+    manifest["scenery"] = scenery.build_scenery(tr)
+    print("[build] scenery %.1fs" % (time.time() - t0))
     manifest["props"] = props.build_props(tr)
     print("[build] props %.1fs" % (time.time() - t0))
     manifest["flora"] = flora.build_flora(tr)

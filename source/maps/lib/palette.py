@@ -85,6 +85,26 @@ SPECS = {
     "Reef_Rock": dict(color=(0.075, 0.065, 0.055), rough=0.85),
     # ---- alpine rocks (granite boulders / cliffs, granite grey) ----------------
     "Rock_Granite": dict(color=(0.30, 0.30, 0.29), rough=0.86),
+    # ---- alpine tunnels (liner / portal concrete, emissive ceiling lamps) -------
+    "Tunnel_Concrete": dict(color=(0.44, 0.45, 0.46), rough=0.86),
+    "Tunnel_Concrete_Dark": dict(color=(0.25, 0.26, 0.27), rough=0.82),
+    "Tunnel_Portal": dict(color=(0.36, 0.37, 0.39), rough=0.90),
+    "Tunnel_Lamp": dict(color=(1.0, 0.93, 0.72), rough=0.35, emission=(1.0, 0.86, 0.56, 7.0)),
+    # ---- alpine roadside scenery (Prop_*: snow poles / chalets / fences / hay / logs / signs)
+    "Prop_SnowPole_Red": dict(color=(0.78, 0.10, 0.08), rough=0.45, srgb=True),
+    "Prop_SnowPole_White": dict(color=(0.90, 0.90, 0.88), rough=0.45, srgb=True),
+    "Prop_Chalet_Wall": dict(color=(0.40, 0.27, 0.17), rough=0.82, srgb=True),
+    "Prop_Chalet_Trim": dict(color=(0.84, 0.79, 0.70), rough=0.70, srgb=True),
+    "Prop_Chalet_Stone": dict(color=(0.52, 0.51, 0.48), rough=0.88, srgb=True),
+    "Prop_Chalet_Roof": dict(color=(0.27, 0.25, 0.24), rough=0.85, srgb=True),
+    "Prop_Chalet_Glass": dict(color=(0.07, 0.10, 0.13), rough=0.12, srgb=True),
+    "Prop_Chalet_Door": dict(color=(0.24, 0.15, 0.09), rough=0.60, srgb=True),
+    "Prop_Fence_Wood": dict(color=(0.50, 0.41, 0.30), rough=0.82, srgb=True),
+    "Prop_Hay": dict(color=(0.78, 0.66, 0.36), rough=0.90, srgb=True),
+    "Prop_Log": dict(color=(0.42, 0.29, 0.18), rough=0.85, srgb=True),
+    "Prop_SignPost": dict(color=(0.38, 0.29, 0.19), rough=0.80, srgb=True),
+    "Prop_Sign_Yellow": dict(color=(0.93, 0.76, 0.12), rough=0.45, srgb=True),
+    "Prop_Sign_White": dict(color=(0.90, 0.89, 0.85), rough=0.45, srgb=True),
     "Coral_Brain": dict(color=(0.30, 0.25, 0.11), rough=0.7),
     "Coral_Staghorn_Orange": dict(color=(0.85, 0.50, 0.24), rough=0.6),
     "Coral_Staghorn_Purple": dict(color=(0.48, 0.30, 0.70), rough=0.6),
@@ -136,7 +156,8 @@ SPECS = {
 # Prefix whitelist enforced by verify.py (material_names_prefixed).
 NAME_PREFIXES = ("Track", "Kerb", "Barrier", "Sign", "Terrain", "Water", "Palm",
                  "Shrub", "Tree", "Banana", "Pandanus", "Grass", "Pine",
-                 "Coral", "Fish", "Shell", "Reef", "Rock", "Timber", "Pit", "Villa", "Prop")
+                 "Coral", "Fish", "Shell", "Reef", "Rock", "Timber", "Pit", "Villa", "Prop",
+                 "Tunnel")
 
 
 def _srgb_to_linear(c):
@@ -164,7 +185,8 @@ def material(name):
     s = SPECS[name]
     color = _srgb_to_linear(s["color"]) if s.get("srgb") else s["color"]
     mat = C.simple_material(name, color, s.get("rough", 0.6), s.get("metallic", 0.0),
-                            s.get("spec", 0.5), alpha=s.get("alpha", 1.0))
+                            s.get("spec", 0.5), emission=s.get("emission"),
+                            alpha=s.get("alpha", 1.0))
     if s.get("blend"):
         _blend(mat)
     return mat

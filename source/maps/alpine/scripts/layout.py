@@ -77,6 +77,25 @@ ROCK_SLOPE_JITTER = 0.30
 SNOW_STEEP_FADE = 0.30
 ROCK_UNDER_SNOW = 0.50
 
+# --------------------------------------------------------------------------
+# Tunnels: two rock tunnels the route drives through
+# --------------------------------------------------------------------------
+# s0 / s1 are real metres along the route (0..TARGET_LENGTH); `peak` is the massif
+# height above the road at its crest.  Both spans sit on gentle straightish stretches
+# away from the checkpoint gantries and at least 80 m from any other part of the loop.
+TUNNELS = [
+    dict(name="T1", s0=1055.0, s1=1200.0, peak=30.0),
+    dict(name="T2", s0=4100.0, s1=4260.0, peak=34.0),
+]
+TUNNEL_ROOF = 7.9        # m, crown clearance above the road centre
+TUNNEL_WALL = 9.6        # m, interior half width (the guardrails at ~8 m stay inside)
+TUNNEL_COLLAR = 0.0      # m, the liner / portal frame sticks out this much past the span
+TUNNEL_CUT_HALF = 14.0   # m, heightfield cells touching this half width are cut over the span
+TUNNEL_CUT_MARGIN = 0.1  # m, the cut extends this much past s0 / s1
+TUNNEL_CAP_HALF = 20.0   # m, the rock cap over the cut corridor (overlaps the terrain edge)
+_TUNNEL_EDGE_RISE = 3.0  # m outside the span over which the massif fades to the old terrain
+_TUNNEL_WIDE = (24.0, 88.0)   # |lat| plateau -> falloff of the massif
+
 ROUTE_JSON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "route_trace.json")
 
 SCALE = 1.0                # real metres per design unit (set by track())
@@ -300,6 +319,122 @@ def _ridged(x, y, seed=0, octaves=3, gain=0.42, lac=2.03):
     return tot / norm
 
 
+def _tunnel_profile(s, abs_lat, s0, s1):
+    """Massif weight in [0, 1] at route arc length `s` (real m) and |lat| (real m).
+
+    Full height right across the span (the ridge ends in a near-vertical rock face at
+    each portal); the 3 m feather keeps the heightfield from stepping.
+    """
+    a = smoothstep(s0 - _TUNNEL_EDGE_RISE, s0 + 0.5, s) \
+        * (1.0 - smoothstep(s1 - 0.5, s1 + _TUNNEL_EDGE_RISE, s))
+    latf = 1.0 - smoothstep(_TUNNEL_WIDE[0], _TUNNEL_WIDE[1], abs_lat)
+    return a * latf
+
+
+def _tunnel_massif(x, y, s, lat):
+    """Extra terrain height (real m) over the tunnels: a rock ridge spanning the road.
+
+    The ridge has full height over the tunnel span (both over the road corridor - which
+    terrain.py cuts out and tunnel.py caps with rock - and on the flanks, where the
+    heightfield itself forms the headwall cliff the portal is set into).
+    """
+    h = 0.0
+    al = np.abs(lat)
+    for t in TUNNELS:
+        w = _tunnel_profile(s, al, t["s0"], t["s1"])
+        # break up the flat crest a little so it does not read as a perfect ridge
+        crest = 0.86 + 0.24 * smoothstep(-0.35, 0.35, _fbm(x / 150.0, y / 150.0, seed=61, octaves=2))
+        h = h + t["peak"] * w * crest
+    return h
+
+
+def tunnel_ridge_weight(s, lat):
+    """Massif weight in [0, 1] (no peak / crest) - the footprint of the tunnel ridges."""
+    s = np.asarray(s, dtype=np.float64)
+    al = np.abs(np.asarray(lat, dtype=np.float64))
+    w = np.zeros(np.broadcast(s, al).shape, dtype=np.float64)
+    for t in TUNNELS:
+        w = np.maximum(w, _tunnel_profile(s, al, t["s0"], t["s1"]))
+    return w
+
+
+def tunnel_rock_weight(s, lat, pad=5.0):
+    """Rock mask footprint of the ridges: `tunnel_ridge_weight` widened by `pad` metres
+    in s and lat, so grid cells straddling the foot of the cliff (one vertex outside the
+    ridge, three inside) end up fully rock instead of blending a grass wedge into it."""
+    s = np.asarray(s, dtype=np.float64)
+    al = np.abs(np.asarray(lat, dtype=np.float64))
+    w = np.zeros(np.broadcast(s, al).shape, dtype=np.float64)
+    for t in TUNNELS:
+        a = smoothstep(t["s0"] - _TUNNEL_EDGE_RISE - pad, t["s0"] - pad * 0.5, s) \
+            * (1.0 - smoothstep(t["s1"] + pad * 0.5, t["s1"] + _TUNNEL_EDGE_RISE + pad, s))
+        latf = 1.0 - smoothstep(_TUNNEL_WIDE[0] - pad, _TUNNEL_WIDE[1] + pad, al)
+        w = np.maximum(w, a * latf)
+    return w
+
+
+## Scenery footprints (chalets / hay / logs / fences ...): flora and boulders keep out.
+CLEAR_ZONES = []
+
+
+def clear_zones_reset():
+    del CLEAR_ZONES[:]
+
+
+def add_clear_zone(x, y, r):
+    CLEAR_ZONES.append((float(x), float(y), float(r)))
+
+
+def in_clear_zone(x, y, pad=0.0):
+    for zx, zy, zr in CLEAR_ZONES:
+        dx = x - zx
+        dy = y - zy
+        if dx * dx + dy * dy < (zr + pad) * (zr + pad):
+            return True
+    return False
+
+
+def tunnel_span(s, margin=0.0):
+    """Boolean: arc length `s` (real m) lies inside any tunnel span (+margin)."""
+    s = np.asarray(s, dtype=np.float64)
+    m = np.zeros(s.shape, dtype=bool)
+    for t in TUNNELS:
+        m |= (s >= t["s0"] - margin) & (s <= t["s1"] + margin)
+    return m
+
+
+def tunnel_cut_cells(S, lat):
+    """Boolean (ny-1, nx-1): heightfield cells to remove over the tunnel corridors.
+
+    A cell goes if any of its corners lies inside a tunnel span (+margin) and any corner
+    lies inside the corridor half width.  Cutting on *any* corner (not all) matters: the
+    corridor crosses the grid diagonally, so cells straddling |lat| = TUNNEL_CUT_HALF
+    would otherwise keep a corner inside the span (massif height) next to a corner
+    outside it (road level) and form a 30 m wall right in the tunnel mouth.  The slot is
+    one cell wider that way (<= TUNNEL_CUT_HALF + cell diagonal) and tunnel.py's rock
+    cap / headwall cover it (TUNNEL_CAP_HALF).
+    """
+    S = np.asarray(S, dtype=np.float64)
+    lat = np.asarray(lat, dtype=np.float64)
+    inside = tunnel_span(S, TUNNEL_CUT_MARGIN)
+    corr = np.abs(lat) <= TUNNEL_CUT_HALF
+    any_in = inside[:-1, :-1] | inside[1:, :-1] | inside[:-1, 1:] | inside[1:, 1:]
+    any_corr = corr[:-1, :-1] | corr[1:, :-1] | corr[:-1, 1:] | corr[1:, 1:]
+    return any_in & any_corr
+
+
+def tunnel_col_cut(s, lat):
+    """Boolean: collision-sheet quads to remove (the whole corridor inside the span).
+
+    The margin reaches 10 m past each portal: the collision grid step is 6 m, so the
+    quads whose centres sit just outside the span still span the ridge foot and stand
+    5-15 m above the road - invisible walls right at a tunnel mouth.
+    """
+    s = np.asarray(s, dtype=np.float64)
+    lat = np.asarray(lat, dtype=np.float64)
+    return tunnel_span(s, 10.0) & (np.abs(lat) <= TUNNEL_CUT_HALF + 3.0)
+
+
 def _smooth_road_z(x, y):
     """Smooth reference elevation from the road loop, continuous across the medial axis.
 
@@ -383,6 +518,8 @@ def _terrain_base(x, y):
     h = rz - 0.30 + ped + peaks + 70.0 * t * (crag ** 2.2) + 15.0 * t * (ledge ** 2.0) \
         + 10.0 * t * (grit ** 2.0) + 22.0 * t * mid \
         + (4.0 * t + 0.45 * smoothstep(14.0, 50.0, d)) * fine
+    # rock ridges over the two tunnels
+    h = h + _tunnel_massif(x, y, tr.s[idx] * SCALE, lat)
     # masks (R = rock, G = meadow/veg) - refined later by the mesh gradient, these are the
     # analytic hints used by placement
     rock = np.clip(smoothstep(0.55, 0.80, t) * (0.5 + 0.5 * smoothstep(-0.1, 0.35, mid))
@@ -398,6 +535,8 @@ def _grade(x, y, h):
     y = np.asarray(y, dtype=np.float64)
     dist, idx, lat = tr.query(x, y)
     w = 1.0 - smoothstep(CLEAR, CLEAR + 18.0, dist)
+    # inside a tunnel span the massif over the road must not be graded down to the road
+    w = w * (1.0 - tunnel_span(tr.s[idx] * SCALE).astype(np.float64))
     # follow the banked road plane so the ground never pokes through the asphalt on the
     # low side of a banked corner; past the corridor the plane is held level
     latc = np.clip(lat, -CLEAR, CLEAR)
@@ -412,7 +551,8 @@ def terrain_info(x, y, graded=True):
     h, dist, idx, lat, rock, veg = _terrain_base(x, y)
     if graded:
         h = _grade(x, y, h)
-    return dict(h=h, dist=dist, road_z=track().z[idx], rock=rock, veg=veg)
+    return dict(h=h, dist=dist, road_z=track().z[idx], rock=rock, veg=veg, idx=idx, lat=lat,
+                s=track().s[idx] * SCALE)
 
 
 def terrain(x, y):
@@ -451,5 +591,14 @@ def terrain_masks(X, Y, Z):
         * (1.0 - SNOW_STEEP_FADE * smoothstep(1.0, 1.9, steep))
     rock = rock * (1.0 - ROCK_UNDER_SNOW * snow)
     veg = (1.0 - rock) * (1.0 - snow) * (0.72 + 0.28 * smoothstep(-0.25, 0.25, _fbm(X / 90.0, Y / 90.0, seed=41, octaves=2)))
+    # the two tunnel ridges are bare rock: a steep face cut by the grid cannot see the
+    # massif in its finite-difference gradient, so without this the ridge flanks keep
+    # meadow colours and the cut faces read as green streaks.
+    tr = track()
+    _, ridx, rlat = tr.query(X, Y)
+    ridge = smoothstep(0.0, 0.08, tunnel_rock_weight(tr.s[ridx] * SCALE, rlat))
+    rock = np.maximum(rock, ridge)
+    snow = snow * (1.0 - ridge)
+    veg = veg * (1.0 - ridge)
     # the graded corridor itself is bare / grassy verge, not cliff rock
     return np.clip(veg, 0.0, 1.0), rock, np.clip(snow, 0.0, 1.0)

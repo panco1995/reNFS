@@ -35,7 +35,7 @@ def build_props(tr):
     dsm = tr.ds * L.SCALE
 
     def place(x, y, scale, bucket):
-        if info["rocks"] >= MAX_ROCKS or not sp.ok(x, y, 2.0):
+        if info["rocks"] >= MAX_ROCKS or not sp.ok(x, y, 2.0) or L.in_clear_zone(x, y, 0.8):
             return False
         h = float(L.terrain(x, y))
         sp.add(x, y)

@@ -109,7 +109,8 @@ def build_flora(tr):
             break
         rock = float(smoothstep(0.62, 0.95, steep))
         p = 0.80 * (1.0 - float(smoothstep(168.0, TREE_LINE, h))) * (1.0 - 0.9 * rock)
-        if rng.random() > p or not sp.ok(float(x), float(y), 3.4):
+        if rng.random() > p or not sp.ok(float(x), float(y), 3.4) \
+                or L.in_clear_zone(float(x), float(y), 0.6):
             continue
         sp.add(float(x), float(y))
         C.instance("Pine_%03d" % info["pines"], pine_src[int(rng.integers(0, len(pine_src)))],
@@ -125,7 +126,8 @@ def build_flora(tr):
     for x, y, h in zip(X[mask], Y[mask], st["h"][mask]):
         if info["trees"] >= MAX_TREES:
             break
-        if rng.random() > 0.26 or not sp.ok(float(x), float(y), 6.5):
+        if rng.random() > 0.26 or not sp.ok(float(x), float(y), 6.5) \
+                or L.in_clear_zone(float(x), float(y), 1.0):
             continue
         sp.add(float(x), float(y))
         v = int(rng.integers(0, len(tree_src)))
@@ -143,7 +145,8 @@ def build_flora(tr):
         if info["shrubs"] >= MAX_SHRUBS:
             break
         p = 0.52 * (1.0 - float(smoothstep(185.0, 224.0, h)))
-        if rng.random() > p or not ssp.ok(float(x), float(y), 1.7):
+        if rng.random() > p or not ssp.ok(float(x), float(y), 1.7) \
+                or L.in_clear_zone(float(x), float(y), 0.4):
             continue
         ssp.add(float(x), float(y))
         C.instance("Shrub_%03d" % info["shrubs"], shrub_src[int(rng.integers(0, len(shrub_src)))],
