@@ -1,5 +1,5 @@
 {
- "passed": 38,
+ "passed": 41,
  "failed": [],
  "checks": {
   "centerline_is_curve_object": {
@@ -42,11 +42,11 @@
    "ok": true,
    "detail": {
     "present": {
-     "Track": 6,
+     "Track": 19,
      "Kerbs": 2,
      "Barriers": 6,
      "Signage": 92,
-     "Props": 706,
+     "Props": 766,
      "Vegetation": 4240,
      "Water": 1,
      "Sky": 12
@@ -80,7 +80,7 @@
   "flat_principled_materials": {
    "ok": true,
    "detail": {
-    "materials": 61,
+    "materials": 68,
     "with_extra_nodes": {}
    }
   },
@@ -115,6 +115,13 @@
      "Pit_Roof",
      "Pit_Trim",
      "Pit_Wall",
+     "Prop_Boat_Hull",
+     "Prop_Boat_Trim",
+     "Prop_Buoy_Red",
+     "Prop_Buoy_White",
+     "Prop_Canvas_Cream",
+     "Prop_Canvas_Red",
+     "Prop_Kayak_Orange",
      "Reef_Rock",
      "Shell_Conch",
      "Shell_Cowrie",
@@ -316,13 +323,33 @@
     "tol_m": 20.0
    }
   },
-  "no_ground_start_chequer": {
+  "start_line_painted_at_route_start": {
+   "ok": true,
+   "detail": {
+    "materials": [
+     "Track_Paint"
+    ],
+    "tris": 2,
+    "centroid_error_m": 0.002,
+    "width_m": 12.0,
+    "band_m": 0.466,
+    "z_offset_m": 0.012
+   }
+  },
+  "ground_markings_paint_only": {
    "ok": true,
    "detail": {
     "materials": [
      "Track_Paint"
     ],
     "tris": 72
+   }
+  },
+  "grid_slot_numbers": {
+   "ok": true,
+   "detail": {
+    "numbers": 12,
+    "bad": []
    }
   },
   "sign_text_is_mesh": {
@@ -441,17 +468,50 @@
     }
    }
   },
-  "fish_schools": {
+  "fish_schools_with_swim_data": {
    "ok": true,
    "detail": {
     "schools": 9,
-    "fish": 513
+    "fish": 513,
+    "swim": [
+     {
+      "side_len_min": 1.0,
+      "side_len_max": 1.0
+     }
+    ],
+    "missing": []
    }
   },
   "shore_rocks": {
    "ok": true,
    "detail": {
     "rocks": 220
+   }
+  },
+  "beach_life_props": {
+   "ok": true,
+   "detail": {
+    "counts": {
+     "boats": 4,
+     "kayaks": 4,
+     "surfboards": 4,
+     "umbrellas": 10,
+     "towels": 10,
+     "buoys": 14,
+     "life_rings": 6,
+     "crates": 8
+    },
+    "minimum": {
+     "boats": 4,
+     "kayaks": 3,
+     "surfboards": 2,
+     "umbrellas": 8,
+     "towels": 8,
+     "buoys": 10,
+     "life_rings": 5,
+     "crates": 6
+    },
+    "tris": 7402
    }
   },
   "static_water_surface": {
@@ -478,7 +538,7 @@
    "ok": true,
    "detail": {
     "path": "/Users/tm00013/reNFS/assets/maps/atoll/atoll.glb",
-    "size_mb": 28.11
+    "size_mb": 28.54
    }
   },
   "centerline_json_exported": {
@@ -507,10 +567,10 @@
   "instancing_and_budget": {
    "ok": true,
    "detail": {
-    "mesh_objects": 5048,
-    "unique_meshes": 167,
-    "unique_tris": 734623,
-    "instanced_tris": 2567411,
+    "mesh_objects": 5121,
+    "unique_meshes": 200,
+    "unique_tris": 738516,
+    "instanced_tris": 2577119,
     "collision_tris": 62256
    }
   }

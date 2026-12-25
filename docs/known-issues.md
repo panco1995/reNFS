@@ -4,7 +4,7 @@
 
 ## 玩法缺口
 
-- **只有自由驾驶**：通用标记门已经在模型地图里按 `route.json` 建好（`MapAsset.gate_specs` + `session.gd` 的 `_build_gates`：起终点 `StartFinish` 第 0 道门 + 检查点 `CheckpointNN`，`test_model_map.gd` 校验都在路面上），但没有判定规则层 —— 没有过线判定、计时、圈数、最佳圈、名次（选图页圈数显示还是 `∞`）。
+- **只有自由驾驶**：通用标记门已经在模型地图里按 `route.json` 建好（`MapAsset.gate_specs` + `session.gd` 的 `_build_gates`：起终点 `StartFinish` 第 0 道门 + 检查点 `CheckpointNN`，`test_model_map.gd` 校验都在路面上）；过线判定原语也在 `MapAsset`（`gate_crossing(gate, from, to, half_width)` 沿 forward 过线 ±1 / 横向超宽 0、`start_line_crossed(map_id, from, to)` 按起跑线真实位置 + 路宽），但还没接进玩法循环 —— 没有计时、圈数、最佳圈、名次（选图页圈数显示还是 `∞`）。
 - **没有存档 / 进度**：只持久化设置（视角 / 画质 / 显示（全屏、分辨率）/ 键位 / 语言 / 音频，`user://settings.cfg`）；成绩、解锁、车身配色都不落盘。
 
 ## 已知限制
@@ -12,10 +12,10 @@
 - **车辆参数有估算成分**：动力参数按实车资料调校并 `make bench` 校准（见 [docs/assets.md](assets.md#车辆数据来源)），悬挂行程 / 阻尼 / 防倾杆 / 配重 / 重心 / 轮胎宽度与摩擦 / 碰撞盒按车型与包围盒估算，`ride_height` 按悬挂门禁实测取值。都在 `car_specs.gd` 的 `CARS` 里。
 - **悬挂物理行程受轮拱余量限制**：低前唇车（gt1 / 996 / f40）必须抬车高，轮拱空隙相应变大；再压下去要缩短行程 + 更硬限位。
 - **只有 `Paint_` 材质跟着换色**：玻璃、灯组、轮毂、卡钳、碳纤维、内饰保持原色，扩大换色范围要在 `CarModel` 里加材质归类。
-- **渲染**：目前只有白天（太阳方向 / 天空 HDRI 按地图写死在 `CarSpecs.TRACKS`，没有昼夜循环 / 体积雾），天空是一张静态 HDRI（云不飘）。画质项已接进设置（Glow / SSR / SSAO / 柔光阴影 / 抗锯齿），显示项已接进设置（全屏 = 桌面分辨率、窗口化可选 16:9 分辨率；全屏时分辨率置灰）。未做：
+- **渲染**：目前只有白天（太阳方向 / 天空 HDRI 按地图写死在 `CarSpecs.TRACKS`，没有昼夜循环 / 体积雾），天空 HDRI 由 `scripts/game/sky_drift.gdshader` 缓慢漂移（`SKY_COORDS` 同映射 + 小振幅方位 / 垂直呼吸，`Sky.PROCESS_MODE_INCREMENTAL` 控开销；不是可交互阴晴）。画质项已接进设置（Glow / SSR / SSAO / 柔光阴影 / 抗锯齿），显示项已接进设置（全屏 = 桌面分辨率、窗口化可选 16:9 分辨率；全屏时分辨率置灰）。未做：
   - **玻璃折射**：`KHR_materials_transmission`（灯罩 0.92~0.94）Godot 导入器不带，玻璃只是 alpha 透明（清漆层已从 GLB JSON 补回，见 `car_model.gd`）。
   - **色调映射**：现用 ACES + 每图曝光（atoll 0.75），AgX 试过偏暗偏灰，未定。
-  - **模型地图写实化做了大半**：路面 / 沙地 / 土 / 礁石 / 木桥面 / 木作 / 茅草 / 混凝土墙 / 路缘已换贴图 PBR（`MapMaterials` + `terrain_blend.gdshader`），护栏 / 轮胎墙 / 轮胎墙白带 / 路漆 / 珊瑚 / 贝壳 / 鱼叠了运行时噪声微变化（`MapMaterials.NOISE`），维修区大楼 / 水上屋已换混凝土墙、条纹卷帘门、木挂板、反射玻璃（两栋建筑也都补了几何细节：大楼是壁柱 / 腰线 / 雨棚 / 窗竖梃 / 门框卷帘盒 / 门号牌 / 屋顶女儿墙立边设备 / 落水管 / 端墙门窗，水上屋是墙角柱 / 踢脚 / 檐口梁 / 窗框窗台中梃百叶 / 门框 / 深色屋脊斜脊卷 + 脊饰 / 檐下椽头 / 甲板收边龙骨 / 躺椅小桌），水面已换 `water.gdshader`（深度 RGB 吸收水色 / 4 层噪声法线 + 域扭曲 + 解析远波 / 顶点位移波浪（水道加密块 + `Wave` 顶点色权重）/ Fresnel 天空反射 + 平面反射（镜像相机 SubViewport，栈桥 / 水上屋 / 棕榈有倒影）/ 动态岸线泡沫 + 浪尖白沫；地形另有水位线湿沙带 + 水下焦散），植被已换 `foliage.gdshader`（双面 + 逆光透光 + 顶点色 `Wind` 驱动风摆 + 叶尖渐变 + 树干三平面树皮 + 程序化 alpha 轮廓：按叶卡 UV `discard` 裁叶形 / 锯齿 / 撕裂边），天空已换 HDRI（`PanoramaSkyMaterial`，4k CC0 全景，见 [`assets/textures/README.md`](../assets/textures/README.md)），见 [`assets/maps/README.md`](../assets/maps/README.md)。还差：叶片没有贴图级细节（叶脉 / 枯边，轮廓是程序化剪影不是 alpha 贴图）；标牌只剩门架横幅底色 / 起步灯是纯色（横幅另挂 `banner.gdshader`：布面风吹 + 褶皱 / 布纹 / 透光；起步灯由 `StartLights` 运行时 override 发光），距离牌 / 箭头牌 / 文字已走 `NOISE` 漆面噪声。
+  - **模型地图写实化做了大半**：路面 / 沙地 / 土 / 礁石 / 木桥面 / 木作 / 茅草 / 混凝土墙 / 路缘已换贴图 PBR（`MapMaterials` + `terrain_blend.gdshader`），护栏 / 轮胎墙 / 轮胎墙白带 / 路漆 / 珊瑚 / 贝壳叠了运行时噪声微变化（`MapMaterials.NOISE`），维修区大楼 / 水上屋已换混凝土墙、条纹卷帘门、木挂板、反射玻璃（两栋建筑也都补了几何细节：大楼是壁柱 / 腰线 / 雨棚 / 窗竖梃 / 门框卷帘盒 / 门号牌 / 屋顶女儿墙立边设备 / 落水管 / 端墙门窗，水上屋是墙角柱 / 踢脚 / 檐口梁 / 窗框窗台中梃百叶 / 门框 / 深色屋脊斜脊卷 + 脊饰 / 檐下椽头 / 甲板收边龙骨 / 躺椅小桌），水面已换 `water.gdshader`（深度 RGB 吸收水色 / 4 层噪声法线 + 域扭曲 + 解析远波 / 顶点位移波浪（水道加密块 + `Wave` 顶点色权重）/ Fresnel 天空反射 + 平面反射（镜像相机 SubViewport，栈桥 / 水上屋 / 棕榈有倒影）/ 动态岸线泡沫 + 浪尖白沫；地形另有水位线湿沙带 + 水下焦散），植被已换 `foliage.gdshader`（双面 + 逆光透光 + 顶点色 `Wind` 驱动风摆 + 叶尖渐变 + 树干三平面树皮 + 程序化 alpha 轮廓：按叶卡 UV `discard` 裁叶形 / 锯齿 / 撕裂边），鱼群已换 `reef_swim.gdshader`（整群慢转 + 上下浮动 + 按 `Swim` 顶点色侧向轴摆尾；9 组 / 455 条），天空已换 HDRI + `sky_drift.gdshader`（云缓慢漂移；4k CC0 全景，见 [`assets/textures/README.md`](../assets/textures/README.md)），路面已补纯白起跑横带（0.45 m × 12 m）+ 12 个双位发车格号（`Track_StartLine` / `Track_SlotNum_01..12`），海岸补了沙滩生活道具（船 / 皮划艇 / 冲浪板 / 遮阳伞 / 毛巾 / 浮标 / 救生圈 / 木箱，`Prop_*` 走 glb 平色，未进 `MapMaterials` 表），见 [`assets/maps/README.md`](../assets/maps/README.md)。还差：叶片没有贴图级细节（叶脉 / 枯边，轮廓是程序化剪影不是 alpha 贴图）；标牌只剩门架横幅底色 / 起步灯是纯色（横幅另挂 `banner.gdshader`：布面风吹 + 褶皱 / 布纹 / 透光；起步灯由 `StartLights` 运行时 override 发光），距离牌 / 箭头牌 / 文字已走 `NOISE` 漆面噪声。
 - **冲出路面会掉出世界**：`COL_Road` / `COL_Shoulder` / `COL_Barrier` / `COL_Terrain` 都是碰撞体，但掉到地形之外不自动复位（只提示按 `R`）。
 
 ## 工程待办

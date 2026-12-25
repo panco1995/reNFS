@@ -234,8 +234,58 @@ _start_ok, _start_detail = check_start_lights(bpy.data.objects, near_xy=C[0][:2]
 check("start_gantry_countdown_lights", _start_ok, _start_detail)
 markings = bpy.data.objects.get("Track_Markings")
 marking_mats = [m.name for m in markings.data.materials] if markings else []
-check("no_ground_start_chequer", markings is not None and marking_mats == ["Track_Paint"],
+# The painted start/finish line must sit exactly on the route start sample (route.json
+# `start`, gate 0, the StartFinish Area3D): same sample `i_start`, full road width,
+# 0.45 m band.  It is a plain white band — the blue/white chequer stays on the gantry
+# banners only (checked above: banners keep the two-colour full-bleed chequer).
+start_line = bpy.data.objects.get("Track_StartLine")
+sl_mats = [m.name for m in start_line.data.materials] if start_line else []
+sl_detail = dict(materials=sl_mats, tris=tri_count(start_line.data) if start_line else 0)
+sl_ok = start_line is not None and sl_mats == ["Track_Paint"]
+if sl_ok:
+    SL = world_verts(start_line)
+    cen = SL.mean(axis=0)
+    lat_sl = ((SL[:, :2] - C[0][:2]) * N[0]).sum(1)
+    tan_dir = t[0]
+    tan_sl = ((SL[:, :2] - C[0][:2]) * tan_dir[:2]).sum(1)
+    sl_detail.update(
+        centroid_error_m=round(float(np.linalg.norm(cen[:2] - C[0][:2])), 4),
+        width_m=round(float(lat_sl.max() - lat_sl.min()), 3),
+        band_m=round(float(tan_sl.max() - tan_sl.min()), 3),
+        z_offset_m=round(float(cen[2] - C[0][2]), 4),
+    )
+    sl_ok = (sl_detail["centroid_error_m"] < 0.04
+             and abs(sl_detail["width_m"] - 12.0) < 0.05
+             and abs(sl_detail["band_m"] - 0.45) < 0.03
+             and abs(sl_detail["z_offset_m"] - 0.012) < 0.02)
+check("start_line_painted_at_route_start", sl_ok, sl_detail)
+check("ground_markings_paint_only", markings is not None and marking_mats == ["Track_Paint"],
       dict(materials=marking_mats, tris=tri_count(markings.data) if markings else 0))
+# 12 slot numbers in the same white paint, flat on the road, centred in their boxes
+# (row 1 at SPAWN_BACK_M = 8 m behind the line, then every 8 m, lateral ±2.6 m)
+s_cum = np.concatenate([[0.0], np.cumsum(seg)])
+nums = [bpy.data.objects.get("Track_SlotNum_%02d" % (k + 1)) for k in range(12)]
+num_bad = []
+for k, o in enumerate(nums):
+    if o is None or o.type != "MESH" or [m.name for m in o.data.materials] != ["Track_Paint"]:
+        num_bad.append("missing")
+        continue
+    p = np.array(o.matrix_world.translation[:3], dtype=np.float64)
+    idx = int(nearest(p[None, :], C)[0])
+    lat_s = float((((p - C[idx])[:2]) * N[idx]).sum())
+    back = float((length - s_cum[idx]) % length)
+    want_lat = 2.6 if k % 2 == 0 else -2.6
+    want_back = 8.0 + 8.0 * k + 0.8
+    # two-digit labels ("01".."12"): a bare "1" collapses to an 8 cm vertical bar in
+    # Bfont and reads as a scratch — keep the glyph run wide enough to be legible
+    W = world_verts(o)
+    xd = np.array(o.matrix_world, dtype=np.float64)[:3, 0]
+    xd /= np.linalg.norm(xd)
+    glyph_w = float((W @ xd).max() - (W @ xd).min())
+    if (abs(lat_s - want_lat) > 0.35 or abs(((back - want_back + length / 2) % length) - length / 2) > 2.2
+            or not (0.25 <= glyph_w <= 0.80)):
+        num_bad.append(o.name)
+check("grid_slot_numbers", not num_bad, dict(numbers=12, bad=num_bad))
 texts = [o for o in bpy.data.collections["Signage"].all_objects if o.name.endswith("_Text") or o.name.startswith("Sign_Dist_")]
 check("sign_text_is_mesh", texts and all(o.type == "MESH" for o in texts),
       dict(text_objects=len(texts), curves=[o.name for o in texts if o.type != "MESH"][:4]))
@@ -309,10 +359,44 @@ for n in corals:
     coral_kinds[k] = coral_kinds.get(k, 0) + 1
 check("corals_three_kinds", all(k in coral_kinds for k in ("Brain", "Staghorn", "Fan")), dict(counts=coral_kinds))
 schools = [o for o in bpy.data.objects if o.name.startswith("Fish_School_")]
-check("fish_schools", len(schools) >= 3,
-      dict(schools=len(schools), fish=sum(tri_count(o.data) // 44 for o in schools)))
+# The swim shader reads COLOR (side axis: rgb * 2 - 1) and UV (u = tail weight, v = phase)
+# — glTF drops an un-exported colour attribute and the fish freeze solid silently.
+def _fish_swim_data(o):
+    me = o.data
+    ca = me.color_attributes.get("Swim")
+    if ca is None or len(me.uv_layers) == 0:
+        return None
+    col = np.zeros(len(me.vertices) * 4, dtype=np.float32)
+    ca.data.foreach_get("color", col)
+    col = col.reshape(-1, 4)
+    side = col[:, :3] * 2.0 - 1.0
+    return dict(side_len_min=round(float(np.linalg.norm(side, axis=1).min()), 3),
+                side_len_max=round(float(np.linalg.norm(side, axis=1).max()), 3))
+
+
+swim = [_fish_swim_data(o) for o in schools]
+check("fish_schools_with_swim_data",
+      len(schools) >= 3 and all(s is not None for s in swim)
+      and min(s["side_len_min"] for s in swim) > 0.95 and max(s["side_len_max"] for s in swim) < 1.05,
+      dict(schools=len(schools), fish=sum(tri_count(o.data) // 44 for o in schools),
+           swim=[swim[0]] if swim else [], missing=[o.name for o, s in zip(schools, swim) if s is None]))
 rocks = [o for o in bpy.data.objects if o.name.startswith("Rock_") and o.type == "MESH"]
 check("shore_rocks", len(rocks) >= 20, dict(rocks=len(rocks)))
+
+# beach life props (lib/beach_kit.py placements): boats / kayaks / surfboards /
+# umbrellas + towels / lagoon buoys / boardwalk life rings + crates
+beach = {}
+for key, pfx in (("boats", "Boat_"), ("kayaks", "Kayak_"), ("surfboards", "Beach_Surfboard_"),
+                 ("umbrellas", "Beach_Umbrella_"), ("towels", "Beach_Towel_"),
+                 ("buoys", "Beach_Buoy_"), ("life_rings", "Beach_LifeRing_"),
+                 ("crates", "Beach_Crate_")):
+    beach[key] = [o for o in bpy.data.objects if o.name.startswith(pfx) and o.type == "MESH"]
+beach_min = dict(boats=4, kayaks=3, surfboards=2, umbrellas=8, towels=8, buoys=10,
+                 life_rings=5, crates=6)
+check("beach_life_props",
+      all(len(beach[k]) >= v for k, v in beach_min.items()),
+      dict(counts={k: len(v) for k, v in beach.items()}, minimum=beach_min,
+           tris=sum(tri_count(o.data) for v in beach.values() for o in v)))
 
 # --------------------------------------------------------------------------
 # water
@@ -392,7 +476,8 @@ if os.path.isfile(route_json):
     check("route_json_in_godot_axes",
           dev < 0.02 and s_dev < 0.05 and cp_dev < 0.05 and "s" in st and
           len(rt["checkpoints"]) == CHECKPOINT_COUNT == len(cp_idx) and rt["closed"] and
-          abs(rt["length_m"] - length) < 2.0 and abs(rt["road_width_m"] - 12.0) < 0.01 and spawn_ok,
+          abs(rt["length_m"] - length) < 2.0 and abs(rt["road_width_m"] - 12.0) < 0.01 and spawn_ok and
+          (not spw or abs(spawn_back - 8.0) < 0.25),
           dict(points=len(GP), axis_error_m=round(dev, 4), start_error_m=round(s_dev, 4),
                checkpoint_error_m=round(cp_dev, 4), checkpoints=len(rt["checkpoints"]),
                centerline_checkpoints=len(cp_idx), length_m=rt["length_m"],

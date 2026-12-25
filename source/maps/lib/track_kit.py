@@ -339,16 +339,40 @@ def build_pit_lane(tr, mats):
 
 
 def build_markings(tr, mats):
-    """Ground markings: the 12 staggered grid slots behind the start line.
+    """Ground markings: the start/finish line, the 12 staggered grid slots and their numbers.
 
-    The start/finish chequer lives on the gantry banner only — no chequered band on the road.
+    All of it is anchored to `tr.i_start` (the same sample `route.json` writes as `start`,
+    gate 0 and the `StartFinish` Area3D sit there) and the first grid row sits
+    `layout.SPAWN_BACK_M` metres behind the line — the exact distance `route_export`
+    walks back along the centreline to write the `spawn` slot.  That keeps the painted
+    geometry, the car spawn and the finish-line plane on one set of numbers; `verify.py`
+    checks the painted line's centroid / width against the route start sample.
+
+    The start line is a plain white band (not a chequer): the blue/white chequer lives on
+    all 13 gantry banners (start and checkpoints share one design), so a second chequer on
+    the asphalt would double up the motif.  Grid slot numbers are baked font meshes in the
+    same white paint, lying flat on the banked road plane, readable by the approaching
+    driver.
     """
-    uq = UVQ()
     f0 = tr.i_start
     dsf = tr.ds * L.SCALE
-    # grid slots: 12 staggered boxes behind the line
+    paint = mats["paint"]
+
+    # --- start/finish line: a plain white band full road width, centred on sample i_start
+    band = 0.45
+    uql = UVQ()
+    p = pts(tr, np.array([f0 - band / 2 / dsf, f0 + band / 2 / dsf]),
+            np.array([[-ROAD_HALF, ROAD_HALF]]), 0.012)
+    uql.quad(p[0, 0], p[1, 0], p[1, 1], p[0, 1], mat=0)
+    line = uql.build("Track_StartLine", "Track", [paint])
+
+    # --- grid slots: 12 staggered boxes behind the line, row 1 aligned with `spawn`
+    slot0 = float(getattr(L, "SPAWN_BACK_M", 8.0))
+    if slot0 <= 0.0:
+        slot0 = 8.0
+    uq = UVQ()
     for k in range(12):
-        fs = f0 - (8.0 + 8.0 * k) / dsf
+        fs = f0 - (slot0 + 8.0 * k) / dsf
         lat = 2.6 if k % 2 == 0 else -2.6
         d = 0.15
         for (a0, a1, b0, b1) in [(lat - 1.2, lat + 1.2, 0.0, d), (lat - 1.2, lat - 1.2 + d, -1.6, 0.0), (lat + 1.2 - d, lat + 1.2, -1.6, 0.0)]:
@@ -356,7 +380,24 @@ def build_markings(tr, mats):
             fb = fs + b1 / dsf
             p = pts(tr, np.array([fa, fb]), np.array([[a0, a1]]), 0.012)
             uq.quad(p[0, 0], p[1, 0], p[1, 1], p[0, 1], mat=0)
-    return uq.build("Track_Markings", "Track", [mats["paint"]])
+        # slot number, flat on the banked road plane, centred in the box
+        fnum = fs - 0.8 / dsf
+        fr = frame(tr, np.array([fnum]))
+        pn = pts(tr, np.array([fnum]), np.array([lat]), 0.012)[0]
+        tx, ty = float(fr["tx"][0]), float(fr["ty"][0])
+        nx, ny = float(fr["nx"][0]), float(fr["ny"][0])
+        bn = float(fr["bank"][0])
+        zb = Vector((nx * math.sin(bn), ny * math.sin(bn), math.cos(bn))).normalized()
+        yb = Vector((tx, ty, 0.0)).normalized()
+        xb = yb.cross(zb)
+        Mn = Matrix(((xb.x, yb.x, zb.x, float(pn[0])),
+                     (xb.y, yb.y, zb.y, float(pn[1])),
+                     (xb.z, yb.z, zb.z, float(pn[2])),
+                     (0.0, 0.0, 0.0, 1.0)))
+        _text("Track_SlotNum_%02d" % (k + 1), "%02d" % (k + 1), Mn, 0.80, paint, coll_name="Track")
+    grid = uq.build("Track_Markings", "Track", [paint])
+    _flush_texts()
+    return [line, grid]
 
 
 # --------------------------------------------------------------------------
@@ -381,7 +422,7 @@ def _flush_texts():
         cu.align_y = "CENTER"
         cu.size = size
         cu.extrude = 0.0
-        cu.resolution_u = 2
+        cu.resolution_u = 4
         ob = bpy.data.objects.new(name + "_src", cu)
         C.link(ob, coll_name)
         tmp.append((name, ob, cu, M, mat, coll_name))

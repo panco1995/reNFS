@@ -109,6 +109,43 @@ static func length(map_id: String) -> float:
 	return float(r.get("length_m", 0.0)) if not r.is_empty() else 0.0
 
 
+## 过线判定：从 `from` 走到 `to` 是否穿过一道通用标记门的平面。
+## 返回 1 = 沿 `forward` 方向过线、-1 = 反向过线、0 = 没过（或横向超出 `half_width` 米）。
+##
+## 门平面经过 `gate.position`、法线是 `gate.forward` 的水平投影 —— 和 `_build_gates()`
+## 摆的 Area3D 用的是同一份 `position` / `forward`；起终点就是 `start_spec(map_id)`
+## （route.json 的 `start`）。路面上画的起跑线（`Track_StartLine`）、`StartFinish` 门、
+## 这里的平面三者是同一个点（Blender `i_start` 采样），所以「到达终点」按线的真实
+## 位置判定，不靠门架装饰几何。`half_width` 默认取门宽全幅（`road_width_m / 2`）。
+static func gate_crossing(gate: Dictionary, from: Vector3, to: Vector3, half_width := INF) -> int:
+	var fwd: Vector3 = gate.get("forward", Vector3.FORWARD)
+	fwd = Vector3(fwd.x, 0.0, fwd.z)
+	if fwd.length() <= 1e-6:
+		return 0
+	fwd = fwd.normalized()
+	var pos: Vector3 = gate.get("position", Vector3.ZERO)
+	var d0 := (from - pos).dot(fwd)
+	var d1 := (to - pos).dot(fwd)
+	if (d0 >= 0.0 and d1 >= 0.0) or (d0 <= 0.0 and d1 <= 0.0):
+		return 0
+	var tt := clampf(d0 / (d0 - d1), 0.0, 1.0) if absf(d0 - d1) > 1e-9 else 0.5
+	var hit := from.lerp(to, tt)
+	var side := hit - pos
+	side.y = 0.0
+	if side.length() > half_width:
+		return 0
+	return 1 if d1 > d0 else -1
+
+
+## 起点 / 终点线的过线判定（起终点线的真实位置 + 路宽全幅）。
+static func start_line_crossed(map_id: String, from: Vector3, to: Vector3) -> int:
+	var r := route(map_id)
+	if r.is_empty():
+		return 0
+	var half := float(r.get("road_width_m", 12.0)) * 0.5
+	return gate_crossing(start_spec(map_id), from, to, half)
+
+
 ## 检查点门：[{ kind: "checkpoint", index, s, position: Vector3, forward: Vector3, yaw }]。
 static func checkpoint_specs(map_id: String) -> Array:
 	var out: Array = []

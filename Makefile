@@ -49,7 +49,7 @@ help: ## 显示这份帮助
 	@echo   make gaps            重新实测各车轮拱余量（写回 generated/arch_gaps.json）
 	@echo   make solids          重新实测各车封闭材质（Blender，写回 generated/car_solid_materials.json）
 	@echo   make maps            构建模型地图（Blender 侧，需 Blender）→ assets/maps/atoll/（glb + route.json）
-	@echo   make map-check       模型地图验收（Blender 侧 37 项，只读交付文件）
+	@echo   make map-check       模型地图验收（Blender 侧 41 项，只读交付文件）
 	@echo   make map-inventory   重新导出地图物体清单 → source/maps/<id>/objects.json（只读 .blend；MAP=atoll）
 	@echo   make import          导入资源（首次拉仓库后跑一次）
 	@echo   make run             启动游戏

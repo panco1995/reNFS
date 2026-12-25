@@ -218,6 +218,16 @@
      278.08
     ]
    ]
+  },
+  "beach": {
+   "boats": 4,
+   "kayaks": 4,
+   "surfboards": 4,
+   "umbrellas": 10,
+   "towels": 10,
+   "buoys": 14,
+   "life_rings": 6,
+   "crates": 8
   }
  },
  "flora": {
@@ -287,18 +297,18 @@
  },
  "drivers": 0,
  "bad_drivers": [],
- "objects": 5065,
- "mesh_objects": 5048,
- "unique_meshes": 167,
- "unique_tris": 734623,
- "instanced_tris": 2567411,
+ "objects": 5138,
+ "mesh_objects": 5121,
+ "unique_meshes": 200,
+ "unique_tris": 738516,
+ "instanced_tris": 2577119,
  "col_tris": 62256,
  "collections": {
-  "Track": 6,
+  "Track": 19,
   "Kerbs": 2,
   "Barriers": 6,
   "Signage": 92,
-  "Props": 706,
+  "Props": 766,
   "Vegetation": 4240,
   "Water": 1,
   "Sky": 12
@@ -331,6 +341,13 @@
   "Pit_Roof",
   "Pit_Trim",
   "Pit_Wall",
+  "Prop_Boat_Hull",
+  "Prop_Boat_Trim",
+  "Prop_Buoy_Red",
+  "Prop_Buoy_White",
+  "Prop_Canvas_Cream",
+  "Prop_Canvas_Red",
+  "Prop_Kayak_Orange",
   "Reef_Rock",
   "Shell_Conch",
   "Shell_Cowrie",

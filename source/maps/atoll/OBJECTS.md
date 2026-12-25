@@ -6,13 +6,13 @@
 
 | 项 | 数值 |
 | --- | --- |
-| 对象总数 | **5065** = 网格 5052（可见 5048 + 碰撞 `COL_*` 4）+ 曲线 1（`Track_Centerline`）+ 灯 1（`Sun`）+ 相机 11（`Cam_*`）；GLB 里是 5052 个网格节点 / 171 个 mesh |
-| 共享 mesh 数 / 唯一三角 | **167** 个非碰撞 mesh / **734,623** tri |
-| 实例化三角（含重复摆放） | **2,567,411** tri（验收预算上限 3,000,000） |
+| 对象总数 | **5138** = 网格 5125（可见 5121 + 碰撞 `COL_*` 4）+ 曲线 1（`Track_Centerline`）+ 灯 1（`Sun`）+ 相机 11（`Cam_*`）；GLB 里是 5121 个网格节点 / 200 个 mesh |
+| 共享 mesh 数 / 唯一三角 | **200** 个非碰撞 mesh / **738,516** tri |
+| 实例化三角（含重复摆放） | **2,577,119** tri（验收预算上限 3,000,000） |
 | 碰撞三角（`COL_*`） | 62,256 tri |
-| 材质 | **61** 个，全部来自 `source/maps/lib/palette.py` |
-| 家族（`objects.json` 的 `families`） | 56 |
-| 顶层集合 | `Track` 6 · `Kerbs` 2 · `Barriers` 6 · `Signage` 92 · `Props` 706 · `Vegetation` 4240 · `Water` 1 · `Sky` 12 |
+| 材质 | **68** 个，全部来自 `source/maps/lib/palette.py` |
+| 家族（`objects.json` 的 `families`） | 66 |
+| 顶层集合 | `Track` 19 · `Kerbs` 2 · `Barriers` 6 · `Signage` 92 · `Props` 766 · `Vegetation` 4240 · `Water` 1 · `Sky` 12 |
 
 ## 1. 赛道与碰撞
 
@@ -21,7 +21,9 @@
 | `Track_Road` | 1 | 36,944 | Track | `Track_Asphalt` / `Track_Deck_Planks` / `Track_Paint` | `lib/track_kit.py::build_road` | 直接复用（按 layout 协议） |
 | `Track_Kerbs` | 1 | 9,552 | Kerbs | `Kerb_Red` / `Kerb_White` | `track_kit.build_kerbs` | 直接复用 |
 | `Track_PitLane` | 1 | 2,220 | Track | `Track_Asphalt` / `Track_Paint` | `track_kit.build_pit_lane` | 直接复用（`PIT_SIDE` 决定左右） |
-| `Track_Markings` | 1 | 72 | Track | `Track_Paint` | `track_kit.build_markings` | 直接复用（只画 12 个发车格；起跑线刻意不画在路面） |
+| `Track_Markings` | 1 | 72 | Track | `Track_Paint` | `track_kit.build_markings` | 复用（12 个发车格框；起跑线 / 格号是独立对象，见下两行） |
+| `Track_StartLine` | 1 | 2 | Track | `Track_Paint` | `track_kit.build_markings` | 复用；纯白 0.45 m 横带、全路宽 12 m、c z +0.012 m，居中于 `tr.i_start`（= `route.json` `start` = 门 0 = `StartFinish`）；**不是棋盘格** —— 棋盘格留在 13 座门架横幅上，避免视觉重复 |
+| `Track_SlotNum`（`Track_SlotNum_01..12`） | 12 | 640 | Track | `Track_Paint` | `track_kit.build_markings` + `_text` / `_flush_texts`（字体曲线转 mesh，`resolution_u=4`） | 复用；双位编号 `"01"`..`"12"`，平贴内倾 / 坡度路面，读向朝驶来车手；首排与 `route.json` `spawn` 同读 `layout.SPAWN_BACK_M=8 m`，往后每 8 m 一排、横向交替 ±2.6 m（编号比格框中心再后 0.8 m） |
 | `Track_Centerline` | 1 | 曲线 | Track | — | `track_kit.build_centerline` | 复用；cyclic 曲线带 `length_m` / `road_width_m`，验收按它算路线 |
 | `Track_Deck_Rails` | 1 | 15,168 | Barriers | `Timber` | `track_kit.build_deck_structure` | 复用（跨海 / 木桥段，`tr.deck` 为真处才生成） |
 | `Track_Deck_Piles` | 1 | 6,936 | Track | `Timber_Dark` | `track_kit.build_deck_structure` | 同上 |
@@ -67,10 +69,25 @@
 | `Coral_Brain` | 135 | 26,460 | Props | `Coral_Brain` | `reef_kit.brain_mesh`（3） | 生成器复用 |
 | `Coral_Staghorn` | 176 | 66,328 | Props | `Coral_Staghorn_Orange/Purple/Blue` | `reef_kit.staghorn_mesh`（3） | 生成器复用 |
 | `Coral_Fan` | 120 | 30,480 | Props | `Coral_Fan_Red/Purple` | `reef_kit.fan_mesh`（2） | 生成器复用 |
-| `Fish_School` | 9 | 22,750 | Props | `Fish_Orange/Blue/Yellow` | `reef_kit.school_mesh`（9 个 mesh，共 **455** 条鱼） | 生成器复用（静态，动画在 Godot 做） |
+| `Fish_School` | 9 | 22,750 | Props | `Fish_Orange/Blue/Yellow` | `reef_kit.school_mesh`（9 个 mesh，共 **455** 条鱼；返回 `(V, F, uv, attrs)`：UV u = 尾部权重 0 鼻→1 尾尖、v = 每条鱼相位；顶点色 `Swim` RGB = 鱼的侧向轴编码 `axis*0.5+0.5`、A = 1） | 生成器复用（几何静态；Godot `reef_swim.gdshader` 做整群慢转 + 上下浮动 + 摆尾） |
 | `Shell_Scallop` | 10 | 13,600 | Props | `Shell_Scallop` / `Shell_Nacre` | `reef_kit.scallop_data` | 生成器复用（5 簇贝壳之一） |
 | `Shell_Conch` | 7 | 11,690 | Props | `Shell_Conch` / `Shell_Nacre_Pink` | `reef_kit.conch_data` | 同上 |
 | `Shell_Cowrie` | 8 | 6,336 | Props | `Shell_Cowrie` / `Shell_Cowrie_Lip` | `reef_kit.cowrie_data` | 同上（共 25 枚） |
+
+### 海边生活道具（`lib/beach_kit.py`，`props.py` 摆放）
+
+| 家族 | 对象 | 三角 | 集合 | 材质 | 生成 | 复用 |
+| --- | ---: | ---: | --- | --- | --- | --- |
+| `Boat` | 4 | 848 | Props | `Prop_Boat_Hull` / `Prop_Boat_Trim` / `Timber` | `beach_kit.boat_mesh`（U 形壳 + 内壳 + 舷缘条 + 首尾盖 + 2 座板） | 生成器复用（沙滩小船，朝海半埋） |
+| `Kayak` | 4 | 360 | Props | `Prop_Kayak_Orange` / `Timber_Dark` | `beach_kit.kayak_mesh` | 生成器复用（沿岸线摆放） |
+| `Beach_Surfboard` | 4 | 504 | Props | `Prop_Canvas_Cream` / `Prop_Canvas_Red` / `Prop_Kayak_Orange` | `beach_kit.surfboard_mesh`（3 变体） | 生成器复用（前 4 把伞旁，沿长度检查地形坡度） |
+| `Beach_Umbrella` | 10 | 1,320 | Props | `Prop_Canvas_Red` / `Prop_Canvas_Cream` / `Timber` | `beach_kit.umbrella_mesh`（红 / 奶油交替，12 片双面锥 + 骨尖） | 生成器复用（5 个贝壳海滩点各 2 把） |
+| `Beach_Towel` | 10 | 160 | Props | `Prop_Canvas_Cream` / `Prop_Canvas_Red` | `props.py::towel_object`（3×5 贴地网格） | atoll 私有（简单网格，不必搬） |
+| `Beach_Buoy` | 14 | 2,002 | Props | `Prop_Buoy_Red` / `Prop_Buoy_White` / `Prop_Boat_Trim` | `beach_kit.buoy_mesh`（原点在水线，红 / 白带 + 深色桅杆 + 顶灯盒） | 生成器复用（泻湖浅水，离赛道 / 栈桥 ≥ 14 m） |
+| `Beach_LifeRing` | 6 | 1,536 | Props | `Prop_Buoy_White` / `Prop_Canvas_Red` | `beach_kit.life_ring_mesh`（红白交替环面，平放） | 生成器复用（栈桥甲板 `DECK_Z + 0.015`） |
+| `Beach_Crate` | 8 | 672 | Props | `Timber` / `Timber_Dark` | `beach_kit.crate_mesh` | 生成器复用（沙滩 5 + 栈桥甲板 3） |
+
+> 全部落在干沙带（`shore` 2.5–13 m，避开 shore > 14 的海滩棕榈 / 露兜、> 13 的沙丘草；浮标在泻湖 `z` -4.2..-1.2 m、`ring_dist < -25`、`shore < -12`），离赛道走廊 / 栈桥 ≥ 9 m，道具间按占位半径去重；`props.py::build_props` 的 `info["beach"]` 记 8 项计数。
 
 ## 5. 植被
 
@@ -98,7 +115,7 @@
 | `Cam_*`（`Cam_Aerial` / `Cam_AerialLagoon` / `Cam_Causeway` / `Cam_Corals` / `Cam_Loop` / `Cam_Pit` / `Cam_SBends` / `Cam_Shells` / `Cam_StartStraight` / `Cam_Top` / `Cam_Villas`） | 11 | Sky | `atoll/scene_setup.py::build_cameras` | 预览相机，机位是 atoll 私有 |
 | World `Atoll_World` | —（不是对象） | — | `scene_kit.build_world` | 预览天空底色 |
 
-## 材质（61 个，唯一来源 `source/maps/lib/palette.py`）
+## 材质（68 个，唯一来源 `source/maps/lib/palette.py`）
 
 | 前缀 | 数量 | 材质 | Godot `MapMaterials` 处理 |
 | --- | ---: | --- | --- |
@@ -113,7 +130,7 @@
 | `Villa` | 6 | `Villa_Wall_Cladding`、`Villa_Thatch`、`Villa_Thatch_Dark`、`Villa_Glass`、`Villa_Door`、`Villa_Trim` | 除 Glass（NOISE）外 PBR 贴图 |
 | `Reef` | 1 | `Reef_Rock` | PBR 贴图 |
 | `Coral` | 6 | `Coral_Brain`、`Coral_Staghorn_Orange/Purple/Blue`、`Coral_Fan_Red/Purple` | NOISE |
-| `Fish` | 3 | `Fish_Orange/Blue/Yellow` | NOISE |
+| `Fish` | 3 | `Fish_Orange/Blue/Yellow` | `SWIM` → `reef_swim.gdshader`（整群慢转 + 上下浮动 + 按 `Swim` 顶点色解出的侧向轴摆尾，UV 给尾重 / 相位） |
 | `Shell` | 6 | `Shell_Scallop`、`Shell_Conch`、`Shell_Cowrie`、`Shell_Cowrie_Lip`、`Shell_Nacre`、`Shell_Nacre_Pink` | NOISE |
 | `Palm` | 3 | `Palm_Trunk`、`Palm_Frond`、`Palm_Coconut` | `foliage.gdshader`（Trunk 用贴图分支；树 / 露兜树干也复用它）；叶卡 UV + 程序化 alpha 剪影（`Palm_Frond` / `Shrub_Leaf` / `Tree_Leaf` 菱形叶卡裁锯齿尖叶，`Banana_Leaf` / `Pandanus_Leaf` / `Grass_Blade` 条带裁撕裂 / 尖头叶） |
 | `Shrub` | 2 | `Shrub_Leaf`、`Shrub_Stem` | `foliage.gdshader` |
@@ -121,10 +138,11 @@
 | `Banana` | 2 | `Banana_Leaf`、`Banana_Stem` | `foliage.gdshader` |
 | `Pandanus` | 1 | `Pandanus_Leaf` | `foliage.gdshader` |
 | `Grass` | 1 | `Grass_Blade` | `foliage.gdshader` |
+| `Prop` | 7 | `Prop_Boat_Hull`、`Prop_Boat_Trim`、`Prop_Kayak_Orange`、`Prop_Canvas_Red`、`Prop_Canvas_Cream`、`Prop_Buoy_Red`、`Prop_Buoy_White` | 表里没有（glb 平色；`apply()` 只关顶点色乘色，保留原色 / 粗糙度 / 金属度） |
 
 ## 做第二张地图的复用速查
 
 - **原样搬**：`lib/track_kit.py` 整条赛道家具链（路面 / 路肩 / 护栏 / 轮胎墙 / 维修区 / 门架 + 横幅 / 吊带 + 起点倒计时灯 / 标牌 / 碰撞 / 中心线 / 维修楼）、`lib/water_kit.py`（传自己的加密带 / 范围 / 分界函数）、`lib/palette.py` 全部材质、`lib/route_export.py`、`lib/verify_kit.py`（`check_start_lights` 验起点灯）、`lib/scene_kit.py`。Godot 侧 `start_lights.gd` + `session.gd` 的倒计时按节点名工作，不用改。
-- **素材库按需搬**：`lib/reef_kit.py`（礁石 / 珊瑚 / 鱼 / 贝壳）、`lib/flora_kit.py`（椰树 / 灌木 / 阔叶树 / 芭蕉 / 露兜 / 草丛）、`lib/villa_kit.py`（水上屋 / 栈桥）——没有海或不想用某个场景就跳过，材质只在使用时由 `palette.material(name)` 创建，不会污染列表。
+- **素材库按需搬**：`lib/reef_kit.py`（礁石 / 珊瑚 / 鱼 / 贝壳）、`lib/beach_kit.py`（沙滩船 / 皮划艇 / 冲浪板 / 遮阳伞 / 浮标 / 救生圈 / 木箱）、`lib/flora_kit.py`（椰树 / 灌木 / 阔叶树 / 芭蕉 / 露兜 / 草丛）、`lib/villa_kit.py`（水上屋 / 栈桥）——没有海或不想用某个场景就跳过，材质只在使用时由 `palette.material(name)` 创建，不会污染列表。
 - **照模板改**：`layout.py`（路线 / `Track` / 高度场 / 海域）、`terrain.py`（网格范围与形状）、`water.py`（传自己的加密带 / 范围 / 分界函数）、`props.py` / `flora.py` / `buildings.py` 的 placement、`scene_setup.py` 的相机、`verify.py` 的尺寸 / 计数检查、`build.py` 的路径与编排。
 - **接口约束**：见 [`source/maps/lib/README.md`](../lib/README.md)（8 个集合、材质前缀白名单、节点名、`route.json` 轴）。

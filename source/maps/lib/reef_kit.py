@@ -121,20 +121,43 @@ def fish_mesh_data(length):
 
 
 def school_mesh(rng, count, spread=(6.0, 4.0, 1.6)):
+    """One school of `count` fish, static geometry plus the vertex data the Godot swim shader reads.
+
+    Returns V, F, uv, attrs:
+      - uv (per loop corner): u = tail weight (0 at the nose, 1 at the tail tip -> the tail
+        wags, the head stays put), v = per-fish phase 0..1 (so fish do not wag in lockstep);
+      - attrs["Swim"] (per vertex RGBA): RGB = the fish's sideways axis encoded as
+        axis * 0.5 + 0.5 (the shader decodes * 2 - 1 to know which way each tail bends),
+        A = 1.  The mesh has no other colour attribute, so it exports as COLOR_0.
+    Both are data channels, not colour: MapMaterials turns off vertex-colour albedo for
+    every glb material and the swim shader reads COLOR / UV directly.
+    """
     V, F = [], []
+    U = []          # per-vertex (tail weight, phase)
+    A = []          # per-vertex colour (side axis encoded, a = 1)
     heading = Vector((1.0, 0.0, 0.0))
     for _ in range(count):
         ln = rng.uniform(0.13, 0.22)
         v, f = fish_mesh_data(ln)
         pos = Vector((rng.normal(0, 0.42) * spread[0], rng.normal(0, 0.42) * spread[1], rng.normal(0, 0.42) * spread[2]))
         d = (heading + Vector((rng.normal(0, 0.22), rng.normal(0, 0.28), rng.normal(0, 0.08)))).normalized()
-        M = Matrix.Translation(pos) @ d.to_track_quat("X", "Z").to_matrix().to_4x4()
+        R = d.to_track_quat("X", "Z").to_matrix()
+        M = Matrix.Translation(pos) @ R.to_4x4()
+        side = (R @ Vector((0.0, 1.0, 0.0))).normalized()
+        phase = float(rng.random())
+        xs = [p[0] for p in v]
+        x_lo, x_hi = min(xs), max(xs)
         base = len(V)
         for p in v:
             V.append(tuple(M @ Vector(p)))
+            w = (x_hi - p[0]) / max(x_hi - x_lo, 1e-6)
+            U.append((w, phase))
+            A.append((side.x * 0.5 + 0.5, side.y * 0.5 + 0.5, side.z * 0.5 + 0.5, 1.0))
         for face in f:
             F.append(tuple(base + i for i in face))
-    return V, F
+    uv = np.array([U[i] for face in F for i in face], dtype=np.float32)   # loops x 2
+    attrs = {"Swim": np.array(A, dtype=np.float32)}                        # verts x 4
+    return V, F, uv, attrs
 
 
 # ---- shells ---------------------------------------------------------------

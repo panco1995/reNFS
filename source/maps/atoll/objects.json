@@ -3,21 +3,21 @@
  "generated_by": "source/maps/atoll/scripts/inventory.py",
  "blend": "source/maps/atoll/atoll.blend",
  "totals": {
-  "objects": 5065,
-  "mesh_objects": 5048,
-  "unique_meshes": 167,
-  "unique_tris": 734623,
-  "instanced_tris": 2567411,
+  "objects": 5138,
+  "mesh_objects": 5121,
+  "unique_meshes": 200,
+  "unique_tris": 738516,
+  "instanced_tris": 2577119,
   "collision_tris": 62256,
-  "materials": 61,
-  "families": 56
+  "materials": 68,
+  "families": 66
  },
  "collections": {
-  "Track": 6,
+  "Track": 19,
   "Kerbs": 2,
   "Barriers": 6,
   "Signage": 92,
-  "Props": 706,
+  "Props": 766,
   "Vegetation": 4240,
   "Water": 1,
   "Sky": 12
@@ -50,6 +50,13 @@
   "Pit_Roof",
   "Pit_Trim",
   "Pit_Wall",
+  "Prop_Boat_Hull",
+  "Prop_Boat_Trim",
+  "Prop_Buoy_Red",
+  "Prop_Buoy_White",
+  "Prop_Canvas_Cream",
+  "Prop_Canvas_Red",
+  "Prop_Kayak_Orange",
   "Reef_Rock",
   "Shell_Conch",
   "Shell_Cowrie",
@@ -192,6 +199,159 @@
     "Barrier_TireWall"
    ]
   },
+  "Beach_Buoy": {
+   "count": 14,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "BeachBuoy"
+   ],
+   "tris_total": 2002,
+   "materials": [
+    "Prop_Boat_Trim",
+    "Prop_Buoy_Red",
+    "Prop_Buoy_White"
+   ],
+   "examples": [
+    "Beach_Buoy_01",
+    "Beach_Buoy_02",
+    "Beach_Buoy_03"
+   ]
+  },
+  "Beach_Crate": {
+   "count": 8,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "BeachCrate"
+   ],
+   "tris_total": 672,
+   "materials": [
+    "Timber",
+    "Timber_Dark"
+   ],
+   "examples": [
+    "Beach_Crate_01",
+    "Beach_Crate_02",
+    "Beach_Crate_03"
+   ]
+  },
+  "Beach_LifeRing": {
+   "count": 6,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "LifeRing"
+   ],
+   "tris_total": 1536,
+   "materials": [
+    "Prop_Buoy_White",
+    "Prop_Canvas_Red"
+   ],
+   "examples": [
+    "Beach_LifeRing_01",
+    "Beach_LifeRing_02",
+    "Beach_LifeRing_03"
+   ]
+  },
+  "Beach_Surfboard": {
+   "count": 4,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 3,
+   "mesh_names": [
+    "Surfboard_Cream",
+    "Surfboard_Orange",
+    "Surfboard_Red"
+   ],
+   "tris_total": 504,
+   "materials": [
+    "Prop_Canvas_Cream",
+    "Prop_Canvas_Red",
+    "Prop_Kayak_Orange"
+   ],
+   "examples": [
+    "Beach_Surfboard_01",
+    "Beach_Surfboard_02",
+    "Beach_Surfboard_03"
+   ]
+  },
+  "Beach_Towel": {
+   "count": 10,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 10,
+   "mesh_names": [
+    "Beach_Towel_01",
+    "Beach_Towel_02",
+    "Beach_Towel_03",
+    "Beach_Towel_04",
+    "Beach_Towel_05",
+    "Beach_Towel_06",
+    "Beach_Towel_07",
+    "Beach_Towel_08",
+    "Beach_Towel_09",
+    "Beach_Towel_10"
+   ],
+   "tris_total": 160,
+   "materials": [
+    "Prop_Canvas_Cream",
+    "Prop_Canvas_Red"
+   ],
+   "examples": [
+    "Beach_Towel_01",
+    "Beach_Towel_02",
+    "Beach_Towel_03"
+   ]
+  },
+  "Beach_Umbrella": {
+   "count": 10,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 2,
+   "mesh_names": [
+    "Umbrella_Cream",
+    "Umbrella_Red"
+   ],
+   "tris_total": 1320,
+   "materials": [
+    "Prop_Canvas_Cream",
+    "Prop_Canvas_Red",
+    "Timber"
+   ],
+   "examples": [
+    "Beach_Umbrella_01",
+    "Beach_Umbrella_02",
+    "Beach_Umbrella_03"
+   ]
+  },
   "Boardwalk": {
    "count": 1,
    "types": [
@@ -217,6 +377,30 @@
    ],
    "examples": [
     "Boardwalk"
+   ]
+  },
+  "Boat": {
+   "count": 4,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Boat_Row"
+   ],
+   "tris_total": 848,
+   "materials": [
+    "Prop_Boat_Hull",
+    "Prop_Boat_Trim",
+    "Timber"
+   ],
+   "examples": [
+    "Boat_01",
+    "Boat_02",
+    "Boat_03"
    ]
   },
   "COL_Barrier": {
@@ -598,6 +782,29 @@
     "Grass_002"
    ]
   },
+  "Kayak": {
+   "count": 4,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Kayak_Touring"
+   ],
+   "tris_total": 360,
+   "materials": [
+    "Prop_Kayak_Orange",
+    "Timber_Dark"
+   ],
+   "examples": [
+    "Kayak_01",
+    "Kayak_02",
+    "Kayak_03"
+   ]
+  },
   "Palm": {
    "count": 1000,
    "types": [
@@ -698,7 +905,7 @@
     "Pit_Door_Num_09",
     "Pit_Door_Num_10"
    ],
-   "tris_total": 319,
+   "tris_total": 603,
    "materials": [
     "Sign_Text_White"
    ],
@@ -720,7 +927,7 @@
    "mesh_names": [
     "Pit_Name_Text"
    ],
-   "tris_total": 118,
+   "tris_total": 178,
    "materials": [
     "Sign_Text_White"
    ],
@@ -926,7 +1133,7 @@
     "Sign_Dist_3244_150",
     "Sign_Dist_3244_50"
    ],
-   "tris_total": 1500,
+   "tris_total": 2820,
    "materials": [
     "Sign_Text_Black"
    ],
@@ -1262,6 +1469,59 @@
    ],
    "examples": [
     "Track_Road"
+   ]
+  },
+  "Track_SlotNum": {
+   "count": 12,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Track"
+   ],
+   "unique_meshes": 12,
+   "mesh_names": [
+    "Track_SlotNum_01",
+    "Track_SlotNum_02",
+    "Track_SlotNum_03",
+    "Track_SlotNum_04",
+    "Track_SlotNum_05",
+    "Track_SlotNum_06",
+    "Track_SlotNum_07",
+    "Track_SlotNum_08",
+    "Track_SlotNum_09",
+    "Track_SlotNum_10",
+    "Track_SlotNum_11",
+    "Track_SlotNum_12"
+   ],
+   "tris_total": 640,
+   "materials": [
+    "Track_Paint"
+   ],
+   "examples": [
+    "Track_SlotNum_01",
+    "Track_SlotNum_02",
+    "Track_SlotNum_03"
+   ]
+  },
+  "Track_StartLine": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Track"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Track_StartLine"
+   ],
+   "tris_total": 2,
+   "materials": [
+    "Track_Paint"
+   ],
+   "examples": [
+    "Track_StartLine"
    ]
   },
   "Tree": {

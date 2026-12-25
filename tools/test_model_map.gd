@@ -24,12 +24,24 @@ var failed := 0
 var _center: Array = []
 
 
-func _initialize() -> void:
-	_run()
-
-
 func _log(msg: String) -> void:
 	print("[MAP] " + msg)
+
+
+func _mesh_world_points(mi: MeshInstance3D) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	if mi.mesh == null:
+		return out
+	for s in mi.mesh.get_surface_count():
+		var arr := mi.mesh.surface_get_arrays(s)
+		var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		for v in verts:
+			out.append(mi.global_transform * v)
+	return out
+
+
+func _initialize() -> void:
+	_run()
 
 
 func _check(cond: bool, msg: String) -> void:
@@ -336,6 +348,91 @@ func _run() -> void:
 	_check(noise_bad.is_empty(),
 		"%s: every noise material has its roughness + normal noise (triplanar) (%s)" % [
 			map_id, str(noise_bad)])
+	# 鱼群游动（reef_swim.gdshader）：材质得是泳动 shader，网格得带 COLOR（侧向轴编码）
+	# 和 UV（尾重 / 相位）—— 缺任何一个，鱼会冻成标本且没有任何报错
+	var swim_bad: Array = []
+	for mat_name in MapMaterials.SWIM:
+		var sm := mats.get(mat_name) as ShaderMaterial
+		if sm == null or sm.shader == null or sm.get_shader_parameter("swim_spin") == null \
+				or sm.get_shader_parameter("wiggle_rate") == null:
+			swim_bad.append(mat_name)
+	_check(swim_bad.is_empty(),
+		"%s: every fish material runs the swim shader (%s)" % [map_id, str(swim_bad)])
+	var fish_nodes := 0
+	var fish_no_data: Array = []
+	for n in meshes:
+		var fmi := n as MeshInstance3D
+		if fmi.mesh == null or not String(fmi.name).begins_with("Fish_School_"):
+			continue
+		fish_nodes += 1
+		var has_col := false
+		var has_uv := true
+		for s in fmi.mesh.get_surface_count():
+			var fmt: int = fmi.mesh.surface_get_format(s)
+			if (fmt & Mesh.ARRAY_FORMAT_COLOR) != 0:
+				has_col = true
+			if (fmt & Mesh.ARRAY_FORMAT_TEX_UV) == 0:
+				has_uv = false
+		if not has_col or not has_uv:
+			fish_no_data.append(String(fmi.name))
+	_check(fish_nodes >= 3 and fish_no_data.is_empty(),
+		"%s: every fish school carries the swim data channels (COLOR + UV) (%d schools, bad %s)" % [
+			map_id, fish_nodes, str(fish_no_data)])
+	# 起跑线：路面上画的线 == 起终点门（gate 0）的真实位置，宽 12 m、厚 0.45 m；
+	# 12 个发车格编号都在 —— 过线判定 / 画出来的线 / 出生格位绑在同一组数字上
+	var line_mi: MeshInstance3D = null
+	var slot_nums := 0
+	for n in meshes:
+		var lmi := n as MeshInstance3D
+		if lmi.mesh == null:
+			continue
+		if String(lmi.name) == "Track_StartLine":
+			line_mi = lmi
+		elif String(lmi.name).begins_with("Track_SlotNum_"):
+			slot_nums += 1
+	var line_ok := false
+	var line_detail := "missing Track_StartLine"
+	if line_mi != null:
+		var lpts := _mesh_world_points(line_mi)
+		if lpts.size() >= 4:
+			var cen := Vector3.ZERO
+			for p in lpts:
+				cen += p
+			cen /= float(lpts.size())
+			var gate_pos: Vector3 = start_spec.get("position", Vector3.ZERO)
+			var fwd: Vector3 = start_spec.get("forward", Vector3.FORWARD)
+			fwd = Vector3(fwd.x, 0.0, fwd.z).normalized()
+			var left := Vector3.UP.cross(fwd).normalized()
+			var lat_min := 1e9
+			var lat_max := -1e9
+			var fwd_min := 1e9
+			var fwd_max := -1e9
+			for p in lpts:
+				var d := p - cen
+				var a := d.dot(left)
+				var b := d.dot(fwd)
+				lat_min = minf(lat_min, a)
+				lat_max = maxf(lat_max, a)
+				fwd_min = minf(fwd_min, b)
+				fwd_max = maxf(fwd_max, b)
+			var cdist := cen.distance_to(gate_pos)
+			var lwidth := lat_max - lat_min
+			var band := fwd_max - fwd_min
+			line_ok = cdist < 0.08 and absf(lwidth - 12.0) < 0.12 and absf(band - 0.45) < 0.09
+			line_detail = "centre %.3f m from gate 0, width %.2f m, band %.2f m" % [cdist, lwidth, band]
+	_check(line_ok, "%s: the painted start line sits on gate 0 (%s)" % [map_id, line_detail])
+	_check(slot_nums == 12, "%s: 12 painted grid slot numbers (%d)" % [map_id, slot_nums])
+	# 终点线判定平面 = 起跑线的真实位置（不是门架造型 / 出生点）：前进穿过 +1、反向 -1、
+	# 从赛道外 20 m 绕过去不算（0）
+	var sfwd_n: Vector3 = start_spec.get("forward", Vector3.FORWARD)
+	sfwd_n = Vector3(sfwd_n.x, 0.0, sfwd_n.z).normalized()
+	var sleft_n := Vector3.UP.cross(sfwd_n).normalized()
+	var ahead_pt := sp + sfwd_n * 2.0
+	var wide_pt := ahead_pt + sleft_n * 20.0
+	_check(MapAsset.start_line_crossed(map_id, spawn_pt, ahead_pt) == 1
+		and MapAsset.start_line_crossed(map_id, ahead_pt, spawn_pt) == -1
+		and MapAsset.start_line_crossed(map_id, wide_pt, wide_pt - sfwd_n * 4.0) == 0,
+		"%s: the finish-line plane follows the painted line position (+1 forward / -1 back / 0 off road)" % map_id)
 
 	# --- 3c) 天空 / 环境：地图配了 HDRI 但没挂上会静默退回程序化渐变（画面看着正常但没反射）
 	var we := sess.get_node_or_null("WorldEnvironment") as WorldEnvironment
@@ -347,9 +444,16 @@ func _run() -> void:
 	var def_env: Dictionary = CarSpecs.weather_env(map_id, CarSpecs.default_weather(map_id))
 	var hdri := String(def_env.get("sky_hdri", ""))
 	if not hdri.is_empty() and env != null and env.sky != null:
-		var pano := env.sky.sky_material as PanoramaSkyMaterial
-		_check(pano != null and pano.panorama != null,
-			"%s: the HDRI sky loads as a PanoramaSkyMaterial (%s)" % [map_id, hdri.get_file()])
+		# HDRI 天空走 sky_drift.gdshader（全景图 uniform `panorama` + 云层漂移）；
+		# 贴图 / shader 缺失时退回 PanoramaSkyMaterial —— 两种都算绑上了
+		var skym: Material = env.sky.sky_material
+		var pano_bound := false
+		if skym is PanoramaSkyMaterial:
+			pano_bound = (skym as PanoramaSkyMaterial).panorama != null
+		elif skym is ShaderMaterial:
+			pano_bound = (skym as ShaderMaterial).shader != null and (skym as ShaderMaterial).get_shader_parameter("panorama") != null
+		_check(pano_bound,
+			"%s: the HDRI sky is bound (sky drift shader / panorama material) (%s)" % [map_id, hdri.get_file()])
 		_check(env.sky.radiance_size == Sky.RADIANCE_SIZE_256,
 			"%s: the sky radiance map is 256 (paint / water reflections need it)" % map_id)
 	# --- 3d) 每档天气真的落到环境上：只靠静态表无法发现「weather_env 没被读」
@@ -377,8 +481,13 @@ func _run() -> void:
 		else:
 			var want_hdri := String(cfg.get("sky_hdri", ""))
 			if not want_hdri.is_empty() and ResourceLoader.exists(want_hdri):
-				var pano2 := penv.sky.sky_material as PanoramaSkyMaterial
-				if pano2 == null or pano2.panorama == null:
+				var psm: Material = penv.sky.sky_material
+				var hdri_ok := false
+				if psm is PanoramaSkyMaterial:
+					hdri_ok = (psm as PanoramaSkyMaterial).panorama != null
+				elif psm is ShaderMaterial:
+					hdri_ok = (psm as ShaderMaterial).get_shader_parameter("panorama") != null
+				if not hdri_ok:
 					wx_env_bad.append("%s:hdri-not-bound" % wid)
 			else:
 				var grad := penv.sky.sky_material as ProceduralSkyMaterial

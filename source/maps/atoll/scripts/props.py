@@ -15,7 +15,13 @@ from reef_kit import (
     rock_mesh, brain_mesh, staghorn_mesh, fan_mesh, school_mesh,
     scallop_data, conch_data, cowrie_data,
 )
-# Mesh generators (rock / coral / fish / shell) live in source/maps/lib/reef_kit.py.
+from beach_kit import (
+    boat_mesh, kayak_mesh, surfboard_mesh, umbrella_mesh, buoy_mesh,
+    life_ring_mesh, crate_mesh,
+)
+# Mesh generators (rock / coral / fish / shell) live in source/maps/lib/reef_kit.py;
+# beach life props (boat / kayak / surfboard / umbrella / buoy / life ring / crate) in
+# source/maps/lib/beach_kit.py.
 
 
 # --------------------------------------------------------------------------
@@ -57,12 +63,14 @@ def build_props(tr, tmats):
     m_rock = P.material("Reef_Rock")
     rock_src = [C.mesh_data("Rock_%d" % (v + 1), *rock_mesh(rng, 1.0), mats=[m_rock]) for v in range(5)]
     n_rock = 0
+    rock_pts = []
 
     def place_rock(x, y, sc):
         nonlocal n_rock
         z = float(L.terrain(x, y))
         C.instance("Rock_%03d" % n_rock, rock_src[int(rng.integers(0, 5))], (x, y, z - 0.12 * sc), rng.uniform(0, 6.283),
                    (sc * rng.uniform(0.8, 1.3), sc * rng.uniform(0.8, 1.3), sc * rng.uniform(0.7, 1.1)), "Props")
+        rock_pts.append((x, y, sc))
         n_rock += 1
 
     for _ in range(20000):
@@ -165,8 +173,9 @@ def build_props(tr, tmats):
             print("[props] no water deep enough for a school near (%.0f, %.0f)" % (sx, sy))
             continue
         x, y, h = spot
-        V, F = school_mesh(rng, cnt)
-        ob = C.make_mesh("Fish_School_%d" % (si + 1), V, F, "Props", mats=[m_fish[si % 3]])
+        V, F, SUV, SCOL = school_mesh(rng, cnt)
+        ob = C.make_mesh("Fish_School_%d" % (si + 1), V, F, "Props", mats=[m_fish[si % 3]],
+                         uv=SUV, attrs=SCOL)
         ob.location = (x, y, min(max(h + 0.6, -2.4), -0.55))
         ob.rotation_euler = (0.0, 0.0, rng.uniform(0, 6.283))
         schools += 1
@@ -227,4 +236,282 @@ def build_props(tr, tmats):
             kinds[kind] += 1
     info["shells"] = dict(counts=kinds, total=sum(kinds.values()), names=shells,
                           sites=[[round(c, 2) for c in s] for s in sites])
+
+    # ---- beach life props: boats / kayaks / surfboards / umbrellas / towels /
+    #      buoys / life rings / crates (generators in lib/beach_kit.py)
+    #
+    # Anchored around the 5 shell-cluster beach spots (deterministic, spread round the
+    # island), kept in the dry-sand band shore <= 13 m so the beach-fringe palms
+    # (shore > 14 m) and dune grass (shore > 13 m) never grow through an umbrella, and
+    # clear of the graded track corridor and the boardwalk.  Buoys float in the lagoon
+    # (depth -1.2..-4.2 m, inside the reef ring).  Life rings + 3 crates sit on the
+    # boardwalk deck.
+    brng = np.random.default_rng(31)
+    m_hull = P.material("Prop_Boat_Hull")
+    m_hull_trim = P.material("Prop_Boat_Trim")
+    m_kayak = P.material("Prop_Kayak_Orange")
+    m_canvas_red = P.material("Prop_Canvas_Red")
+    m_canvas_cream = P.material("Prop_Canvas_Cream")
+    m_buoy_red = P.material("Prop_Buoy_Red")
+    m_buoy_white = P.material("Prop_Buoy_White")
+    m_wood = P.material("Timber")
+    m_wood_dark = P.material("Timber_Dark")
+
+    def _beach_src(name, gen, mats, **kw):
+        V, F, FM = gen(brng, **kw)
+        return C.mesh_data(name, V, F, mats=mats, face_mat=FM, sharp_angle=40)
+
+    boat_src = _beach_src("Boat_Row", boat_mesh, [m_hull, m_hull_trim, m_wood])
+    kayak_src = _beach_src("Kayak_Touring", kayak_mesh, [m_kayak, m_wood_dark])
+    surf_src = [
+        _beach_src("Surfboard_Cream", surfboard_mesh, [m_canvas_cream]),
+        _beach_src("Surfboard_Red", surfboard_mesh, [m_canvas_red]),
+        _beach_src("Surfboard_Orange", surfboard_mesh, [m_kayak]),
+    ]
+    umb_src = [
+        _beach_src("Umbrella_Red", umbrella_mesh, [m_canvas_red, m_wood]),
+        _beach_src("Umbrella_Cream", umbrella_mesh, [m_canvas_cream, m_wood]),
+    ]
+    buoy_src = _beach_src("BeachBuoy", buoy_mesh, [m_buoy_red, m_buoy_white, m_hull_trim])
+    ring_src = _beach_src("LifeRing", life_ring_mesh, [m_buoy_white, m_canvas_red])
+    crate_src = _beach_src("BeachCrate", crate_mesh, [m_wood, m_wood_dark])
+
+    occupied = [(float(sx), float(sy), 1.3) for (sx, sy) in sites]
+    occupied += [(float(x), float(y), max(1.0, float(sc) * 0.7)) for (x, y, sc) in rock_pts]
+
+    def take(x, y, r, ignore=None):
+        for (px, py, pr) in occupied:
+            if ignore is not None and abs(px - ignore[0]) < 1e-6 and abs(py - ignore[1]) < 1e-6:
+                continue
+            if math.hypot(x - px, y - py) < r + pr:
+                return False
+        occupied.append((float(x), float(y), float(r)))
+        return True
+
+    def shore_grad(x, y, e=2.0):
+        gx = float(L.shore_dist(x + e, y) - L.shore_dist(x - e, y)) / (2.0 * e)
+        gy = float(L.shore_dist(x, y + e) - L.shore_dist(x, y - e)) / (2.0 * e)
+        return gx, gy
+
+    def dry_sand(x, y, margin=6.5, bw=9.0, smin=2.5, smax=13.0, zmin=0.30):
+        z = float(L.terrain(x, y))
+        if z < zmin:
+            return None
+        sd = float(L.shore_dist(x, y))
+        if sd < smin or sd > smax:
+            return None
+        if not clear_of_track(x, y, margin):
+            return None
+        if _seg_dist(x, y, ja, jb) < bw:
+            return None
+        return z
+
+    def around(anchor, rmin, rmax, n=120):
+        for _ in range(n):
+            a = brng.uniform(0.0, 6.283)
+            r = brng.uniform(rmin, rmax)
+            px = float(anchor[0]) + math.cos(a) * r
+            py = float(anchor[1]) + math.sin(a) * r
+            if abs(px) < ax and abs(py) < ay:
+                yield px, py
+
+    def walk_to_shore(anchor, target_sd, span=50.0):
+        gx, gy = shore_grad(float(anchor[0]), float(anchor[1]))
+        gl = math.hypot(gx, gy)
+        if gl < 1e-6:
+            return None
+        dx, dy = -gx / gl, -gy / gl
+        for _ in range(60):
+            d = brng.uniform(0.0, span)
+            px = float(anchor[0]) + dx * d + brng.normal(0.0, 4.0)
+            py = float(anchor[1]) + dy * d + brng.normal(0.0, 4.0)
+            if abs(float(L.shore_dist(px, py)) - target_sd) < 1.8:
+                return px, py
+        return None
+
+    def towel_object(name, x, y, rot, mat, w=0.85, l=1.75):
+        nx, nz = 3, 5
+        V, F = [], []
+        ca, sa = math.cos(rot), math.sin(rot)
+        for j in range(nz):
+            v = -l * 0.5 + l * j / (nz - 1)
+            for i in range(nx):
+                u = -w * 0.5 + w * i / (nx - 1)
+                px = x + ca * u - sa * v
+                py = y + sa * u + ca * v
+                V.append((px, py, float(L.terrain(px, py)) + 0.028))
+        for j in range(nz - 1):
+            for i in range(nx - 1):
+                a = j * nx + i
+                F.append((a, a + 1, a + 1 + nx, a + nx))
+        return C.make_mesh(name, V, F, "Props", mats=[mat])
+
+    beach = dict(boats=0, kayaks=0, surfboards=0, umbrellas=0, towels=0,
+                 buoys=0, life_rings=0, crates=0)
+
+    # umbrellas: 2 per shell-cluster beach spot, towel beside each
+    umbrellas = []
+    for anchor in sites:
+        for _ in range(2):
+            for (x, y) in around(anchor, 4.0, 30.0, n=90):
+                z = dry_sand(x, y)
+                if z is None:
+                    continue
+                hs = [float(L.terrain(x + 1.2 * math.cos(a), y + 1.2 * math.sin(a)))
+                      for a in (0.0, 1.57, 3.14, 4.71)]
+                if max(hs) - min(hs) > 0.28:
+                    continue
+                if not take(x, y, 1.8):
+                    continue
+                k = beach["umbrellas"]
+                rot = float(brng.uniform(0.0, 6.283))
+                C.instance("Beach_Umbrella_%02d" % (k + 1), umb_src[k % 2],
+                           (x, y, z - 0.02), rot, float(brng.uniform(0.92, 1.08)), "Props")
+                beach["umbrellas"] += 1
+                umbrellas.append((x, y, z, rot))
+                break
+    for k, (ux, uy, _uz, urot) in enumerate(umbrellas):
+        for _ in range(14):
+            a = brng.uniform(0.0, 6.283)
+            r = brng.uniform(1.15, 1.7)
+            tx, ty = ux + math.cos(a) * r, uy + math.sin(a) * r
+            if dry_sand(tx, ty, margin=4.0, bw=6.0) is None:
+                continue
+            if not take(tx, ty, 0.55, ignore=(ux, uy)):
+                continue
+            mat = m_canvas_cream if k % 2 == 0 else m_canvas_red
+            towel_object("Beach_Towel_%02d" % (beach["towels"] + 1), tx, ty,
+                         float(brng.uniform(0.0, 6.283)), mat)
+            beach["towels"] += 1
+            break
+
+    # surfboards: lying beside the first four umbrellas
+    for (ux, uy, _uz, _urot) in umbrellas[:4]:
+        for _ in range(16):
+            a = brng.uniform(0.0, 6.283)
+            r = brng.uniform(1.9, 2.9)
+            sx, sy = ux + math.cos(a) * r, uy + math.sin(a) * r
+            z = dry_sand(sx, sy, margin=4.0, bw=6.0)
+            if z is None:
+                continue
+            rot = float(brng.uniform(0.0, 6.283))
+            hs = [float(L.terrain(sx + math.cos(rot) * t, sy + math.sin(rot) * t)) for t in (-1.0, 0.0, 1.0)]
+            if max(hs) - min(hs) > 0.22:
+                continue
+            if not take(sx, sy, 1.2, ignore=(ux, uy)):
+                continue
+            k = beach["surfboards"]
+            C.instance("Beach_Surfboard_%02d" % (k + 1), surf_src[k % len(surf_src)],
+                       (sx, sy, sum(hs) / len(hs) + 0.03), rot, 1.0, "Props")
+            beach["surfboards"] += 1
+            break
+
+    # beached rowboats: one per beach spot, bow towards the water, half out of the sand
+    for anchor in sites:
+        if beach["boats"] >= 5:
+            break
+        spot = walk_to_shore(anchor, float(brng.uniform(2.2, 5.2)))
+        if spot is None:
+            continue
+        bx, by = spot
+        if float(L.terrain(bx, by)) < -0.25:
+            continue
+        if not clear_of_track(bx, by, 9.0) or _seg_dist(bx, by, ja, jb) < 12.0:
+            continue
+        gx, gy = shore_grad(bx, by)
+        gl = math.hypot(gx, gy) or 1.0
+        rot = math.atan2(-gy / gl, -gx / gl) + float(brng.uniform(-0.35, 0.35))
+        hs = []
+        for (du, dv) in ((1.7, 0.0), (-1.7, 0.0), (0.0, 0.68), (0.0, -0.68), (0.0, 0.0)):
+            qx = bx + math.cos(rot) * du - math.sin(rot) * dv
+            qy = by + math.sin(rot) * du + math.cos(rot) * dv
+            hs.append(float(L.terrain(qx, qy)))
+        if max(hs) > 0.95 or min(hs) < -0.55 or max(hs) - min(hs) > 0.8:
+            continue
+        if not take(bx, by, 2.3):
+            continue
+        k = beach["boats"]
+        C.instance("Boat_%02d" % (k + 1), boat_src,
+                   (bx, by, float(np.percentile(hs, 30)) + 0.46), rot,
+                   float(brng.uniform(0.92, 1.06)), "Props")
+        beach["boats"] += 1
+
+    # kayaks: on the dry sand near the first four beach spots
+    for anchor in sites:
+        if beach["kayaks"] >= 4:
+            break
+        for (x, y) in around(anchor, 5.0, 34.0, n=90):
+            z = dry_sand(x, y)
+            if z is None:
+                continue
+            gx, gy = shore_grad(x, y)
+            rot = math.atan2(gx, gy) + float(brng.uniform(-0.5, 0.5))   # along the shoreline
+            hs = [float(L.terrain(x + math.cos(rot) * t, y + math.sin(rot) * t)) for t in (-1.5, 0.0, 1.5)]
+            if max(hs) - min(hs) > 0.36:
+                continue
+            if not take(x, y, 1.3):
+                continue
+            k = beach["kayaks"]
+            C.instance("Kayak_%02d" % (k + 1), kayak_src,
+                       (x, y, sum(hs) / len(hs) + 0.21), rot, 1.0, "Props")
+            beach["kayaks"] += 1
+            break
+
+    # crates: 5 on the sand near the beach spots
+    for anchor in sites:
+        if beach["crates"] >= 5:
+            break
+        for (x, y) in around(anchor, 3.0, 26.0, n=80):
+            z = dry_sand(x, y)
+            if z is None or not take(x, y, 0.9):
+                continue
+            k = beach["crates"]
+            C.instance("Beach_Crate_%02d" % (k + 1), crate_src, (x, y, z - 0.015),
+                       float(brng.uniform(0.0, 6.283)), float(brng.uniform(0.9, 1.15)), "Props")
+            beach["crates"] += 1
+            break
+
+    # lagoon buoys: anchored channel markers in the shallows inside the reef ring
+    for _ in range(60000):
+        if beach["buoys"] >= 14:
+            break
+        x = float(rng.uniform(-ax, ax))
+        y = float(rng.uniform(-ay, ay))
+        z = float(L.terrain(x, y))
+        if z > -1.2 or z < -4.2:
+            continue
+        if float(L.ring_dist(x, y)) > -25.0:
+            continue
+        if float(L.shore_dist(x, y)) > -12.0:
+            continue
+        if not clear_of_track(x, y, 14.0) or _seg_dist(x, y, ja, jb) < 14.0:
+            continue
+        if not take(x, y, 4.0):
+            continue
+        k = beach["buoys"]
+        C.instance("Beach_Buoy_%02d" % (k + 1), buoy_src, (x, y, 0.0),
+                   float(rng.uniform(0.0, 6.283)), float(rng.uniform(0.9, 1.15)), "Props")
+        beach["buoys"] += 1
+
+    # boardwalk deck: life rings flat on the planks + 3 crates, clear of the villa spurs
+    ba, bb = np.asarray(ja, dtype=float), np.asarray(jb, dtype=float)
+    bd = (bb - ba) / np.linalg.norm(bb - ba)
+    bn = np.array([-bd[1], bd[0]])
+    bln = float(np.linalg.norm(bb - ba))
+    deck_z = float(L.DECK_Z)
+    for k, fr in enumerate((0.065, 0.145, 0.305, 0.50, 0.665, 0.93)):
+        side = 1 if k % 2 == 0 else -1
+        p = ba + bd * (fr * bln) + bn * side * 0.58
+        C.instance("Beach_LifeRing_%02d" % (k + 1), ring_src, (float(p[0]), float(p[1]), deck_z + 0.015),
+                   float(brng.uniform(0.0, 6.283)), 1.0, "Props")
+        beach["life_rings"] += 1
+    for k, fr in enumerate((0.10, 0.40, 0.74)):
+        side = 1 if k % 2 == 0 else -1
+        p = ba + bd * (fr * bln) + bn * side * 0.85
+        rot = math.atan2(bd[1], bd[0]) + float(brng.uniform(-0.35, 0.35))
+        C.instance("Beach_Crate_%02d" % (beach["crates"] + 1), crate_src,
+                   (float(p[0]), float(p[1]), deck_z), rot, float(brng.uniform(0.85, 1.0)), "Props")
+        beach["crates"] += 1
+
+    info["beach"] = beach
     return info

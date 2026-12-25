@@ -23,7 +23,7 @@ glb 本身只有纯色材质；写实材质在 Godot 侧按**材质名**补：`s
 
 ```bash
 make maps        # Blender 侧重新构建 → assets/maps/atoll/
-make map-check   # Blender 侧验收 37 项（轴向 / 碰撞网格 / 面数预算 / 场景内容）
+make map-check   # Blender 侧验收 41 项（轴向 / 碰撞网格 / 面数预算 / 场景内容）
 make map-shot    # 选图页的 3 张实机景色照（自由机位、不拍车，要开窗口）
 make test-map    # Godot 侧模型地图门禁
 ```

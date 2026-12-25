@@ -42,6 +42,9 @@ const FOLIAGE_SHADER := "res://scripts/game/foliage.gdshader"
 ## 门架横幅 shader（见 banner.gdshader）：纯色 + 风吹摆动（只挂在 Sign_Gantry_*_Banner 实例上）
 const BANNER_SHADER := "res://scripts/game/banner.gdshader"
 
+## 鱼群游动 shader（见 reef_swim.gdshader）：整群巡游 + 逐鱼摆尾
+const REEF_SWIM_SHADER := "res://scripts/game/reef_swim.gdshader"
+
 ## glb 材质名 → 贴图覆盖配置。
 ##
 ## - `tex`：贴图集目录名（assets/textures/pbr/<tex>/）
@@ -214,16 +217,6 @@ const NOISE := {
 	"Shell_Cowrie_Lip": {
 		"kind": "soft", "tile": 0.3, "rough": 1.4, "normal": 0.14,
 	},
-	# --- 鱼群（水下，保留原色）
-	"Fish_Orange": {
-		"kind": "soft", "tile": 0.3, "rough": 1.3, "normal": 0.15,
-	},
-	"Fish_Blue": {
-		"kind": "soft", "tile": 0.3, "rough": 1.3, "normal": 0.15,
-	},
-	"Fish_Yellow": {
-		"kind": "soft", "tile": 0.3, "rough": 1.3, "normal": 0.15,
-	},
 	# --- 维修区大楼（屋顶金属板 / 条纹卷帘门 / 上层玻璃带 / 深色金属构件）
 	"Pit_Trim": {
 		"kind": "steel", "tile": 0.9, "rough": 1.35, "normal": 0.12,
@@ -246,6 +239,17 @@ const NOISE := {
 		"kind": "soft", "tile": 1.0, "rough": 1.5, "normal": 0.04,
 		"metallic": 0.52, "tint": Color(0.30, 0.36, 0.42),
 	},
+}
+
+## 鱼群游动材质（按 glb 材质名，见 reef_swim.gdshader）。
+## Fish_School_* 的几何是静态的一群鱼，顶点数据（UV = 尾重 / 相位，COLOR = 鱼的侧向轴）
+## 由 source/maps/lib/reef_kit.py::school_mesh 写入；这里按材质配游动参数（保留 glb 原色 /
+## 粗糙度 / 金属度）：`spin` 整群巡游角速度（rad/s，负值反向）、`bob` 上下浮动幅度（m）、
+## `wiggle` 摆尾幅度（m）、`rate` 摆尾频率（rad/s）。
+const SWIM := {
+	"Fish_Orange": {"spin": 0.055, "bob": 0.14, "wiggle": 0.020, "rate": 6.4},
+	"Fish_Blue": {"spin": -0.048, "bob": 0.12, "wiggle": 0.018, "rate": 7.2},
+	"Fish_Yellow": {"spin": 0.041, "bob": 0.16, "wiggle": 0.022, "rate": 5.8},
 }
 
 ## 水面材质参数（按 glb 材质名，见 water.gdshader）。
@@ -450,6 +454,9 @@ static func apply(model: Node, overrides: Dictionary = {}) -> int:
 			if foliage_noise == null:
 				foliage_noise = _noise_tex(7104, 0.05, 256, false, 0.0, 3)
 			built[mat_name] = _build_foliage_material(mat_name, sources[mat_name], foliage_noise)
+			textured += 1
+		elif SWIM.has(mat_name):
+			built[mat_name] = _build_swim_material(mat_name, sources[mat_name])
 			textured += 1
 		elif NOISE.has(mat_name):
 			if surface_noise.is_empty():
@@ -835,6 +842,24 @@ static func _build_material(mat_name: String, src: StandardMaterial3D) -> Standa
 	# 掠射角（路面 / 远处地形）各向异性过滤，避免贴图糊成一片
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return m
+
+
+## 按 SWIM 表造一份鱼群游动 ShaderMaterial（见 reef_swim.gdshader）：保留 glb 原色 /
+## 粗糙度 / 金属度，顶点阶段整群巡游 + 逐鱼摆尾（UV / COLOR 是数据通道，不参与 albedo）。
+static func _build_swim_material(mat_name: String, src: StandardMaterial3D) -> ShaderMaterial:
+	var spec: Dictionary = SWIM[mat_name]
+	var sm := ShaderMaterial.new()
+	sm.resource_name = mat_name
+	sm.shader = load(REEF_SWIM_SHADER) as Shader
+	var lin: Color = src.albedo_color.srgb_to_linear()
+	sm.set_shader_parameter("base_color", Vector3(lin.r, lin.g, lin.b))
+	sm.set_shader_parameter("base_roughness", src.roughness)
+	sm.set_shader_parameter("base_metallic", src.metallic)
+	sm.set_shader_parameter("swim_spin", float(spec.get("spin", 0.05)))
+	sm.set_shader_parameter("bob_amp", float(spec.get("bob", 0.14)))
+	sm.set_shader_parameter("wiggle_amp", float(spec.get("wiggle", 0.02)))
+	sm.set_shader_parameter("wiggle_rate", float(spec.get("rate", 6.6)))
+	return sm
 
 
 ## 按 NOISE 表的一项造一份噪声微变化材质：从 glb 原材质复制，保留原色 / 金属度，

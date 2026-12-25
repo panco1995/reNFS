@@ -94,6 +94,14 @@ SPECS = {
     "Shell_Conch": dict(color=(0.76, 0.58, 0.40), rough=0.4),
     "Shell_Cowrie": dict(color=(0.62, 0.48, 0.30), rough=0.12),
     "Shell_Cowrie_Lip": dict(color=(0.95, 0.92, 0.88), rough=0.12),
+    # ---- beach life props (boats / kayaks / umbrellas / buoys / life rings) ---
+    "Prop_Boat_Hull": dict(color=(0.80, 0.82, 0.82), rough=0.35),
+    "Prop_Boat_Trim": dict(color=(0.055, 0.17, 0.36), rough=0.42),
+    "Prop_Kayak_Orange": dict(color=(0.90, 0.42, 0.08), rough=0.35),
+    "Prop_Canvas_Red": dict(color=(0.72, 0.16, 0.10), rough=0.8),
+    "Prop_Canvas_Cream": dict(color=(0.86, 0.80, 0.62), rough=0.85),
+    "Prop_Buoy_Red": dict(color=(0.80, 0.08, 0.05), rough=0.32),
+    "Prop_Buoy_White": dict(color=(0.86, 0.87, 0.84), rough=0.32),
     # ---- flora -------------------------------------------------------------
     "Palm_Trunk": dict(color=(0.27, 0.21, 0.15), rough=0.85),
     "Palm_Frond": dict(color=(0.075, 0.19, 0.035), rough=0.45),
@@ -117,7 +125,7 @@ SPECS = {
 # Prefix whitelist enforced by verify.py (material_names_prefixed).
 NAME_PREFIXES = ("Track", "Kerb", "Barrier", "Sign", "Terrain", "Water", "Palm",
                  "Shrub", "Tree", "Banana", "Pandanus", "Grass",
-                 "Coral", "Fish", "Shell", "Reef", "Timber", "Pit", "Villa")
+                 "Coral", "Fish", "Shell", "Reef", "Timber", "Pit", "Villa", "Prop")
 
 
 def _blend(mat):

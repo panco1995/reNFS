@@ -29,6 +29,8 @@ const COUNTDOWN_DELAY := 0.5
 const COUNTDOWN_STEP := 0.8
 const COUNTDOWN_HOLD := 0.8
 const COUNTDOWN_GO := 1.2
+## HDRI 天空的漂移 shader（见 sky_drift.gdshader）：全景图 + 云层缓慢位移。
+const SKY_DRIFT_SHADER := "res://scripts/game/sky_drift.gdshader"
 
 var map_id := ""
 var car_id := ""
@@ -147,8 +149,10 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.background_energy_multiplier = 1.0
 
-	# 天空：地图配了 HDRI 就用全景天空（PanoramaSkyMaterial，反射 / 环境光的
-	# 唯一来源，车漆 / 玻璃 / 水面 / 金属都靠它）；没有就退回程序化渐变。
+	# 天空：地图配了 HDRI 就用全景天空（反射 / 环境光的唯一来源，车漆 / 玻璃 /
+	# 水面 / 金属都靠它）；没有就退回程序化渐变。HDRI 走 sky_drift.gdshader（同一张
+	# 全景图 + 云层缓慢漂移，替代静态的 PanoramaSkyMaterial；贴图 / shader 缺失时退回
+	# PanoramaSkyMaterial）。
 	# `sky_rotation` 是贴图相对世界的旋转（度）：把贴图里的太阳转到与 `sun_rot`
 	# 同一个方向，否则影子方向和画面里的太阳圆盘会错位（见 docs/solved.md）。
 	# 天气通过 env_cfg 覆盖这组字段（见 CarSpecs.WEATHERS）。
@@ -156,10 +160,22 @@ func _build_environment() -> void:
 	var sky_mat: Material
 	var hdri_path := String(env_cfg.get("sky_hdri", ""))
 	if not hdri_path.is_empty() and ResourceLoader.exists(hdri_path):
-		var pano := PanoramaSkyMaterial.new()
-		pano.panorama = load(hdri_path) as Texture2D
-		pano.energy_multiplier = float(env_cfg.get("sky_energy", 1.0))
-		sky_mat = pano
+		var pano_tex := load(hdri_path) as Texture2D
+		var drift_shader := load(SKY_DRIFT_SHADER) as Shader
+		if pano_tex != null and drift_shader != null:
+			var drift := ShaderMaterial.new()
+			drift.shader = drift_shader
+			drift.set_shader_parameter("panorama", pano_tex)
+			drift.set_shader_parameter("energy", float(env_cfg.get("sky_energy", 1.0)))
+			sky_mat = drift
+			# TIME 驱动的 sky shader 每帧都会让辐射图变脏；改用增量更新（分帧刷新），
+			# 云飘得很慢，反射图晚几帧跟上完全看不出来，别白花每帧 6 遍天空渲染。
+			sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+		else:
+			var pano := PanoramaSkyMaterial.new()
+			pano.panorama = pano_tex
+			pano.energy_multiplier = float(env_cfg.get("sky_energy", 1.0))
+			sky_mat = pano
 		var rot: Vector3 = env_cfg.get("sky_rotation", Vector3.ZERO)
 		env.sky_rotation = Vector3(deg_to_rad(rot.x), deg_to_rad(rot.y), deg_to_rad(rot.z))
 	else:
