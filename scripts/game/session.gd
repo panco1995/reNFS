@@ -49,11 +49,12 @@ var camera: CameraRig
 var lights: CarLights
 ## 车内动态件（方向盘转动 / 仪表指针 / 驾驶位眼点），见 car_interior.gd。
 var interior: CarInterior
-## 车辆视觉特效（0 物理改动、只读物理状态）：胎痕 / 胎烟 / 尾气 + 回火。
-## 见 skid_marks.gd / wheel_fx.gd / exhaust_fx.gd。
+## 车辆视觉特效（0 物理改动、只读物理状态）：胎痕 / 胎烟 + 扬尘 + 水雾 / 尾气 + 回火 / 撞墙火花。
+## 见 skid_marks.gd / wheel_fx.gd / exhaust_fx.gd / impact_fx.gd。
 var skid_marks: SkidMarks
 var wheel_fx: WheelFx
 var exhaust_fx: ExhaustFx
+var impact_fx: ImpactFx
 var map_body: StaticBody3D
 var spawn_point := Vector3.ZERO
 var spawn_normal := Vector3.UP
@@ -727,6 +728,10 @@ func _build_vehicle() -> bool:
 	exhaust_fx.name = "ExhaustFx"
 	exhaust_fx.setup(vehicle, car.get("exhaust_tips", []), env_cfg)
 	add_child(exhaust_fx)
+	impact_fx = ImpactFx.new()
+	impact_fx.name = "ImpactFx"
+	impact_fx.setup(env_cfg)
+	add_child(impact_fx)
 	return true
 
 # ---------------------------------------------------------------- camera
@@ -829,6 +834,8 @@ func _on_body_entered(_body: Node) -> void:
 	## body_entered 回调里 direct state 有效（实测有 contact_count / 冲量 / 接触点 / 法线）。
 	## 冲量 = 质量 × 速度变化；多个接触点优先取打在 `_body` 上的、其次冲量最大的。
 	var impulse := 0.0
+	var cpos := vehicle.global_position
+	var cn := Vector3.UP
 	var st := PhysicsServer3D.body_get_direct_state(vehicle.get_rid())
 	if st != null and st.get_contact_count() > 0:
 		var best := -1.0
@@ -839,11 +846,17 @@ func _on_body_entered(_body: Node) -> void:
 			if score > best:
 				best = score
 				impulse = imp
+				cpos = st.get_contact_local_position(ci)
+				cn = st.get_contact_local_normal(ci)
 	var strength := clampf(impulse / SHAKE_IMPULSE_SCALE, 0.0, 1.0)
 	# 音效门槛比镜头抖动低：轻蹭不抖镜头，但也要听得见
 	if strength >= SHAKE_MIN_STRENGTH * 0.5 and _crash_cd <= 0.0:
 		_crash_cd = 0.22
 		AudioManager.play_crash(strength)
+	# 撞墙火花 + 尘土 + 橙色闪光（门槛更低；草地 / 沙地组火花减半、尘土加浓）
+	if impact_fx != null and strength >= 0.03:
+		var soft := _body != null and _body.is_in_group(SCENERY_GROUP)
+		impact_fx.burst(cpos, cn, strength, soft)
 	if camera == null or _shake_cd > 0.0 or strength < SHAKE_MIN_STRENGTH:
 		return
 	_shake_cd = SHAKE_COOLDOWN
