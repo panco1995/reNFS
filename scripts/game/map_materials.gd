@@ -34,6 +34,14 @@ const TERRAIN_UNIFORMS := {
 	"Terrain_Sand": "sand", "Terrain_Soil": "soil", "Terrain_ReefRock": "reef",
 }
 
+## 山地地形三层（alpine）：草甸 / 裸岩 / 积雪 —— 共用 terrain_alpine.gdshader（无海面湿沙 / 焦散）
+const TERRAIN_ALPINE_SHADER := "res://scripts/game/terrain_alpine.gdshader"
+const TERRAIN_ALPINE_LAYERS := ["Terrain_Grass", "Terrain_Rock", "Terrain_Snow"]
+## 三个层名 → shader uniform 前缀
+const TERRAIN_ALPINE_UNIFORMS := {
+	"Terrain_Grass": "grass", "Terrain_Rock": "rock", "Terrain_Snow": "snow",
+}
+
 ## 水面 shader（见 water.gdshader）：glb 里的水面是一张 y=0 的平面网格 + 纯色材质
 const WATER_SHADER := "res://scripts/game/water.gdshader"
 
@@ -85,6 +93,28 @@ const MATERIALS := {
 	"Reef_Rock": {
 		"tex": "coral_ground_02", "map": "triplanar", "tile": 1.6,
 		"tint": Color(0.50, 0.52, 0.52), "rough": 1.0, "normal": 0.9,
+	},
+	# --- 山地地形三层（alpine：草甸 / 裸岩 / 积雪，无 UV，三平面投影）与花岗岩巨石
+	"Terrain_Grass": {
+		"tex": "aerial_grass_rock", "map": "triplanar", "tile": 13.0,
+		"tint": Color(0.72, 0.98, 0.94), "rough": 1.0, "normal": 0.50,
+	},
+	"Terrain_Rock": {
+		"tex": "rock_face", "map": "triplanar", "tile": 14.0,
+		"tint": Color(0.86, 1.00, 1.20), "rough": 1.0, "normal": 0.75,
+	},
+	"Terrain_Snow": {
+		"tex": "snow_02", "map": "triplanar", "tile": 20.0,
+		"tint": Color(1.06, 1.06, 1.09), "rough": 1.0, "normal": 1.15,
+	},
+	"Rock_Granite": {
+		"tex": "rock_face", "map": "triplanar", "tile": 2.6,
+		"tint": Color(0.82, 0.94, 1.12), "rough": 1.0, "normal": 1.0,
+	},
+	# 针叶树干（Pine_Trunk 走 foliage shader 的三平面树皮分支，贴图 / 平铺 / 色调取自这里）
+	"Pine_Trunk": {
+		"tex": "palm_bark", "map": "triplanar", "tile": 0.75,
+		"tint": Color(0.62, 0.52, 0.44), "rough": 1.0, "normal": 1.0,
 	},
 	# --- 木作
 	"Timber": {
@@ -451,6 +481,20 @@ const FOLIAGE := {
 		"vein": 0.30, "vein_count": 20.0, "vein_width": 0.14,
 		"dry": 0.40, "dry_tile": 0.4, "hue": 0.18, "cell": 0.45,
 	},
+	# --- 针叶树（alpine）：树干走三平面树皮，折叶枝卡（UV 菱形叶卡）走纯色 + cut 1
+	"Pine_Trunk": {
+		"mat": "Pine_Trunk",
+		"sway": 0.10, "speed": 0.75,
+	},
+	"Pine_Needle": {
+		"color": Color(0.10, 0.23, 0.10), "tip": Color(0.21, 0.36, 0.15), "tip_mix": 0.9,
+		"backlight": Color(0.16, 0.30, 0.11),
+		"rough": 0.62, "spec": 0.32, "noise": 0.20, "noise_tile": 1.2,
+		"sway": 0.10, "speed": 0.8,
+		"cut": 1, "cut_teeth": 5.0, "cut_serr": 0.16, "cut_taper": 1.45,
+		"vein": 0.28, "vein_count": 9.0, "vein_width": 0.15,
+		"dry": 0.26, "dry_tile": 0.4, "hue": 0.16, "cell": 0.8,
+	},
 	"Grass_Blade": {
 		"color": Color(0.42, 0.46, 0.22), "tip": Color(0.66, 0.62, 0.32), "tip_mix": 0.9,
 		"backlight": Color(0.48, 0.50, 0.22),
@@ -489,8 +533,13 @@ static func apply(model: Node, overrides: Dictionary = {}, rain: float = 0.0) ->
 	# --- 第二遍：按名字造替换材质
 	var built := {}  ## glb 材质名 → 替换后的材质（没命中表的保持原材质）
 	var terrain: ShaderMaterial = null
+	var terrain_layers: Array = []
 	if _has_all(sources, TERRAIN_LAYERS):
 		terrain = _build_terrain_material(sources)
+		terrain_layers = TERRAIN_LAYERS
+	elif _has_all(sources, TERRAIN_ALPINE_LAYERS):
+		terrain = _build_terrain_alpine_material(sources)
+		terrain_layers = TERRAIN_ALPINE_LAYERS
 	# 水面：波浪法线 / 泡沫噪声是运行时生成的（NoiseTexture2D），两张水面材质共用
 	var water_noise := {}  ## 懒加载：只有模型里真的有水面材质才生成
 	# 植被：叶片用的世界空间斑驳噪声，也是运行时生成
@@ -499,7 +548,7 @@ static func apply(model: Node, overrides: Dictionary = {}, rain: float = 0.0) ->
 	var surface_noise := {}
 	var textured := 0
 	for mat_name in sources:
-		if terrain != null and TERRAIN_LAYERS.has(mat_name):
+		if terrain != null and terrain_layers.has(mat_name):
 			built[mat_name] = terrain
 			textured += 1
 		elif WATER.has(mat_name):
@@ -705,6 +754,29 @@ static func _build_terrain_material(sources: Dictionary) -> ShaderMaterial:
 		sm.set_shader_parameter(prefix + "_normal_scale", float(spec.get("normal", 1.0)))
 	# 水下焦散噪声（灰度，运行时生成，不入库）
 	sm.set_shader_parameter("caustic_noise", _noise_tex(7301, 0.045, 256, false, 0.0, 3))
+	return sm
+
+
+## 山地地形三层（草甸 / 裸岩 / 积雪）合成一套 ShaderMaterial：按顶点色 masks
+## 归一化加权、贴图三平面投影。每层的贴图 / 平铺米数 / 色调 / 法线强度取自 MATERIALS 表。
+static func _build_terrain_alpine_material(sources: Dictionary) -> ShaderMaterial:
+	var sm := ShaderMaterial.new()
+	sm.resource_name = "Terrain_Alpine"
+	sm.shader = load(TERRAIN_ALPINE_SHADER) as Shader
+	for layer_name in TERRAIN_ALPINE_LAYERS:
+		var prefix: String = TERRAIN_ALPINE_UNIFORMS[layer_name]
+		var spec: Dictionary = MATERIALS[layer_name]
+		var tex_id := String(spec.tex)
+		sm.set_shader_parameter(prefix + "_albedo", _tex(tex_id, "diff"))
+		sm.set_shader_parameter(prefix + "_normal", _tex(tex_id, "nor_gl"))
+		sm.set_shader_parameter(prefix + "_orm", _tex(tex_id, "arm"))
+		sm.set_shader_parameter(prefix + "_tile", float(spec.get("tile", 4.0)))
+		var lin: Color = (spec.get("tint", Color.WHITE) as Color).srgb_to_linear()
+		sm.set_shader_parameter(prefix + "_tint", Vector3(lin.r, lin.g, lin.b))
+		# 基础粗糙度取 glb 原值，再乘表里的倍率（粗糙度贴图在 shader 里再乘）
+		sm.set_shader_parameter(prefix + "_rough",
+			float(sources[layer_name].roughness) * float(spec.get("rough", 1.0)))
+		sm.set_shader_parameter(prefix + "_normal_scale", float(spec.get("normal", 1.0)))
 	return sm
 
 

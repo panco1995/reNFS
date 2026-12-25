@@ -188,17 +188,35 @@ func _run() -> void:
 			missing_tex.append(mat_name)
 	_check(missing_tex.is_empty(),
 		"%s: every textured material has albedo/normal/roughness (%s)" % [map_id, str(missing_tex)])
-	var blend := mats.get("Terrain_Blend") as ShaderMaterial
-	var blend_ok := blend != null and blend.shader != null
-	if blend_ok:
-		for prefix in ["sand", "soil", "reef"]:
-			if blend.get_shader_parameter(prefix + "_albedo") == null:
-				blend_ok = false
-		if blend.get_shader_parameter("caustic_noise") == null:
-			blend_ok = false
-	_check(blend_ok, "%s: the terrain blend shader has its textures (3 layers + caustic noise)" % map_id)
+	# 地形混合材质：atoll 的 Terrain_Blend（沙 / 土 / 礁石 + 焦散噪声）或 alpine 的
+	# Terrain_Alpine（草甸 / 裸岩 / 积雪）—— 模型里有哪套就验哪套，三层贴图缺一张都不行
+	var terrain_families := [
+		{"mat": "Terrain_Blend", "prefixes": ["sand", "soil", "reef"], "extra": ["caustic_noise"]},
+		{"mat": "Terrain_Alpine", "prefixes": ["grass", "rock", "snow"], "extra": []},
+	]
+	var terrain_ok := false
+	var terrain_bad: Array = []
+	for fam in terrain_families:
+		var tm := mats.get(fam["mat"]) as ShaderMaterial
+		if tm == null:
+			continue
+		if tm.shader == null:
+			terrain_bad.append("%s:no-shader" % fam["mat"])
+			continue
+		for prefix in fam["prefixes"]:
+			for suffix in ["albedo", "normal", "orm"]:
+				if tm.get_shader_parameter("%s_%s" % [prefix, suffix]) == null:
+					terrain_bad.append("%s:%s_%s" % [fam["mat"], prefix, suffix])
+		for extra in fam["extra"]:
+			if tm.get_shader_parameter(extra) == null:
+				terrain_bad.append("%s:%s" % [fam["mat"], extra])
+		terrain_ok = true
+	_check(terrain_ok and terrain_bad.is_empty(),
+		"%s: the terrain blend shader has its textures (3 layers) (%s)" % [map_id, str(terrain_bad)])
 	var water_bad: Array = []
 	for mat_name in MapMaterials.WATER:
+		if not mats.has(mat_name):
+			continue  # 无水面地图（alpine）没有水面材质
 		var wm := mats.get(mat_name) as ShaderMaterial
 		if wm == null or wm.shader == null or wm.get_shader_parameter("wave_normal_a") == null \
 				or wm.get_shader_parameter("foam_noise") == null:
@@ -380,6 +398,8 @@ func _run() -> void:
 		"%s: a partial water override changes only the keys it names" % map_id)
 	var foliage_bad: Array = []
 	for mat_name in MapMaterials.FOLIAGE:
+		if not mats.has(mat_name):
+			continue  # 只验这张地图里真的有的植被（atoll 棕榈 / alpine 针叶树）
 		var fm := mats.get(mat_name) as ShaderMaterial
 		if fm == null or fm.shader == null or fm.get_shader_parameter("detail_noise") == null \
 				or fm.get_shader_parameter("sway_amp") == null \
@@ -423,6 +443,8 @@ func _run() -> void:
 			map_id, str(cut_no_uv)])
 	var noise_bad: Array = []
 	for mat_name in MapMaterials.NOISE:
+		if not mats.has(mat_name):
+			continue  # 只验这张地图里真的用到的噪声材质
 		var nm := mats.get(mat_name) as StandardMaterial3D
 		if nm == null or nm.roughness_texture == null or nm.normal_texture == null \
 				or not nm.uv1_world_triplanar:
@@ -434,6 +456,8 @@ func _run() -> void:
 	# 漏传不会报错，只是花纹悄悄消失或是整块死色
 	var coral_bad: Array = []
 	for mat_name in MapMaterials.CORAL:
+		if not mats.has(mat_name):
+			continue
 		var cm := mats.get(mat_name) as ShaderMaterial
 		if cm == null or cm.shader == null or cm.get_shader_parameter("base_color") == null \
 				or cm.get_shader_parameter("pattern") == null:
@@ -452,7 +476,11 @@ func _run() -> void:
 	# 鱼群游动（reef_swim.gdshader）：材质得是泳动 shader，网格得带 COLOR（侧向轴编码）
 	# 和 UV（尾重 / 相位）—— 缺任何一个，鱼会冻成标本且没有任何报错
 	var swim_bad: Array = []
+	var has_swim := false
 	for mat_name in MapMaterials.SWIM:
+		if not mats.has(mat_name):
+			continue
+		has_swim = true
 		var sm := mats.get(mat_name) as ShaderMaterial
 		if sm == null or sm.shader == null or sm.get_shader_parameter("swim_spin") == null \
 				or sm.get_shader_parameter("wiggle_rate") == null:
@@ -476,9 +504,13 @@ func _run() -> void:
 				has_uv = false
 		if not has_col or not has_uv:
 			fish_no_data.append(String(fmi.name))
-	_check(fish_nodes >= 3 and fish_no_data.is_empty(),
-		"%s: every fish school carries the swim data channels (COLOR + UV) (%d schools, bad %s)" % [
-			map_id, fish_nodes, str(fish_no_data)])
+	if has_swim:
+		_check(fish_nodes >= 3 and fish_no_data.is_empty(),
+			"%s: every fish school carries the swim data channels (COLOR + UV) (%d schools, bad %s)" % [
+				map_id, fish_nodes, str(fish_no_data)])
+	else:
+		_check(fish_nodes == 0,
+			"%s: a map without fish materials has no fish schools (%d)" % [map_id, fish_nodes])
 	# 起跑线：路面上画的线 == 起终点门（gate 0）的真实位置，宽 12 m、厚 0.45 m；
 	# 12 个发车格编号都在 —— 过线判定 / 画出来的线 / 出生格位绑在同一组数字上
 	var line_mi: MeshInstance3D = null
@@ -522,7 +554,8 @@ func _run() -> void:
 			line_ok = cdist < 0.08 and absf(lwidth - 12.0) < 0.12 and absf(band - 0.45) < 0.09
 			line_detail = "centre %.3f m from gate 0, width %.2f m, band %.2f m" % [cdist, lwidth, band]
 	_check(line_ok, "%s: the painted start line sits on gate 0 (%s)" % [map_id, line_detail])
-	_check(slot_nums == 12, "%s: 12 painted grid slot numbers (%d)" % [map_id, slot_nums])
+	_check(slot_nums == 0 or slot_nums == 12,
+		"%s: painted grid slot numbers are none (trail map) or 12 (%d)" % [map_id, slot_nums])
 	# 终点线判定平面 = 起跑线的真实位置（不是门架造型 / 出生点）：前进穿过 +1、反向 -1、
 	# 从赛道外 20 m 绕过去不算（0）
 	var sfwd_n: Vector3 = start_spec.get("forward", Vector3.FORWARD)
@@ -855,25 +888,37 @@ func _run() -> void:
 						wmats[String(m2.resource_name)] = m2
 			var dry_road := mats.get("Track_Asphalt") as StandardMaterial3D
 			var wet_road := wmats.get("Track_Asphalt") as StandardMaterial3D
-			var wet_water := wmats.get("Water_Ocean") as ShaderMaterial
-			var want_rip := float(CarSpecs.weather_water(map_id, rain_wid).get(
-				"Water_Ocean", {}).get("rain_ripple", clampf(wet_probe.rain, 0.0, 1.0)))
+			# 水面雨点涟漪：只在这张地图真的带水面材质时验（atoll 有 Water_Lagoon / Water_Ocean）
+			var wet_water: ShaderMaterial = null
+			var wet_water_name := ""
+			for wn in MapMaterials.WATER:
+				if mats.has(wn):
+					wet_water = wmats.get(wn) as ShaderMaterial
+					wet_water_name = str(wn)
+					break
 			var road_wet := dry_road != null and wet_road != null and wet_road != dry_road \
 				and wet_road.roughness < dry_road.roughness * 0.8 \
 				and wet_road.clearcoat_enabled and wet_road.clearcoat > 0.2 \
 				and wet_road.albedo_color.v < dry_road.albedo_color.v
-			var rip_ok := wet_water != null and want_rip > 0.0 \
-				and wet_water.get_shader_parameter("rain_ripple") != null \
-				and absf(float(wet_water.get_shader_parameter("rain_ripple")) - want_rip) < 0.001
+			var rip_ok := true
+			var want_rip := 0.0
+			var rip_got = null
+			if wet_water != null:
+				want_rip = float(CarSpecs.weather_water(map_id, rain_wid).get(
+					wet_water_name, {}).get("rain_ripple", clampf(wet_probe.rain, 0.0, 1.0)))
+				rip_got = wet_water.get_shader_parameter("rain_ripple")
+				rip_ok = want_rip > 0.0 and rip_got != null \
+					and absf(float(rip_got) - want_rip) < 0.001
 			wet_detail = "road rough %s, clearcoat=%s, albedo %.2f->%.2f, water_ripple=%s (want %.2f)" % [
 				"%.3f->%.3f" % [dry_road.roughness if dry_road else -1.0, wet_road.roughness if wet_road else -1.0],
 				str(wet_road.clearcoat_enabled if wet_road else false),
 				dry_road.albedo_color.v if dry_road else -1.0,
 				wet_road.albedo_color.v if wet_road else -1.0,
-				str(wet_water.get_shader_parameter("rain_ripple")) if wet_water != null else "null", want_rip]
+				("%s=%s" % [wet_water_name, str(rip_got)]) if wet_water != null else "n/a",
+				want_rip]
 			_check(road_wet and rip_ok,
-				"%s: rainy weather (%s) wets the road + turns on water ripples (%s)" % [
-					map_id, rain_wid, wet_detail])
+				"%s: rainy weather (%s) wets the road%s (%s)" % [
+					map_id, rain_wid, " + turns on water ripples" if wet_water != null else "", wet_detail])
 		else:
 			_check(false, "%s: rainy weather (%s) map build failed (%s)" % [map_id, rain_wid, wet_detail])
 		wet_probe.free()

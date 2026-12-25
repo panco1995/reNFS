@@ -206,6 +206,39 @@ const TRACKS := {
 			"altitude": [21.0, 27.0, 23.0, 30.0],
 		},
 	},
+	# 山地地图 alpine：Zandvoort（2009 Chicane）路线描线放大的 4.4 km 闭环山路，多坡度
+	# （最高 ~10% 上坡 / ~9% 下坡）、连绵群山 + 针叶林 + 雪顶。山路版设施：护栏 + 门架 + 标牌，
+	# 没有维修区 / 发车格 / 轮胎墙 / 水面，也不放海鸥（TRACKS 不写 birds）。
+	# 天空沿用同一张晴天 HDRI（与 atoll 同太阳方向），雾略浓一点给山谷纵深。
+	"alpine": {
+		"id": "alpine",
+		"display": "alpine",
+		"surface": "沥青路面",
+		"weathers": ["day", "dawn", "sunset", "overcast", "night"],
+		"weather": "day",
+		"shots": [
+			"res://assets/maps/alpine/alpine_shot_1.png",
+			"res://assets/maps/alpine/alpine_shot_2.png",
+			"res://assets/maps/alpine/alpine_shot_3.png",
+		],
+		"game_spawn": Vector3(-288.11, 92.37, -122.57),
+		"game_yaw": -0.56659,
+		"sky_hdri": "res://assets/textures/sky/kloofendal_48d_partly_cloudy_puresky/kloofendal_48d_partly_cloudy_puresky_4k.hdr",
+		"sky_rotation": Vector3(0.0, 2.1, 0.0),
+		"sky_energy": 0.7,
+		"sky_top": Color(0.10, 0.35, 0.71),
+		"sky_horizon": Color(0.64, 0.81, 0.93),
+		"ground_horizon": Color(0.52, 0.78, 0.86),
+		"ground_bottom": Color(0.04, 0.20, 0.32),
+		"sun_rot": Vector3(-48.0, -32.0, 0.0),
+		"sun_color": Color(1.0, 0.97, 0.90),
+		"sun_energy": 1.20,
+		"ambient": 0.45,
+		"fog_color": Color(0.76, 0.86, 0.94),
+		"fog_density": 0.00018,
+		"exposure": 0.75,
+		"water": {},
+	},
 }
 
 ## 天气预设表：选图页可选（图标 + 名字），session.gd 按「地图基础环境 ← 天气覆盖」建场景。
@@ -778,6 +811,7 @@ const CARS := {
 ## 新地图往这里加一行 + 一个 assets/maps/<id>/ 目录即可。
 const TRACK_ORDER := [
 	"atoll",
+	"alpine",
 ]
 
 const STAT_NAMES := ["动力", "操控", "极速"]
