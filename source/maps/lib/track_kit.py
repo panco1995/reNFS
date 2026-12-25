@@ -449,26 +449,25 @@ def build_gantry(tr, f, label, mats, start=False):
     ob = mb.build(name, "Signage", [mats["steel"]])
     # banner: front faces the approaching driver (local -X), back is plain grey.
     # No text on the banner.  The chequer grid *is* the banner: square 0.55 m cells,
-    # 3 rows filling the 1.65 m height exactly, `cols` columns -> 11.0 m wide on atoll,
+    # 2 rows filling the 1.10 m height exactly, `cols` columns -> 11.0 m wide on atoll,
     # flush to every edge (no trim / margins — the pattern touches the border).
-    #   start/finish: black & white chequer (classic finish-line banner)
-    #   checkpoint:   blue & white chequer
+    # Start/finish and checkpoints share the same blue & white chequer — the countdown
+    # light panel on the truss is what tells the start gantry apart.
     # The sheet is subdivided (2x2 sub-quads per cell) and the back face is gridded too,
     # so the Godot cloth shader (scripts/game/banner.gdshader) bends it like fabric
     # instead of wobbling a 4-vertex card.
     uq = UVQ()
-    z0, z1 = 4.5, 6.15
+    z1 = 6.15
+    rows = 2
+    cell = 0.55                                     # square cells
+    bh = rows * cell                                # 1.10 m: two rows fill the height exactly
+    z0 = z1 - bh
     x = -0.28
-    bh = z1 - z0
-    rows = 3
-    cell = bh / rows                                # 0.55 m: three rows fill the height exactly
     cols = max(2, int(min(2 * half - 1.4, 11.5) / cell + 1e-6))
     bw = cols * cell                                # 11.0 m on atoll — the grid IS the banner
     sub = 2
     nx, ny = cols * sub, rows * sub
-    ban_mats = [mats["banner_white"],
-                mats["banner_black"] if start else mats["banner_cp"],
-                mats["banner_back"]]
+    ban_mats = [mats["banner_white"], mats["banner_cp"], mats["banner_back"]]
     for j in range(ny):
         za, zb = z0 + j * bh / ny, z0 + (j + 1) * bh / ny
         for i in range(nx):
@@ -511,12 +510,11 @@ def build_gantry(tr, f, label, mats, start=False):
             "light panel (z %.2f..%.2f) must sit between banner top (%.2f) and beam top (%.2f)" % (lz - lh / 2, lz + lh / 2, z1, top)
         assert lw < bw - 0.4, "start light bar (%.2f m) wider than the banner (%.2f m)" % (lw, bw)
     # hanging hardware: 9 steel straps from the banner's top edge up into the truss beam
-    # plus a slim tension batten in the bottom hem — the sheet reads as hung cloth instead
-    # of floating in front of the truss
+    # — the sheet reads as hung cloth instead of floating in front of the truss
+    # (no bottom batten: a grey bar under the chequer read as a stray plank)
     hg = C.MB()
     for hy in np.linspace(-bw / 2 + 0.35, bw / 2 - 0.35, 9):
         hg.box((-0.29, float(hy), 6.225), (0.05, 0.09, 0.19), mat=0, matrix=M)
-    hg.box((-0.275, 0.0, z0 + 0.03), (0.06, bw + 0.05, 0.06), mat=0, matrix=M)
     hg.build(name + "_Hang", "Signage", [mats["steel"]])
     return ob, ban
 

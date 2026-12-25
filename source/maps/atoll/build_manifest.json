@@ -266,8 +266,8 @@
  "objects": 2201,
  "mesh_objects": 2184,
  "unique_meshes": 153,
- "unique_tris": 703991,
- "instanced_tris": 1474407,
+ "unique_tris": 699691,
+ "instanced_tris": 1470107,
  "col_tris": 62256,
  "collections": {
   "Track": 6,
@@ -314,7 +314,6 @@
   "Shrub_Stem",
   "Sign_Arrow_Yellow",
   "Sign_Banner_Back",
-  "Sign_Banner_Black",
   "Sign_Banner_Blue",
   "Sign_Banner_White",
   "Sign_Board_Black",

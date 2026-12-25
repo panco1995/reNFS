@@ -145,8 +145,8 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `Terrain_Island_Seabed` | `terrain.py` | 唯一带 `masks` 顶点色、三个 `Terrain_*` 材质按面分配的网格 |
 | `Water_Surface` | `water.py` | y = 0 平面网格，两个 `Water_*` 材质按面分配；`apply()` 按材质名把水面所在 MeshInstance 的 `cast_shadow` 关掉（否则水下地形挡光发黑） |
 | `Track_Road` | `track.py` | 路面网格，沥青 / 木桥面 / 边线按面分配 |
-| `Track_Markings` | `track.py::build_markings()` | 地面标线：12 个交错发车格（白色 `Track_Paint`）；起终点**不画**地面黑白棋带（黑白棋只在门架横幅上） |
-| `Sign_Gantry_START_FINISH` / `Sign_Gantry_CHECKPOINT_NN`（+ `_Banner` + `_Hang`） | `track.py::build_gantry()` | 门架（装饰，`Signage`）：桁架 `Barrier_Steel`；横幅无文字，满幅 0.55 m 方格 20×3（11.0 × 1.65 m，无边框，棋盘铺到边）：起点黑白棋、检查点蓝白棋，背面 `Sign_Banner_Back`；横幅网格 2×2 细分 + 背面同网格（给布面 shader 弯曲）；`_Hang` 是 9 条吊带（挂横梁）+ 底边压条（`Barrier_Steel`）；Godot 侧对 `*_Banner` 实例挂 `banner.gdshader`（布面风吹 / 褶皱 / 透光） |
+| `Track_Markings` | `track.py::build_markings()` | 地面标线：12 个交错发车格（白色 `Track_Paint`）；起终点**不画**地面棋格带（棋格只在门架横幅上） |
+| `Sign_Gantry_START_FINISH` / `Sign_Gantry_CHECKPOINT_NN`（+ `_Banner` + `_Hang`） | `track.py::build_gantry()` | 门架（装饰，`Signage`）：桁架 `Barrier_Steel`；横幅无文字，满幅 0.55 m 方格 20×2（11.0 × 1.10 m，无边框，棋盘铺到边），起点与检查点统一蓝白棋（起点靠横梁上的倒计时灯区分），背面 `Sign_Banner_Back`；横幅网格 2×2 细分 + 背面同网格（给布面 shader 弯曲）；`_Hang` 是 9 条吊带（挂横梁，`Barrier_Steel`）；Godot 侧对 `*_Banner` 实例挂 `banner.gdshader`（布面风吹 / 褶皱 / 透光） |
 | `Pit_Building` | `track.py::build_pit_building()` | 维修区大楼（Props）：壳体 + 程序化细节件（11 根壁柱、腰线、雨棚 + 斜撑、19 根窗竖梃 + 横档、10 套门框 / 卷帘盒 / 门槛 / 门号牌、屋顶女儿墙 + 立边 + 设备、5 根落水管、端墙检修门 + 百叶）；文字 `Pit_Name_Text` / `Pit_Door_Num_01..10` 也由 `_flush_texts()` 转 mesh（同在 Props，`verify.py` 的 Signage 文本检查不管它们） |
 | `Villa_Overwater` / `Villa_1..6` | `buildings.py::villa_mesh()` / `build_buildings()` | 水上屋（Props，6 个实例共享同一份 mesh）：木甲板 + 木屋 + 茅草四坡顶；细节件（墙角柱 / 踢脚 / 檐口梁 / 窗框 + 窗台 + 中梃 + 百叶 / 门框把手 / 深色屋脊卷 + 斜脊卷 + 脊饰 / 檐下椽头 / 甲板收边 + 龙骨 / 躺椅 + 小桌）。`build_buildings()` 返回 `villas` / `villa_names` |
 | `Palm_*` / `Shrub_*` 实例 | `flora.py` | `common.instance()` 链接副本共享同一份 mesh；**同一株的树干 / 叶 / 椰子实例共享同一个原点** —— `foliage.gdshader` 按实例原点（`MODEL_MATRIX[3]`）取风摆相位，原点不一致会各摆各的 |
@@ -167,7 +167,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 
 - 单位米；Blender Z 朝上 → glTF / Godot Y 朝上：`(x, y, z)_Blender → (x, z, -y)_Godot`。`export_yup=True` 自动完成，`route.json` 由 `lib/route_export.py::write_route_json()`（`build.py` 调用）**直接按 Godot 轴写出**。
 - `route.json` 字段：`id` / `model` / `source` / `length_m` / `road_width_m` / `closed` / `spacing_m` / `axes`、`start{ x, y, z, tx, tz, s, yaw }`（起终点线 / 第 0 道门）、可选 `spawn{ x, y, z, tx, tz, s, yaw }`（发车位：起点线后方 `layout.SPAWN_BACK_M` 米，车在这里出生、起步后过线；**`start` 仍是门与门架的位置**，Godot `MapAsset.start()` / `spawn_spec()` 读 `spawn`，没有该字段就退回 `start`）、`checkpoints[{ i, s, x, y, z, tx, tz }]`（atoll 12 个）、`centerline[[x, y, z], ...]`（>1000 点，首尾闭合）。`yaw = atan2(-tx, -tz)`。`verify.py` 逐点核对检查点 / 起跑点 / 发车位在中心线上（发车位还要在起点线后方、朝向切线）。
-- 游戏只认 `route.json`：出生点与朝向、**通用标记门**（起终点是第 0 道门 `StartFinish`，检查点 1..N；`MapAsset.gate_specs` 读出，`session.gd::_build_gates` 摆成 28×10×4 m Area3D，meta 带 `gate_kind` / `gate_index` / `gate_s` / `gate_forward`）、小地图中心线。门架 `Sign_Gantry_*` 只是装饰（横幅无文字：满幅 0.55 m 方格、无边框，起点黑白棋、检查点蓝白棋；Godot 侧 `banner.gdshader` 布面风吹 + 褶皱）。
+- 游戏只认 `route.json`：出生点与朝向、**通用标记门**（起终点是第 0 道门 `StartFinish`，检查点 1..N；`MapAsset.gate_specs` 读出，`session.gd::_build_gates` 摆成 28×10×4 m Area3D，meta 带 `gate_kind` / `gate_index` / `gate_s` / `gate_forward`）、小地图中心线。门架 `Sign_Gantry_*` 只是装饰（横幅无文字：满幅 0.55 m 方格 20×2、无边框，起点 / 检查点统一蓝白棋；Godot 侧 `banner.gdshader` 布面风吹 + 褶皱）。
 - 地图显示名（`locales/*.json` 的 `map.<id>.name`，选图页只显示地图名）、3 张实机景色照（`shots`）、环境参数（天空 HDRI `sky_hdri` / `sky_rotation` / `sky_energy`、太阳 `sun_rot`、雾、曝光）都在 Godot 侧，见 `scripts/game/car_specs.gd` 的 `TRACKS`。
 - 门禁里 `test_model_map.gd` 写死的只有通用契约：4 个 `COL_*`、3 个地面形状；路线长度 / 检查点数量 / 门数量都按 `route.json` 动态读（起终点与检查点是通用标记门，换地图模型不用改门禁）。
 
@@ -217,7 +217,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | --- | --- |
 | `math_kit.py` | 纯 numpy 数学（`smoothstep` / `perlin2` / `fbm2` / `se_dist` / `Spacing` 撒点 …） |
 | `blender_kit.py` | Blender 基础：`reset_scene`、8 个顶层集合、`mesh_data`（UV / 顶点色属性）、`MB`（箱体 / 圆柱）、`instance`、`simple_material`、`tri_count` |
-| `palette.py` | **57 个地图材质的唯一来源**（名字 / 默认色 / 粗糙度 / 金属度）+ 材质前缀白名单 `NAME_PREFIXES` |
+| `palette.py` | **56 个地图材质的唯一来源**（名字 / 默认色 / 粗糙度 / 金属度）+ 材质前缀白名单 `NAME_PREFIXES` |
 | `track_kit.py` | 路面 / 路缘 / 护栏 / 轮胎墙 / 桥面 / 维修区 / 标牌与门架 / 维修楼 / 碰撞体 / 中心线（`build_track()`） |
 | `reef_kit.py` | 礁石 / 珊瑚 / 鱼群 / 贝壳网格生成器（纯几何） |
 | `flora_kit.py` | 棕榈（含 `Wind` 顶点色）与灌木网格生成器 + `plant_data` |

@@ -80,7 +80,7 @@
   "flat_principled_materials": {
    "ok": true,
    "detail": {
-    "materials": 57,
+    "materials": 56,
     "with_extra_nodes": {}
    }
   },
@@ -122,7 +122,6 @@
      "Shrub_Stem",
      "Sign_Arrow_Yellow",
      "Sign_Banner_Back",
-     "Sign_Banner_Black",
      "Sign_Banner_Blue",
      "Sign_Banner_White",
      "Sign_Board_Black",
@@ -248,13 +247,13 @@
     "expected": 12
    }
   },
-  "gantry_banners_no_text_distinct_styles": {
+  "gantry_banners_no_text_full_bleed": {
    "ok": true,
    "detail": {
     "gantry_texts": [],
     "start_materials": [
      "Sign_Banner_White",
-     "Sign_Banner_Black",
+     "Sign_Banner_Blue",
      "Sign_Banner_Back"
     ],
     "checkpoint_materials": [
@@ -264,25 +263,25 @@
     ],
     "start_cover": {
      "width": 11.0,
-     "height": 1.65,
-     "cover": 1.0,
-     "colors": [
-      "Sign_Banner_Black",
-      "Sign_Banner_White"
-     ],
-     "front_faces": 240,
-     "back_faces": 240
-    },
-    "checkpoint_cover": {
-     "width": 11.0,
-     "height": 1.65,
+     "height": 1.1,
      "cover": 1.0,
      "colors": [
       "Sign_Banner_Blue",
       "Sign_Banner_White"
      ],
-     "front_faces": 240,
-     "back_faces": 240
+     "front_faces": 160,
+     "back_faces": 160
+    },
+    "checkpoint_cover": {
+     "width": 11.0,
+     "height": 1.1,
+     "cover": 1.0,
+     "colors": [
+      "Sign_Banner_Blue",
+      "Sign_Banner_White"
+     ],
+     "front_faces": 160,
+     "back_faces": 160
     }
    }
   },
@@ -447,7 +446,7 @@
    "ok": true,
    "detail": {
     "path": "/Users/tm00013/reNFS/assets/maps/atoll/atoll.glb",
-    "size_mb": 26.14
+    "size_mb": 25.86
    }
   },
   "centerline_json_exported": {
@@ -478,8 +477,8 @@
    "detail": {
     "mesh_objects": 2184,
     "unique_meshes": 153,
-    "unique_tris": 703991,
-    "instanced_tris": 1474407,
+    "unique_tris": 699691,
+    "instanced_tris": 1470107,
     "collision_tris": 62256
    }
   }

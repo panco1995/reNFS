@@ -6,10 +6,10 @@
   "objects": 2201,
   "mesh_objects": 2184,
   "unique_meshes": 153,
-  "unique_tris": 703991,
-  "instanced_tris": 1474407,
+  "unique_tris": 699691,
+  "instanced_tris": 1470107,
   "collision_tris": 62256,
-  "materials": 57,
+  "materials": 56,
   "families": 52
  },
  "collections": {
@@ -57,7 +57,6 @@
   "Shrub_Stem",
   "Sign_Arrow_Yellow",
   "Sign_Banner_Back",
-  "Sign_Banner_Black",
   "Sign_Banner_Blue",
   "Sign_Banner_White",
   "Sign_Board_Black",
@@ -915,10 +914,9 @@
     "Sign_Gantry_CHECKPOINT_12_Banner",
     "Sign_Gantry_START_FINISH_Banner"
    ],
-   "tris_total": 12432,
+   "tris_total": 8288,
    "materials": [
     "Sign_Banner_Back",
-    "Sign_Banner_Black",
     "Sign_Banner_Blue",
     "Sign_Banner_White"
    ],
@@ -952,7 +950,7 @@
     "Sign_Gantry_CHECKPOINT_12_Hang",
     "Sign_Gantry_START_FINISH_Hang"
    ],
-   "tris_total": 1560,
+   "tris_total": 1404,
    "materials": [
     "Barrier_Steel"
    ],

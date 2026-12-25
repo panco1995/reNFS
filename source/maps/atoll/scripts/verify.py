@@ -219,13 +219,13 @@ def full_bleed(cov):
             and len(cov["colors"]) == 2 and cov["back_faces"] >= cov["front_faces"])
 
 
-check("gantry_banners_no_text_distinct_styles",
+check("gantry_banners_no_text_full_bleed",
       not gantry_texts and start_banner is not None and cp_banner is not None
-      and banner_mats(start_banner) == ["Sign_Banner_White", "Sign_Banner_Black", "Sign_Banner_Back"]
+      and banner_mats(start_banner) == ["Sign_Banner_White", "Sign_Banner_Blue", "Sign_Banner_Back"]
       and banner_mats(cp_banner) == ["Sign_Banner_White", "Sign_Banner_Blue", "Sign_Banner_Back"]
       and full_bleed(sc) and full_bleed(cc)
       and sc["width"] == cc["width"] and sc["height"] == cc["height"]
-      and sc["colors"] == ["Sign_Banner_Black", "Sign_Banner_White"]
+      and sc["colors"] == ["Sign_Banner_Blue", "Sign_Banner_White"]
       and cc["colors"] == ["Sign_Banner_Blue", "Sign_Banner_White"],
       dict(gantry_texts=gantry_texts, start_materials=banner_mats(start_banner),
            checkpoint_materials=banner_mats(cp_banner),

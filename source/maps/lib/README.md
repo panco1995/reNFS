@@ -14,8 +14,8 @@
 | --- | --- | --- |
 | `blender_kit.py` | Blender 基础：`reset_scene(name)`、8 个顶层集合、`mesh_data` / `MB` / `grid_mesh` / `instance`、`NB` 节点 DSL、`simple_material`、驱动检查、`tri_count` | 无（`reset_scene` 传入场景名） |
 | `math_kit.py` | 纯 numpy 数学：`smoothstep` / `smooth_interp` / `smax` / `smooth_periodic` / `runs` / `perlin2` / `fbm2` / `se_dist` / `grid_axis` / `Spacing`（最小间距撒点） | 无 |
-| `palette.py` | 全部 57 个地图材质的**唯一来源**（名字 / 默认色 / 粗糙度 / 金属度 / alpha）；`material(name)` 建或取材质，`track_materials()` 按角色返回字典，`NAME_PREFIXES` 是材质前缀白名单 | 无 |
-| `track_kit.py` | 赛道家具：`frame` / `pts` / `ribbon` / `Rib` / `UVQ` / `matrix_at` / `mirror` / `stripe_mats`；`build_road` / `build_kerbs` / `build_guardrails` / `build_tire_walls` / `build_pit_wall` / `build_deck_structure` / `build_pit_lane` / `build_markings` / `build_gantry`（横幅 = 满幅棋格双面细分网格 + 吊带，`start=True` 时另带起点倒计时灯 `Sign_StartLight_01..05` + 外壳 `Sign_StartLight_Housing`）/ `corner_list` / `checkpoint_positions` / `build_signage` / `build_collision` / `build_centerline` / `build_pit_building` / `build_track` | 地图 `layout` 模块（见下） |
+| `palette.py` | 全部 56 个地图材质的**唯一来源**（名字 / 默认色 / 粗糙度 / 金属度 / alpha）；`material(name)` 建或取材质，`track_materials()` 按角色返回字典，`NAME_PREFIXES` 是材质前缀白名单 | 无 |
+| `track_kit.py` | 赛道家具：`frame` / `pts` / `ribbon` / `Rib` / `UVQ` / `matrix_at` / `mirror` / `stripe_mats`；`build_road` / `build_kerbs` / `build_guardrails` / `build_tire_walls` / `build_pit_wall` / `build_deck_structure` / `build_pit_lane` / `build_markings` / `build_gantry`（横幅 = 满幅蓝白棋格双面细分网格 + 9 条吊带，`start=True` 时另带起点倒计时灯 `Sign_StartLight_01..05` + 外壳 `Sign_StartLight_Housing`）/ `corner_list` / `checkpoint_positions` / `build_signage` / `build_collision` / `build_centerline` / `build_pit_building` / `build_track` | 地图 `layout` 模块（见下） |
 | `reef_kit.py` | 礁石 / 珊瑚（脑纹 / 鹿角 / 扇）/ 鱼群 / 贝壳（扇贝 / 海螺 / 宝螺）网格生成器（纯几何，返回 V/F/面材质） | 无（placement 与材质由地图负责） |
 | `flora_kit.py` | 椰子树（`palm_mesh`，含 `Wind` 顶点色权重）、灌木（`shrub_mesh`）、`plant_data`（打包共享 mesh + Wind 属性） | 无 |
 | `villa_kit.py` | 水上茅草屋 `villa_mesh`（含 `hip_roof` / `rail_run` 子件）与木栈桥 `jetty(mb, a, b, z, width, ..., terrain=)` | 无（`terrain` 高度回调传给 `jetty`） |
@@ -64,7 +64,7 @@ def terrain(x, y)         # 高度场（已按路面整平），真实米
   - 路面/护栏：`Track_Road`、`Track_Kerbs`（红白两材质）、`Track_Markings`（只有 `Track_Paint`）、`Track_PitLane`、`Track_Centerline`（cyclic 曲线，带 `length_m` / `road_width_m` 属性）
   - 建筑：`Pit_Building`、`Boardwalk`、`Villa_*`
   - 水面：`Water_Surface`（无 modifier；材质 `Water_Lagoon` / `Water_Ocean`）；地形：`Terrain_Island_Seabed`（顶点色 `masks`：R 礁石 / G 植被）
-  - 门架：`Sign_Gantry_<LABEL>` + `_Banner` + `_Hang`（横幅不能有文字；满幅 0.55 m 方格、无边框，起点黑白 / 检查点蓝白；`_Hang` 是吊带 + 底边压条），`Sign_Board_Frames`、`Sign_Arrow_Boards`
+  - 门架：`Sign_Gantry_<LABEL>` + `_Banner` + `_Hang`（横幅不能有文字；满幅 0.55 m 方格 20×2、无边框，起点 / 检查点统一蓝白；`_Hang` 是 9 条吊带），`Sign_Board_Frames`、`Sign_Arrow_Boards`
   - 起点倒计时灯（只有 `START_FINISH` 门架有，`lib/track_kit.py::build_gantry(start=True)` 自动生成）：`Sign_StartLight_Housing`（贴在桁架横梁正面、横幅上方 6.70 m，材质 `Sign_Board_Black`）+ 5 个独立灯片 `Sign_StartLight_01..05`（间距 0.62 m、半径 0.20 m，`Signage`，材质 `Sign_StartLight` 暗红占位），都在起点 20 m 内；Godot `StartLights`（`scripts/game/start_lights.gd`）按这 5 个节点名逐盏点亮，`session.gd` 倒计时 4.5 s 锁输入、全灭闪绿 GO。`verify_kit.check_start_lights` 验 Blender 侧，`test_model_map.gd` 验 5 盏 + 倒计时解锁
 - **材质名就是 Blender ↔ Godot 的接口**：前缀必须在 `palette.NAME_PREFIXES` 白名单里（`Track_ Kerb_ Barrier_ Sign_ Terrain_ Water_ Palm_ Shrub_ Coral_ Fish_ Shell_ Reef_ Timber_ Pit_ Villa_`），新前缀要同时改 `palette.py`、`verify.py` 和 `scripts/game/map_materials.gd`（`MATERIALS` / `NOISE` / `FOLIAGE` / `WATER` 表按名字换 PBR / shader）。
 - **只能扁平 Principled**：无贴图、无节点组、无 modifier、无 driver、无曲线（文字要转 mesh）——`verify.py` 逐项检查。
