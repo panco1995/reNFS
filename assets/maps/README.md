@@ -10,7 +10,7 @@ assets/maps/<id>/
 │                      几何 + 纯色材质 + 顶点色 + COL_* 碰撞网格；不含相机 / 灯光 / 动画
 ├─ <id>.route.json     路线数据（Godot 轴向）：起终点与朝向（通用标记门）、可选发车位 spawn、检查点、中心线
 ├─ <id>_shot_1.png     选图页四宫格里的实机景色照 1（960×540，`make map-shot`，终点线前直道）
-├─ <id>_shot_2.png     实机景色照 2（路面最低的一段；atoll = 跨海木栈桥）
+├─ <id>_shot_2.png     实机景色照 2（路面最低的一段；atoll = 跨海木栈桥，alpine = 低段山谷草甸）
 └─ <id>_shot_3.png     实机景色照 3（曲率最大的弯前）
 ```
 
@@ -22,9 +22,9 @@ assets/maps/<id>/
 | --- | --- |
 | `scripts/core/map_asset.gd`（`MapAsset`） | 游戏侧唯一读取口：`has_model()` / `model_path()` / `route()` / `start_spec()` / `start()` / `checkpoint_specs()` / `gate_specs()` / `chains()` / `length()`；起终点与检查点统一成通用标记门 `{ kind, index, s, position, forward, yaw }`；过线原语 `gate_crossing(gate, from, to, half_width)`（沿 forward 过线 +1 / 反向 -1 / 横向超宽 0）与 `start_line_crossed(map_id, from, to)`（以起跑线真实位置 + 路宽为平面） |
 | `RaceSession._build_map_from_model()` | 用 `CACHE_MODE_IGNORE` 载入 `.glb`（每局独立 Mesh / 材质）→ 实例化 → `MapMaterials.apply(model, water_cfg, rain)` 换写实材质（雨天叠 `WET` 湿化）→ 把 `COL_*` 变成碰撞体 → 按 `route.json` 建通用标记门（`Gates` 节点：起终点 `StartFinish` + 检查点 `CheckpointNN`）；`_build_environment()` 在天气 `rain > 0` 时挂 `RainOverlay` 雨丝遮罩（`scripts/game/rain_overlay.gd` + `rain_screen.gdshader`） |
-| `scripts/game/map_materials.gd`（`MapMaterials`） | 材质写实化：按 glb 材质名换贴图 PBR 材质（`MATERIALS` 表），关掉「顶点色当 albedo」；地形三层交给 `terrain_blend.gdshader`；水面交给 `water.gdshader`（`WATER` 表）；植被交给 `foliage.gdshader`（`FOLIAGE` 表）；鱼群交给 `reef_swim.gdshader`（`SWIM` 表，按顶点色 / UV 摆尾 + 群游）；珊瑚 + 珠光贝壳交给 `coral.gdshader`（`CORAL` 表，脑纹 Voronoi / 扇面放射肋 / 鹿角环纹 / 珠光虹彩）；天气 `rain > 0` 时按 `WET` 表湿化路面 / 路缘 / 混凝土（roughness 降 + albedo 压暗 + 清漆水膜），水面另由 `water.gdshader` 的 `rain_ripple` 叠雨点圆环涟漪 |
+| `scripts/game/map_materials.gd`（`MapMaterials`） | 材质写实化：按 glb 材质名换贴图 PBR 材质（`MATERIALS` 表），关掉「顶点色当 albedo」；地形三层交给 `terrain_blend.gdshader`（atoll）或 `terrain_alpine.gdshader`（alpine）；水面交给 `water.gdshader`（`WATER` 表）；植被交给 `foliage.gdshader`（`FOLIAGE` 表）；鱼群交给 `reef_swim.gdshader`（`SWIM` 表，按顶点色 / UV 摆尾 + 群游）；珊瑚 + 珠光贝壳交给 `coral.gdshader`（`CORAL` 表，脑纹 Voronoi / 扇面放射肋 / 鹿角环纹 / 珠光虹彩）；天气 `rain > 0` 时按 `WET` 表湿化路面 / 路缘 / 混凝土（roughness 降 + albedo 压暗 + 清漆水膜），水面另由 `water.gdshader` 的 `rain_ripple` 叠雨点圆环涟漪 |
 | `CarSpecs.TRACKS["<id>"]` | 显示名 `display` / 3 张实机景色照 `shots` / 天空·太阳·雾·曝光（环境参数只在这里给）；选图页只显示地图名，走 `locales` 的 `map.<id>.name` |
-| `CarSpecs.TRACK_ORDER` | 选图页列出来的地图（目前只有 `atoll`） |
+| `CarSpecs.TRACK_ORDER` | 选图页列出来的地图（目前有 `atoll` / `alpine`；顺序即选图页左列顺序） |
 
 ## `atoll`
 
@@ -36,18 +36,31 @@ assets/maps/<id>/
 - 环境参数（`CarSpecs.TRACKS`）：天空 HDRI `kloofendal_48d_partly_cloudy_puresky`（4k，`sky_energy` 0.7、`sky_rotation` 偏航 +2.1° 把贴图里的太阳转到 `sun_rot` 同方向）、`sun_rot` (-48, -32, 0)（太阳高度 48°）、`ambient` 0.45、曝光 0.75 —— 这是默认天气 `day` 的画面。天空由 `scripts/game/sky_drift.gdshader` 采样（`session.gd::_build_environment` 用 `ShaderMaterial` + `Sky.PROCESS_MODE_INCREMENTAL`，以同样 `SKY_COORDS` 映射做小振幅云漂移 / 呼吸；shader / 贴图缺失退回 `PanoramaSkyMaterial`）。选图页右列是 5 档天气图标卡（`CarSpecs.WEATHERS`：`day` 白天 / `dawn` 清晨 / `sunset` 日落 / `overcast` 阴天 / `night` 夜晚，见 `TRACKS["atoll"]["weathers"]`），默认选中地图的 `weather` 档（atoll = `day`），选择不落盘；图标在 `assets/icons/weather/`（Meteocons，MIT），非 `day` 档走程序化渐变天空并同时覆盖太阳 / 雾 / 曝光 / 水面参数（`weather_env()` / `weather_water()` 合并，键名写错会被 `test-map` 挡下）；`overcast` 阴天档另配 `rain: 0.85` 下雨（全屏雨丝遮罩 + 路面 / 路缘 / 混凝土湿化 + 水面雨点涟漪，都由天气表 `rain` 统一开关）。见 [`assets/textures/README.md`](../textures/README.md#天空-hdrisky)。海面平面 ±4386 m，相机 far 已调到 9000 m（`camera_rig.gd`）。
 - 鱼群 / 海边道具：鱼群（材质 `Fish_Orange/Blue/Yellow`）用 `reef_swim.gdshader` 做整群慢转 + 上下浮动 + 摆尾（顶点色 `Swim` 编码侧向轴、UV 给尾重 / 相位）；沙滩遮阳伞 + 毛巾（`beach_kit.towel_mesh` 两层布 + 卷边 + 圆角 + 织纹色带，红 / 奶油布身交替，逐顶点贴地形） + 冲浪板 + 船 + 皮划艇 + 沙滩木箱、泻湖浮标、栈桥救生圈 + 木箱（`source/maps/lib/beach_kit.py`，材质 `Prop_*` 走 glb 平色 —— 设计 sRGB 在 `palette.py` 按 `srgb=True` 转线性写入 Base Color，Godot 导入后还原为设计色）。各类数量见 `source/maps/atoll/OBJECTS.md`。
 
-### Blender 侧（源在 `source/maps/atoll/`，`.gdignore` 不让 Godot 扫）
+
+## `alpine`
+
+- 4.4 km / 16 弯 / 顺时针，路宽 12 m，最小弯半径 16.2 m；路线照用户提供的 Zandvoort（2009 Chicane）路线图描线（`source/maps/alpine/route_reference.png` → `trace_route.py` → `route_trace.json`，`layout.py` 放大到 4.4 km）。山路版设施：双侧连续护栏 + 13 座门架 + 距离牌 / 箭头牌，**没有**维修区 / 发车格 / 轮胎墙 / 跨海栈桥 / 水面。
+- 高程剖面：5 项周期谐波（`layout.py::Z_HARMONICS`）→ 路面 z 37.6–109.8 m、纵向坡度 -9.1%–+9.9%、2 段上坡 + 3 段下坡；起点直道 |grade| < 1%，近距路段 |Δz| ≤ ~1.5 m（走廊不叠台）。
+- 地形：`Terrain_Alpine_Range`（3 m 细格 ±600 m 内、外圈几何增长到 ±2.6 km，z 36.7–524.6 m）；顶点色 `masks` R=裸岩 / G=草甸 / B=积雪，材质 `Terrain_Grass` / `Terrain_Rock` / `Terrain_Snow` 由 `terrain_alpine.gdshader` 按三层归一化权重混合（三平面投影，两层尺度错位采样压平铺重复）；雪线 `SNOW_LINE=(280, 360)`，裸岩坡度阈值 `ALPINE_ROCK_SLOPE=(0.62, 0.95)`。
+- 植被 / 岩石：针叶树 1350 棵（`flora_kit.conifer_mesh`，`Pine_Trunk` / `Pine_Needle`，Godot 走 foliage shader：树干三平面树皮 + 折叶枝卡 `cut=1`）、阔叶树 60、灌木 900、草 2200；花岗岩巨石 190（`Rock_Granite`，`MATERIALS` 表走 `rock_face` 三平面）。
+- 环境参数（`CarSpecs.TRACKS["alpine"]`）：沿用 `kloofendal_48d_partly_cloudy_puresky` HDRI 与 `sun_rot (-48, -32, 0)`（与 atoll 同一套天空 / 太阳方向），雾略浓（`fog_density` 0.00018）给山谷纵深；天气档位同 atoll 5 档；没有 `water` / `birds`（无海面无海鸥，`test-map` 对缺水面材质的地图跳过涟漪断言）。
+- 发车位：同样在起点线后方 8 m（`spawn` 字段）；起跑线是纯白横带（`Track_StartLine`），没有发车格框 / 格号（`build_markings(grid=False)`）。
+- 物体与生成代码：见 [`source/maps/alpine/OBJECTS.md`](../../source/maps/alpine/OBJECTS.md)（数据版 `objects.json`）。
+
+### Blender 侧（源在 `source/maps/<id>/`，`.gdignore` 不让 Godot 扫）
 
 可复用的地图素材与工具在 `source/maps/lib/`（公共库，新地图直接复用；模块表 / `layout` 协议 / 最低契约见 [`source/maps/lib/README.md`](../../source/maps/lib/README.md)）。
-当前物体清单见 [`source/maps/atoll/OBJECTS.md`](../../source/maps/atoll/OBJECTS.md)（人读：分类表 + 生成代码 + 复用速查）和 `objects.json`（机器可读，`make map-inventory` 生成）。
+两张地图的物体清单：[`source/maps/atoll/OBJECTS.md`](../../source/maps/atoll/OBJECTS.md)、[`source/maps/alpine/OBJECTS.md`](../../source/maps/alpine/OBJECTS.md)（人读：分类表 + 生成代码 + 复用速查）和同目录 `objects.json`（机器可读，`make map-inventory` 生成）。
 
 ```bash
-# 重新构建：写 atoll.blend / track_centerline.json / atoll.glb / atoll.route.json
-make maps
-# 地图验收（只读交付文件，写 source/maps/atoll/verify_report.json）
-make map-check
-# 重新导出物体清单（读 <id>.blend，写 source/maps/<id>/objects.json；默认 MAP=atoll）
-make map-inventory
+# 重新构建：写 <id>.blend / track_centerline.json / <id>.glb / <id>.route.json（MAP 默认 atoll）
+make maps MAP=alpine
+# 地图验收（只读交付文件，写 source/maps/<id>/verify_report.json）
+make map-check MAP=alpine
+# 重新导出物体清单（读 <id>.blend，写 source/maps/<id>/objects.json）
+make map-inventory MAP=alpine
+# 选图页的 3 张实机景色照（要开窗口）
+make map-shot MAP=alpine
 ```
 
 目录：
@@ -55,16 +68,23 @@ make map-inventory
 ```
 source/maps/
 ├─ lib/                 公共库（blender_kit / math_kit / palette / track_kit / reef_kit / beach_kit / flora_kit / villa_kit / scene_kit / route_export / verify_kit）+ README.md
-└─ atoll/
-   ├─ scripts/          atoll 模板脚本（build.py 入口；layout / terrain 等 atoll 私有，track / common / water 是 lib 的薄 shim）
-   ├─ OBJECTS.md        物体清单（人读：总览 / 分类表 / 生成代码 / 复用速查）
-   ├─ objects.json      物体清单（机器可读：objects / families / materials / collections）
-   ├─ atoll.blend    可编辑源文件（中心线是 cyclic 曲线对象 Track_Centerline）
-   ├─ route_reference.png  用户提供的参考路线图；route_trace.json 是从它提取的中心线（trace_route.py）
-   ├─ track_centerline.json 中心线采样（Blender 坐标，+Z 上；给 Path3D / AI 线用）
-   ├─ renders/           各机位的预览渲染
-   ├─ build_manifest.json  构建清单（面数 / 集合 / 材质 / 地形统计）
-   └─ verify_report.json   验收明细
+├─ atoll/               模板 + 海岛图（track / common / water 是 lib 的薄 shim）
+└─ alpine/              山地图（track.py 直接调 track_kit 子函数跳过维修区 / 桥段）
+```
+
+两张图同构的目录内容（以 `<id>` 表示）：
+
+```
+<id>/
+├─ scripts/          build.py 入口；layout / terrain / props / flora / verify / inventory 等地图私有脚本
+├─ OBJECTS.md        物体清单（人读：总览 / 分类表 / 生成代码 / 复用速查）
+├─ objects.json      物体清单（机器可读：objects / families / materials / collections）
+├─ <id>.blend       可编辑源文件（中心线是 cyclic 曲线对象 Track_Centerline）
+├─ route_reference.png  用户提供的参考路线图；route_trace.json 是从它提取的中心线（trace_route.py）
+├─ track_centerline.json 中心线采样（Blender 坐标，+Z 上；给 Path3D / AI 线用）
+├─ renders/           各机位的预览渲染
+├─ build_manifest.json  构建清单（面数 / 集合 / 材质 / 地形统计）
+└─ verify_report.json   验收明细
 ```
 
 ## 模型里的硬约定（改名或删掉会**静默**坏掉，`make test-map` 会挡）

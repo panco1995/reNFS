@@ -19,13 +19,13 @@
 
 `assets/maps/<id>/`：`<id>.glb` + `<id>.route.json` + `<id>_shot_1..3.png`（选图页四宫格里的 3 张实机景色照；第 4 格是选图页用中心线现画的路线图）。约定、`COL_*` 碰撞命名、做新图的步骤都写在 [`assets/maps/README.md`](../assets/maps/README.md)。
 
-glb 本身只有纯色材质；写实材质在 Godot 侧按**材质名**补：`scripts/game/map_materials.gd`（`MATERIALS` 表：贴图集 / 平铺米数 / 投影方式 / 色调 / 粗糙度倍率 / 法线强度；`NOISE` 表：无贴图材质叠粗糙度 / 法线噪声，可选条纹板条与金属度）+ `scripts/game/terrain_blend.gdshader`（地形沙 / 土 / 礁石三层按顶点色 masks 混合、三平面投影）。Blender 与 Godot 两端在材质名 / 顶点色 / UV / 节点名上的约定见 [`docs/blender-godot.md`](blender-godot.md)。
+glb 本身只有纯色材质；写实材质在 Godot 侧按**材质名**补：`scripts/game/map_materials.gd`（`MATERIALS` 表：贴图集 / 平铺米数 / 投影方式 / 色调 / 粗糙度倍率 / 法线强度；`NOISE` 表：无贴图材质叠粗糙度 / 法线噪声，可选条纹板条与金属度）+ `scripts/game/terrain_blend.gdshader`（atoll 地形沙 / 土 / 礁石三层按顶点色 masks 混合、三平面投影）与 `scripts/game/terrain_alpine.gdshader`（alpine 地形草甸 / 裸岩 / 积雪三层，同按 masks 归一化混合，双尺度采样压平铺重复）。Blender 与 Godot 两端在材质名 / 顶点色 / UV / 节点名上的约定见 [`docs/blender-godot.md`](blender-godot.md)。
 
 ```bash
-make maps        # Blender 侧重新构建 → assets/maps/atoll/
-make map-check   # Blender 侧验收（轴向 / 碰撞网格 / 面数预算 / 场景内容）
-make map-shot    # 选图页的 3 张实机景色照（自由机位、不拍车，要开窗口）
-make test-map    # Godot 侧模型地图门禁
+make maps MAP=atoll      # Blender 侧重新构建 → assets/maps/atoll/（MAP=alpine 构山地）
+make map-check MAP=atoll # Blender 侧验收（轴向 / 碰撞网格 / 面数预算 / 场景内容）
+make map-shot MAP=atoll  # 选图页的 3 张实机景色照（自由机位、不拍车，要开窗口）
+make test-map            # Godot 侧模型地图门禁（MAP=atoll|alpine；test-map-all 逐张跑）
 ```
 
 ## 车辆

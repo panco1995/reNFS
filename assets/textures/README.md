@@ -35,9 +35,12 @@
 | `park_dirt` | `Terrain_Soil` | [diff](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/park_dirt/park_dirt_diff_1k.jpg) / [nor_gl](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/park_dirt/park_dirt_nor_gl_1k.jpg) / [arm](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/park_dirt/park_dirt_arm_1k.jpg) |
 | `coral_ground_02` | `Terrain_ReefRock`、`Reef_Rock` | [diff](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coral_ground_02/coral_ground_02_diff_1k.jpg) / [nor_gl](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coral_ground_02/coral_ground_02_nor_gl_1k.jpg) / [arm](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coral_ground_02/coral_ground_02_arm_1k.jpg) |
 | `weathered_brown_planks` | `Track_Deck_Planks`、`Timber`、`Timber_Dark` | [diff](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg) / [nor_gl](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_brown_planks/weathered_brown_planks_nor_gl_1k.jpg) / [arm](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_brown_planks/weathered_brown_planks_arm_1k.jpg) |
-| `palm_bark` | `Palm_Trunk` | [diff](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/palm_bark/palm_bark_diff_1k.jpg) / [nor_gl](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/palm_bark/palm_bark_nor_gl_1k.jpg) / [arm](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/palm_bark/palm_bark_arm_1k.jpg) |
+| `palm_bark` | `Palm_Trunk`、`Pine_Trunk`（alpine 针叶树干，三平面染色） | [diff](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/palm_bark/palm_bark_diff_1k.jpg) / [nor_gl](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/palm_bark/palm_bark_nor_gl_1k.jpg) / [arm](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/palm_bark/palm_bark_arm_1k.jpg) |
 | `reed_roof_04` | `Villa_Thatch` | [diff](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/reed_roof_04/reed_roof_04_diff_1k.jpg) / [nor_gl](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/reed_roof_04/reed_roof_04_nor_gl_1k.jpg) / [arm](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/reed_roof_04/reed_roof_04_arm_1k.jpg) |
 | `concrete_wall_009` | `Barrier_Concrete`（维修区墙）、`Kerb_Red` / `Kerb_White`（乘色件） | [diff](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_009/concrete_wall_009_diff_1k.jpg) / [nor_gl](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_009/concrete_wall_009_nor_gl_1k.jpg) / [arm](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_009/concrete_wall_009_arm_1k.jpg) |
+| `aerial_grass_rock` | `Terrain_Grass` | [diff](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_grass_rock/aerial_grass_rock_diff_1k.jpg) / [nor_gl](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_grass_rock/aerial_grass_rock_nor_gl_1k.jpg) / [arm](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_grass_rock/aerial_grass_rock_arm_1k.jpg) |
+| `rock_face` | `Terrain_Rock`、`Rock_Granite` | [diff](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face/rock_face_diff_1k.jpg) / [nor_gl](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face/rock_face_nor_gl_1k.jpg) / [arm](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face/rock_face_arm_1k.jpg) |
+| `snow_02` | `Terrain_Snow` | [diff](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/snow_02/snow_02_diff_1k.jpg) / [nor_gl](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/snow_02/snow_02_nor_gl_1k.jpg) / [arm](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/snow_02/snow_02_arm_1k.jpg) |
 
 许可：Poly Haven 全部资产 CC0 1.0（公有领域，可商用、无需署名）；
 <https://polyhaven.com/license>。
@@ -48,7 +51,7 @@
 
 | 文件 | 用在 | 来源 |
 | --- | --- | --- |
-| `kloofendal_48d_partly_cloudy_puresky/kloofendal_48d_partly_cloudy_puresky_4k.hdr` | `CarSpecs.TRACKS["atoll"].sky_hdri` → `session.gd::_build_environment()` 做成 `PanoramaSkyMaterial` | <https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky> |
+| `kloofendal_48d_partly_cloudy_puresky/kloofendal_48d_partly_cloudy_puresky_4k.hdr` | `CarSpecs.TRACKS["atoll"/"alpine"].sky_hdri` → `session.gd::_build_environment()` 做成 `PanoramaSkyMaterial` | <https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky> |
 
 - 这是「Pure Sky」类贴图（只有天空，没有地面）：蓝天 + 积云 + 太阳，地平线以下是一层灰蓝雾气，海面 / 陆地会盖住它。
 - 导入设置：`compress/mode=0`（无损 —— 天空是大片平滑渐变，有损压缩会出色带）、`mipmaps/generate=true`、`detect_3d/compress_to=0`。
