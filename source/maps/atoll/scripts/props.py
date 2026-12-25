@@ -62,7 +62,7 @@ def build_props(tr, tmats):
     # ---- rocks: island shoreline + reef crest
     m_rock = P.material("Reef_Rock")
     rock_src = [C.mesh_data("Rock_%d" % (v + 1), *rock_mesh(rng, 1.0), mats=[m_rock],
-                            sharp_angle=42) for v in range(5)]
+                            sharp_angle=58) for v in range(5)]
     n_rock = 0
     rock_pts = []
 

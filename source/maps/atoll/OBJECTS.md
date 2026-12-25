@@ -71,7 +71,7 @@
 
 | 家族 | 对象 | 三角 | 集合 | 材质 | 生成 | 复用 |
 | --- | ---: | ---: | --- | --- | --- | --- |
-| `Rock`（岸线 130 + 礁盘 90） | 220 | 116,160 | Props | `Reef_Rock` | `lib/reef_kit.py::rock_mesh`（5 个源 mesh，528 tri/块：22×12 UV 球（极点合并成扇面）+ 3 组低频起伏 + 3 组 ridged 折痕，底钳平；`sharp_angle=42`）+ `props.py` 摆放 | 生成器复用 |
+| `Rock`（岸线 130 + 礁盘 90） | 220 | 116,160 | Props | `Reef_Rock` | `lib/reef_kit.py::rock_mesh`（5 个源 mesh，528 tri/块：22×12 UV 球（极点合并成扇面）+ 3 组低频起伏 + 2 组中频平滑起伏（无 ridged 折痕），底钳平；`sharp_angle=58`）+ `props.py` 摆放 | 生成器复用 |
 | `Coral_Brain` | 136 | 75,072 | Props | `Coral_Brain` | `reef_kit.brain_mesh`（3 个源 mesh，552 tri/块：24×12 圆顶 + 极点扇面收口 + 2 组中频脑纹隆起（幅度 0.085 / 0.060）让轮廓成结节状；高度归一到旧网格 max z 保摆放） | 生成器复用 |
 | `Coral_Staghorn` | 167 | 142,900 | Props | `Coral_Staghorn_Orange/Purple/Blue` | `reef_kit.staghorn_mesh`（3 个源 mesh，7 边枝 + 每枝两段微弯圆柱（中段外弓 11.5% 枝长）+ 枝粗 ×1.18 + 枝梢单端盖；高度归一到旧 5 边网格 max z） | 生成器复用 |
 | `Coral_Fan` | 128 | 86,272 | Props | `Coral_Fan_Red/Purple` | `reef_kit.fan_mesh`（2 个源 mesh，674 tri/块：12×28 扇格（原 9×14）+ 分叶幅度 0.11 / 0.075 + 旧 10×15 抖动表双线性重采样；高度归一到旧网格 max z） | 生成器复用 |

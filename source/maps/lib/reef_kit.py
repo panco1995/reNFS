@@ -19,8 +19,9 @@ def rock_mesh(rng, radius, nu=22, nv=13, squash=0.6):
     Topology: UV sphere with collapsed poles (no degenerate pole quads).  Displacement:
     the original three low-frequency lobes (same 6-phase field, and the rng is still
     drawn exactly once with 6 values so the placement sequence of every instance stays
-    put) plus three ridged octaves — |sin| creases give the surface hard folds so the
-    silhouette reads as chiselled stone instead of a smooth mound.  Bottom is clamped
+    put) plus two mid-frequency smooth lobes for boulder character.  No ridged |sin|
+    creases: at 22 x 13 those carved planar slots and knife-edge facets that read as
+    broken geometry once normals split at the sharp-angle threshold.  Bottom is clamped
     flat at -0.28 * radius: rocks sit on / half-bury into the sand.
     """
     ph = rng.uniform(0, 6.28, 6)
@@ -29,9 +30,8 @@ def rock_mesh(rng, radius, nu=22, nv=13, squash=0.6):
         r = radius * (1.0 + 0.22 * math.sin(3.1 * d[0] + ph[0]) * math.sin(2.7 * d[1] + ph[1])
                       + 0.16 * math.sin(5.3 * d[2] + ph[2]) * math.sin(4.1 * d[0] + ph[3])
                       + 0.10 * math.sin(9.0 * d[1] + ph[4]) * math.sin(7.0 * d[2] + ph[5]))
-        r += radius * (0.11 * (abs(math.sin(4.1 * d[0] + 3.3 * d[2] + ph[1])) - 0.5)
-                       + 0.085 * (abs(math.sin(4.9 * d[1] - 3.7 * d[2] + ph[3])) - 0.5)
-                       + 0.05 * (abs(math.sin(5.6 * d[2] + 4.2 * d[0] + ph[5])) - 0.5))
+        r += radius * (0.070 * math.sin(5.3 * d[0] + 3.7 * d[2] + ph[1]) * math.sin(4.3 * d[1] + ph[2] * 0.6)
+                       + 0.048 * math.sin(7.9 * d[0] - 4.6 * d[1] + ph[4]) * math.sin(6.2 * d[2] + ph[5]))
         p = [d[0] * r, d[1] * r, d[2] * r * squash]
         p[2] = max(p[2], -0.28 * radius)
         return tuple(p)
