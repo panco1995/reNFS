@@ -3,21 +3,21 @@
  "generated_by": "source/maps/alpine/scripts/inventory.py",
  "blend": "source/maps/alpine/alpine.blend",
  "totals": {
-  "objects": 4813,
-  "mesh_objects": 4801,
-  "unique_meshes": 122,
-  "unique_tris": 662850,
-  "instanced_tris": 1570926,
-  "collision_tris": 184156,
-  "materials": 25,
-  "families": 31
+  "objects": 5215,
+  "mesh_objects": 5203,
+  "unique_meshes": 135,
+  "unique_tris": 677516,
+  "instanced_tris": 1622916,
+  "collision_tris": 183498,
+  "materials": 43,
+  "families": 42
  },
  "collections": {
   "Track": 4,
   "Kerbs": 2,
   "Barriers": 3,
   "Signage": 95,
-  "Props": 192,
+  "Props": 594,
   "Vegetation": 4510,
   "Water": 0,
   "Sky": 7
@@ -30,6 +30,20 @@
   "Palm_Trunk",
   "Pine_Needle",
   "Pine_Trunk",
+  "Prop_Chalet_Door",
+  "Prop_Chalet_Glass",
+  "Prop_Chalet_Roof",
+  "Prop_Chalet_Stone",
+  "Prop_Chalet_Trim",
+  "Prop_Chalet_Wall",
+  "Prop_Fence_Wood",
+  "Prop_Hay",
+  "Prop_Log",
+  "Prop_SignPost",
+  "Prop_Sign_White",
+  "Prop_Sign_Yellow",
+  "Prop_SnowPole_Red",
+  "Prop_SnowPole_White",
   "Rock_Granite",
   "Shrub_Leaf",
   "Shrub_Stem",
@@ -47,7 +61,11 @@
   "Track_Asphalt",
   "Track_Deck_Planks",
   "Track_Paint",
-  "Tree_Leaf"
+  "Tree_Leaf",
+  "Tunnel_Concrete",
+  "Tunnel_Concrete_Dark",
+  "Tunnel_Lamp",
+  "Tunnel_Portal"
  ],
  "families": {
   "Barrier_Guardrail": {
@@ -156,7 +174,7 @@
    "mesh_names": [
     "COL_Terrain"
    ],
-   "tris_total": 162336,
+   "tris_total": 161678,
    "materials": [],
    "examples": [
     "COL_Terrain"
@@ -258,6 +276,57 @@
     "Cam_Valley"
    ]
   },
+  "Chalet": {
+   "count": 7,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 3,
+   "mesh_names": [
+    "Chalet_A",
+    "Chalet_B",
+    "Chalet_C"
+   ],
+   "tris_total": 2114,
+   "materials": [
+    "Prop_Chalet_Door",
+    "Prop_Chalet_Glass",
+    "Prop_Chalet_Roof",
+    "Prop_Chalet_Stone",
+    "Prop_Chalet_Trim",
+    "Prop_Chalet_Wall"
+   ],
+   "examples": [
+    "Chalet_0",
+    "Chalet_1",
+    "Chalet_2"
+   ]
+  },
+  "Fence": {
+   "count": 60,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Fence_Panel"
+   ],
+   "tris_total": 2880,
+   "materials": [
+    "Prop_Fence_Wood"
+   ],
+   "examples": [
+    "Fence_000",
+    "Fence_001",
+    "Fence_002"
+   ]
+  },
   "Grass": {
    "count": 2200,
    "types": [
@@ -281,6 +350,50 @@
     "Grass_000",
     "Grass_001",
     "Grass_002"
+   ]
+  },
+  "Hay": {
+   "count": 34,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Hay_Bale"
+   ],
+   "tris_total": 3672,
+   "materials": [
+    "Prop_Hay"
+   ],
+   "examples": [
+    "Hay_000",
+    "Hay_001",
+    "Hay_002"
+   ]
+  },
+  "Logs": {
+   "count": 7,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Log_Stack"
+   ],
+   "tris_total": 1344,
+   "materials": [
+    "Prop_Log"
+   ],
+   "examples": [
+    "Logs_0",
+    "Logs_1",
+    "Logs_2"
    ]
   },
   "Pine": {
@@ -307,6 +420,29 @@
     "Pine_000",
     "Pine_001",
     "Pine_002"
+   ]
+  },
+  "Pole_Snow": {
+   "count": 285,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Pole_Snow"
+   ],
+   "tris_total": 29640,
+   "materials": [
+    "Prop_SnowPole_Red",
+    "Prop_SnowPole_White"
+   ],
+   "examples": [
+    "Pole_Snow_000",
+    "Pole_Snow_001",
+    "Pole_Snow_002"
    ]
   },
   "Rock": {
@@ -350,7 +486,7 @@
     "Shrub_3",
     "Shrub_4"
    ],
-   "tris_total": 260172,
+   "tris_total": 259072,
    "materials": [
     "Shrub_Leaf",
     "Shrub_Stem"
@@ -626,7 +762,7 @@
    "mesh_names": [
     "Terrain_Alpine_Range"
    ],
-   "tris_total": 453348,
+   "tris_total": 451168,
    "materials": [
     "Terrain_Grass",
     "Terrain_Rock",
@@ -716,6 +852,30 @@
     "Track_StartLine"
    ]
   },
+  "TrailSign": {
+   "count": 4,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "TrailSign"
+   ],
+   "tris_total": 160,
+   "materials": [
+    "Prop_SignPost",
+    "Prop_Sign_White",
+    "Prop_Sign_Yellow"
+   ],
+   "examples": [
+    "TrailSign_0",
+    "TrailSign_1",
+    "TrailSign_2"
+   ]
+  },
   "Tree": {
    "count": 60,
    "types": [
@@ -740,6 +900,108 @@
     "Tree_000",
     "Tree_001",
     "Tree_002"
+   ]
+  },
+  "Tunnel_Cap": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Tunnel_Cap"
+   ],
+   "tris_total": 6200,
+   "materials": [
+    "Terrain_Rock"
+   ],
+   "examples": [
+    "Tunnel_Cap"
+   ]
+  },
+  "Tunnel_Headwalls": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Tunnel_Headwalls"
+   ],
+   "tris_total": 4676,
+   "materials": [
+    "Terrain_Rock"
+   ],
+   "examples": [
+    "Tunnel_Headwalls"
+   ]
+  },
+  "Tunnel_Lamps": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Tunnel_Lamps"
+   ],
+   "tris_total": 504,
+   "materials": [
+    "Tunnel_Lamp"
+   ],
+   "examples": [
+    "Tunnel_Lamps"
+   ]
+  },
+  "Tunnel_Liner": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Tunnel_Liner"
+   ],
+   "tris_total": 3696,
+   "materials": [
+    "Tunnel_Concrete"
+   ],
+   "examples": [
+    "Tunnel_Liner"
+   ]
+  },
+  "Tunnel_Portals": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Tunnel_Portals"
+   ],
+   "tris_total": 384,
+   "materials": [
+    "Tunnel_Concrete",
+    "Tunnel_Concrete_Dark",
+    "Tunnel_Portal"
+   ],
+   "examples": [
+    "Tunnel_Portals"
    ]
   }
  }

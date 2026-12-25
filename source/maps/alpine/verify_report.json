@@ -1,5 +1,5 @@
 {
- "passed": 38,
+ "passed": 44,
  "failed": [],
  "checks": {
   "centerline_is_curve_object": {
@@ -75,7 +75,7 @@
      "Kerbs": 2,
      "Barriers": 3,
      "Signage": 95,
-     "Props": 192,
+     "Props": 594,
      "Vegetation": 4510,
      "Water": 0,
      "Sky": 7
@@ -109,7 +109,7 @@
   "flat_principled_materials": {
    "ok": true,
    "detail": {
-    "materials": 25,
+    "materials": 43,
     "with_extra_nodes": {}
    }
   },
@@ -124,6 +124,20 @@
      "Palm_Trunk",
      "Pine_Needle",
      "Pine_Trunk",
+     "Prop_Chalet_Door",
+     "Prop_Chalet_Glass",
+     "Prop_Chalet_Roof",
+     "Prop_Chalet_Stone",
+     "Prop_Chalet_Trim",
+     "Prop_Chalet_Wall",
+     "Prop_Fence_Wood",
+     "Prop_Hay",
+     "Prop_Log",
+     "Prop_SignPost",
+     "Prop_Sign_White",
+     "Prop_Sign_Yellow",
+     "Prop_SnowPole_Red",
+     "Prop_SnowPole_White",
      "Rock_Granite",
      "Shrub_Leaf",
      "Shrub_Stem",
@@ -141,7 +155,11 @@
      "Track_Asphalt",
      "Track_Deck_Planks",
      "Track_Paint",
-     "Tree_Leaf"
+     "Tree_Leaf",
+     "Tunnel_Concrete",
+     "Tunnel_Concrete_Dark",
+     "Tunnel_Lamp",
+     "Tunnel_Portal"
     ]
    }
   },
@@ -164,7 +182,7 @@
      "collision_prop": true
     },
     "COL_Terrain": {
-     "tris": 162336,
+     "tris": 161678,
      "hide_render": true,
      "collision_prop": true
     }
@@ -362,20 +380,20 @@
      "Terrain_Rock",
      "Terrain_Snow"
     ],
-    "tris": 453348,
+    "tris": 451168,
     "mask_attr": true,
     "rock_max": 1.0,
     "veg_max": 1.0,
     "snow_max": 1.0,
     "alpha_min": 1.0,
     "mask_means": [
-     0.279,
-     0.528,
-     0.158
+     0.298,
+     0.51,
+     0.159
     ],
     "face_counts": [
-     152581,
-     40636,
+     147395,
+     44732,
      33457
     ],
     "z_min": 36.74,
@@ -388,6 +406,197 @@
      -2613.0,
      2613.0
     ]
+   }
+  },
+  "alpine_tunnel_structures": {
+   "ok": true,
+   "detail": {
+    "materials": {
+     "Tunnel_Liner": [
+      "Tunnel_Concrete"
+     ],
+     "Tunnel_Portals": [
+      "Tunnel_Concrete",
+      "Tunnel_Concrete_Dark",
+      "Tunnel_Portal"
+     ],
+     "Tunnel_Lamps": [
+      "Tunnel_Lamp"
+     ],
+     "Tunnel_Cap": [
+      "Terrain_Rock"
+     ],
+     "Tunnel_Headwalls": [
+      "Terrain_Rock"
+     ]
+    },
+    "collections": {
+     "Tunnel_Liner": [
+      "Props"
+     ],
+     "Tunnel_Portals": [
+      "Props"
+     ],
+     "Tunnel_Lamps": [
+      "Props"
+     ],
+     "Tunnel_Cap": [
+      "Props"
+     ],
+     "Tunnel_Headwalls": [
+      "Props"
+     ]
+    }
+   }
+  },
+  "tunnel_geometry_and_lamps": {
+   "ok": true,
+   "detail": {
+    "present": true,
+    "spans": [
+     [
+      1054.6,
+      1200.0
+     ],
+     [
+      4103.7,
+      4265.1
+     ]
+    ],
+    "wall_half": 9.61,
+    "roof_clear": 7.94,
+    "floor_depth": -1.42,
+    "lamp_verts": 336,
+    "lamp_lat": [
+     3.5,
+     3.69
+    ],
+    "lamp_z": [
+     7.21,
+     7.72
+    ]
+   }
+  },
+  "tunnel_spans_clear_of_gates": {
+   "ok": true,
+   "detail": {
+    "spans": [
+     [
+      1054.6,
+      1200.0
+     ],
+     [
+      4103.7,
+      4265.1
+     ]
+    ],
+    "gate_s": [
+     0.0,
+     304.5,
+     663.4,
+     1016.3,
+     1353.3,
+     1653.7,
+     2031.5,
+     2415.2,
+     2710.7,
+     3049.7,
+     3386.6,
+     3726.4,
+     4065.3
+    ],
+    "min_gate_gap_m": 38.3
+   }
+  },
+  "tunnel_collision_corridor_clear": {
+   "ok": true,
+   "detail": {
+    "present": true,
+    "corridor_quads_above_road": 0,
+    "col_quads": 80839
+   }
+  },
+  "tunnel_lamps_emissive": {
+   "ok": true,
+   "detail": {
+    "emission_strength": 7.0
+   }
+  },
+  "alpine_scenery_props": {
+   "ok": true,
+   "detail": {
+    "Pole_Snow": {
+     "n": 285,
+     "min_lat": 8.25,
+     "sides": [
+      "L",
+      "R"
+     ],
+     "tunnel_clash": 0,
+     "collections": [
+      "Props"
+     ]
+    },
+    "Chalet": {
+     "n": 7,
+     "min_lat": 20.42,
+     "sides": [
+      "L",
+      "R"
+     ],
+     "tunnel_clash": 0,
+     "collections": [
+      "Props"
+     ]
+    },
+    "Fence": {
+     "n": 60,
+     "min_lat": 14.43,
+     "sides": [
+      "L",
+      "R"
+     ],
+     "tunnel_clash": 0,
+     "collections": [
+      "Props"
+     ]
+    },
+    "Hay": {
+     "n": 34,
+     "min_lat": 17.49,
+     "sides": [
+      "L",
+      "R"
+     ],
+     "tunnel_clash": 0,
+     "collections": [
+      "Props"
+     ]
+    },
+    "Logs": {
+     "n": 7,
+     "min_lat": 20.37,
+     "sides": [
+      "L",
+      "R"
+     ],
+     "tunnel_clash": 0,
+     "collections": [
+      "Props"
+     ]
+    },
+    "TrailSign": {
+     "n": 4,
+     "min_lat": 7.7,
+     "sides": [
+      "L",
+      "R"
+     ],
+     "tunnel_clash": 0,
+     "collections": [
+      "Props"
+     ]
+    }
    }
   },
   "alpine_flora_species": {
@@ -464,7 +673,7 @@
    "ok": true,
    "detail": {
     "path": "/Users/tm00013/reNFS/assets/maps/alpine/alpine.glb",
-    "size_mb": 28.75
+    "size_mb": 29.21
    }
   },
   "centerline_json_exported": {
@@ -493,11 +702,11 @@
   "instancing_and_budget": {
    "ok": true,
    "detail": {
-    "mesh_objects": 4801,
-    "unique_meshes": 122,
-    "unique_tris": 662850,
-    "instanced_tris": 1570090,
-    "collision_tris": 184156
+    "mesh_objects": 5203,
+    "unique_meshes": 135,
+    "unique_tris": 677516,
+    "instanced_tris": 1622916,
+    "collision_tris": 183498
    }
   }
  }

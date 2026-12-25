@@ -3,13 +3,14 @@
  "terrain": {
   "nx": 515,
   "ny": 442,
-  "quads": 226674,
-  "grass": 152581,
-  "rock": 40636,
+  "quads": 225584,
+  "cut_faces": 1090,
+  "grass": 147395,
+  "rock": 44732,
   "snow": 33457,
   "z_min": 36.74,
   "z_max": 650.45,
-  "collision_quads": 81168
+  "collision_quads": 80839
  },
  "track": {
   "length": 4400.0,
@@ -142,6 +143,49 @@
    "start_lights": 5
   }
  },
+ "tunnels": {
+  "spans": [
+   {
+    "name": "T1",
+    "s0": 1055.0,
+    "s1": 1200.0,
+    "length": 145.0,
+    "peak": 30.0,
+    "lamps": 20
+   },
+   {
+    "name": "T2",
+    "s0": 4100.0,
+    "s1": 4260.0,
+    "length": 160.0,
+    "peak": 34.0,
+    "lamps": 22
+   }
+  ],
+  "lamps": 42,
+  "wall_half": 9.6,
+  "roof_clear": 7.9
+ },
+ "scenery": {
+  "poles": 285,
+  "chalets": 7,
+  "chalet_names": [
+   "Chalet_0",
+   "Chalet_1",
+   "Chalet_2",
+   "Chalet_3",
+   "Chalet_4",
+   "Chalet_5",
+   "Chalet_6"
+  ],
+  "fences": 60,
+  "fence_runs": 5,
+  "hay": 34,
+  "logs": 7,
+  "signposts": 4,
+  "clear_zones": 91,
+  "chalet_source_meshes": 3
+ },
  "props": {
   "rocks": 190,
   "buckets": {
@@ -163,18 +207,18 @@
  },
  "drivers": 0,
  "bad_drivers": [],
- "objects": 4813,
- "mesh_objects": 4801,
- "unique_meshes": 122,
- "unique_tris": 662850,
- "instanced_tris": 1570090,
- "col_tris": 184156,
+ "objects": 5215,
+ "mesh_objects": 5203,
+ "unique_meshes": 135,
+ "unique_tris": 677516,
+ "instanced_tris": 1622916,
+ "col_tris": 183498,
  "collections": {
   "Track": 4,
   "Kerbs": 2,
   "Barriers": 3,
   "Signage": 95,
-  "Props": 192,
+  "Props": 594,
   "Vegetation": 4510,
   "Water": 0,
   "Sky": 7
@@ -195,6 +239,20 @@
   "Pit_Roof",
   "Pit_Trim",
   "Pit_Wall",
+  "Prop_Chalet_Door",
+  "Prop_Chalet_Glass",
+  "Prop_Chalet_Roof",
+  "Prop_Chalet_Stone",
+  "Prop_Chalet_Trim",
+  "Prop_Chalet_Wall",
+  "Prop_Fence_Wood",
+  "Prop_Hay",
+  "Prop_Log",
+  "Prop_SignPost",
+  "Prop_Sign_White",
+  "Prop_Sign_Yellow",
+  "Prop_SnowPole_Red",
+  "Prop_SnowPole_White",
   "Rock_Granite",
   "Shrub_Leaf",
   "Shrub_Stem",
@@ -214,7 +272,11 @@
   "Track_Asphalt",
   "Track_Deck_Planks",
   "Track_Paint",
-  "Tree_Leaf"
+  "Tree_Leaf",
+  "Tunnel_Concrete",
+  "Tunnel_Concrete_Dark",
+  "Tunnel_Lamp",
+  "Tunnel_Portal"
  ],
  "cameras": [
   "Cam_Aerial",
