@@ -80,6 +80,14 @@ func _wait_driving(max_frames: int = 1500) -> bool:
 		waited += 1
 	return false
 
+## 等起步倒计时结束（起点灯亮完 → GO，驾驶输入解锁）。按油门前必须先等它。
+func _wait_go(session: RaceSession, max_frames: int = 900) -> bool:
+	var waited := 0
+	while session != null and not session.racing and waited < max_frames:
+		await process_frame
+		waited += 1
+	return session != null and session.racing
+
 ## 选车页 3D 预览是异步加载的（线程读 GLB + 加载动画）：等到车模建好再断言 / 截图。
 func _wait_preview_ready(preview: Car3DPreview, max_frames: int = 600) -> void:
 	if preview == null:
@@ -329,6 +337,8 @@ func _run() -> void:
 	_check(get_root().msaa_3d == RenderSettings.msaa_level(),
 		"the anti-aliasing follows the setting (%d)" % int(get_root().msaa_3d))
 
+	# 起步倒计时：倒计时结束（灯全灭 = GO）才给驱动输入
+	_check(await _wait_go(s), "atoll/gt1: the start countdown ends before the car drives")
 	Input.action_press("throttle")
 	var peak_speed := 0.0
 	for i in 6:
@@ -562,6 +572,7 @@ func _run() -> void:
 		_log("atoll settle: pos=%s contact=%d spawn=%s" % [str(v.global_position), v.get_wheel_contact_count(), str(s.spawn_point)])
 		_check(v.get_wheel_contact_count() >= 3, "atoll: wheels rest on the road (contacts=%d)" % v.get_wheel_contact_count())
 		await _shot("test_atoll_idle.png")
+		_check(await _wait_go(s), "atoll: the start countdown ends before the car drives")
 		Input.action_press("throttle")
 		for i in 4:
 			await _frames(60)
@@ -598,6 +609,7 @@ func _run() -> void:
 		_log("%s: contact=%d idle_dist=%.2f mass=%.0f" % [cid, contacts, idle_dist, vc.mass])
 		_check(contacts >= 3, "%s: wheels rest on the road (contacts=%d)" % [cid, contacts])
 		_check(idle_dist < 3.0, "%s: car stays near spawn while idle (dist=%.2f)" % [cid, idle_dist])
+		_check(await _wait_go(sc), "%s: the start countdown ends before the car drives" % cid)
 		Input.action_press("throttle")
 		var launch_frames := -1
 		for i in 180:

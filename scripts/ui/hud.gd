@@ -14,6 +14,9 @@ var minimap: Minimap
 var speedometer: Speedometer
 var toast_panel: PanelContainer
 var toast_label: Label
+## 起步倒计时大字（数字 / GO；司机侧读完就藏）
+var countdown_label: Label
+var _countdown_text := ""
 ## 拍照模式的操作提示条（底部居中）
 var photo_panel: PanelContainer
 var photo_title: Label
@@ -53,6 +56,27 @@ func _build() -> void:
 	speedometer.offset_right = -18.0
 	speedometer.offset_bottom = -18.0
 	root.add_child(speedometer)
+
+	# --- start countdown (big centred numeral / GO)
+	#
+	# 跟起点门架上的倒计时灯同步（RaceSession.hud_state()["countdown_text"]）：
+	# 倒计时期间显示 5..1，灯全灭时闪一下 GO，然后自动消失。
+	var cd_wrap := CenterContainer.new()
+	cd_wrap.name = "CountdownWrap"
+	cd_wrap.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cd_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(cd_wrap)
+	countdown_label = Label.new()
+	countdown_label.name = "CountdownLabel"
+	countdown_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	countdown_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	countdown_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	countdown_label.add_theme_font_size_override("font_size", 120)
+	countdown_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.85))
+	countdown_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.85))
+	countdown_label.add_theme_constant_override("outline_size", 14)
+	countdown_label.visible = false
+	cd_wrap.add_child(countdown_label)
 
 	# --- toast (top center)
 	var toast_wrap := CenterContainer.new()
@@ -181,6 +205,10 @@ func reset_for_session(track_id: String = "") -> void:
 		minimap.setup(track_id)
 	if toast_panel != null:
 		toast_panel.modulate.a = 0.0
+	_countdown_text = ""
+	if countdown_label != null:
+		countdown_label.text = ""
+		countdown_label.visible = false
 	# 新的一局从「车上的视角」开始：上一局可能停在拍照模式里。
 	set_photo_mode(false)
 	# 上一局可能把 HUD 藏起来了 —— 新的一局一律显示。
@@ -189,6 +217,16 @@ func reset_for_session(track_id: String = "") -> void:
 func refresh(state: Dictionary) -> void:
 	if root == null or state.is_empty():
 		return
+	# --- start countdown numeral / GO
+	var cd := str(state.get("countdown_text", ""))
+	if countdown_label != null and cd != _countdown_text:
+		_countdown_text = cd
+		countdown_label.text = cd
+		countdown_label.visible = not cd.is_empty()
+		if cd == "GO":
+			countdown_label.add_theme_color_override("font_color", Color(0.35, 1.0, 0.45))
+		else:
+			countdown_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.85))
 	# --- dial: speed, gear
 	if speedometer != null:
 		speedometer.set_state(

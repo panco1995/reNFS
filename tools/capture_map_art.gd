@@ -250,6 +250,8 @@ func _run() -> void:
 		quit(1)
 		return
 	main.hud.visible = false
+	# 跳过起步倒计时并把灯全灭：实景照里不要留下倒计时灯的亮灭状态（截图时机不同颜色会不一样）
+	main.session.skip_countdown()
 	await _frames(SETTLE_FRAMES)
 
 	# 景色照不露车：把车（连同轮组 / 车灯）藏起来

@@ -3,20 +3,20 @@
  "generated_by": "source/maps/atoll/scripts/inventory.py",
  "blend": "source/maps/atoll/atoll.blend",
  "totals": {
-  "objects": 2182,
-  "mesh_objects": 2165,
-  "unique_meshes": 134,
-  "unique_tris": 690829,
-  "instanced_tris": 1461245,
+  "objects": 2188,
+  "mesh_objects": 2171,
+  "unique_meshes": 140,
+  "unique_tris": 691245,
+  "instanced_tris": 1461661,
   "collision_tris": 62256,
-  "materials": 57,
-  "families": 49
+  "materials": 58,
+  "families": 51
  },
  "collections": {
   "Track": 6,
   "Kerbs": 2,
   "Barriers": 6,
-  "Signage": 73,
+  "Signage": 79,
   "Props": 706,
   "Vegetation": 1376,
   "Water": 1,
@@ -62,6 +62,7 @@
   "Sign_Banner_Red",
   "Sign_Banner_White",
   "Sign_Board_Black",
+  "Sign_StartLight",
   "Sign_Text_Black",
   "Sign_Text_White",
   "Terrain_ReefRock",
@@ -927,6 +928,52 @@
     "Sign_Gantry_CHECKPOINT_01_Banner",
     "Sign_Gantry_CHECKPOINT_02_Banner",
     "Sign_Gantry_CHECKPOINT_03_Banner"
+   ]
+  },
+  "Sign_StartLight": {
+   "count": 5,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Signage"
+   ],
+   "unique_meshes": 5,
+   "mesh_names": [
+    "Sign_StartLight_01",
+    "Sign_StartLight_02",
+    "Sign_StartLight_03",
+    "Sign_StartLight_04",
+    "Sign_StartLight_05"
+   ],
+   "tris_total": 380,
+   "materials": [
+    "Sign_StartLight"
+   ],
+   "examples": [
+    "Sign_StartLight_01",
+    "Sign_StartLight_02",
+    "Sign_StartLight_03"
+   ]
+  },
+  "Sign_StartLight_Housing": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Signage"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Sign_StartLight_Housing"
+   ],
+   "tris_total": 36,
+   "materials": [
+    "Sign_Board_Black"
+   ],
+   "examples": [
+    "Sign_StartLight_Housing"
    ]
   },
   "Sun": {

@@ -34,6 +34,56 @@ def nearest(P, C):
     return out
 
 
+## Start-gantry countdown lamps: `Sign_StartLight_01..NN` lenses on `Sign_StartLight_Housing`
+## (material `Sign_Board_Black`), all in the `Signage` collection, material `Sign_StartLight`
+## (flat dark red placeholder; Godot overrides the glow by node name, see start_lights.gd).
+START_LIGHT_PREFIX = "Sign_StartLight_"
+START_LIGHT_MATERIAL = "Sign_StartLight"
+START_LIGHT_HOUSING = "Sign_StartLight_Housing"
+
+
+def start_light_objects(objects):
+    """Lamp lens objects of the start gantry (`Sign_StartLight_<digits>`), sorted by name."""
+    out = []
+    for o in objects:
+        if o.name.startswith(START_LIGHT_PREFIX) and o.name[len(START_LIGHT_PREFIX):].isdigit():
+            out.append(o)
+    return sorted(out, key=lambda o: o.name)
+
+
+def check_start_lights(objects, expected=5, near_xy=None, tol=20.0):
+    """Contract check for the countdown lamps; returns (ok, detail) for `runner.check`.
+
+    `near_xy` (optional): the start line (x, y) in Blender coordinates — the lamp bar
+    centre must stay within `tol` metres of it (the lamps are built in world-baked mesh
+    coordinates, so use the world-vertex bounding box, not the object origin).
+    """
+    lamps = start_light_objects(objects)
+    housing = [o for o in objects if o.name == START_LIGHT_HOUSING]
+    want_names = ["%s%02d" % (START_LIGHT_PREFIX, i + 1) for i in range(expected)]
+    bad_mat = [o.name for o in lamps
+               if [m.name for m in o.data.materials] != [START_LIGHT_MATERIAL]]
+    bad_coll = [o.name for o in lamps
+                if "Signage" not in [c.name for c in o.users_collection]]
+    housing_mat = [m.name for m in housing[0].data.materials] if housing else []
+    dist = None
+    if near_xy is not None and lamps:
+        pts = np.vstack([world_verts(o) for o in lamps])
+        c = 0.5 * (pts.min(axis=0) + pts.max(axis=0))
+        dist = float(np.hypot(c[0] - float(near_xy[0]), c[1] - float(near_xy[1])))
+    ok = (len(lamps) == expected and [o.name for o in lamps] == want_names
+          and len(housing) == 1 and housing_mat == ["Sign_Board_Black"]
+          and not bad_mat and not bad_coll
+          and (dist is None or dist <= tol))
+    detail = dict(
+        lamps=[o.name for o in lamps], expected=expected,
+        materials=sorted({m.name for o in lamps for m in o.data.materials}),
+        housing=[o.name for o in housing], housing_materials=housing_mat,
+        bad_materials=bad_mat, bad_collections=bad_coll,
+        start_offset_m=round(dist, 2) if dist is not None else None, tol_m=tol)
+    return ok, detail
+
+
 class CheckRunner:
     """Collects PASS/FAIL checks, prints them and writes the report JSON."""
 

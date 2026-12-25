@@ -136,7 +136,8 @@
      "direction": "R",
      "min_radius": 67.20426801268425
     }
-   ]
+   ],
+   "start_lights": 5
   }
  },
  "water": {
@@ -262,17 +263,17 @@
  },
  "drivers": 0,
  "bad_drivers": [],
- "objects": 2182,
- "mesh_objects": 2165,
- "unique_meshes": 134,
- "unique_tris": 690829,
- "instanced_tris": 1461245,
+ "objects": 2188,
+ "mesh_objects": 2171,
+ "unique_meshes": 140,
+ "unique_tris": 691245,
+ "instanced_tris": 1461661,
  "col_tris": 62256,
  "collections": {
   "Track": 6,
   "Kerbs": 2,
   "Barriers": 6,
-  "Signage": 73,
+  "Signage": 79,
   "Props": 706,
   "Vegetation": 1376,
   "Water": 1,
@@ -318,6 +319,7 @@
   "Sign_Banner_Red",
   "Sign_Banner_White",
   "Sign_Board_Black",
+  "Sign_StartLight",
   "Sign_Text_Black",
   "Sign_Text_White",
   "Terrain_ReefRock",

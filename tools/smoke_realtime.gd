@@ -38,6 +38,11 @@ func _run() -> void:
 		settle_frames += 1
 	print("[SMOKE] settle frames=%d contacts=%d dist=%.2f gear=%d" % [settle_frames, v.get_wheel_contact_count(), v.global_position.distance_to(s.spawn_point), v.current_gear])
 
+	# 起步倒计时结束（GO）才给驱动输入
+	var go_guard := 0
+	while not s.racing and go_guard < 900:
+		await process_frame
+		go_guard += 1
 	Input.action_press("throttle")
 	var frames := 0
 	var t0 := Time.get_ticks_msec()

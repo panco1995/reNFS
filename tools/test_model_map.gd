@@ -251,6 +251,14 @@ func _run() -> void:
 		_check(absf(hy - sp.y) < 0.3, "%s: road height at the start matches route.json (y=%.2f)" % [map_id, hy])
 
 	# --- 6) the wheels rest on the ground
+	#
+	# 起步倒计时灯契约：起点门架上 5 盏 `Sign_StartLight_01..05`（Godot 按节点名找，
+	# 见 start_lights.gd）；倒计时没结束前输入被锁（racing=false），灯走完才解锁。
+	_check(sess.start_lights != null and sess.start_lights.lamp_count() == 5,
+		"%s: start gantry carries 5 countdown lamps (Sign_StartLight_01..05, got %d)" % [
+			map_id, sess.start_lights.lamp_count() if sess.start_lights != null else -1])
+	_check(not sess.racing,
+		"%s: driving is locked while the start lights count down" % map_id)
 	for i in 150:
 		await process_frame
 	var v: Vehicle = sess.vehicle
@@ -259,6 +267,17 @@ func _run() -> void:
 	if v != null:
 		var drift := v.global_position.distance_to(sess.spawn_point)
 		_check(drift < 4.0, "%s: the car stays on its spawn while idle (%.2f m)" % [map_id, drift])
+	# 倒计时走完（5 盏 × 0.8 s + 0.5 延迟 + 0.8 停顿 ≈ 4.5 s ≈ 270 帧）后开赛
+	var go_frames := 0
+	while not sess.racing and go_frames < 600:
+		await process_frame
+		go_frames += 1
+	var hud: Dictionary = sess.hud_state()
+	_check(sess.racing, "%s: the start countdown ends and unlocks the race (after %d frames)" % [
+		map_id, go_frames])
+	_check(bool(hud.get("racing", false)) and String(hud.get("countdown_text", "")) == "GO",
+		"%s: HUD reports GO when the countdown ends (racing=%s text=%s)" % [
+			map_id, str(hud.get("racing")), str(hud.get("countdown_text"))])
 
 	# --- 7) the generic gates: start/finish (index 0) + one per route checkpoint
 	var gate_specs: Array = MapAsset.gate_specs(map_id)

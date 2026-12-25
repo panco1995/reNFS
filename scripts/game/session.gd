@@ -4,6 +4,8 @@ extends Node3D
 ## chase camera, input handling and reset logic.
 
 signal toast(text: String)
+## 起步倒计时结束、驾驶输入解锁（开赛）。门禁 / HUD / 音效可以等它。
+signal race_started
 ## 进出拍照模式（相机脱离车自由飞行）。外部据此收起 HUD、换上操作提示。
 signal photo_mode_changed(on: bool)
 ## 整个 HUD 藏起来 / 放出来（拍照模式里要一张干净画面时用）。
@@ -20,6 +22,13 @@ const GROUND_RAY_DOWN := 180.0
 ## is { front: <m>, rear: <m> }: how far the tyre top may rise inside the arch
 ## before it would poke through the fender.
 const ARCH_GAPS_FILE := "res://generated/arch_gaps.json"
+## 起步倒计时（起点门架上的倒计时灯，见 start_lights.gd）：进入赛道 DELAY 秒后亮
+## 第一盏红灯，每 STEP 秒再亮一盏；最后一盏亮完再停 HOLD 秒 → 全灭 + 闪绿 GO，解锁
+## 驱动输入。atoll 是 5 盏：0.5 + 4 × 0.8 + 0.8 = 4.5 s 锁输入，绿灯再亮 1.2 s。
+const COUNTDOWN_DELAY := 0.5
+const COUNTDOWN_STEP := 0.8
+const COUNTDOWN_HOLD := 0.8
+const COUNTDOWN_GO := 1.2
 
 var map_id := ""
 var car_id := ""
@@ -38,6 +47,22 @@ var spawn_normal := Vector3.UP
 var spawn_yaw := 0.0
 var spawn_transform := Transform3D.IDENTITY
 var is_active := false
+## 起步倒计时灯：起点门架上的 `Sign_StartLight_01..05`（按节点名找，见 start_lights.gd）。
+## 没有灯的地图 lamp_count() 是 0。
+var start_lights: StartLights
+## 开赛中（倒计时结束才置 true）。手动构造的 session（bench / probe / test_suspension
+## 直接 RaceSession.new() + _build_vehicle()，不走 build()）默认 true —— 行为不变。
+var racing := true
+## 倒计时走完没有（一局只倒计时一次；reset_car 不重开）。
+var _countdown_done := false
+var _countdown_t := 0.0
+## 倒计时按几盏灯排（= 模型实际灯数；没灯的地图按 5 盏的名义时长走完解锁）。
+var _countdown_total := 5
+var _countdown_lit := 0
+## GO 绿灯 / HUD 「GO」还剩多久。
+var _go_t := 0.0
+## HUD 显示的倒计时文字：数字 / "GO" / ""。
+var _countdown_text := ""
 ## 拍照模式：相机脱离车自由飞行（见 CameraRig 的拍照模式说明）。
 var photo_mode := false
 ## 整个 HUD 藏起来了（拍照模式里要一张干净画面）。
@@ -99,6 +124,7 @@ func build(p_track_id: String, p_car_id: String) -> bool:
 
 	_build_camera()
 	_build_audio()
+	_begin_countdown()
 	is_active = true
 	return true
 
@@ -277,6 +303,8 @@ func _build_map_from_model(map_id: String) -> bool:
 	add_child(model)
 	# 纯色材质 → 贴图 PBR 材质（按材质名换，见 map_materials.gd）
 	MapMaterials.apply(model)
+	# 起步倒计时灯：起点门架上的 Sign_StartLight_01..05（按名找，找不到就 0 盏）
+	start_lights = StartLights.build(model)
 
 	var road_body := StaticBody3D.new()
 	road_body.name = "RoadBody"
@@ -868,6 +896,13 @@ func _physics_process(_delta: float) -> void:
 		raw_brake = 0.0
 		raw_steer = 0.0
 		hand = 0.0
+	# 起步倒计时：倒计时结束前不给驱动输入（转向保留，跟真车一样可以打方向）。
+	# 用手刹 + 离合锁车（hand 同时写 handbrake_input / clutch_input）—— 不能拿
+	# brake_input=1 长压：GEVP 自动挡在静止时一直踩刹车会挂进倒挡。
+	if not racing:
+		raw_throttle = 0.0
+		raw_brake = 0.0
+		hand = 1.0
 
 	if vehicle.current_gear == -1:
 		# In reverse, the brake pedal drives backwards and the throttle pedal brakes.
@@ -906,6 +941,7 @@ func _physics_process(_delta: float) -> void:
 func _process(delta: float) -> void:
 	if not is_active or vehicle == null:
 		return
+	_update_countdown(delta)
 	# 相机自己每帧算机位（CameraRig._process），这里只管镜头抖动。
 	if _shake_cd > 0.0:
 		_shake_cd = maxf(0.0, _shake_cd - delta)
@@ -922,6 +958,80 @@ func _process(delta: float) -> void:
 		## 刹车灯跟物理刹车踏板（倒挡时油门/刹车输入会互换，brake_input 仍是
 		## 真正踩刹车那一路）；倒车灯跟真实挡位。
 		lights.update(delta, vehicle.brake_input > 0.05, vehicle.current_gear == -1)
+
+# ------------------------------------------------------------ start countdown
+
+## 开始起步倒计时（build() 末尾调用一次）。灯数取模型里实际找到的几盏；没做灯的
+## 地图按 5 盏的名义时长走完，时间到了照样解锁。
+func _begin_countdown() -> void:
+	var lamps := start_lights.lamp_count() if start_lights != null else 0
+	_countdown_total = lamps if lamps > 0 else 5
+	_countdown_t = 0.0
+	_countdown_lit = 0
+	_countdown_done = false
+	_go_t = 0.0
+	_countdown_text = ""
+	racing = false
+	if start_lights != null:
+		start_lights.all_off()
+
+
+## 倒计时推进：到点亮下一盏红灯 → 到点全灭 + 闪绿 GO（见顶部 COUNTDOWN_* 常量）。
+## 暂停时节点是 PROCESS_MODE_PAUSABLE，自动停；拍照模式里冻结倒计时，免得玩家
+## 摆机位时错过开赛。
+func _update_countdown(delta: float) -> void:
+	if photo_mode:
+		return
+	if not _countdown_done:
+		_countdown_t += delta
+		var n := _countdown_total
+		var lit := 0
+		for i in n:
+			if _countdown_t >= COUNTDOWN_DELAY + i * COUNTDOWN_STEP:
+				lit += 1
+		var t_go := COUNTDOWN_DELAY + (n - 1) * COUNTDOWN_STEP + COUNTDOWN_HOLD
+		if _countdown_t >= t_go:
+			_finish_countdown()
+			return
+		if start_lights != null:
+			var shown := mini(lit, start_lights.lamp_count())
+			if shown != _countdown_lit:
+				_countdown_lit = shown
+				start_lights.show_state(shown, false)
+		# HUD 数字跟灯同步：亮到第 k 盏就显示 n-k+1（5..1），第一盏还没亮时不显示
+		_countdown_text = str(n - lit + 1) if lit > 0 else ""
+		return
+	if _go_t > 0.0:
+		_go_t -= delta
+		if _go_t <= 0.0:
+			if start_lights != null:
+				start_lights.all_off()
+			_countdown_text = ""
+
+
+func _finish_countdown() -> void:
+	_countdown_done = true
+	racing = true
+	_go_t = COUNTDOWN_GO
+	_countdown_text = "GO"
+	_countdown_lit = start_lights.lamp_count() if start_lights != null else 0
+	if start_lights != null:
+		start_lights.flash_green()
+	race_started.emit()
+
+
+## 立即跳过倒计时（截图工具 / 调试用）：灯全灭、HUD 清空、输入解锁。
+func skip_countdown() -> void:
+	var was_done := _countdown_done
+	_countdown_done = true
+	racing = true
+	_go_t = 0.0
+	_countdown_text = ""
+	if start_lights != null:
+		start_lights.all_off()
+	if not was_done:
+		race_started.emit()
+
 
 ## Puts the car at a transform through the physics server and re-seeds the
 ## drivetrain and the wheel trackers — a bare teleport launches the car.
@@ -1031,4 +1141,6 @@ func hud_state() -> Dictionary:
 		"car_x": car_x,
 		"car_z": car_z,
 		"car_yaw": car_yaw,
+		"racing": racing,
+		"countdown_text": _countdown_text,
 	}

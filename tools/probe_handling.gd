@@ -600,6 +600,11 @@ func _run() -> void:
 			var v2: Vehicle = s2.vehicle
 			for i in 90:
 				await physics_frame
+			# 起步倒计时结束（GO）才给驱动输入
+			var go_guard := 0
+			while not s2.racing and go_guard < 600:
+				await process_frame
+				go_guard += 1
 			await _accelerate_to(v2, 55.0)
 			var w2: Wheel = v2.front_left_wheel
 			var d3 := []

@@ -559,6 +559,11 @@ func _run_scene() -> void:
 	#      **之前**发，此刻读到的机位是上一帧摆的，车身变换却已经是这一帧的，
 	#      两者相减会凭空多出一帧的车速路程。所以外部口径允许「一帧的路程」，
 	#      超出这个量就说明机位真的在随速度往后跑。
+	# 起步倒计时结束（GO）再测加速段：倒计时期间油门被锁，车速拉不起来
+	var go_guard := 0
+	while not session.racing and go_guard < 900:
+		await process_frame
+		go_guard += 1
 	var dist_bad := ""
 	for view_id in ["close", "far"]:
 		## 每个视角都从起跑点重新加速。第一段全油门 10 s 已经开出 ~300 m，

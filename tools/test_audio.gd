@@ -138,6 +138,11 @@ func _run() -> void:
 	_check(idle_db > -80.0 and idle_db < 0.0, "怠速时引擎声有音量（%.1f dB）" % idle_db)
 
 	# 踩油门：引擎声变大、音高上升
+	# 起步倒计时结束（GO）后油门才会给到车上（倒计时期间驱动输入被锁）
+	var go_guard := 0
+	while not session.racing and go_guard < 600:
+		await process_frame
+		go_guard += 1
 	var pitch_before: float = session._engine_player.pitch_scale
 	Input.action_press("throttle")
 	await _frames(50)

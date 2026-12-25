@@ -27,7 +27,7 @@ GATE_OBJECTS = 13  # start/finish + CHECKPOINT_COUNT checkpoint banners / gantri
 _LIB = os.path.abspath(os.path.join(HERE, "..", "..", "lib"))
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
-from verify_kit import CheckRunner, world_verts, tri_count, nearest  # noqa: E402
+from verify_kit import CheckRunner, world_verts, tri_count, nearest, check_start_lights  # noqa: E402
 from palette import NAME_PREFIXES as MATERIAL_PREFIXES  # noqa: E402
 
 V = CheckRunner()
@@ -131,9 +131,9 @@ check("collision_meshes", all(v and v["hide_render"] and v["collision_prop"] for
 # road surface: planar cross-sections, no steps, banking 3-5 deg in the corners
 # --------------------------------------------------------------------------
 road = bpy.data.objects["Track_Road"]
-V = world_verts(road)
-idx = nearest(V, C)
-lat = ((V[:, :2] - C[idx, :2]) * N[idx]).sum(1)
+RV = world_verts(road)          # 注意别叫 V —— 上面 V 是 CheckRunner
+idx = nearest(RV, C)
+lat = ((RV[:, :2] - C[idx, :2]) * N[idx]).sum(1)
 surf = np.abs(lat) <= ROAD_HALF - 0.05
 a_row = np.full(len(C), np.nan)
 b_row = np.full(len(C), np.nan)
@@ -141,9 +141,9 @@ res = np.zeros(len(C))
 for i in np.unique(idx[surf]):
     m = surf & (idx == i)
     A = np.stack([np.ones(m.sum()), lat[m]], axis=1)
-    sol, *_ = np.linalg.lstsq(A, V[m, 2], rcond=None)
+    sol, *_ = np.linalg.lstsq(A, RV[m, 2], rcond=None)
     a_row[i], b_row[i] = sol
-    res[i] = np.abs(A @ sol - V[m, 2]).max()
+    res[i] = np.abs(A @ sol - RV[m, 2]).max()
 ok_rows = ~np.isnan(a_row)
 bank = np.degrees(np.arctan(np.abs(b_row[ok_rows])))
 da = np.abs(np.diff(a_row[ok_rows]))
@@ -201,6 +201,8 @@ check("gantry_banners_no_text_distinct_styles",
       dict(gantry_texts=gantry_texts, start_materials=banner_mats(start_banner),
            checkpoint_materials=banner_mats(cp_banner),
            start_frame_faces=frame_faces(start_banner), checkpoint_frame_faces=frame_faces(cp_banner)))
+_start_ok, _start_detail = check_start_lights(bpy.data.objects, near_xy=C[0][:2])
+check("start_gantry_countdown_lights", _start_ok, _start_detail)
 markings = bpy.data.objects.get("Track_Markings")
 marking_mats = [m.name for m in markings.data.materials] if markings else []
 check("no_ground_start_chequer", markings is not None and marking_mats == ["Track_Paint"],

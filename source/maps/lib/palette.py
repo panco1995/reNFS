@@ -36,6 +36,7 @@ TRACK_ROLES = {
     "text_dark": "Sign_Text_Black",
     "board_black": "Sign_Board_Black",
     "arrow_yellow": "Sign_Arrow_Yellow",
+    "start_light": "Sign_StartLight",
     "wall": "Pit_Wall",
     "glass": "Pit_Glass",
     "roof": "Pit_Roof",
@@ -65,6 +66,9 @@ SPECS = {
     "Sign_Text_Black": dict(color=(0.02, 0.02, 0.02), rough=0.5),
     "Sign_Board_Black": dict(color=(0.02, 0.02, 0.02), rough=0.5),
     "Sign_Arrow_Yellow": dict(color=(0.95, 0.72, 0.02), rough=0.45),
+    # Start-gantry countdown lamps: dark red placeholder lens (Godot overrides the
+    # surface with its own emissive red / green material, see start_lights.gd).
+    "Sign_StartLight": dict(color=(0.14, 0.02, 0.02), rough=0.32),
     "Pit_Wall": dict(color=(0.72, 0.70, 0.64), rough=0.7),
     "Pit_Glass": dict(color=(0.02, 0.05, 0.07), rough=0.08),
     "Pit_Roof": dict(color=(0.16, 0.17, 0.19), rough=0.5),

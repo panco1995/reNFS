@@ -507,6 +507,30 @@ def build_gantry(tr, f, label, mats, start=False):
             mat=len(ban_mats) - 1)
     ban = uq.build(name + "_Banner", "Signage", ban_mats)
     ban.matrix_world = M
+    if start:
+        # Countdown light bar on the start/finish gantry: 5 round lenses on a black
+        # housing hung under the banner, facing the approaching driver (local -X, the
+        # same side as the banner).  Each lens is its own object so Godot can light them
+        # one by one by node name (`Sign_StartLight_01..05`, see scripts/game/start_lights.gd);
+        # the placeholder material is flat dark red — the glow is applied on the Godot side.
+        n_lamps = 5
+        lamp_gap = 0.55
+        lens_r = 0.17
+        lz = z0 - 0.48                                   # light centre, just below the banner
+        lw = 2 * (n_lamps - 1) * lamp_gap + 2 * (lens_r + 0.20)
+        hx = -0.34                                       # housing centre (front face at hx - 0.15)
+        hb = C.MB()
+        hb.box((hx, 0.0, lz), (0.30, lw, 0.62), mat=0, matrix=M)
+        for hy in (-lw / 2 + 0.35, lw / 2 - 0.35):       # two hangers up to the banner bottom edge
+            hb.box((hx + 0.05, hy, 0.5 * (lz + 0.31 + z0)), (0.05, 0.10, z0 - (lz + 0.31)), mat=0, matrix=M)
+        hb.build("Sign_StartLight_Housing", "Signage", [mats["board_black"]])
+        for i in range(n_lamps):
+            y = (i - (n_lamps - 1) / 2.0) * lamp_gap
+            lb = C.MB()
+            lb.cyl((hx - 0.165, y, lz), (hx - 0.13, y, lz), lens_r, sides=20, mat=0, matrix=M, caps=True)
+            lb.build("Sign_StartLight_%02d" % (i + 1), "Signage", [mats["start_light"]])
+        # the lamp bar hangs clear of the banner width on every gantry (lw 2.94 m << bw >= 10.9 m)
+        assert lw < bw - 0.4, "start light bar (%.2f m) wider than the banner (%.2f m)" % (lw, bw)
     return ob, ban
 
 
@@ -558,6 +582,8 @@ def build_signage(tr, mats):
     for label, f, start in cps:
         build_gantry(tr, f, label, mats, start=start)
         info["gantries"].append(label)
+        if start:
+            info["start_lights"] = 5
     mb = C.MB()
     uq = UVQ()
     dsf = tr.ds * L.SCALE

@@ -79,6 +79,12 @@ func _run() -> void:
 		_check(drift < 4.0, "%s: car stays on the spawn (drift=%.2f m)" % [tid, drift])
 		await _shot("verify_%s.png" % tid)
 
+		# 起步倒计时结束（GO）才给驱动输入：倒计时期间油门被锁
+		var go_guard := 0
+		while not s.racing and go_guard < 600:
+			await process_frame
+			go_guard += 1
+
 		# Drive forward: the car must accelerate and actually move.
 		Input.action_press("throttle")
 		await _frames(120)
