@@ -1,5 +1,5 @@
 """Vegetation mesh generators: coconut palms, broadleaf trees, banana clumps,
-pandanus, coastal shrubs and dune-grass tufts.
+pandanus, coastal shrubs, dune-grass tufts and alpine conifers.
 
 No modifiers and no drivers: the wind weight of every vertex is baked into a `Wind`
 colour attribute (R = sway amount, G = height fraction) that a Godot shader can read.
@@ -424,3 +424,34 @@ def plant_data(name, data, mats):
     uv = np.asarray([U[i] for f in F for i in f], dtype=np.float64)
     return C.mesh_data(name, V, F, mats=mats, face_mat=M, smooth=False, uv=uv,
                        attrs={"Wind": col})
+
+
+def conifer_mesh(rng, height=8.0, radius=1.8, tiers=8, branches=6, trunk_r=0.18):
+    """Alpine conifer (spruce / fir): straight tapered trunk with whorls of drooping
+    branch cards, narrowing to a pointed spire.  Branch cards reuse the folded-leaf
+    diamond (4 tris, UV cut by the foliage shader) so a whole tree is ~280 tris."""
+    V, F, M, W, U = [], [], [], [], []
+    _limb(V, F, M, W, U, (0.0, 0.0, 0.0), (0.0, 0.0, height * 0.96), trunk_r, 0.02,
+          sides=6, segs=5, mat=0, w0=0.0, w1=0.16)
+    z0 = height * 0.14
+    for i in range(tiers):
+        t = i / max(tiers - 1, 1)
+        z = z0 + (height * 0.84 - z0) * t
+        r = radius * (1.0 - 0.88 * t) + 0.10
+        nb = branches + (1 if i % 2 == 0 else 0)
+        a0 = rng.uniform(0.0, 6.283)
+        for k in range(nb):
+            a = a0 + 2.0 * math.pi * k / nb + rng.uniform(-0.18, 0.18)
+            droop = rng.uniform(0.34, 0.60)
+            d = _norm(np.array([math.cos(a), math.sin(a), -droop]))
+            l = r * rng.uniform(0.88, 1.12)
+            base = np.array([math.cos(a), math.sin(a), 0.0]) * (0.10 * r) + np.array([0.0, 0.0, z])
+            _folded_leaf(V, F, M, W, U, base, d, l, l * rng.uniform(0.46, 0.60), rng,
+                         mat=1, w0=0.10 + 0.30 * t, w1=0.45 + 0.25 * t, ridge=0.26)
+    # pointed top: two crossed upright cards
+    for _ in range(2):
+        a = rng.uniform(0.0, 6.283)
+        d = _norm(np.array([math.cos(a) * 0.20, math.sin(a) * 0.20, 1.0]))
+        _folded_leaf(V, F, M, W, U, (0.0, 0.0, height * 0.86), d, height * 0.20, height * 0.11, rng,
+                     mat=1, w0=0.55, w1=0.85, ridge=0.24)
+    return V, F, M, W, U

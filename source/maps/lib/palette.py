@@ -74,11 +74,17 @@ SPECS = {
     "Terrain_Sand": dict(color=(0.74, 0.68, 0.54), rough=0.92),
     "Terrain_Soil": dict(color=(0.20, 0.17, 0.10), rough=0.95),
     "Terrain_ReefRock": dict(color=(0.16, 0.14, 0.11), rough=0.9),
+    # ---- alpine terrain (mountain map: grass / rock / snow) ---------------------
+    "Terrain_Grass": dict(color=(0.22, 0.30, 0.13), rough=0.95),
+    "Terrain_Rock": dict(color=(0.33, 0.32, 0.30), rough=0.92),
+    "Terrain_Snow": dict(color=(0.86, 0.89, 0.93), rough=0.78),
     # ---- water -------------------------------------------------------------
     "Water_Lagoon": dict(color=(0.10, 0.60, 0.66), rough=0.08, alpha=0.55, blend=True),
     "Water_Ocean": dict(color=(0.02, 0.13, 0.30), rough=0.16),
     # ---- reef / beach props ------------------------------------------------
     "Reef_Rock": dict(color=(0.075, 0.065, 0.055), rough=0.85),
+    # ---- alpine rocks (granite boulders / cliffs, granite grey) ----------------
+    "Rock_Granite": dict(color=(0.30, 0.30, 0.29), rough=0.86),
     "Coral_Brain": dict(color=(0.30, 0.25, 0.11), rough=0.7),
     "Coral_Staghorn_Orange": dict(color=(0.85, 0.50, 0.24), rough=0.6),
     "Coral_Staghorn_Purple": dict(color=(0.48, 0.30, 0.70), rough=0.6),
@@ -116,6 +122,8 @@ SPECS = {
     "Banana_Stem": dict(color=(0.20, 0.26, 0.10), rough=0.65),
     "Pandanus_Leaf": dict(color=(0.06, 0.16, 0.055), rough=0.45),
     "Grass_Blade": dict(color=(0.23, 0.26, 0.10), rough=0.7),
+    "Pine_Trunk": dict(color=(0.24, 0.17, 0.11), rough=0.88),
+    "Pine_Needle": dict(color=(0.05, 0.13, 0.06), rough=0.55),
     # ---- villas ------------------------------------------------------------
     "Villa_Wall_Cladding": dict(color=(0.30, 0.19, 0.10), rough=0.7),
     "Villa_Thatch": dict(color=(0.36, 0.28, 0.14), rough=0.92),
@@ -127,8 +135,8 @@ SPECS = {
 
 # Prefix whitelist enforced by verify.py (material_names_prefixed).
 NAME_PREFIXES = ("Track", "Kerb", "Barrier", "Sign", "Terrain", "Water", "Palm",
-                 "Shrub", "Tree", "Banana", "Pandanus", "Grass",
-                 "Coral", "Fish", "Shell", "Reef", "Timber", "Pit", "Villa", "Prop")
+                 "Shrub", "Tree", "Banana", "Pandanus", "Grass", "Pine",
+                 "Coral", "Fish", "Shell", "Reef", "Rock", "Timber", "Pit", "Villa", "Prop")
 
 
 def _srgb_to_linear(c):

@@ -351,7 +351,7 @@ def build_pit_lane(tr, mats):
     return rib.build("Track_PitLane", "Track", [mats["asphalt"], mats["paint"]], sharp_angle=35)
 
 
-def build_markings(tr, mats):
+def build_markings(tr, mats, grid=True):
     """Ground markings: the start/finish line, the 12 staggered grid slots and their numbers.
 
     All of it is anchored to `tr.i_start` (the same sample `route.json` writes as `start`,
@@ -378,6 +378,9 @@ def build_markings(tr, mats):
             np.array([[-ROAD_HALF, ROAD_HALF]]), 0.012)
     uql.quad(p[0, 0], p[1, 0], p[1, 1], p[0, 1], mat=0)
     line = uql.build("Track_StartLine", "Track", [paint])
+    if not grid:
+        # 山路 / 无发车格的地图：只画起跑横带，不发 Track_Markings / 格号
+        return [line]
 
     # --- grid slots: 12 staggered boxes behind the line, row 1 aligned with `spawn`
     slot0 = float(getattr(L, "SPAWN_BACK_M", 8.0))
