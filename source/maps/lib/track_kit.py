@@ -583,7 +583,9 @@ def build_signage(tr, mats):
                 continue
             lat = side * (float(tr.bar_off[int(f) % tr.n]) + 1.3)
             M = _facing_matrix(tr, f, lat, 0.0)
-            mb.box((0, 0, 1.35), (1.5, 0.95, 0.05), mat=0, matrix=M)
+            # _facing_matrix 的局部系是 Y 朝上（不是 Blender 的 Z 朝上）：白板挂在立柱之间
+            # 1.35 m 高处、z 与立柱齐平（-0.025..+0.025），文字在 z=+0.03 贴着板面
+            mb.box((0, 1.35, 0.0), (1.5, 0.95, 0.05), mat=0, matrix=M)
             for dx in (-0.6, 0.6):
                 mb.box((dx, 0.75, -0.05), (0.07, 2.3, 0.07), mat=1, matrix=M)
             _text("Sign_Dist_%d_%d" % (int(a * dsf), dist), str(dist),
