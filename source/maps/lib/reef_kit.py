@@ -59,29 +59,90 @@ def rock_mesh(rng, radius, nu=22, nv=13, squash=0.6):
     return V, F
 
 
-def brain_mesh(rng, radius, nu=14, nv=7):
+def brain_mesh(rng, radius, nu=24, nv=12):
+    """Brain coral dome (hemisphere, open bottom).
+
+    Topology: pole + 24 x 12 rings (was a 14 x 7 grid whose top ring was `nu` coincident
+    vertices).  Displacement keeps the original three-phase field (the rng is drawn once
+    with 3 values, same as before) and adds one mid-frequency lobe so the dome outline
+    reads lumpy.  The height is normalised back to the OLD mesh's max z because
+    props.py::place_coral caps every instance scale against that height (`room`) — keep
+    it identical or the whole coral placement shifts.
+    """
     ph = rng.uniform(0, 6.28, 3)
-    V, F = [], []
-    for i in range(nv + 1):
+
+    def surf(a, th, lobes=True):
+        r = radius * (1.0 + 0.07 * math.sin(4 * a + ph[0]) * math.sin(3 * th + ph[1])
+                      + 0.05 * math.sin(7 * a + ph[2]))
+        if lobes:
+            r += radius * (0.085 * math.sin(9 * a + ph[1] * 2.0) * math.sin(5 * th + ph[2] * 1.5)
+                          + 0.060 * math.sin(5 * a + ph[0] * 1.3) * math.sin(2 * th + ph[1] * 0.7))
+        return (r * math.sin(th) * math.cos(a), r * math.sin(th) * math.sin(a), 0.72 * r * math.cos(th))
+
+    old_h = max(surf(2 * math.pi * j / 14, (math.pi / 2) * i / 7, lobes=False)[2]
+                for i in range(8) for j in range(14))
+    V = [surf(0.0, 0.0)]
+    for i in range(1, nv + 1):
         th = (math.pi / 2) * i / nv
         for j in range(nu):
-            a = 2 * math.pi * j / nu
-            r = radius * (1.0 + 0.07 * math.sin(4 * a + ph[0]) * math.sin(3 * th + ph[1]) + 0.05 * math.sin(7 * a + ph[2]))
-            V.append((r * math.sin(th) * math.cos(a), r * math.sin(th) * math.sin(a), 0.72 * r * math.cos(th)))
-    for i in range(nv):
+            V.append(surf(2 * math.pi * j / nu, th))
+    F = []
+    for j in range(nu):                               # apex fan
+        F.append((0, 1 + j, 1 + (j + 1) % nu))
+    for i in range(nv - 1):
+        r0, r1 = 1 + i * nu, 1 + (i + 1) * nu
         for j in range(nu):
-            a = i * nu + j
-            b = i * nu + (j + 1) % nu
-            F.append((a, a + nu, b + nu, b))
+            j2 = (j + 1) % nu
+            F.append((r0 + j, r1 + j, r1 + j2, r0 + j2))
+    zmax = max(p[2] for p in V)
+    k = old_h / zmax
+    V = [(p[0], p[1], p[2] * k) for p in V]
     return V, F
 
 
 def staghorn_mesh(rng, scale=1.0, depth=2):
+    """Branching staghorn coral.
+
+    Branches are 7-sided (was 5) and each branch is two slightly bowed cylinder segments
+    (was one straight prism), with a single tip cap on the terminal branches.  The rng
+    draws are untouched — the branch skeleton (and every later placement) stays put —
+    and the height is normalised back to the old 5-sided mesh's max z for place_coral's
+    scale cap.
+    """
     mb = C.MB()
+    old_zmax = [-1e9]
+    THICK = 1.18       # branch radius factor (was 1.0) — sturdier arms
+
+    def old_ring_z(c, r, axn):
+        ref = Vector((0.0, 0.0, 1.0)) if abs(axn.z) < 0.9 else Vector((1.0, 0.0, 0.0))
+        u = axn.cross(ref).normalized()
+        w = axn.cross(u)
+        return max((c + (u * math.cos(2 * math.pi * k / 5) + w * math.sin(2 * math.pi * k / 5)) * r).z
+                   for k in range(5))
+
+    def tube(p0, p1, r0, r1, caps):
+        ax = p1 - p0
+        ln = ax.length
+        if ln < 1e-9:
+            return
+        axn = ax / ln
+        ref = Vector((0.0, 0.0, 1.0)) if abs(axn.z) < 0.9 else Vector((1.0, 0.0, 0.0))
+        u = axn.cross(ref).normalized()
+        mid = p0 + ax * 0.5 + u * (ln * 0.115)
+        rm = r0 + (r1 - r0) * 0.5
+        mb.cyl(p0, mid, r0, rm, sides=7, mat=0, caps=False)
+        mb.cyl(mid, p1, rm, r1, sides=7, mat=0, caps=False)
+        if caps:
+            w = axn.cross(u)
+            ring = [p1 + (u * math.cos(2 * math.pi * k / 7) + w * math.sin(2 * math.pi * k / 7)) * r1
+                    for k in range(7)]
+            base = len(mb.v)
+            mb.add(ring, [tuple(range(7))], mat=0)
 
     def branch(p0, d, length, r, lvl):
         p1 = p0 + d * length
-        mb.cyl(p0, p1, r, r * 0.68, sides=5, mat=0, caps=(lvl == 0))
+        old_zmax[0] = max(old_zmax[0], old_ring_z(p0, r, d), old_ring_z(p1, r * 0.68, d))
+        tube(p0, p1, r * THICK, r * 0.68 * THICK, caps=(lvl == 0))
         if lvl == 0:
             return
         n = 2 if rng.random() < 0.6 else 3
@@ -96,19 +157,54 @@ def staghorn_mesh(rng, scale=1.0, depth=2):
         p0 = Vector((math.cos(a) * 0.08, math.sin(a) * 0.08, 0.0)) * scale
         d = Vector((math.cos(a) * 0.45, math.sin(a) * 0.45, 1.0)).normalized()
         branch(p0, d, 0.34 * scale, 0.045 * scale, depth)
+    zmax = max(p[2] for p in mb.v)
+    k = old_zmax[0] / zmax
+    mb.v = [(p[0], p[1], p[2] * k) for p in mb.v]
     return mb.v, mb.f, mb.m
 
 
-def fan_mesh(rng, radius=1.0, nr=9, nt=14):
+def fan_mesh(rng, radius=1.0, nr=12, nt=28):
+    """Gorgonian sea fan: a wavy lattice in the vertical XZ plane + a short stalk.
+
+    Denser lattice (12 x 28 up from 9 x 14) so the lobed rim reads smooth.  The old
+    version drew one rng.uniform(0, 0.2) phase per vertex (10 x 15 = 150 draws); the
+    shared rng stream must still consume exactly those 150 values, so the old jitter
+    table is drawn as-is and bilinearly resampled onto the new lattice.  Height is
+    normalised back to the old mesh's max z for place_coral's scale cap.
+    """
+    old_nr, old_nt = 9, 14
+    jit = rng.uniform(0.0, 0.2, (old_nr + 1) * (old_nt + 1)).reshape(old_nr + 1, old_nt + 1)
+
+    def jitter(u, v):
+        x, y = u * old_nr, v * old_nt
+        i0 = min(int(x), old_nr - 1)
+        j0 = min(int(y), old_nt - 1)
+        fx, fy = x - i0, y - j0
+        a = jit[i0, j0] * (1.0 - fx) + jit[i0 + 1, j0] * fx
+        b = jit[i0, j0 + 1] * (1.0 - fx) + jit[i0 + 1, j0 + 1] * fx
+        return a * (1.0 - fy) + b * fy
+
+    old_h = -1e9
+    for i in range(old_nr + 1):
+        u = i / old_nr
+        r = 0.10 + 0.90 * u
+        for j in range(old_nt + 1):
+            th = math.radians(-78.0 + 156.0 * j / old_nt)
+            rr = r * radius * (1.0 + 0.07 * math.sin(7 * th + jit[i, j]) * u + 0.04 * math.sin(13 * th) * u)
+            old_h = max(old_h, rr * math.cos(th) + 0.12 * radius)
+
     V, F = [], []
     for i in range(nr + 1):
-        r = 0.10 + 0.90 * i / nr
+        u = i / nr
+        r = 0.10 + 0.90 * u
         for j in range(nt + 1):
-            th = math.radians(-78.0 + 156.0 * j / nt)
-            rr = r * radius * (1.0 + 0.07 * math.sin(7 * th + rng.uniform(0, 0.2)) * (i / nr) + 0.04 * math.sin(13 * th) * (i / nr))
+            v = j / nt
+            th = math.radians(-78.0 + 156.0 * v)
+            rr = r * radius * (1.0 + 0.11 * math.sin(7 * th + jitter(u, v)) * u
+                               + 0.075 * math.sin(13 * th) * u)
             x = rr * math.sin(th)
             z = rr * math.cos(th) + 0.12 * radius
-            y = 0.16 * radius * (x / radius) ** 2 + 0.03 * radius * math.sin(9 * th) * (i / nr)
+            y = 0.16 * radius * (x / radius) ** 2 + 0.03 * radius * math.sin(9 * th) * u
             V.append((x, y, z))
     for i in range(nr):
         for j in range(nt):
@@ -118,6 +214,9 @@ def fan_mesh(rng, radius=1.0, nr=9, nt=14):
     b = len(V)
     V.extend([(-0.03, -0.02, -0.1), (0.03, -0.02, -0.1), (0.03, 0.02, 0.16 * radius), (-0.03, 0.02, 0.16 * radius)])
     F.append((b, b + 1, b + 2, b + 3))
+    zmax = max(p[2] for p in V)
+    k = old_h / zmax
+    V = [(p[0], p[1], p[2] * k) for p in V]
     return V, F
 
 

@@ -115,7 +115,7 @@ def palm_mesh(rng, height, lean, fronds, frond_len, upright=0.0, trunk_r=0.21):
         return np.array([lean * height * (t ** 1.7), 0.02 * lean * height * math.sin(math.pi * t),
                          height * (t - 0.06 * lean * t * t)])
 
-    nseg, nsid = 10, 6
+    nseg, nsid = 14, 10        # was 10 x 6: round trunk silhouette + smooth base flare
     ang = np.arange(nsid) * (2 * math.pi / nsid)
     for i in range(nseg + 1):
         t = i / nseg
@@ -167,22 +167,27 @@ def palm_mesh(rng, height, lean, fronds, frond_len, upright=0.0, trunk_r=0.21):
             side = _norm(side) if np.linalg.norm(side) > 0.15 else side_f
             up_l = np.cross(side, dk)
             ll = lf * 0.38 * math.sin(math.pi * (0.10 + 0.82 * s)) ** 0.8
-            lw = 0.22 * (1.0 - 0.42 * s)
+            lw = 0.27 * (1.0 - 0.40 * s)
             for sgn in (1.0, -1.0):
                 ld = _norm(side * sgn * 0.80 + dk * 0.46 - up_l * 0.30)
-                # leaflet = diamond card (2 tris) canted downwards — cheaper than the folded
-                # 4-tri version but still wider than the old single-triangle sliver
+                # leaflet = folded diamond (5 verts, 4 tris): the midrib ridge stands proud
+                # of the two edge verts, so the leaflet reads as a creased, curved blade from
+                # every side instead of a flat sliver; UV diamond lets the foliage shader cut
+                # the serrated edge (base 0,0.5 / left / ridge / right / tip)
                 lat = _norm(np.cross(ld, up_l))
-                mid = pk + ld * (ll * 0.5)
-                left = mid + lat * (lw * 0.5) - up_l * (lw * 0.12)
-                right = mid - lat * (lw * 0.5) - up_l * (lw * 0.12)
+                mid = pk + ld * (ll * 0.55)
+                lv = mid + lat * (lw * 0.5) - up_l * (lw * 0.18)
+                rv = mid - lat * (lw * 0.5) - up_l * (lw * 0.18)
+                ridge_v = mid + up_l * (lw * 0.18 * 0.85)
                 tip = pk + ld * ll
                 w_lo = 0.15 + 0.85 * s
                 w_hi = min(1.0, 0.25 + 0.85 * s)
-                # leaflet = diamond card in UV (pk 0,0.5 / left / tip / right)
-                _add(V, F, M, W, U, [tuple(pk), tuple(left), tuple(tip), tuple(right)],
-                     [(0, 1, 2), (0, 2, 3)], 1, [w_lo, w_lo, w_hi, w_lo],
-                     uvs=[(0.5, 0.0), (0.0, 0.5), (0.5, 1.0), (1.0, 0.5)])
+                _add(V, F, M, W, U,
+                     [tuple(pk), tuple(lv), tuple(ridge_v), tuple(rv), tuple(tip)],
+                     [(0, 1, 2), (1, 4, 2), (2, 4, 3), (2, 3, 0)], 1,
+                     [w_lo, w_lo + 0.85 * (w_hi - w_lo), w_lo + 0.9 * (w_hi - w_lo),
+                      w_lo + 0.85 * (w_hi - w_lo), w_hi],
+                     uvs=[(0.5, 0.0), (0.04, 0.5), (0.5, 0.5), (0.96, 0.5), (0.5, 1.0)])
     for c in range(4):
         a = c * (2 * math.pi / 4) + rng.uniform(0, 0.5)
         cc = top - ax_top * 0.38 + np.array([math.cos(a) * 0.30, math.sin(a) * 0.30, rng.uniform(-0.08, 0.08)])

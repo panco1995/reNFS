@@ -245,7 +245,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `track_kit.py` | 路面 / 路缘 / 护栏 / 轮胎墙 / 桥面 / 维修区 / 起跑线 + 发车格 + 格号 / 标牌与门架 / 维修楼 / 碰撞体 / 中心线（`build_track()`） |
 | `reef_kit.py` | 礁石 / 珊瑚 / 鱼群（`school_mesh` 返回 `(V, F, uv, attrs)`，attrs 带 `Swim`）/ 贝壳网格生成器（纯几何） |
 | `beach_kit.py` | 海边生活道具网格生成器（`boat_mesh` / `kayak_mesh` / `surfboard_mesh` / `umbrella_mesh` / `towel_mesh` / `buoy_mesh` / `life_ring_mesh` / `crate_mesh`，材质 `Prop_*` + `Timber*`；`towel_mesh` 返回 `(V, F, M)` 双材质槽：上下两层布 + 卷边 + 圆角 + 3 道织纹色带） |
-| `flora_kit.py` | 六类植被网格生成器（椰树 `palm_mesh` / 阔叶树 `tree_mesh` / 芭蕉 `banana_mesh` / 露兜 `pandanus_mesh` / 灌木 `shrub_mesh` / 草丛 `grass_mesh`，均含 `Wind` 顶点色 + 叶卡 UV）+ `plant_data`；`tree_mesh(rng, height, crown_r, trunk_r, leaves=15)` 是两层 13 簇密冠（1 顶 + 5 内环主枝 + 6 外环次枝，冠幅仍收在 `crown_r` 内） |
+| `flora_kit.py` | 六类植被网格生成器（椰树 `palm_mesh` / 阔叶树 `tree_mesh` / 芭蕉 `banana_mesh` / 露兜 `pandanus_mesh` / 灌木 `shrub_mesh` / 草丛 `grass_mesh`，均含 `Wind` 顶点色 + 叶卡 UV）+ `plant_data`；`tree_mesh(rng, height, crown_r, trunk_r, leaves=15)` 是两层 13 簇密冠（1 顶 + 5 内环主枝 + 6 外环次枝，冠幅仍收在 `crown_r` 内）；`palm_mesh` 树干 14 段 × 10 边、每片叶 16 片小叶是 5 顶点 4 tri 折叶（中肋起棱） |
 | `villa_kit.py` | 水上茅草屋 `villa_mesh` + 木栈桥 `jetty(..., terrain=)` |
 | `scene_kit.py` | 预览用世界 / 太阳 / Cycles 渲染设置 |
 | `water_kit.py` | 静态海面 `build_water(fine_x, fine_y, extent, split, detail=None, weight=None)` → `Water_Surface`（z=0 平面，按 `split<0` 分 `Water_Lagoon` / `Water_Ocean`）；`detail` 矩形列表加密成细格 + 顶点色 `Wave`（`weight` 回调 × 边缘渐隐） |

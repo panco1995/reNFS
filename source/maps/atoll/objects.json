@@ -6,8 +6,8 @@
   "objects": 5145,
   "mesh_objects": 5128,
   "unique_meshes": 207,
-  "unique_tris": 781905,
-  "instanced_tris": 2826119,
+  "unique_tris": 789013,
+  "instanced_tris": 3650129,
   "collision_tris": 62256,
   "materials": 68,
   "families": 72
@@ -665,7 +665,7 @@
     "Coral_Brain_2",
     "Coral_Brain_3"
    ],
-   "tris_total": 26656,
+   "tris_total": 75072,
    "materials": [
     "Coral_Brain"
    ],
@@ -688,7 +688,7 @@
     "Coral_Fan_1",
     "Coral_Fan_2"
    ],
-   "tris_total": 32512,
+   "tris_total": 86272,
    "materials": [
     "Coral_Fan_Purple",
     "Coral_Fan_Red"
@@ -713,7 +713,7 @@
     "Coral_Staghorn_2",
     "Coral_Staghorn_3"
    ],
-   "tris_total": 63274,
+   "tris_total": 142900,
    "materials": [
     "Coral_Staghorn_Blue",
     "Coral_Staghorn_Orange",
@@ -822,7 +822,7 @@
     "Palm_Pose3_1",
     "Palm_Pose3_2"
    ],
-   "tris_total": 987312,
+   "tris_total": 1629520,
    "materials": [
     "Palm_Coconut",
     "Palm_Frond",

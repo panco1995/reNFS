@@ -7,8 +7,8 @@
 | 项 | 数值 |
 | --- | --- |
 | 对象总数 | **5145** = 网格 5132（可见 5128 + 碰撞 `COL_*` 4）+ 曲线 1（`Track_Centerline`）+ 灯 1（`Sun`）+ 相机 11（`Cam_*`）；GLB 里是 5128 个网格节点 / 207 个 mesh |
-| 共享 mesh 数 / 唯一三角 | **207** 个非碰撞 mesh / **781,905** tri |
-| 实例化三角（含重复摆放） | **2,826,119** tri（验收预算上限 5,000,000） |
+| 共享 mesh 数 / 唯一三角 | **207** 个非碰撞 mesh / **789,013** tri |
+| 实例化三角（含重复摆放） | **3,650,129** tri（验收预算上限 5,000,000） |
 | 碰撞三角（`COL_*`） | 62,256 tri |
 | 材质 | **68** 个，全部来自 `source/maps/lib/palette.py` |
 | 家族（`objects.json` 的 `families`） | 72 |
@@ -72,9 +72,9 @@
 | 家族 | 对象 | 三角 | 集合 | 材质 | 生成 | 复用 |
 | --- | ---: | ---: | --- | --- | --- | --- |
 | `Rock`（岸线 130 + 礁盘 90） | 220 | 116,160 | Props | `Reef_Rock` | `lib/reef_kit.py::rock_mesh`（5 个源 mesh，528 tri/块：22×12 UV 球（极点合并成扇面）+ 3 组低频起伏 + 3 组 ridged 折痕，底钳平；`sharp_angle=42`）+ `props.py` 摆放 | 生成器复用 |
-| `Coral_Brain` | 136 | 26,656 | Props | `Coral_Brain` | `reef_kit.brain_mesh`（3） | 生成器复用 |
-| `Coral_Staghorn` | 167 | 63,274 | Props | `Coral_Staghorn_Orange/Purple/Blue` | `reef_kit.staghorn_mesh`（3） | 生成器复用 |
-| `Coral_Fan` | 128 | 32,512 | Props | `Coral_Fan_Red/Purple` | `reef_kit.fan_mesh`（2） | 生成器复用 |
+| `Coral_Brain` | 136 | 75,072 | Props | `Coral_Brain` | `reef_kit.brain_mesh`（3 个源 mesh，552 tri/块：24×12 圆顶 + 极点扇面收口 + 2 组中频脑纹隆起（幅度 0.085 / 0.060）让轮廓成结节状；高度归一到旧网格 max z 保摆放） | 生成器复用 |
+| `Coral_Staghorn` | 167 | 142,900 | Props | `Coral_Staghorn_Orange/Purple/Blue` | `reef_kit.staghorn_mesh`（3 个源 mesh，7 边枝 + 每枝两段微弯圆柱（中段外弓 11.5% 枝长）+ 枝粗 ×1.18 + 枝梢单端盖；高度归一到旧 5 边网格 max z） | 生成器复用 |
+| `Coral_Fan` | 128 | 86,272 | Props | `Coral_Fan_Red/Purple` | `reef_kit.fan_mesh`（2 个源 mesh，674 tri/块：12×28 扇格（原 9×14）+ 分叶幅度 0.11 / 0.075 + 旧 10×15 抖动表双线性重采样；高度归一到旧网格 max z） | 生成器复用 |
 | `Fish_School` | 9 | 23,250 | Props | `Fish_Orange/Blue/Yellow` | `reef_kit.school_mesh`（9 个 mesh，共 **525** 条鱼；返回 `(V, F, uv, attrs)`：UV u = 尾部权重 0 鼻→1 尾尖、v = 每条鱼相位；顶点色 `Swim` RGB = 鱼的侧向轴编码 `axis*0.5+0.5`、A = 1） | 生成器复用（几何静态；Godot `reef_swim.gdshader` 做整群慢转 + 上下浮动 + 摆尾） |
 | `Shell_Scallop` | 10 | 13,600 | Props | `Shell_Scallop` / `Shell_Nacre` | `reef_kit.scallop_data` | 生成器复用（5 簇贝壳之一） |
 | `Shell_Conch` | 7 | 11,690 | Props | `Shell_Conch` / `Shell_Nacre_Pink` | `reef_kit.conch_data` | 同上 |
@@ -101,7 +101,7 @@
 
 | 家族 | 对象 | 三角 | 集合 | 材质 | 生成 | 复用 |
 | --- | ---: | ---: | --- | --- | --- | --- |
-| `Palm` | 1000 | 987,312 | Vegetation | `Palm_Trunk/Frond/Coconut` | `lib/flora_kit.py::palm_mesh` + `plant_data`（6 个源 mesh = 3 姿态 × 2 变体）；`flora.py` 摆放（行道树 430 / S 弯椰林 268 / 岛内网格行 222 / 海滩带 80） | 生成器复用；顶点色 `Wind`（R 摆动 / G 高度）给 Godot `foliage.gdshader`；弯度 ≤ 0.20，不再有歪树 |
+| `Palm` | 1000 | 1,629,520 | Vegetation | `Palm_Trunk/Frond/Coconut` | `lib/flora_kit.py::palm_mesh` + `plant_data`（6 个源 mesh = 3 姿态 × 2 变体，1,704 / 1,624 / 1,464 tri：树干 14 段 × 10 边 + 每片叶 16 片折叶小叶（5 顶点 4 tri，折深 0.18×叶宽、叶宽 0.27）+ 8 段中肋）；`flora.py` 摆放（行道树 430 / S 弯椰林 268 / 岛内网格行 222 / 海滩带 80） | 生成器复用；顶点色 `Wind`（R 摆动 / G 高度）给 Godot `foliage.gdshader`；弯度 ≤ 0.20，不再有歪树 |
 | `Shrub` | 1300 | 369,820 | Vegetation | `Shrub_Leaf` / `Shrub_Stem` | `flora_kit.shrub_mesh`（4 个源 mesh，圆顶折叶簇，叶卡 UV 裁锯齿叶缘）；`flora.py` 摆放（路边双排绿篱 520 / 岛内网格 780） | 同上 |
 | `Tree` | 220 | 223,520 | Vegetation | `Palm_Trunk` / `Tree_Leaf` | `flora_kit.tree_mesh`（4 个源 mesh：阔叶海岸树，树干 + 13 簇两层密冠（1 顶 + 5 内环主枝 + 6 外环次枝）+ 每簇 15 片折叶共 195 片）；17×19 m 错位网格 | 同上 |
 | `Banana` | 180 | 71,280 | Vegetation | `Banana_Leaf` / `Banana_Stem` | `flora_kit.banana_mesh`（3 个源 mesh：3 杆假茎 + V 折宽叶，UV 裁撕裂桨形叶）；路边 30 m 带网格 | 同上 |
