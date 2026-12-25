@@ -281,8 +281,8 @@
       "Sign_Banner_Blue",
       "Sign_Banner_White"
      ],
-     "front_faces": 160,
-     "back_faces": 160
+     "front_faces": 640,
+     "back_faces": 640
     },
     "checkpoint_cover": {
      "width": 11.0,
@@ -292,8 +292,8 @@
       "Sign_Banner_Blue",
       "Sign_Banner_White"
      ],
-     "front_faces": 160,
-     "back_faces": 160
+     "front_faces": 640,
+     "back_faces": 640
     }
    }
   },
@@ -511,7 +511,7 @@
      "life_rings": 5,
      "crates": 6
     },
-    "tris": 10842
+    "tris": 18812
    }
   },
   "pit_details": {
@@ -621,7 +621,7 @@
    "ok": true,
    "detail": {
     "path": "/Users/tm00013/reNFS/assets/maps/atoll/atoll.glb",
-    "size_mb": 29.24
+    "size_mb": 30.92
    }
   },
   "centerline_json_exported": {
@@ -652,8 +652,8 @@
    "detail": {
     "mesh_objects": 5128,
     "unique_meshes": 207,
-    "unique_tris": 753604,
-    "instanced_tris": 2708021,
+    "unique_tris": 781905,
+    "instanced_tris": 2826119,
     "collision_tris": 62256
    }
   }

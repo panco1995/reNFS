@@ -7,8 +7,8 @@
 | 项 | 数值 |
 | --- | --- |
 | 对象总数 | **5145** = 网格 5132（可见 5128 + 碰撞 `COL_*` 4）+ 曲线 1（`Track_Centerline`）+ 灯 1（`Sun`）+ 相机 11（`Cam_*`）；GLB 里是 5128 个网格节点 / 207 个 mesh |
-| 共享 mesh 数 / 唯一三角 | **207** 个非碰撞 mesh / **753,604** tri |
-| 实例化三角（含重复摆放） | **2,708,021** tri（验收预算上限 5,000,000） |
+| 共享 mesh 数 / 唯一三角 | **207** 个非碰撞 mesh / **781,905** tri |
+| 实例化三角（含重复摆放） | **2,826,119** tri（验收预算上限 5,000,000） |
 | 碰撞三角（`COL_*`） | 62,256 tri |
 | 材质 | **68** 个，全部来自 `source/maps/lib/palette.py` |
 | 家族（`objects.json` 的 `families`） | 72 |
@@ -43,7 +43,7 @@
 | 家族 | 对象 | 三角 | 集合 | 材质 | 生成 | 复用 |
 | --- | ---: | ---: | --- | --- | --- | --- |
 | `Sign_Gantry` | 13（`START_FINISH` + `CHECKPOINT_01..12`） | 31,156 | Signage | `Barrier_Steel` | `lib/track_kit.py::build_gantry` | 直接复用（桁架 + 立柱；`CHECKPOINT_COUNT` 可改；木桥段立柱 `half = 5.70` 站在甲板边缘、栏杆内侧，带钢底板，腿底不埋地） |
-| `Sign_Gantry_Banner` | 13 | 8,256 | Signage | `Sign_Banner_Blue/White/Back` | `track_kit.build_gantry` | 直接复用（**横幅无文字**；满幅 0.55 m 方格 20×2、11.0 × 1.10 m、无边框；起点与检查点统一蓝白（靠倒计时灯区分起点）；正面 2×2 细分 + 背面同网格；Godot `banner.gdshader` 布面风吹） |
+| `Sign_Gantry_Banner` | 13 | 33,024 | Signage | `Sign_Banner_Blue/White/Back` | `track_kit.build_gantry` | 直接复用（**横幅无文字**；满幅 0.55 m 方格 20×2、11.0 × 1.10 m、无边框；起点与检查点统一蓝白（靠倒计时灯区分起点）；正面每格 4×4 细分（0.1375 m）+ 背面同网格；Godot `banner.gdshader` 布面风吹） |
 | `Sign_Gantry_Hang` | 13 | 1,404 | Signage | `Barrier_Steel` | `track_kit.build_gantry` | 直接复用（9 条吊带挂横梁；纯装饰，不进 `Sign_Gantry` 计数） |
 | `Sign_Board_Frames` | 1 | 3,252 | Signage | `Barrier_Steel` / `Sign_Banner_White` | `track_kit.build_signage` | 直接复用（45 块距离牌框架） |
 | `Sign_Dist` | 45 | 1,500 | Signage | `Sign_Text_Black` | `track_kit._text` + `_flush_texts`（`build_signage` 调用） | 复用；文字已转 mesh（glTF 不带字体） |
@@ -71,7 +71,7 @@
 
 | 家族 | 对象 | 三角 | 集合 | 材质 | 生成 | 复用 |
 | --- | ---: | ---: | --- | --- | --- | --- |
-| `Rock`（岸线 130 + 礁盘 90） | 220 | 30,800 | Props | `Reef_Rock` | `lib/reef_kit.py::rock_mesh`（5 个源 mesh）+ `props.py` 摆放 | 生成器复用 |
+| `Rock`（岸线 130 + 礁盘 90） | 220 | 116,160 | Props | `Reef_Rock` | `lib/reef_kit.py::rock_mesh`（5 个源 mesh，528 tri/块：22×12 UV 球（极点合并成扇面）+ 3 组低频起伏 + 3 组 ridged 折痕，底钳平；`sharp_angle=42`）+ `props.py` 摆放 | 生成器复用 |
 | `Coral_Brain` | 136 | 26,656 | Props | `Coral_Brain` | `reef_kit.brain_mesh`（3） | 生成器复用 |
 | `Coral_Staghorn` | 167 | 63,274 | Props | `Coral_Staghorn_Orange/Purple/Blue` | `reef_kit.staghorn_mesh`（3） | 生成器复用 |
 | `Coral_Fan` | 128 | 32,512 | Props | `Coral_Fan_Red/Purple` | `reef_kit.fan_mesh`（2） | 生成器复用 |
@@ -86,12 +86,12 @@
 
 | 家族 | 对象 | 三角 | 集合 | 材质 | 生成 | 复用 |
 | --- | ---: | ---: | --- | --- | --- | --- |
-| `Boat` | 4 | 848 | Props | `Prop_Boat_Hull` / `Prop_Boat_Trim` / `Timber` | `beach_kit.boat_mesh`（U 形壳 + 内壳 + 舷缘条 + 首尾盖 + 2 座板） | 生成器复用（沙滩小船，朝海半埋） |
-| `Kayak` | 4 | 360 | Props | `Prop_Kayak_Orange` / `Timber_Dark` | `beach_kit.kayak_mesh` | 生成器复用（沿岸线摆放） |
-| `Beach_Surfboard` | 4 | 504 | Props | `Prop_Canvas_Cream` / `Prop_Canvas_Red` / `Prop_Kayak_Orange` | `beach_kit.surfboard_mesh`（3 变体） | 生成器复用（前 4 把伞旁，沿长度检查地形坡度） |
-| `Beach_Umbrella` | 10 | 1,320 | Props | `Prop_Canvas_Red` / `Prop_Canvas_Cream` / `Timber` | `beach_kit.umbrella_mesh`（红 / 奶油交替，12 片双面锥 + 骨尖） | 生成器复用（5 个贝壳海滩点各 2 把） |
+| `Boat` | 4 | 2,352 | Props | `Prop_Boat_Hull` / `Prop_Boat_Trim` / `Timber` | `beach_kit.boat_mesh`（13 站 × 11 点超椭圆 U 形壳 + 内壳 + 舷缘条 + 首尾盖 + 2 座板） | 生成器复用（沙滩小船，朝海半埋） |
+| `Kayak` | 4 | 1,120 | Props | `Prop_Kayak_Orange` / `Timber_Dark` | `beach_kit.kayak_mesh`（13 站 × 9 点半椭圆壳 + 拱形甲板 + 首尾盖 + 舱圈 / 靠背） | 生成器复用（沿岸线摆放） |
+| `Beach_Surfboard` | 4 | 1,144 | Props | `Prop_Canvas_Cream` / `Prop_Canvas_Red` / `Prop_Kayak_Orange` | `beach_kit.surfboard_mesh`（3 变体；12 站 × 12 点超椭圆截面 + 尾鳍） | 生成器复用（前 4 把伞旁，沿长度检查地形坡度） |
+| `Beach_Umbrella` | 10 | 2,760 | Props | `Prop_Canvas_Red` / `Prop_Canvas_Cream` / `Timber` | `beach_kit.umbrella_mesh`（红 / 奶油交替，24 边双面伞面 + 中环拱肩 + 12 道波浪下摆 + 12 骨尖 + 顶套） | 生成器复用（5 个贝壳海滩点各 2 把） |
 | `Beach_Towel` | 10 | 3,600 | Props | `Prop_Canvas_Cream` / `Prop_Canvas_Red` | `beach_kit.towel_mesh`（6×12 曲面：上下两层布 + 卷边 + 圆角 + 3 道织纹色带，双材质槽布身 / 条纹）→ `props.py::towel_object` 逐顶点贴地形（+0.032 m，红 / 奶油交替） | 生成器复用（库函数）；摆放与贴地形是 atoll 私有 |
-| `Beach_Buoy` | 14 | 2,002 | Props | `Prop_Buoy_Red` / `Prop_Buoy_White` / `Prop_Boat_Trim` | `beach_kit.buoy_mesh`（原点在水线，红 / 白带 + 深色桅杆 + 顶灯盒） | 生成器复用（泻湖浅水，离赛道 / 栈桥 ≥ 14 m） |
+| `Beach_Buoy` | 14 | 5,628 | Props | `Prop_Buoy_Red` / `Prop_Buoy_White` / `Prop_Boat_Trim` | `beach_kit.buoy_mesh`（原点在水线，14 边 × 12 站轮廓车削，红 / 白带边界不变 + 8 边锥形桅杆 + 八边顶灯 + 顶盖） | 生成器复用（泻湖浅水，离赛道 / 栈桥 ≥ 14 m） |
 | `Beach_LifeRing` | 6 | 1,536 | Props | `Prop_Buoy_White` / `Prop_Canvas_Red` | `beach_kit.life_ring_mesh`（红白交替环面，平放） | 生成器复用（栈桥甲板 `DECK_Z + 0.015`） |
 | `Beach_Crate` | 8 | 672 | Props | `Timber` / `Timber_Dark` | `beach_kit.crate_mesh` | 生成器复用（沙滩 5 + 栈桥甲板 3） |
 

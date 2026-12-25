@@ -13,26 +13,49 @@ import blender_kit as C
 # --------------------------------------------------------------------------
 # Generators
 # --------------------------------------------------------------------------
-def rock_mesh(rng, radius, nu=10, nv=7, squash=0.6):
+def rock_mesh(rng, radius, nu=22, nv=13, squash=0.6):
+    """Reef / shoreline boulder.
+
+    Topology: UV sphere with collapsed poles (no degenerate pole quads).  Displacement:
+    the original three low-frequency lobes (same 6-phase field, and the rng is still
+    drawn exactly once with 6 values so the placement sequence of every instance stays
+    put) plus three ridged octaves — |sin| creases give the surface hard folds so the
+    silhouette reads as chiselled stone instead of a smooth mound.  Bottom is clamped
+    flat at -0.28 * radius: rocks sit on / half-bury into the sand.
+    """
     ph = rng.uniform(0, 6.28, 6)
-    V, F = [], []
-    for i in range(nv + 1):
+
+    def disp(d):
+        r = radius * (1.0 + 0.22 * math.sin(3.1 * d[0] + ph[0]) * math.sin(2.7 * d[1] + ph[1])
+                      + 0.16 * math.sin(5.3 * d[2] + ph[2]) * math.sin(4.1 * d[0] + ph[3])
+                      + 0.10 * math.sin(9.0 * d[1] + ph[4]) * math.sin(7.0 * d[2] + ph[5]))
+        r += radius * (0.11 * (abs(math.sin(4.1 * d[0] + 3.3 * d[2] + ph[1])) - 0.5)
+                       + 0.085 * (abs(math.sin(4.9 * d[1] - 3.7 * d[2] + ph[3])) - 0.5)
+                       + 0.05 * (abs(math.sin(5.6 * d[2] + 4.2 * d[0] + ph[5])) - 0.5))
+        p = [d[0] * r, d[1] * r, d[2] * r * squash]
+        p[2] = max(p[2], -0.28 * radius)
+        return tuple(p)
+
+    V = [disp((0.0, 0.0, 1.0))]                       # top pole
+    for i in range(1, nv):
         th = math.pi * i / nv
+        st, ct = math.sin(th), math.cos(th)
         for j in range(nu):
             a = 2 * math.pi * j / nu
-            d = np.array([math.sin(th) * math.cos(a), math.sin(th) * math.sin(a), math.cos(th)])
-            r = radius * (1.0 + 0.22 * math.sin(3.1 * d[0] + ph[0]) * math.sin(2.7 * d[1] + ph[1])
-                          + 0.16 * math.sin(5.3 * d[2] + ph[2]) * math.sin(4.1 * d[0] + ph[3])
-                          + 0.10 * math.sin(9.0 * d[1] + ph[4]) * math.sin(7.0 * d[2] + ph[5]))
-            p = d * r
-            p[2] *= squash
-            p[2] = max(p[2], -0.28 * radius)
-            V.append(tuple(p))
-    for i in range(nv):
+            V.append(disp((st * math.cos(a), st * math.sin(a), ct)))
+    bot = len(V)
+    V.append(disp((0.0, 0.0, -1.0)))                  # bottom pole (clamped onto the flat base)
+    F = []
+    for j in range(nu):                               # top fan
+        F.append((0, 1 + j, 1 + (j + 1) % nu))
+    for i in range(nv - 2):
+        r0, r1 = 1 + i * nu, 1 + (i + 1) * nu
         for j in range(nu):
-            a = i * nu + j
-            b = i * nu + (j + 1) % nu
-            F.append((a, a + nu, b + nu, b))
+            j2 = (j + 1) % nu
+            F.append((r0 + j, r1 + j, r1 + j2, r0 + j2))
+    last = 1 + (nv - 2) * nu
+    for j in range(nu):                               # bottom fan
+        F.append((last + j, bot, last + (j + 1) % nu))
     return V, F
 
 

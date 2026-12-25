@@ -514,9 +514,10 @@ def build_gantry(tr, f, label, mats, start=False):
     # flush to every edge (no trim / margins — the pattern touches the border).
     # Start/finish and checkpoints share the same blue & white chequer — the countdown
     # light panel on the truss is what tells the start gantry apart.
-    # The sheet is subdivided (2x2 sub-quads per cell) and the back face is gridded too,
-    # so the Godot cloth shader (scripts/game/banner.gdshader) bends it like fabric
-    # instead of wobbling a 4-vertex card.
+    # The sheet is subdivided (4x4 sub-quads per cell, 0.1375 m) and the back face is
+    # gridded too, so the Godot cloth shader (scripts/game/banner.gdshader) bends it
+    # like fabric instead of wobbling a coarse card — the hem wave and the flutter on
+    # the free bottom edge stay smooth up close.
     uq = UVQ()
     z1 = 6.15
     rows = 2
@@ -526,7 +527,7 @@ def build_gantry(tr, f, label, mats, start=False):
     x = -0.28
     cols = max(2, int(min(2 * half - 1.4, 11.5) / cell + 1e-6))
     bw = cols * cell                                # 11.0 m on atoll — the grid IS the banner
-    sub = 2
+    sub = 4
     nx, ny = cols * sub, rows * sub
     ban_mats = [mats["banner_white"], mats["banner_cp"], mats["banner_back"]]
     for j in range(ny):

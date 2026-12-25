@@ -6,8 +6,8 @@
   "objects": 5145,
   "mesh_objects": 5128,
   "unique_meshes": 207,
-  "unique_tris": 753604,
-  "instanced_tris": 2708021,
+  "unique_tris": 781905,
+  "instanced_tris": 2826119,
   "collision_tris": 62256,
   "materials": 68,
   "families": 72
@@ -211,7 +211,7 @@
    "mesh_names": [
     "BeachBuoy"
    ],
-   "tris_total": 2002,
+   "tris_total": 5628,
    "materials": [
     "Prop_Boat_Trim",
     "Prop_Buoy_Red",
@@ -283,7 +283,7 @@
     "Surfboard_Orange",
     "Surfboard_Red"
    ],
-   "tris_total": 504,
+   "tris_total": 1144,
    "materials": [
     "Prop_Canvas_Cream",
     "Prop_Canvas_Red",
@@ -340,7 +340,7 @@
     "Umbrella_Cream",
     "Umbrella_Red"
    ],
-   "tris_total": 1320,
+   "tris_total": 2760,
    "materials": [
     "Prop_Canvas_Cream",
     "Prop_Canvas_Red",
@@ -391,7 +391,7 @@
    "mesh_names": [
     "Boat_Row"
    ],
-   "tris_total": 848,
+   "tris_total": 2352,
    "materials": [
     "Prop_Boat_Hull",
     "Prop_Boat_Trim",
@@ -794,7 +794,7 @@
    "mesh_names": [
     "Kayak_Touring"
    ],
-   "tris_total": 360,
+   "tris_total": 1120,
    "materials": [
     "Prop_Kayak_Orange",
     "Timber_Dark"
@@ -1079,7 +1079,7 @@
     "Rock_4",
     "Rock_5"
    ],
-   "tris_total": 30800,
+   "tris_total": 116160,
    "materials": [
     "Reef_Rock"
    ],
@@ -1329,7 +1329,7 @@
     "Sign_Gantry_CHECKPOINT_12_Banner",
     "Sign_Gantry_START_FINISH_Banner"
    ],
-   "tris_total": 8256,
+   "tris_total": 33024,
    "materials": [
     "Sign_Banner_Back",
     "Sign_Banner_Blue",

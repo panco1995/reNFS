@@ -48,31 +48,40 @@ def boat_mesh(rng, length=3.4, beam=1.35, height=0.52):
     """Open rowing boat: lofted U hull with real thickness (inner shell + gunwale rim),
     transom / bow caps and two thwart benches.
 
+    Hull stations are resampled between the original 7 control lines (same outline),
+    and the U section is a superellipse sampled at 11 points across instead of 7, so the
+    bilge / sides read round under the 40 deg sharp-edge split.
+
     Slots: 0 hull exterior, 1 gunwale stripe, 2 interior wood (inner shell / thwarts / caps).
     """
     mb = C.MB()
     half = beam * 0.5
-    ts = [0.0, 0.16, 0.34, 0.52, 0.70, 0.86, 1.0]
-    wid = [0.80, 0.93, 1.0, 0.97, 0.82, 0.56, 0.10]
-    zbot = [-0.84, -0.93, -1.0, -0.98, -0.90, -0.76, -0.52]
+    ct = [0.0, 0.16, 0.34, 0.52, 0.70, 0.86, 1.0]
+    cw = [0.80, 0.93, 1.0, 0.97, 0.82, 0.56, 0.10]
+    cz = [-0.84, -0.93, -1.0, -0.98, -0.90, -0.76, -0.52]
+    ts = [0.0, 0.08, 0.16, 0.25, 0.34, 0.43, 0.52, 0.61, 0.70, 0.78, 0.86, 0.93, 1.0]
+    K = 11
+    sp = 2.2                                        # superellipse exponent ≈ the old profile
 
-    def ring(t, wf, zf, inset, lift):
-        w = half * wf
-        hb = height * (-zf)
-        pts = [(-w * 0.955, 0.0), (-w * 0.80, -0.60 * hb), (-w * 0.44, -0.93 * hb), (0.0, -hb),
-               (w * 0.44, -0.93 * hb), (w * 0.80, -0.60 * hb), (w * 0.955, 0.0)]
+    def ring(t, inset, lift):
+        w = half * inset * float(np.interp(t, ct, cw))
+        hb = height * float(-np.interp(t, ct, cz))
         x = (t - 0.5) * length
         out = []
-        for (y, z) in pts:
-            zz = z + lift * (-z / max(hb, 1e-6)) if lift else z
-            if lift and z > -1e-6:
-                zz = -0.05
-            out.append((x, y * inset, zz))
+        for k in range(K):
+            a = math.pi * (k / (K - 1)) - math.pi * 0.5     # port gunwale -> keel -> starboard
+            s = math.sin(a)
+            y = w * 0.955 * math.copysign(abs(s) ** (2.0 / sp), s)
+            z = -hb * abs(math.cos(a)) ** (2.0 / sp)
+            if lift:
+                z = z + lift * (-z / max(hb, 1e-6))
+                if z > -1e-6:
+                    z = -0.05
+            out.append((x, y, z))
         return out
 
-    outer = [ring(t, w, z, 1.0, 0.0) for t, w, z in zip(ts, wid, zbot)]
-    inner = [ring(t, w, z, 0.90, 0.075) for t, w, z in zip(ts, wid, zbot)]
-    K = 7
+    outer = [ring(t, 1.0, 0.0) for t in ts]
+    inner = [ring(t, 0.90, 0.075) for t in ts]
     Vo, Fo = _loft(outer)
     mb.add(Vo, Fo, mat=0)
     Vi, Fi = _loft(inner, flip=True)
@@ -100,9 +109,10 @@ def boat_mesh(rng, length=3.4, beam=1.35, height=0.52):
     mb.add(inner[0], [tuple(range(K))], mat=2)               # inner stern faces +X
     mb.add(inner[-1], [tuple(range(K - 1, -1, -1))], mat=2)  # inner bow faces -X
 
-    # two thwart benches inside
+    # two thwart benches inside (half width kept just inside the inner shell at that
+    # height — the old 0.90 outer-beam width poked a few cm through the hull sides)
     for t in (0.30, 0.62):
-        w = half * 0.90 * float(np.interp(t, ts, wid))
+        w = half * 0.82 * float(np.interp(t, ct, cw))
         mb.box(((t - 0.5) * length, 0.0, -0.085), (0.24, 2.0 * w, 0.045), mat=2)
     return mb.v, mb.f, mb.m
 
@@ -110,36 +120,46 @@ def boat_mesh(rng, length=3.4, beam=1.35, height=0.52):
 def kayak_mesh(rng, length=3.1, beam=0.60, depth=0.22):
     """Touring kayak: pointed both ends, closed deck on top, dark seat well.
 
+    Hull stations are resampled between the original control lines and the U section is
+    a half ellipse sampled at 9 points (was 5, straight-sided); the deck is cambered
+    across instead of a single flat strip.
+
     Slots: 0 hull, 1 seat / deck trim.
     """
     mb = C.MB()
     half = beam * 0.5
-    ts = [0.0, 0.12, 0.30, 0.50, 0.70, 0.88, 1.0]
-    wid = [0.14, 0.62, 0.92, 1.0, 0.94, 0.60, 0.10]
-    dep = [0.62, 0.86, 0.97, 1.0, 0.96, 0.80, 0.52]
-    rings = []
-    for t, wf, df in zip(ts, wid, dep):
-        w = half * wf
-        h = depth * df
+    ct = [0.0, 0.12, 0.30, 0.50, 0.70, 0.88, 1.0]
+    cw = [0.14, 0.62, 0.92, 1.0, 0.94, 0.60, 0.10]
+    cd = [0.62, 0.86, 0.97, 1.0, 0.96, 0.80, 0.52]
+    ts = [0.0, 0.06, 0.12, 0.21, 0.30, 0.40, 0.50, 0.60, 0.70, 0.79, 0.88, 0.94, 1.0]
+    K = 9
+    rings, crowns, xs = [], [], []
+    for t in ts:
+        w = half * float(np.interp(t, ct, cw))
+        h = depth * float(np.interp(t, ct, cd))
         x = (t - 0.5) * length
-        rings.append([(x, -w, 0.0), (x, -w * 0.72, -0.66 * h), (x, 0.0, -h),
-                      (x, w * 0.72, -0.66 * h), (x, w, 0.0)])
+        xs.append(x)
+        crowns.append(0.030 * float(np.interp(t, ct, cw)))
+        rings.append([(x, -w * math.cos(math.pi * k / (K - 1)), -h * math.sin(math.pi * k / (K - 1)))
+                      for k in range(K)])
     V, F = _loft(rings, flip=False)
     mb.add(V, F, mat=0)
-    # deck strip across the gunwales (faces up)
+    # cambered deck strip across the gunwales (faces up)
     dv, df = [], []
     for i, r in enumerate(rings):
-        dv.append(r[0])
-        dv.append(r[-1])
+        dv.extend([r[0], (xs[i], 0.0, crowns[i]), r[-1]])
     for i in range(len(rings) - 1):
-        a = i * 2
-        b = a + 2
+        a = i * 3
+        b = a + 3
         df.append((a, b, b + 1, a + 1))
+        df.append((a + 1, b + 1, b + 2, a + 2))
     mb.add(dv, df, mat=0)
-    # end caps
-    for idx, flip in ((0, True), (-1, False)):
+    # end caps: hull section + deck crown point
+    for idx, rev in ((0, True), (-1, False)):
         rr = rings[idx]
-        mb.add(rr, [tuple(range(len(rr) - 1, -1, -1)) if flip else tuple(range(len(rr)))], mat=0)
+        order = list(range(K - 1, -1, -1)) if rev else list(range(K))
+        cap = [rr[i] for i in order] + [(xs[idx], 0.0, crowns[idx])]
+        mb.add(cap, [tuple(range(K + 1))], mat=0)
     # cockpit rim + seat back
     mb.box((0.0, 0.0, 0.015), (0.86, 0.42, 0.035), mat=1)
     mb.box((-0.34, 0.0, 0.05), (0.05, 0.40, 0.15), mat=1)
@@ -147,18 +167,30 @@ def kayak_mesh(rng, length=3.1, beam=0.60, depth=0.22):
 
 
 def surfboard_mesh(rng, length=2.05, width=0.52, thick=0.075):
-    """Shortboard lying flat: closed lofted ring with a rocker curve.  Single material slot."""
-    ts = [0.0, 0.10, 0.26, 0.46, 0.66, 0.82, 0.94, 1.0]
-    wf = [0.30, 0.66, 0.90, 1.0, 0.95, 0.74, 0.42, 0.07]
+    """Shortboard lying flat: closed lofted ring with a rocker curve.  Single material slot.
+
+    Outline resampled to 12 stations (was 8) and the section is a superellipse sampled
+    at 12 points around (was an 8-point loop), so the rail is round and the deck flat.
+    """
+    ts = [0.0, 0.07, 0.16, 0.26, 0.36, 0.46, 0.56, 0.66, 0.76, 0.86, 0.94, 1.0]
+    ct = [0.0, 0.10, 0.26, 0.46, 0.66, 0.82, 0.94, 1.0]
+    cw = [0.30, 0.66, 0.90, 1.0, 0.95, 0.74, 0.42, 0.07]
+    K = 12
+    sp = 2.5
     rings = []
-    for t, w in zip(ts, wf):
-        hw = width * 0.5 * w
+    for t in ts:
+        hw = width * 0.5 * float(np.interp(t, ct, cw))
         x = (t - 0.5) * length
         zt = 0.030 + 0.02 * math.sin(math.pi * t)
         zb = 0.0 + 0.004 * math.sin(math.pi * t)
-        rings.append([(x, 0.0, zt), (x, -0.6 * hw, zt - 0.012), (x, -hw, zt - thick * 0.55),
-                      (x, -0.6 * hw, zb), (x, 0.0, zb - 0.006), (x, 0.6 * hw, zb),
-                      (x, hw, zt - thick * 0.55), (x, 0.6 * hw, zt - 0.012)])
+        zc, b = 0.5 * (zt + zb), 0.5 * (zt - zb)
+        ring = []
+        for k in range(K):
+            a = 0.5 * math.pi + 2 * math.pi * k / K        # start at the deck crown
+            cs, sn = math.cos(a), math.sin(a)
+            ring.append((x, hw * math.copysign(abs(cs) ** (2.0 / sp), cs),
+                         zc + b * math.copysign(abs(sn) ** (2.0 / sp), sn)))
+        rings.append(ring)
     mb = C.MB()
     V, F = _loft(rings, closed=True, flip=False)
     mb.add(V, F, mat=0)
@@ -172,44 +204,62 @@ def surfboard_mesh(rng, length=2.05, width=0.52, thick=0.075):
 
 
 def umbrella_mesh(rng, R=1.18, height=2.45):
-    """Beach umbrella: pole + conical canvas canopy (double-sided) + rib tips.
+    """Beach umbrella: pole + domed canvas canopy (double-sided, scalloped rim) + rib tips.
+
+    Canopy is a 24-gon (was 12) with a mid ring on a slightly domed shoulder so the
+    canvas curves instead of being a single cone; 12 ribs with a scalloped hem between
+    them, rib tips poking past the rim, and a ferrule capping the pole at the apex.
 
     Slots: 0 canvas, 1 pole (wood).
     """
     mb = C.MB()
-    mb.cyl((0.0, 0.0, 0.0), (0.0, 0.0, height + 0.18), 0.035, 0.028, sides=6, mat=1, caps=False)
+    mb.cyl((0.0, 0.0, 0.0), (0.0, 0.0, height + 0.18), 0.035, 0.028, sides=8, mat=1, caps=False)
     apex_z = height + 0.20
     rim_z = height - 0.32
-    n = 12
+    n = 24
     cv, cf = [], []
-    top = (0.0, 0.0, apex_z)
+    cv.append((0.0, 0.0, apex_z))                           # 0 = apex
     for i in range(n):
         a = 2 * math.pi * i / n
         rr = R * (0.94 + 0.06 * math.sin(3 * a + 0.7))
-        sag = 0.05 * abs(math.sin(a * 4.0))
-        cv.append((rr * math.cos(a), rr * math.sin(a), rim_z - sag))
-    cv.append(top)   # apex index n
+        sag = 0.05 * abs(math.sin(6 * a))                   # 12 scallops, ribs on even i
+        zr = rim_z - sag
+        zm = apex_z - (apex_z - zr) * (0.55 ** 1.32)        # domed shoulder
+        cv.append((rr * 0.55 * math.cos(a), rr * 0.55 * math.sin(a), zm))   # mid ring
+        cv.append((rr * math.cos(a), rr * math.sin(a), zr))                 # rim ring
     for i in range(n):
         j = (i + 1) % n
-        cf.append((i, j, n))            # outer (faces up/out)
-        cf.append((j, i, n))            # inner (faces down)
+        mi, mj = 1 + 2 * i, 1 + 2 * j
+        ri, rj = mi + 1, mj + 1
+        cf.append((0, mi, mj))                 # outer apex fan
+        cf.append((0, mj, mi))                 # inner apex fan
+        cf.append((mi, ri, rj, mj))            # outer shoulder band
+        cf.append((mi, mj, rj, ri))            # inner shoulder band
     mb.add(cv, cf, mat=0)
-    # rib tips poking past the rim
-    for i in range(n):
-        p = cv[i]
+    # rib tips poking past the rim (one per rib, even i)
+    for i in range(0, n, 2):
+        p = cv[2 + 2 * i]
         tip = (p[0] * 1.03, p[1] * 1.03, p[2] - 0.025)
         mb.cyl(p, tip, 0.012, 0.008, sides=4, mat=1, caps=False)
+    # ferrule capping the pole at the apex
+    mb.cyl((0.0, 0.0, apex_z - 0.02), (0.0, 0.0, apex_z + 0.05), 0.030, 0.018, sides=6, mat=1)
     return mb.v, mb.f, mb.m
 
 
 def buoy_mesh(rng, R=0.30):
     """Channel buoy: lathed float with a red / white band, mast and top light cap.
 
+    The lathe is 14-sided with a densified 12-station profile (was 9-sided / 7 stations)
+    so the float is round instead of a faceted cone; the mast is an 8-sided tapered
+    tube and the top light is an octagonal lantern with a domed cap (was a square box).
+    The painted band keeps its exact z range (-0.03 .. 0.10 m).
+
     Origin at the waterline; slots: 0 red, 1 white, 2 dark trim (mast).
     """
-    prof = [(-0.20, 0.055), (-0.13, 0.20), (-0.03, R), (0.10, R * 0.88), (0.22, 0.16),
-            (0.31, 0.075), (0.36, 0.060)]
-    n = 9
+    prof = [(-0.20, 0.060), (-0.155, 0.150), (-0.105, 0.232), (-0.062, 0.286), (-0.03, R),
+            (0.035, R * 0.945), (0.10, R * 0.88), (0.16, 0.205), (0.22, 0.16),
+            (0.27, 0.105), (0.31, 0.075), (0.36, 0.060)]
+    n = 14
     V, F, M = [], [], []
     for (z, r) in prof:
         for i in range(n):
@@ -223,34 +273,46 @@ def buoy_mesh(rng, R=0.30):
             d = (k + 1) * n + i
             F.append((a, b, c, d))
             zc = 0.5 * (prof[k][0] + prof[k + 1][0])
-            M.append(1 if -0.08 < zc < 0.13 else 0)
+            M.append(1 if -0.035 < zc < 0.105 else 0)
     # bottom cap (faces down: reversed ring)
     F.append(tuple(range(n - 1, -1, -1)))
     M.append(0)
-    # mast: 6-sided tube from the neck to the light, capped, then a small top box
+    # mast: 8-sided tapered tube from the neck to the light, capped
     base = len(V)
-    ms = 6
-    for (z, r) in ((0.34, 0.030), (0.86, 0.020)):
+    ms = 8
+    for (z, r) in ((0.34, 0.032), (0.60, 0.025), (0.86, 0.020)):
         for i in range(ms):
             a = 2 * math.pi * i / ms
             V.append((r * math.cos(a), r * math.sin(a), z))
-    for i in range(ms):
-        a = base + i
-        b = base + (i + 1) % ms
-        c = base + ms + (i + 1) % ms
-        d = base + ms + i
-        F.append((a, b, c, d))
-        M.append(2)
-    F.append(tuple(base + ms + i for i in range(ms)))
+    for k in range(2):
+        for i in range(ms):
+            a = base + k * ms + i
+            b = base + k * ms + (i + 1) % ms
+            c = base + (k + 1) * ms + (i + 1) % ms
+            d = base + (k + 1) * ms + i
+            F.append((a, b, c, d))
+            M.append(2)
+    F.append(tuple(base + 2 * ms + i for i in range(ms)))
     M.append(2)
-    # top light housing
+    # top light: octagonal lantern + domed cap
     b = len(V)
-    s = 0.05
-    V.extend([(-s, -s, 0.86), (s, -s, 0.86), (s, s, 0.86), (-s, s, 0.86),
-              (-s, -s, 0.95), (s, -s, 0.95), (s, s, 0.95), (-s, s, 0.95)])
-    for f in [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]:
-        F.append(tuple(b + i for i in f))
-        M.append(2)
+    ls = 8
+    for (z, r) in ((0.86, 0.050), (0.935, 0.056), (0.965, 0.030)):
+        for i in range(ls):
+            a = 2 * math.pi * i / ls
+            V.append((r * math.cos(a), r * math.sin(a), z))
+    for k in range(2):
+        for i in range(ls):
+            a = b + k * ls + i
+            b2 = b + k * ls + (i + 1) % ls
+            c = b + (k + 1) * ls + (i + 1) % ls
+            d = b + (k + 1) * ls + i
+            F.append((a, b2, c, d))
+            M.append(2)
+    F.append(tuple(b + 2 * ls + i for i in range(ls)))
+    M.append(2)
+    F.append(tuple(b + i for i in range(ls - 1, -1, -1)))    # lantern underside
+    M.append(2)
     return V, F, M
 
 
