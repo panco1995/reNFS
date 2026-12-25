@@ -55,6 +55,7 @@ var skid_marks: SkidMarks
 var wheel_fx: WheelFx
 var exhaust_fx: ExhaustFx
 var impact_fx: ImpactFx
+var bird_flock: BirdFlock
 var map_body: StaticBody3D
 var spawn_point := Vector3.ZERO
 var spawn_normal := Vector3.UP
@@ -144,6 +145,7 @@ func build(p_track_id: String, p_car_id: String, p_weather_id: String = "") -> b
 
 	_build_camera()
 	_build_audio()
+	_build_birds()
 	_begin_countdown()
 	is_active = true
 	return true
@@ -275,6 +277,20 @@ func _build_environment() -> void:
 	var vp := get_viewport()
 	if vp != null:
 		vp.msaa_3d = RenderSettings.msaa_level()
+
+
+## 海鸥群（见 bird_flock.gd）：沿 route.json 中心线撒 4 群，程序化低模 + 单 MultiMesh。
+## 路线采样点不足时 setup 返回 false，不建节点（不影响其他系统）。
+func _build_birds() -> void:
+	var flock := BirdFlock.new()
+	flock.name = "BirdFlockRoot"
+	add_child(flock)
+	if not flock.setup(map_id, env_cfg):
+		bird_flock = null
+		remove_child(flock)
+		flock.free()
+		return
+	bird_flock = flock
 
 
 ## 雨天屏幕空间雨丝遮罩（见 rain_overlay.gd / rain_screen.gdshader）：

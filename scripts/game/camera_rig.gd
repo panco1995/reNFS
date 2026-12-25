@@ -94,6 +94,15 @@ const VIEWS := [
 ## 切换视角时的过渡时长（秒）。硬切太生硬，从追尾甩到车头有个滑的过程。
 const BLEND_TIME := 0.32
 
+# ---------------------------------------------------------------- 速度感 FOV
+#
+# 高速时视野微微拉开（最多 +SPEED_FOV_MAX 度），给「越快越冲」的体感；
+# 松油 / 减速回落。只加在视角表的基础 FOV 上，切视角 / 出生归位时清零 ——
+# 门禁（test_camera）按视角表校验 cam.fov，停车时 boost 必须是 0。
+const SPEED_FOV_MAX := 4.0      ## 极速时的最大加宽（度）
+const SPEED_FOV_FULL_MPS := 62.0 ## 速度到这个值（≈223 km/h）加满
+const SPEED_FOV_RATE := 2.4     ## 跟随速度的速率（1/s），越大越快跟上
+
 # ---------------------------------------------------------------- 鼠标视角
 #
 ## 玩法跟 GTA / 其他赛车游戏一样：鼠标往哪边动，镜头就往哪边看。
@@ -189,6 +198,7 @@ var _blend_from_pos := Vector3.ZERO
 var _blend_from_look := Vector3.ZERO
 var _focus_dist := 0.0         ## 镜头到车的空间距离（实测，含撞击抖动）
 var _focus_dist_h := 0.0       ## 镜头到车的水平距离（实测）
+var _fov_boost := 0.0          ## 速度感 FOV 当前加宽量（度）
 
 # 鼠标视角的当前状态（弧度 / 秒）
 var _look_yaw := 0.0           ## 左右偏转（正 = 看左）
@@ -404,6 +414,7 @@ func wants_shake() -> bool:
 ## 带着车外的 180° 切进引擎盖再切回来，镜头会歪在 180°，
 ## 看着像 bug。清零之后每个视角都从正前方开始，行为可预期。
 func _apply_view(instant: bool) -> void:
+	_fov_boost = 0.0
 	fov = float(VIEWS[view]["fov"])
 	# 近平面按视角走：车内视角眼点离仪表台很近，默认 0.12 m 会把表盘切掉。
 	near = float(VIEWS[view].get("near", 0.12))
@@ -538,6 +549,18 @@ func _update(delta: float) -> void:
 		# 视点也跟着转，所以这里不需要再转视线方向。
 		_aim(want_pos, want_look)
 
+	# 速度感 FOV：越快视野越开（basis 已经摆好，改的只是取景框宽度）。
+	# delta == 0（snap / 出生归位）直接归零，不残留。
+	if delta > 0.0:
+		# target 不一定有 speed 属性（相机门禁 / 普通 Node3D 也会 setup），拿不到就当 0
+		var sp_raw: Variant = target.get("speed")
+		var sp := absf(float(sp_raw)) if sp_raw != null else 0.0
+		var want_boost := clampf(sp / SPEED_FOV_FULL_MPS, 0.0, 1.0) * SPEED_FOV_MAX
+		_fov_boost = lerpf(_fov_boost, want_boost, 1.0 - exp(-SPEED_FOV_RATE * delta))
+	else:
+		_fov_boost = 0.0
+	fov = float(spec["fov"]) + _fov_boost
+
 	_apply_shake(delta)
 
 	# 记下这一帧「镜头离车多远」—— 门禁靠它钉死距离不随速度变。
@@ -586,6 +609,8 @@ func _update_photo(delta: float) -> void:
 	_photo_vel = _photo_vel.lerp(want, 1.0 - exp(-rate * delta))
 	_photo_pos += _photo_vel * delta
 	global_transform = Transform3D(basis, _photo_pos)
+	_fov_boost = 0.0
+	fov = float(VIEWS[view]["fov"])
 	_look_pos = _photo_pos
 	# 镜头离车的距离照样记（门禁 / 调试会看），拍照模式里它只是参考值。
 	var off := global_position - target.global_position
