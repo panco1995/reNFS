@@ -59,6 +59,20 @@ uniform float cut_serr = 0.0;
 uniform float cut_taper = 0.7;
 uniform float cut_fade = 90.0;
 
+// 叶片级细节（纯色路径；参数在 MapMaterials.FOLIAGE 的 vein / vein_count / dry / hue / cell）
+//   vein_amount：叶脉强度（0 = 不画，树干 / 椰子 / 茎不写）—— 中脉在 across=0，侧脉沿 v 排布
+//   dry_amount ：枯边强度（叶缘 / 叶尖用世界噪声打散后混向黄褐）
+//   hue_jitter ：每叶色相 / 明度抖动（按世界坐标分块哈希，同一块 ≈ 同一片叶）
+uniform float vein_amount = 0.0;
+uniform float vein_count = 14.0;
+uniform float vein_width = 0.18;
+uniform vec3 vein_color = vec3(0.012, 0.035, 0.008);
+uniform float dry_amount = 0.0;
+uniform vec3 dry_color = vec3(0.20, 0.12, 0.03);
+uniform float dry_tile = 0.35;
+uniform float hue_jitter = 0.0;
+uniform float leaf_cell = 0.8;
+
 vec3 tri_weights(vec3 n) {
 	vec3 w = pow(abs(n), vec3(4.0));
 	return w / max(w.x + w.y + w.z, 1e-5);
@@ -142,6 +156,36 @@ void fragment() {
 		vec3 w = tri_weights(wn);
 		float nz = tri_sample(detail_noise, wp / max(noise_tile, 0.05), w).r;
 		albedo *= 1.0 + (nz - 0.5) * 2.0 * noise_amount;
+
+		// --- 叶片级细节（叶脉 / 枯边 / 每叶色相抖动）：树干走贴图分支不受影响
+		float leaf_v = clamp(UV.y, 0.0, 1.0);
+		float leaf_across = abs(UV.x - 0.5) * 2.0;      // 0 = 中脉，1 = 叶缘
+		float detail_near = 1.0 - smoothstep(cut_fade * 0.5, cut_fade, length(VERTEX));
+		if (vein_amount > 0.001) {
+			// 中脉：across ≈ 0 的细条；侧脉：沿叶长 v 排布的斜线，靠叶缘收掉
+			float mid = 1.0 - smoothstep(0.0, max(vein_width, 0.01), leaf_across);
+			float side = 0.0;
+			if (vein_count > 0.5) {
+				float t = fract(leaf_v * vein_count + leaf_across * 0.85);
+				side = 1.0 - smoothstep(0.0, 0.16, abs(t - 0.5));
+				side *= smoothstep(0.03, 0.14, leaf_across) * (1.0 - smoothstep(0.70, 0.98, leaf_across));
+			}
+			float vein = clamp(mid + side * 0.7, 0.0, 1.0) * vein_amount * detail_near;
+			albedo = mix(albedo, vein_color, clamp(vein * 0.65, 0.0, 0.85));
+		}
+		if (dry_amount > 0.001) {
+			// 枯边：叶缘 + 叶尖最重，世界噪声打散（避免整圈死边）
+			float edge = smoothstep(0.52, 1.0, leaf_across) * (0.40 + 0.60 * leaf_v);
+			float dn = tri_sample(detail_noise, wp / max(dry_tile, 0.02), w).r;
+			edge *= dry_amount * (0.25 + 1.45 * dn);
+			albedo = mix(albedo, dry_color, clamp(edge, 0.0, 0.85));
+		}
+		if (hue_jitter > 0.001) {
+			vec3 blk = floor(wp / max(leaf_cell, 0.05));
+			float h = fract(sin(dot(blk, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+			float j = (h - 0.5) * hue_jitter;
+			albedo *= vec3(1.0 + j, 1.0 + j * 0.35, 1.0 - j * 0.55);
+		}
 	}
 
 	ALBEDO = albedo;

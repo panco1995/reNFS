@@ -315,6 +315,12 @@ func _run() -> void:
 			for key in ["albedo_tex", "normal_tex", "orm_tex"]:
 				if fm.get_shader_parameter(key) == null:
 					foliage_bad.append(mat_name + ":" + key)
+		# 叶材质（带 cut）必须拿到叶片级细节参数（叶脉 / 枯边 / 色相抖动），
+		# 漏传不会报错只是画面悄悄退回平色
+		if float(MapMaterials.FOLIAGE[mat_name].get("cut", 0)) > 0.0:
+			for key in ["vein_amount", "dry_amount", "hue_jitter"]:
+				if fm.get_shader_parameter(key) == null:
+					foliage_bad.append(mat_name + ":" + key)
 	_check(foliage_bad.is_empty(),
 		"%s: every foliage material runs the foliage shader (sway + noise + bark + cutout) (%s)" % [
 			map_id, str(foliage_bad)])

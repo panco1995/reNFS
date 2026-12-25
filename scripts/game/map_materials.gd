@@ -343,6 +343,10 @@ const WATER_COLOR_KEYS := ["shallow", "deep", "sky_horizon", "sky_zenith"]
 ## - `cut`：alpha 轮廓档位（见 foliage.gdshader）：0 = 不裁（树干 / 椰子 / 茎），
 ##   1 = 菱形叶卡（棕榈小叶 / 灌木 / 阔叶树叶），2 = 条带叶（芭蕉 / 露兜 / 草叶）；
 ##   `cut_teeth`：锯齿数、`cut_serr`：齿深（0 = 光滑叶缘）、`cut_taper`：条带叶收尖指数
+## - 叶片级细节（只给叶材质；树干 / 椰子 / 茎不写 = 0 关闭）：
+##   `vein`：叶脉强度、`vein_count`：侧脉条数、`vein_width`：中脉半宽；
+##   `dry`：枯边强度、`dry_tile`：枯边噪声米数；
+##   `hue`：每叶色相 / 明度抖动幅度、`cell`：抖动分块米数（同一块 ≈ 同一片叶）
 const FOLIAGE := {
 	"Palm_Trunk": {
 		"mat": "Palm_Trunk",       # palm_bark 贴图（三平面 0.9 m）
@@ -354,6 +358,8 @@ const FOLIAGE := {
 		"rough": 0.48, "spec": 0.45, "noise": 0.16, "noise_tile": 2.4,
 		"sway": 0.28, "speed": 1.0,
 		"cut": 1, "cut_teeth": 8.0, "cut_serr": 0.16, "cut_taper": 1.25,
+		"vein": 0.40, "vein_count": 9.0, "vein_width": 0.14,
+		"dry": 0.45, "dry_tile": 0.5, "hue": 0.20, "cell": 0.55,
 	},
 	"Palm_Coconut": {
 		"color": Color(0.42, 0.37, 0.18), "tip_mix": 0.0,
@@ -366,6 +372,8 @@ const FOLIAGE := {
 		"rough": 0.5, "spec": 0.45, "noise": 0.18, "noise_tile": 1.5,
 		"sway": 0.05, "speed": 1.15,
 		"cut": 1, "cut_teeth": 3.0, "cut_serr": 0.12, "cut_taper": 1.45,
+		"vein": 0.34, "vein_count": 7.0, "vein_width": 0.16,
+		"dry": 0.30, "dry_tile": 0.35, "hue": 0.24, "cell": 0.45,
 	},
 	"Shrub_Stem": {
 		"color": Color(0.34, 0.26, 0.16), "tip_mix": 0.0,
@@ -378,6 +386,8 @@ const FOLIAGE := {
 		"rough": 0.5, "spec": 0.42, "noise": 0.18, "noise_tile": 1.4,
 		"sway": 0.20, "speed": 0.85,
 		"cut": 1, "cut_teeth": 4.0, "cut_serr": 0.12, "cut_taper": 1.40,
+		"vein": 0.36, "vein_count": 8.0, "vein_width": 0.16,
+		"dry": 0.34, "dry_tile": 0.4, "hue": 0.22, "cell": 0.55,
 	},
 	"Banana_Leaf": {
 		"color": Color(0.24, 0.46, 0.14), "tip": Color(0.48, 0.62, 0.20), "tip_mix": 0.9,
@@ -385,6 +395,8 @@ const FOLIAGE := {
 		"rough": 0.42, "spec": 0.5, "noise": 0.14, "noise_tile": 1.8,
 		"sway": 0.30, "speed": 1.05,
 		"cut": 2, "cut_teeth": 6.0, "cut_serr": 0.30, "cut_taper": 0.55,
+		"vein": 0.46, "vein_count": 18.0, "vein_width": 0.13,
+		"dry": 0.50, "dry_tile": 0.45, "hue": 0.20, "cell": 1.0,
 	},
 	"Banana_Stem": {
 		"color": Color(0.44, 0.48, 0.24), "tip_mix": 0.0,
@@ -397,6 +409,8 @@ const FOLIAGE := {
 		"rough": 0.45, "spec": 0.48, "noise": 0.15, "noise_tile": 1.6,
 		"sway": 0.14, "speed": 1.1,
 		"cut": 2, "cut_teeth": 14.0, "cut_serr": 0.25, "cut_taper": 0.95,
+		"vein": 0.30, "vein_count": 20.0, "vein_width": 0.14,
+		"dry": 0.40, "dry_tile": 0.4, "hue": 0.18, "cell": 0.45,
 	},
 	"Grass_Blade": {
 		"color": Color(0.42, 0.46, 0.22), "tip": Color(0.66, 0.62, 0.32), "tip_mix": 0.9,
@@ -404,6 +418,8 @@ const FOLIAGE := {
 		"rough": 0.65, "spec": 0.35, "noise": 0.16, "noise_tile": 2.0,
 		"sway": 0.10, "speed": 1.5,
 		"cut": 2, "cut_teeth": 9.0, "cut_serr": 0.10, "cut_taper": 0.75,
+		"vein": 0.20, "vein_count": 5.0, "vein_width": 0.16,
+		"dry": 0.35, "dry_tile": 0.3, "hue": 0.28, "cell": 0.35,
 	},
 }
 
@@ -723,6 +739,16 @@ static func _build_foliage_material(mat_name: String, src: StandardMaterial3D,
 		sm.set_shader_parameter("tip_mix", float(spec.get("tip_mix", 1.0)))
 		sm.set_shader_parameter("noise_amount", float(spec.get("noise", 0.2)))
 		sm.set_shader_parameter("noise_tile", float(spec.get("noise_tile", 1.1)))
+		# 叶片级细节（叶脉 / 枯边 / 每叶色相抖动；树干 / 椰子 / 茎不写 = 0 关闭）
+		sm.set_shader_parameter("vein_amount", float(spec.get("vein", 0.0)))
+		sm.set_shader_parameter("vein_count", float(spec.get("vein_count", 14.0)))
+		sm.set_shader_parameter("vein_width", float(spec.get("vein_width", 0.18)))
+		sm.set_shader_parameter("vein_color", Vector3(0.010, 0.030, 0.006))
+		sm.set_shader_parameter("dry_amount", float(spec.get("dry", 0.0)))
+		sm.set_shader_parameter("dry_color", Vector3(0.20, 0.12, 0.03))
+		sm.set_shader_parameter("dry_tile", float(spec.get("dry_tile", 0.35)))
+		sm.set_shader_parameter("hue_jitter", float(spec.get("hue", 0.0)))
+		sm.set_shader_parameter("leaf_cell", float(spec.get("cell", 0.8)))
 		if spec.has("backlight"):
 			var bl: Color = (spec.backlight as Color).srgb_to_linear()
 			sm.set_shader_parameter("backlight_color", Vector3(bl.r, bl.g, bl.b))
