@@ -167,6 +167,24 @@ const TRACKS := {
 		"fog_color": Color(0.72, 0.85, 0.93),
 		"fog_density": 0.00012,
 		"exposure": 0.75,
+		# 水面材质按材质名的参数覆盖（可选，session.gd → MapMaterials.apply(model, overrides)）：
+		# 材质名 → MapMaterials.WATER 的键 → 新值（部分覆盖即可，没给的键沿用 WATER 表默认）。
+		# atoll 的 WATER 表默认值就是按这张图的白天 HDRI 调的，所以这里是空 dict。
+		# 换不同天空的新地图把水色 / 反射天空色写在这里，例如日落：
+		#   "water": {
+		#       "Water_Lagoon": {
+		#           "shallow": Color(0.34, 0.42, 0.40), "deep": Color(0.05, 0.13, 0.24),
+		#           "sky_horizon": Color(0.96, 0.62, 0.36), "sky_zenith": Color(0.26, 0.34, 0.58),
+		#       },
+		#       "Water_Ocean": {
+		#           "shallow": Color(0.16, 0.30, 0.40), "deep": Color(0.02, 0.07, 0.18),
+		#           "sky_horizon": Color(0.94, 0.58, 0.34), "sky_zenith": Color(0.24, 0.32, 0.56),
+		#       },
+		#   },
+		# 可覆盖全部 WATER 键（shallow / deep / absorb_rgb / depth_scale / absorb /
+		# wave_* / foam_* / crest_foam / refract / rough_min / rough_max /
+		# sky_horizon / sky_zenith / refl_strength）；键名拼错会被 test_model_map 挡下。
+		"water": {},
 	},
 }
 

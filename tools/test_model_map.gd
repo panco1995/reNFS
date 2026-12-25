@@ -190,6 +190,43 @@ func _run() -> void:
 	_check(water_bad.is_empty(),
 		"%s: every water material runs the water shader with its noise textures (%s)" % [
 			map_id, str(water_bad)])
+	# 地图级水面参数覆盖（TRACKS[<id>]["water"]）：材质名 / 键名必须有效，且真的落到 shader 参数上
+	# —— 材质名写错 / 键名拼错都是静默无效，换天空的新地图会以为改了水色其实没改
+	var w_ov_bad: Array = []
+	var w_ov: Dictionary = CarSpecs.TRACKS.get(map_id, {}).get("water", {})
+	for om in w_ov:
+		var ov: Dictionary = w_ov[om]
+		if not MapMaterials.WATER.has(om):
+			w_ov_bad.append("%s (not a WATER material)" % om)
+			continue
+		var wmat := mats.get(om) as ShaderMaterial
+		for key in ov:
+			if not MapMaterials.WATER_DEFAULTS.has(key):
+				w_ov_bad.append("%s.%s (unknown key)" % [om, key])
+				continue
+			if wmat == null:
+				continue
+			var uni := String(MapMaterials.WATER_UNIFORMS.get(key, key))
+			var want = MapMaterials.water_value(key, ov[key])
+			var got = wmat.get_shader_parameter(uni)
+			var ok_val := false
+			if typeof(want) == TYPE_VECTOR3:
+				ok_val = got is Vector3 and (got as Vector3).distance_to(want as Vector3) < 0.002
+			else:
+				ok_val = got != null and absf(float(got) - float(want)) < 0.0005
+			if not ok_val:
+				w_ov_bad.append("%s.%s (got %s, want %s)" % [om, key, str(got), str(want)])
+	_check(w_ov_bad.is_empty(),
+		"%s: every TRACKS water override reaches the water shader (%s)" % [map_id, str(w_ov_bad)])
+	# 覆盖路径自检（不管这张图有没有配 override）：部分覆盖只改点名的键，其余沿用默认
+	var w_def := MapMaterials.water_uniforms("Water_Lagoon")
+	var w_one := MapMaterials.water_uniforms("Water_Lagoon", {
+		"sky_horizon": Color(1.0, 0.5, 0.2), "shallow": Color(1.0, 0.0, 0.0),
+	})
+	_check(w_def.get("sky_horizon") != w_one.get("sky_horizon")
+		and w_def.get("shallow_color") != w_one.get("shallow_color")
+		and w_def.get("deep_color") == w_one.get("deep_color"),
+		"%s: a partial water override changes only the keys it names" % map_id)
 	var foliage_bad: Array = []
 	for mat_name in MapMaterials.FOLIAGE:
 		var fm := mats.get(mat_name) as ShaderMaterial

@@ -1,7 +1,8 @@
 shader_type spatial;
 render_mode blend_mix, cull_back, diffuse_burley, specular_schlick_ggx;
 
-// 水面（泻湖 + 外海共用；参数按材质名在 MapMaterials.WATER 表里给）。
+// 水面（泻湖 + 外海共用；参数按材质名在 MapMaterials.WATER 表里给，
+// 地图可在 CarSpecs.TRACKS[<id>]["water"] 里按材质覆盖任意键）。
 //
 // 模型里的水面是一张 y=0 的平面网格（source/maps/<id>/scripts/water.py），没有 UV，
 // 没有波浪——这里全部用世界坐标和屏幕纹理在 shader 里做：

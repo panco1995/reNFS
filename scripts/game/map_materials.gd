@@ -254,6 +254,17 @@ const NOISE := {
 ## `absorb_rgb`（线性）：每米 RGB 吸收系数，透传背景按 exp(-深度 × absorb_rgb) 衰减；
 ## `sky_horizon` / `sky_zenith`（sRGB）：解析天空反射的渐变色；
 ## `refl_strength`：菲涅尔反射强度系数（0~1）。
+##
+## 表里是**默认值**（按 atoll 白天 HDRI 调的）。换不同天空的新地图不用改这张表：
+## 在 `CarSpecs.TRACKS[<id>]["water"]` 里按材质名覆盖任意 WATER 键即可（部分覆盖也行，
+## 没给的键沿用这里 / 下面的 WATER_DEFAULTS），由 `session.gd` 传给
+## `MapMaterials.apply(model, overrides)`。例如日落天空：
+##   "water": {
+##       "Water_Ocean": {
+##           "shallow": Color(0.20, 0.34, 0.42), "deep": Color(0.03, 0.09, 0.22),
+##           "sky_horizon": Color(0.96, 0.62, 0.36), "sky_zenith": Color(0.26, 0.34, 0.58),
+##       },
+##   },
 const WATER := {
 	"Water_Lagoon": {
 		"shallow": Color(0.30, 0.78, 0.76),   # 浅处：看得见沙底，偏青绿
@@ -288,6 +299,35 @@ const WATER := {
 		"refl_strength": 0.85,
 	},
 }
+
+## WATER 表未覆盖时的兜底默认值（shader 里同一套默认值；表的项 / 地图 override 按
+## 「WATER_DEFAULTS ← WATER[材质名] ← 地图 override」的顺序叠上去）。
+const WATER_DEFAULTS := {
+	"shallow": Color(0.3, 0.7, 0.7),
+	"deep": Color(0.02, 0.1, 0.2),
+	"absorb_rgb": Vector3(0.42, 0.14, 0.09),
+	"depth_scale": 5.0,
+	"absorb": 0.5,
+	"wave_tile": 10.0, "wave_tile_b": 30.0,
+	"wave_strength": 0.4, "wave_speed": 0.4, "wave_warp": 2.5, "wave_amp": 0.16,
+	"foam_width": 1.2, "foam_tile": 4.0,
+	"foam_runup": 0.15, "foam_speed": 0.6, "crest_foam": 0.2,
+	"refract": 0.04,
+	"rough_min": 0.05, "rough_max": 0.20,
+	"sky_horizon": Color(0.70, 0.83, 0.91), "sky_zenith": Color(0.20, 0.42, 0.68),
+	"refl_strength": 0.85,
+}
+
+## WATER 表键名 → water.gdshader uniform 名（没列出的同名直传）
+const WATER_UNIFORMS := {
+	"shallow": "shallow_color",
+	"deep": "deep_color",
+	"refract": "refract_amount",
+}
+
+## 值类型是 sRGB Color、要转成线性 Vector3 再传 shader 的键
+const WATER_COLOR_KEYS := ["shallow", "deep", "sky_horizon", "sky_zenith"]
+
 
 ## 植被材质参数（按 glb 材质名，见 foliage.gdshader）：棕榈三件 + 灌木两件 +
 ## 阔叶树 / 芭蕉 / 露兜 / 沙草四件（Tree_Leaf / Banana_Leaf / Banana_Stem /
@@ -365,8 +405,13 @@ const FOLIAGE := {
 
 
 ## 把整张地图模型的材质换成写实版（原地改 `model` 下各 MeshInstance3D 的网格材质）。
+## `overrides`：可选的地图级材质参数覆盖（`CarSpecs.TRACKS[<id>]["water"]`）：
+##   材质名 → WATER 表的键 → 新值（如 `{"Water_Ocean": {"sky_horizon": Color(...)}}`）。
 ## 返回命中 MATERIALS 表的材质个数（给加载日志 / 门禁看）。
-static func apply(model: Node) -> int:
+static func apply(model: Node, overrides: Dictionary = {}) -> int:
+	for om in overrides:
+		if not WATER.has(om):
+			push_warning("MapMaterials: water override names unknown material '%s'" % om)
 	var meshes := _unique_meshes(model)
 	# --- 第一遍：收 glb 原材质；顺手把「顶点色当 albedo」全关掉
 	var sources := {}  ## glb 材质名 → glb 原材质
@@ -399,7 +444,8 @@ static func apply(model: Node) -> int:
 		elif WATER.has(mat_name):
 			if water_noise.is_empty():
 				water_noise = _make_water_noise()
-			built[mat_name] = _build_water_material(mat_name, water_noise)
+			var w_ov: Dictionary = overrides.get(mat_name, {})
+			built[mat_name] = _build_water_material(mat_name, water_noise, w_ov)
 		elif FOLIAGE.has(mat_name):
 			if foliage_noise == null:
 				foliage_noise = _noise_tex(7104, 0.05, 256, false, 0.0, 3)
@@ -684,41 +730,55 @@ static func _build_foliage_material(mat_name: String, src: StandardMaterial3D,
 	return sm
 
 
-## 按 WATER 表的一项造一份水面 ShaderMaterial（glb 的水面网格是 y=0 的平面，无 UV）。
-static func _build_water_material(mat_name: String, noise: Dictionary) -> ShaderMaterial:
-	var spec: Dictionary = WATER[mat_name]
+## 合成一份 WATER 材质参数：WATER_DEFAULTS ← WATER[材质名] ← 地图 override（逐键覆盖）。
+## 未知键（拼错 / 不是水面参数）报警告并忽略 —— 门禁 `test_model_map.gd` 会把它挡下来。
+static func water_spec(mat_name: String, override: Dictionary = {}) -> Dictionary:
+	var spec: Dictionary = WATER_DEFAULTS.duplicate()
+	if WATER.has(mat_name):
+		spec.merge(WATER[mat_name], true)
+	for key in override:
+		if not WATER_DEFAULTS.has(key):
+			push_warning("MapMaterials: water override for %s has unknown key '%s'" % [mat_name, key])
+			continue
+		spec[key] = override[key]
+	return spec
+
+
+## WATER 表的一个值 → shader uniform 值（sRGB Color 转线性 Vector3，数值转 float）。
+static func water_value(key: String, value) -> Variant:
+	if WATER_COLOR_KEYS.has(key):
+		var c: Color = (value as Color).srgb_to_linear()
+		return Vector3(c.r, c.g, c.b)
+	if value is Color:
+		var c2: Color = (value as Color).srgb_to_linear()
+		return Vector3(c2.r, c2.g, c2.b)
+	if not (value is Vector3):
+		return float(value)
+	return value
+
+
+## 一份 WATER 材质最终要写进 shader 的全部参数（uniform 名 → 值；给门禁核对 override 用）。
+static func water_uniforms(mat_name: String, override: Dictionary = {}) -> Dictionary:
+	var spec := water_spec(mat_name, override)
+	var out := {}
+	for key in spec:
+		out[String(WATER_UNIFORMS.get(key, key))] = water_value(key, spec[key])
+	return out
+
+
+## 按 WATER 表的一项（叠加地图 override）造一份水面 ShaderMaterial（glb 的水面网格是
+## y=0 的平面，无 UV）。`override` 见 `apply()` 的说明。
+static func _build_water_material(mat_name: String, noise: Dictionary,
+		override: Dictionary = {}) -> ShaderMaterial:
 	var sm := ShaderMaterial.new()
 	sm.resource_name = mat_name
 	sm.shader = load(WATER_SHADER) as Shader
 	sm.set_shader_parameter("wave_normal_a", noise.wave_normal_a)
 	sm.set_shader_parameter("wave_normal_b", noise.wave_normal_b)
 	sm.set_shader_parameter("foam_noise", noise.foam_noise)
-	var shallow: Color = (spec.get("shallow", Color(0.3, 0.7, 0.7)) as Color).srgb_to_linear()
-	var deep: Color = (spec.get("deep", Color(0.02, 0.1, 0.2)) as Color).srgb_to_linear()
-	sm.set_shader_parameter("shallow_color", Vector3(shallow.r, shallow.g, shallow.b))
-	sm.set_shader_parameter("deep_color", Vector3(deep.r, deep.g, deep.b))
-	sm.set_shader_parameter("absorb_rgb", spec.get("absorb_rgb", Vector3(0.42, 0.14, 0.09)))
-	sm.set_shader_parameter("depth_scale", float(spec.get("depth_scale", 5.0)))
-	sm.set_shader_parameter("absorb", float(spec.get("absorb", 0.5)))
-	sm.set_shader_parameter("wave_tile", float(spec.get("wave_tile", 10.0)))
-	sm.set_shader_parameter("wave_tile_b", float(spec.get("wave_tile_b", 30.0)))
-	sm.set_shader_parameter("wave_strength", float(spec.get("wave_strength", 0.4)))
-	sm.set_shader_parameter("wave_speed", float(spec.get("wave_speed", 0.4)))
-	sm.set_shader_parameter("wave_warp", float(spec.get("wave_warp", 2.5)))
-	sm.set_shader_parameter("wave_amp", float(spec.get("wave_amp", 0.16)))
-	sm.set_shader_parameter("foam_width", float(spec.get("foam_width", 1.2)))
-	sm.set_shader_parameter("foam_tile", float(spec.get("foam_tile", 4.0)))
-	sm.set_shader_parameter("foam_runup", float(spec.get("foam_runup", 0.15)))
-	sm.set_shader_parameter("foam_speed", float(spec.get("foam_speed", 0.6)))
-	sm.set_shader_parameter("crest_foam", float(spec.get("crest_foam", 0.2)))
-	sm.set_shader_parameter("refract_amount", float(spec.get("refract", 0.04)))
-	sm.set_shader_parameter("rough_min", float(spec.get("rough_min", 0.05)))
-	sm.set_shader_parameter("rough_max", float(spec.get("rough_max", 0.20)))
-	var horizon: Color = (spec.get("sky_horizon", Color(0.70, 0.83, 0.91)) as Color).srgb_to_linear()
-	var zenith: Color = (spec.get("sky_zenith", Color(0.20, 0.42, 0.68)) as Color).srgb_to_linear()
-	sm.set_shader_parameter("sky_horizon", Vector3(horizon.r, horizon.g, horizon.b))
-	sm.set_shader_parameter("sky_zenith", Vector3(zenith.r, zenith.g, zenith.b))
-	sm.set_shader_parameter("refl_strength", float(spec.get("refl_strength", 0.85)))
+	var params := water_uniforms(mat_name, override)
+	for uniform in params:
+		sm.set_shader_parameter(uniform, params[uniform])
 	return sm
 
 

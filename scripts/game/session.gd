@@ -303,8 +303,10 @@ func _build_map_from_model(map_id: String) -> bool:
 	var model := packed.instantiate()
 	model.name = "MapModel"
 	add_child(model)
-	# 纯色材质 → 贴图 PBR 材质（按材质名换，见 map_materials.gd）
-	MapMaterials.apply(model)
+	# 纯色材质 → 贴图 PBR 材质（按材质名换，见 map_materials.gd）。
+	# track["water"] 是可选的地图级水面参数覆盖（材质名 → WATER 表的键 → 新值），
+	# 换不同天空的新地图只改 car_specs.gd 的 TRACKS 条目，不动 MapMaterials.WATER 默认表。
+	MapMaterials.apply(model, track.get("water", {}))
 	# 水面平面反射：镜像相机渲染到 SubViewport，water.gdshader 采它当反射色
 	var wmats := MapMaterials.water_materials(model)
 	if not wmats.is_empty():
