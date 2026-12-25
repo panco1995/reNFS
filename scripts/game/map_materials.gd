@@ -111,6 +111,57 @@ const MATERIALS := {
 		"tex": "rock_08", "map": "triplanar", "tile": 2.6,
 		"tint": Color(0.80, 0.92, 1.06), "rough": 1.0, "normal": 1.0,
 	},
+	# --- 山地隧道（alpine）：混凝土内衬 / 洞门：同一张混凝土贴图三平面，深色带做洞口修饰
+	"Tunnel_Concrete": {
+		"tex": "concrete_wall_009", "map": "triplanar", "tile": 5.0,
+		"tint": Color(0.74, 0.77, 0.81), "rough": 1.0, "normal": 0.85,
+	},
+	"Tunnel_Concrete_Dark": {
+		"tex": "concrete_wall_009", "map": "triplanar", "tile": 3.0,
+		"tint": Color(0.46, 0.48, 0.52), "rough": 1.0, "normal": 0.95,
+	},
+	# 洞门混凝土外框：更冷更暗、贴图密度高一些，免得拱门糊成一整块米黄色
+	"Tunnel_Portal": {
+		"tex": "concrete_wall_009", "map": "triplanar", "tile": 2.6,
+		"tint": Color(0.60, 0.63, 0.68), "rough": 1.0, "normal": 0.95,
+	},
+	# --- 山地路边布景（alpine scenery：木屋 / 牧场栅栏 / 草垛 / 原木堆 / 徒步路牌）
+	"Prop_Chalet_Wall": {
+		"tex": "weathered_brown_planks", "map": "triplanar", "tile": 1.6,
+		"tint": Color(0.82, 0.70, 0.56), "rough": 1.0, "normal": 0.95,
+	},
+	"Prop_Chalet_Trim": {
+		"tex": "weathered_brown_planks", "map": "triplanar", "tile": 0.9,
+		"tint": Color(1.05, 1.00, 0.92), "rough": 1.0, "normal": 0.80,
+	},
+	"Prop_Chalet_Stone": {
+		"tex": "concrete_wall_009", "map": "triplanar", "tile": 1.5,
+		"tint": Color(0.62, 0.62, 0.60), "rough": 1.0, "normal": 1.00,
+	},
+	"Prop_Chalet_Roof": {
+		"tex": "weathered_brown_planks", "map": "triplanar", "tile": 1.2,
+		"tint": Color(0.42, 0.39, 0.37), "rough": 1.0, "normal": 1.00,
+	},
+	"Prop_Chalet_Door": {
+		"tex": "weathered_brown_planks", "map": "triplanar", "tile": 1.0,
+		"tint": Color(0.44, 0.34, 0.26), "rough": 1.0, "normal": 0.80,
+	},
+	"Prop_Fence_Wood": {
+		"tex": "weathered_brown_planks", "map": "triplanar", "tile": 1.1,
+		"tint": Color(0.86, 0.78, 0.66), "rough": 1.0, "normal": 0.90,
+	},
+	"Prop_Hay": {
+		"tex": "reed_roof_04", "map": "triplanar", "tile": 1.4,
+		"tint": Color(1.05, 0.96, 0.78), "rough": 1.0, "normal": 0.90,
+	},
+	"Prop_Log": {
+		"tex": "weathered_brown_planks", "map": "triplanar", "tile": 0.7,
+		"tint": Color(0.70, 0.60, 0.48), "rough": 1.0, "normal": 1.00,
+	},
+	"Prop_SignPost": {
+		"tex": "weathered_brown_planks", "map": "triplanar", "tile": 0.8,
+		"tint": Color(0.72, 0.62, 0.50), "rough": 1.0, "normal": 0.80,
+	},
 	# 针叶树干（Pine_Trunk 走 foliage shader 的三平面树皮分支，贴图 / 平铺 / 色调取自这里）
 	"Pine_Trunk": {
 		"tex": "palm_bark", "map": "triplanar", "tile": 0.75,
@@ -245,6 +296,23 @@ const NOISE := {
 	"Villa_Glass": {
 		"kind": "soft", "tile": 1.0, "rough": 1.5, "normal": 0.04,
 		"metallic": 0.52, "tint": Color(0.30, 0.36, 0.42),
+	},
+	# --- 山地路边布景（alpine scenery：雪杆漆面 / 路牌板 / 木屋玻璃）
+	"Prop_SnowPole_Red": {
+		"kind": "soft", "tile": 1.0, "rough": 1.35, "normal": 0.08,
+	},
+	"Prop_SnowPole_White": {
+		"kind": "soft", "tile": 1.0, "rough": 1.35, "normal": 0.08,
+	},
+	"Prop_Sign_Yellow": {
+		"kind": "soft", "tile": 1.0, "rough": 1.30, "normal": 0.06,
+	},
+	"Prop_Sign_White": {
+		"kind": "soft", "tile": 1.0, "rough": 1.30, "normal": 0.06,
+	},
+	"Prop_Chalet_Glass": {
+		"kind": "soft", "tile": 1.2, "rough": 1.5, "normal": 0.04,
+		"metallic": 0.5, "tint": Color(0.20, 0.27, 0.34),
 	},
 }
 
@@ -507,6 +575,15 @@ const FOLIAGE := {
 }
 
 
+## 自发光材质（隧道顶灯）：glb 里只带占位色，这里给明确的发光颜色与强度。
+const LAMPS := {
+	"Tunnel_Lamp": {
+		"albedo": Color(1.0, 0.93, 0.74), "emission": Color(1.0, 0.84, 0.52),
+		"energy": 4.0, "rough": 0.35,
+	},
+}
+
+
 ## 把整张地图模型的材质换成写实版（原地改 `model` 下各 MeshInstance3D 的网格材质）。
 ## `overrides`：可选的地图级材质参数覆盖（`CarSpecs.TRACKS[<id>]["water"]`）：
 ##   材质名 → WATER 表的键 → 新值（如 `{"Water_Ocean": {"sky_horizon": Color(...)}}`）。
@@ -566,6 +643,9 @@ static func apply(model: Node, overrides: Dictionary = {}, rain: float = 0.0) ->
 			textured += 1
 		elif CORAL.has(mat_name):
 			built[mat_name] = _build_coral_material(mat_name, sources[mat_name])
+			textured += 1
+		elif LAMPS.has(mat_name):
+			built[mat_name] = _build_lamp_material(mat_name, sources[mat_name])
 			textured += 1
 		elif NOISE.has(mat_name):
 			if surface_noise.is_empty():
@@ -1034,6 +1114,21 @@ static func _build_material(mat_name: String, src: StandardMaterial3D) -> Standa
 		m.uv1_scale = Vector3.ONE / maxf(tile_m, 0.01)
 	# 掠射角（路面 / 远处地形）各向异性过滤，避免贴图糊成一片
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return m
+
+
+## 自发光材质（LAMPS 表）：底色 + emission 颜色 / 强度，glb 原材质其余属性保留。
+static func _build_lamp_material(mat_name: String, src: StandardMaterial3D) -> StandardMaterial3D:
+	var spec: Dictionary = LAMPS[mat_name]
+	var m := src.duplicate() as StandardMaterial3D
+	m.resource_name = mat_name
+	m.vertex_color_use_as_albedo = false
+	m.albedo_color = spec.get("albedo", Color.WHITE)
+	m.roughness = float(spec.get("rough", 0.4))
+	m.metallic = 0.0
+	m.emission_enabled = true
+	m.emission = spec.get("emission", Color.WHITE)
+	m.emission_energy_multiplier = float(spec.get("energy", 2.0))
 	return m
 
 

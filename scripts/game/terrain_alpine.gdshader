@@ -73,11 +73,15 @@ void fragment() {
 	vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 w = tri_weights(wn);
+	float steep = clamp(1.0 - abs(wn.y), 0.0, 1.0);
 
-	// 顶点色 masks：R = 裸岩，G = 草甸，B = 积雪；归一化成权重（全 0 时退回草地）
-	float m_veg = smoothstep(veg_range.x, veg_range.y, COLOR.g);
-	float m_rock = smoothstep(rock_range.x, rock_range.y, COLOR.r);
-	float m_snow = smoothstep(snow_range.x, snow_range.y, COLOR.b);
+	// 顶点色 masks：R = 裸岩，G = 草甸，B = 积雪；归一化成权重（全 0 时退回草地）。
+	// 掩码先叠一点低频抖动（复用岩层 ORM 的 G 通道当噪声）：草地 / 裸岩 / 雪线
+	// 之间的边界因此被打碎，不会顺着网格导出一条笔直的分界线。
+	float jig = tri_sample(rock_orm, wp / 41.0 + vec3(0.37, 0.11, 0.53), w).g - 0.5;
+	float m_veg = smoothstep(veg_range.x, veg_range.y, COLOR.g + jig * 0.16);
+	float m_rock = smoothstep(rock_range.x, rock_range.y, COLOR.r + jig * 0.16);
+	float m_snow = smoothstep(snow_range.x, snow_range.y, COLOR.b + jig * 0.10);
 	float m_sum = m_veg + m_rock + m_snow;
 	vec3 mw = (m_sum > 1e-4) ? vec3(m_veg, m_rock, m_snow) / m_sum : vec3(1.0, 0.0, 0.0);
 	float w_veg = mw.x;
@@ -89,18 +93,24 @@ void fragment() {
 	float ao = 0.0;
 	vec3 nrm = vec3(0.0);
 
-	// 每个层用两个尺度的同一张贴图混合（第二层 ~2.7 倍大且错位）：打破山坡远景上
-	// 肉眼能看出的平铺重复图案，同时补回中频细节。
+	// 每个层用两个尺度的同一张贴图混合（第二层 ~2.7 倍大且错位）且法线也是双尺度：
+	// 近看有细节、远看不重复，山坡中频不再糊成一片。
 	if (w_veg > 0.002) {
 		vec3 p = wp / grass_tile;
 		vec3 p2 = wp / (grass_tile * 2.7) + vec3(0.37, 0.19, 0.53);
 		vec3 alb = mix(tri_sample(grass_albedo, p, w).rgb,
 			tri_sample(grass_albedo, p2, w).rgb, 0.45);
-		albedo += alb * grass_tint * w_veg;
+		// 大尺度草甸斑块（约 60 m 一块）：偏冷的深绿 ↔ 偏暖的向阳黄绿
+		float gm = tri_sample(grass_albedo,
+			wp / (grass_tile * 5.5) + vec3(0.21, 0.53, 0.17), w).g;
+		vec3 gcol = mix(vec3(0.80, 0.96, 0.90), vec3(1.08, 1.03, 0.80),
+			clamp(gm * 2.3 - 0.35, 0.0, 1.0));
+		albedo += alb * grass_tint * gcol * w_veg;
 		vec3 orm = mix(tri_sample(grass_orm, p, w).rgb, tri_sample(grass_orm, p2, w).rgb, 0.45);
 		rough += orm.g * grass_rough * w_veg;
 		ao += orm.r * w_veg;
-		nrm += tri_normal(grass_normal, p, w, wn, grass_normal_scale) * w_veg;
+		nrm += (tri_normal(grass_normal, p, w, wn, grass_normal_scale) * 0.70
+			+ tri_normal(grass_normal, p2, w, wn, grass_normal_scale * 0.60) * 0.30) * w_veg;
 	}
 	if (w_rock > 0.002) {
 		// 岩壁：纵向坐标放大 1.15 倍 → 竖直方向特征变短，读起来像横向岩层 / 裂隙
@@ -111,23 +121,38 @@ void fragment() {
 		// 大尺度明暗斑（8 倍平铺，一百多米一斑）打破整面岩壁均匀一片灰
 		float macro_l = dot(tri_sample(rock_albedo,
 			wp / (rock_tile * 8.0) + vec3(0.13, 0.57, 0.21), w).rgb, vec3(0.333));
-		float macro = mix(0.70, 1.30, clamp(macro_l * 2.4, 0.0, 1.0));
-		albedo += alb * rock_tint * macro * w_rock;
+		float macro = mix(0.66, 1.34, clamp(macro_l * 2.4, 0.0, 1.0));
+		// 斑块冷暖：冷青灰 ↔ 暖赭灰
+		vec3 rcol = mix(vec3(0.86, 0.93, 1.06), vec3(1.05, 0.98, 0.86),
+			clamp(macro_l * 2.1 - 0.30, 0.0, 1.0));
+		// 陡壁上的竖向水渍 / 阴影条纹（纵向低频拉伸采样）：岩面不至于一块平灰
+		float streak = (tri_sample(rock_orm,
+			vec3(wp.x, wp.y * 0.10, wp.z) / (rock_tile * 2.2) + vec3(0.11, 0.27, 0.49), w).g
+			- 0.55) * steep;
+		float sdark = clamp(1.0 + streak * 0.85, 0.58, 1.42);
+		albedo += alb * rock_tint * rcol * macro * sdark * w_rock;
 		vec3 orm = mix(tri_sample(rock_orm, pr, w).rgb, tri_sample(rock_orm, pr2, w).rgb, 0.45);
 		rough += orm.g * rock_rough * w_rock;
 		ao += orm.r * w_rock;
-		nrm += tri_normal(rock_normal, pr, w, wn, rock_normal_scale) * w_rock;
+		nrm += (tri_normal(rock_normal, pr, w, wn, rock_normal_scale) * 0.72
+			+ tri_normal(rock_normal, pr2, w, wn, rock_normal_scale * 0.55) * 0.28) * w_rock;
 	}
 	if (w_snow > 0.002) {
 		vec3 p = wp / snow_tile;
 		vec3 p2 = wp / (snow_tile * 2.3) + vec3(0.41, 0.67, 0.23);
 		vec3 alb = mix(tri_sample(snow_albedo, p, w).rgb,
 			tri_sample(snow_albedo, p2, w).rgb, 0.40);
-		albedo += alb * snow_tint * w_snow;
+		// 大尺度雪面起伏（雪垄 / 风蚀面明暗），偏蓝的背阴 ↔ 微暖的向阳雪
+		float sm = dot(tri_sample(snow_albedo,
+			wp / (snow_tile * 6.0) + vec3(0.29, 0.43, 0.71), w).rgb, vec3(0.333));
+		vec3 scol = mix(vec3(0.90, 0.95, 1.04), vec3(1.05, 1.05, 1.02),
+			clamp(sm * 2.2 - 0.25, 0.0, 1.0));
+		albedo += alb * snow_tint * scol * w_snow;
 		vec3 orm = mix(tri_sample(snow_orm, p, w).rgb, tri_sample(snow_orm, p2, w).rgb, 0.40);
 		rough += orm.g * snow_rough * w_snow;
 		ao += orm.r * w_snow;
-		nrm += tri_normal(snow_normal, p, w, wn, snow_normal_scale) * w_snow;
+		nrm += (tri_normal(snow_normal, p, w, wn, snow_normal_scale) * 0.72
+			+ tri_normal(snow_normal, p2, w, wn, snow_normal_scale * 0.50) * 0.28) * w_snow;
 	}
 
 	ALBEDO = albedo;
