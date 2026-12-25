@@ -11,6 +11,7 @@ from mathutils import Vector
 
 import common as C
 import layout as L
+import scene_kit
 import track as T
 
 RENDER_PRESETS = {
@@ -29,24 +30,14 @@ RENDER_PRESETS = {
 
 
 def build_world():
-    w = bpy.data.worlds.new("Atoll_World")
-    w.use_nodes = True
-    bg = w.node_tree.nodes["Background"]
-    bg.inputs[0].default_value = (0.46, 0.66, 0.90, 1.0)
-    bg.inputs[1].default_value = 0.32
-    bpy.context.scene.world = w
-    return w
+    """Atoll preview world colour (generic helper lives in source/maps/lib/scene_kit.py)."""
+    return scene_kit.build_world("Atoll_World", color=(0.46, 0.66, 0.90), strength=0.32)
 
 
 def build_sun():
-    sun = bpy.data.lights.new("Sun", "SUN")
-    sun.energy = 1.5
-    sun.angle = math.radians(2.0)
-    ob = bpy.data.objects.new("Sun", sun)
-    ob.location = (0.0, 0.0, 400.0)
-    ob.rotation_euler = (math.radians(48.0), 0.0, math.radians(35.0))     # from the south-east, ~42 deg up
-    C.link(ob, "Sky")
-    return ob
+    """Sun from the south-east, ~42 deg up (atoll preview lighting)."""
+    return scene_kit.build_sun(energy=1.5, angle_deg=2.0, rotation_deg=(48.0, 0.0, 35.0),
+                               location=(0.0, 0.0, 400.0))
 
 
 def build_cameras(tr):
@@ -107,39 +98,5 @@ def build_cameras(tr):
 
 
 def setup_render(samples=48, res=(1280, 720)):
-    sc = bpy.context.scene
-    sc.render.engine = "CYCLES"
-    try:
-        prefs = bpy.context.preferences.addons["cycles"].preferences
-        prefs.compute_device_type = "METAL"
-        prefs.get_devices()
-        for dv in prefs.devices:
-            dv.use = True
-        sc.cycles.device = "GPU"
-    except Exception as exc:                                   # no Metal device: fall back to CPU
-        print("[render] GPU setup failed (%s), using CPU" % exc)
-        sc.cycles.device = "CPU"
-    sc.cycles.samples = samples
-    sc.cycles.use_adaptive_sampling = True
-    sc.cycles.adaptive_threshold = 0.03
-    sc.cycles.use_denoising = True
-    sc.cycles.denoiser = "OPENIMAGEDENOISE"
-    sc.cycles.max_bounces = 6
-    sc.cycles.diffuse_bounces = 3
-    sc.cycles.glossy_bounces = 3
-    sc.cycles.transmission_bounces = 4
-    sc.cycles.volume_bounces = 0
-    sc.cycles.transparent_max_bounces = 8
-    sc.cycles.caustics_reflective = False
-    sc.cycles.caustics_refractive = False
-    sc.cycles.sample_clamp_indirect = 8.0
-    sc.render.resolution_x, sc.render.resolution_y = res
-    sc.render.resolution_percentage = 100
-    sc.render.image_settings.file_format = "PNG"
-    sc.view_settings.view_transform = "AgX"
-    sc.view_settings.exposure = -0.3
-    try:
-        sc.view_settings.look = "AgX - Medium High Contrast"
-    except Exception:
-        pass
-    sc.render.film_transparent = False
+    """Cycles preview settings (shared defaults in scene_kit, atoll exposure -0.3)."""
+    scene_kit.setup_render(samples=samples, res=res, exposure=-0.3)

@@ -23,40 +23,15 @@ TARGET_LENGTH = 4600.0
 CHECKPOINT_COUNT = 12
 GATE_OBJECTS = 13  # start/finish + CHECKPOINT_COUNT checkpoint banners / gantries
 
-report = {}
-failed = []
+# Shared check runner / mesh helpers live in source/maps/lib/verify_kit.py
+_LIB = os.path.abspath(os.path.join(HERE, "..", "..", "lib"))
+if _LIB not in sys.path:
+    sys.path.insert(0, _LIB)
+from verify_kit import CheckRunner, world_verts, tri_count, nearest  # noqa: E402
+from palette import NAME_PREFIXES as MATERIAL_PREFIXES  # noqa: E402
 
-
-def check(name, passed, detail):
-    report[name] = dict(ok=bool(passed), detail=detail)
-    if not passed:
-        failed.append(name)
-    print(("PASS  " if passed else "FAIL  ") + name + " :: " + json.dumps(detail, ensure_ascii=False, default=str))
-
-
-def world_verts(ob):
-    me = ob.data
-    co = np.empty(len(me.vertices) * 3, dtype=np.float32)
-    me.vertices.foreach_get("co", co)
-    co = co.reshape(-1, 3).astype(np.float64)
-    M = np.array(ob.matrix_world)
-    return co @ M[:3, :3].T + M[:3, 3]
-
-
-def tri_count(me):
-    n = len(me.polygons)
-    tot = np.empty(n, dtype=np.int32)
-    me.polygons.foreach_get("loop_total", tot)
-    return int((tot - 2).sum())
-
-
-def nearest(P, C):
-    """Index of the nearest centreline point for every row of P (chunked brute force)."""
-    out = np.empty(len(P), dtype=np.int64)
-    for a in range(0, len(P), 4096):
-        d = P[a:a + 4096, None, :2] - C[None, :, :2]
-        out[a:a + 4096] = np.argmin((d ** 2).sum(-1), axis=1)
-    return out
+V = CheckRunner()
+check = V.check
 
 
 # --------------------------------------------------------------------------
@@ -139,9 +114,7 @@ for m in bpy.data.materials:
 check("flat_principled_materials", not bad_mats,
       dict(materials=len(bpy.data.materials), with_extra_nodes=bad_mats))
 named = sorted(m.name for m in bpy.data.materials)
-check("material_names_prefixed", all(n.split("_")[0] in ("Track", "Kerb", "Barrier", "Sign", "Terrain", "Water", "Palm",
-                                                         "Shrub", "Coral", "Fish", "Shell", "Reef", "Timber", "Pit",
-                                                         "Villa") for n in named),
+check("material_names_prefixed", all(n.split("_")[0] in MATERIAL_PREFIXES for n in named),
       dict(materials=named))
 
 # --------------------------------------------------------------------------
@@ -364,7 +337,4 @@ check("instancing_and_budget", len(uniq) < len(meshes) and inst < 3_000_000,
            instanced_tris=int(inst),
            collision_tris=sum(tri_count(o.data) for o in bpy.data.objects if o.name.startswith("COL_"))))
 
-out = os.path.join(ROOT, "verify_report.json")
-with open(out, "w") as f:
-    json.dump(dict(passed=len(report) - len(failed), failed=failed, checks=report), f, indent=1, default=str)
-print("\n[verify] %d checks, %d failed -> %s" % (len(report), len(failed), out))
+V.finish(os.path.join(ROOT, "verify_report.json"))

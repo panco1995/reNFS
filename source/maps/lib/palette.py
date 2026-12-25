@@ -1,0 +1,144 @@
+"""Shared flat-Principled material palette for model-map builds.
+
+Every material name is also the Blender <-> Godot interface (`MapMaterials` in
+scripts/game/map_materials.gd looks them up by `resource_name`), so the names and
+default colours live here once instead of being copied into each map's scripts.
+
+`material(name)` creates (or returns) the material datablock; the first call creates it
+in the scene, repeated calls return the same datablock.  Materials are deliberately flat:
+Principled BSDF only, no textures / node groups (verify.py checks this).
+"""
+import bpy
+
+import blender_kit as C
+
+# name -> (color RGB, roughness, metallic, spec, alpha, blend)
+# Grouped in the same order the atoll build creates them (track -> terrain -> water ->
+# reef/beach props -> flora -> villas) so rebuilds stay deterministic.
+TRACK_ROLES = {
+    "asphalt": "Track_Asphalt",
+    "paint": "Track_Paint",
+    "deck": "Track_Deck_Planks",
+    "kerb_red": "Kerb_Red",
+    "kerb_white": "Kerb_White",
+    "timber": "Timber",
+    "timber_dark": "Timber_Dark",
+    "steel": "Barrier_Steel",
+    "tire": "Barrier_TireWall",
+    "tire_band": "Barrier_TireWall_Band",
+    "concrete": "Barrier_Concrete",
+    "banner_cp": "Sign_Banner_Blue",
+    "banner_red": "Sign_Banner_Red",
+    "banner_white": "Sign_Banner_White",
+    "banner_black": "Sign_Banner_Black",
+    "banner_back": "Sign_Banner_Back",
+    "text_light": "Sign_Text_White",
+    "text_dark": "Sign_Text_Black",
+    "board_black": "Sign_Board_Black",
+    "arrow_yellow": "Sign_Arrow_Yellow",
+    "wall": "Pit_Wall",
+    "glass": "Pit_Glass",
+    "roof": "Pit_Roof",
+    "door": "Pit_GarageDoor",
+    "trim": "Pit_Trim",
+}
+
+SPECS = {
+    # ---- track / barriers / signage / pit building --------------------------
+    "Track_Asphalt": dict(color=(0.045, 0.045, 0.048), rough=0.85),
+    "Track_Paint": dict(color=(0.80, 0.80, 0.78), rough=0.55),
+    "Track_Deck_Planks": dict(color=(0.34, 0.23, 0.14), rough=0.75),
+    "Kerb_Red": dict(color=(0.62, 0.025, 0.02), rough=0.5),
+    "Kerb_White": dict(color=(0.82, 0.82, 0.80), rough=0.5),
+    "Timber": dict(color=(0.22, 0.145, 0.085), rough=0.75),
+    "Timber_Dark": dict(color=(0.12, 0.08, 0.047), rough=0.8),
+    "Barrier_Steel": dict(color=(0.55, 0.57, 0.58), rough=0.42, metallic=0.9),
+    "Barrier_TireWall": dict(color=(0.03, 0.03, 0.032), rough=0.9),
+    "Barrier_TireWall_Band": dict(color=(0.78, 0.78, 0.76), rough=0.7),
+    "Barrier_Concrete": dict(color=(0.42, 0.42, 0.40), rough=0.8),
+    "Sign_Banner_Blue": dict(color=(0.035, 0.07, 0.16), rough=0.5),
+    "Sign_Banner_Red": dict(color=(0.24, 0.032, 0.024), rough=0.5),
+    "Sign_Banner_White": dict(color=(0.85, 0.85, 0.83), rough=0.5),
+    "Sign_Banner_Black": dict(color=(0.02, 0.02, 0.02), rough=0.5),
+    "Sign_Banner_Back": dict(color=(0.25, 0.25, 0.27), rough=0.6),
+    "Sign_Text_White": dict(color=(0.9, 0.9, 0.88), rough=0.5),
+    "Sign_Text_Black": dict(color=(0.02, 0.02, 0.02), rough=0.5),
+    "Sign_Board_Black": dict(color=(0.02, 0.02, 0.02), rough=0.5),
+    "Sign_Arrow_Yellow": dict(color=(0.95, 0.72, 0.02), rough=0.45),
+    "Pit_Wall": dict(color=(0.72, 0.70, 0.64), rough=0.7),
+    "Pit_Glass": dict(color=(0.02, 0.05, 0.07), rough=0.08),
+    "Pit_Roof": dict(color=(0.16, 0.17, 0.19), rough=0.5),
+    "Pit_GarageDoor": dict(color=(0.05, 0.055, 0.06), rough=0.45),
+    "Pit_Trim": dict(color=(0.075, 0.082, 0.095), rough=0.42, metallic=0.55),
+    # ---- terrain -----------------------------------------------------------
+    "Terrain_Sand": dict(color=(0.74, 0.68, 0.54), rough=0.92),
+    "Terrain_Soil": dict(color=(0.20, 0.17, 0.10), rough=0.95),
+    "Terrain_ReefRock": dict(color=(0.16, 0.14, 0.11), rough=0.9),
+    # ---- water -------------------------------------------------------------
+    "Water_Lagoon": dict(color=(0.10, 0.60, 0.66), rough=0.08, alpha=0.55, blend=True),
+    "Water_Ocean": dict(color=(0.02, 0.13, 0.30), rough=0.16),
+    # ---- reef / beach props ------------------------------------------------
+    "Reef_Rock": dict(color=(0.075, 0.065, 0.055), rough=0.85),
+    "Coral_Brain": dict(color=(0.30, 0.25, 0.11), rough=0.7),
+    "Coral_Staghorn_Orange": dict(color=(0.85, 0.50, 0.24), rough=0.6),
+    "Coral_Staghorn_Purple": dict(color=(0.48, 0.30, 0.70), rough=0.6),
+    "Coral_Staghorn_Blue": dict(color=(0.25, 0.52, 0.66), rough=0.6),
+    "Coral_Fan_Red": dict(color=(0.55, 0.06, 0.10), rough=0.65),
+    "Coral_Fan_Purple": dict(color=(0.38, 0.12, 0.48), rough=0.65),
+    "Fish_Orange": dict(color=(0.95, 0.42, 0.10), rough=0.3, metallic=0.2),
+    "Fish_Blue": dict(color=(0.12, 0.42, 0.85), rough=0.3, metallic=0.2),
+    "Fish_Yellow": dict(color=(0.95, 0.80, 0.12), rough=0.3, metallic=0.2),
+    "Shell_Nacre": dict(color=(0.93, 0.90, 0.88), rough=0.12, metallic=0.35),
+    "Shell_Nacre_Pink": dict(color=(0.98, 0.78, 0.70), rough=0.12, metallic=0.35),
+    "Shell_Scallop": dict(color=(0.86, 0.72, 0.60), rough=0.5),
+    "Shell_Conch": dict(color=(0.76, 0.58, 0.40), rough=0.4),
+    "Shell_Cowrie": dict(color=(0.62, 0.48, 0.30), rough=0.12),
+    "Shell_Cowrie_Lip": dict(color=(0.95, 0.92, 0.88), rough=0.12),
+    # ---- flora -------------------------------------------------------------
+    "Palm_Trunk": dict(color=(0.27, 0.21, 0.15), rough=0.85),
+    "Palm_Frond": dict(color=(0.075, 0.19, 0.035), rough=0.45),
+    "Palm_Coconut": dict(color=(0.16, 0.19, 0.05), rough=0.5),
+    "Shrub_Leaf": dict(color=(0.06, 0.16, 0.04), rough=0.4),
+    "Shrub_Stem": dict(color=(0.14, 0.10, 0.06), rough=0.8),
+    # ---- villas ------------------------------------------------------------
+    "Villa_Wall_Cladding": dict(color=(0.30, 0.19, 0.10), rough=0.7),
+    "Villa_Thatch": dict(color=(0.36, 0.28, 0.14), rough=0.92),
+    "Villa_Glass": dict(color=(0.015, 0.03, 0.04), rough=0.06),
+    "Villa_Door": dict(color=(0.05, 0.03, 0.02), rough=0.5),
+    "Villa_Trim": dict(color=(0.21, 0.14, 0.08), rough=0.72),
+    "Villa_Thatch_Dark": dict(color=(0.17, 0.13, 0.064), rough=0.95),
+}
+
+# Prefix whitelist enforced by verify.py (material_names_prefixed).
+NAME_PREFIXES = ("Track", "Kerb", "Barrier", "Sign", "Terrain", "Water", "Palm",
+                 "Shrub", "Coral", "Fish", "Shell", "Reef", "Timber", "Pit", "Villa")
+
+
+def _blend(mat):
+    """Mark a material as alpha-blended for the Blender viewport / Cycles preview."""
+    for attr, val in (("blend_method", "BLEND"), ("surface_render_method", "BLENDED")):
+        try:
+            setattr(mat, attr, val)
+        except Exception:
+            pass
+    return mat
+
+
+def material(name):
+    """Create (or return the existing) flat Principled material for a palette name."""
+    mat = bpy.data.materials.get(name)
+    if mat is not None:
+        return mat
+    if name not in SPECS:
+        raise KeyError("palette: unknown material '%s' (prefixes allowed: %s)" % (name, ", ".join(NAME_PREFIXES)))
+    s = SPECS[name]
+    mat = C.simple_material(name, s["color"], s.get("rough", 0.6), s.get("metallic", 0.0),
+                            s.get("spec", 0.5), alpha=s.get("alpha", 1.0))
+    if s.get("blend"):
+        _blend(mat)
+    return mat
+
+
+def track_materials():
+    """Dict keyed by the role names track_kit expects (asphalt, kerb_red, ...)."""
+    return {role: material(name) for role, name in TRACK_ROLES.items()}

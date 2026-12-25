@@ -9,6 +9,7 @@ import numpy as np
 
 import common as C
 import layout as L
+import palette as P
 
 ## Spacing (m) of the collision grid.  The visual mesh is 2.8 m near the track; the collision
 ## sheet only has to carry the car on smooth sand, so 14 m (≈23k quads) is plenty.
@@ -49,9 +50,7 @@ def build_terrain():
     f_reef = face_mean(info["reef"])
     f_veg = face_mean(veg)
     mi = np.where(f_reef > 0.45, 2, np.where(f_veg > 0.5, 1, 0)).astype(np.int32)
-    mats = [C.simple_material("Terrain_Sand", (0.74, 0.68, 0.54), 0.92),
-            C.simple_material("Terrain_Soil", (0.20, 0.17, 0.10), 0.95),
-            C.simple_material("Terrain_ReefRock", (0.16, 0.14, 0.11), 0.9)]
+    mats = [P.material("Terrain_Sand"), P.material("Terrain_Soil"), P.material("Terrain_ReefRock")]
     ob = C.grid_mesh("Terrain_Island_Seabed", X, Y, Z, "Props", mats=mats, attrs={"masks": masks})
     ob.data.polygons.foreach_set("material_index", mi.ravel())
     ob.data.update()
