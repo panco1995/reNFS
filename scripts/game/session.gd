@@ -49,6 +49,11 @@ var camera: CameraRig
 var lights: CarLights
 ## 车内动态件（方向盘转动 / 仪表指针 / 驾驶位眼点），见 car_interior.gd。
 var interior: CarInterior
+## 车辆视觉特效（0 物理改动、只读物理状态）：胎痕 / 胎烟 / 尾气 + 回火。
+## 见 skid_marks.gd / wheel_fx.gd / exhaust_fx.gd。
+var skid_marks: SkidMarks
+var wheel_fx: WheelFx
+var exhaust_fx: ExhaustFx
 var map_body: StaticBody3D
 var spawn_point := Vector3.ZERO
 var spawn_normal := Vector3.UP
@@ -581,10 +586,12 @@ func _build_vehicle() -> bool:
 	# --- Wheels
 	var wheels: Array = car.wheels
 	var wheel_by_name: Dictionary = {}
+	var wheel_widths: Dictionary = {}
 	var arch_gaps := _load_arch_gaps()
 	for wi in wheels:
 		var wd: Dictionary = wi
 		var wname := str(wd.name)
+		wheel_widths[wname] = float(wd.width)
 		var axle := str(wd.axle)
 		var radius := float(wd.radius)
 		var is_front := axle == "front"
@@ -703,6 +710,23 @@ func _build_vehicle() -> bool:
 		float(spec.get("max_rpm", 8000.0)),
 		float(spec.get("gauge_speed_full", 320.0)),
 		spec.get("cockpit_eye", Vector3.ZERO))
+	# --- 车辆视觉特效（不碰物理）：胎痕 / 胎烟 + 扬尘 + 水雾 / 尾气 + 回火 / 撞墙火花
+	#     胎宽按 vehicle.wheel_array 的顺序（FL/FR/RL/RR，见 vehicle.gd::initialize）
+	var fx_widths: Array = []
+	for tag in ["FL", "FR", "RL", "RR"]:
+		fx_widths.append(float(wheel_widths.get(tag, 0.22)))
+	skid_marks = SkidMarks.new()
+	skid_marks.name = "SkidMarks"
+	skid_marks.setup(fx_widths)
+	add_child(skid_marks)
+	wheel_fx = WheelFx.new()
+	wheel_fx.name = "WheelFx"
+	wheel_fx.setup(vehicle, fx_widths, env_cfg, float(env_cfg.get("rain", 0.0)))
+	add_child(wheel_fx)
+	exhaust_fx = ExhaustFx.new()
+	exhaust_fx.name = "ExhaustFx"
+	exhaust_fx.setup(vehicle, car.get("exhaust_tips", []), env_cfg)
+	add_child(exhaust_fx)
 	return true
 
 # ---------------------------------------------------------------- camera
@@ -800,9 +824,21 @@ const SHAKE_COOLDOWN := 0.25
 func _on_body_entered(_body: Node) -> void:
 	if vehicle == null:
 		return
+	## 接触信息从物理服务器的 direct state 读：RigidBody3D 本身没有 get_contact_* 查询
+	## （旧代码里 `has_method("get_contact_impulse")` 永远 false，撞车音效 / 抖镜头一直是死的），
+	## body_entered 回调里 direct state 有效（实测有 contact_count / 冲量 / 接触点 / 法线）。
+	## 冲量 = 质量 × 速度变化；多个接触点优先取打在 `_body` 上的、其次冲量最大的。
 	var impulse := 0.0
-	if vehicle.has_method("get_contact_impulse"):
-		impulse = float(vehicle.get_contact_impulse())
+	var st := PhysicsServer3D.body_get_direct_state(vehicle.get_rid())
+	if st != null and st.get_contact_count() > 0:
+		var best := -1.0
+		for ci in st.get_contact_count():
+			var obj := st.get_contact_collider_object(ci)
+			var imp := st.get_contact_impulse(ci).length()
+			var score := imp * (2.0 if (obj == _body or _body == null) else 1.0)
+			if score > best:
+				best = score
+				impulse = imp
 	var strength := clampf(impulse / SHAKE_IMPULSE_SCALE, 0.0, 1.0)
 	# 音效门槛比镜头抖动低：轻蹭不抖镜头，但也要听得见
 	if strength >= SHAKE_MIN_STRENGTH * 0.5 and _crash_cd <= 0.0:
@@ -910,6 +946,8 @@ func _check_gear_shift() -> void:
 		return
 	_last_gear = vehicle.current_gear
 	AudioManager.play_gear_shift()
+	if exhaust_fx != null and vehicle.current_gear != 0:
+		exhaust_fx.puff()
 
 
 # ---------------------------------------------------------------- runtime
@@ -940,7 +978,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		lights.toggle_hazard()
 		get_viewport().set_input_as_handled()
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if not is_active or vehicle == null or not vehicle.is_ready:
 		return
 	var raw_throttle := Input.get_action_strength("throttle")
@@ -995,6 +1033,13 @@ func _physics_process(_delta: float) -> void:
 		_out_of_world = false
 
 	_check_gear_shift()
+	# 车辆视觉特效：全部只读物理状态，不写回任何东西
+	if skid_marks != null:
+		skid_marks.update_marks(vehicle, delta)
+	if wheel_fx != null:
+		wheel_fx.update_wheel_fx(vehicle, delta)
+	if exhaust_fx != null:
+		exhaust_fx.update_exhaust(vehicle, delta)
 
 func _process(delta: float) -> void:
 	if not is_active or vehicle == null:
@@ -1146,6 +1191,13 @@ func place_car(xf: Transform3D) -> void:
 	## 表现为「刚重置方向盘就是沉的」。
 	vehicle._spin_assist_active = false
 	vehicle.reset_physics_interpolation()
+	# 视觉特效：断开胎痕上一段（不画跨瞬移的连线）、停掉残留发射
+	if skid_marks != null:
+		skid_marks.break_chains()
+	if wheel_fx != null:
+		wheel_fx.reset_state()
+	if exhaust_fx != null:
+		exhaust_fx.reset_state()
 
 
 func reset_car() -> void:

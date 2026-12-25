@@ -88,6 +88,8 @@ static func build_from_packed(glb_path: String, packed: PackedScene, car_id: Str
 	_restore_clearcoat(body, glb_path)
 	_apply_material_look(scene_root, car_id)
 	_apply_cull(scene_root)
+	## 排气尾管位置要在合并车身**之前**量：合并后所有静态零件并成一个节点，名字就没了
+	var exhaust_tips := _collect_exhaust_tips(scene_root, body)
 	var interior_meshes := _merge_scene(scene_root, car_id)
 	for wroot in wroots:
 		_merge_wheel(wroot as Node3D)
@@ -103,6 +105,7 @@ static func build_from_packed(glb_path: String, packed: PackedScene, car_id: Str
 		"paint_materials": paint_materials,
 		"paint_originals": paint_originals,
 		"interior_meshes": interior_meshes,
+		"exhaust_tips": exhaust_tips,
 		"path": glb_path,
 	}
 
@@ -111,6 +114,41 @@ static func _clear_owner(node: Node) -> void:
 	node.owner = null
 	for c in node.get_children():
 		_clear_owner(c)
+
+
+## 排气尾管中心（车辆局部坐标，车头 -Z）：名字以 `Exhaust` 开头且带 `Tip` 的零件
+## （GT1 是 `Exhaust_Tip_L/R`，996 / F40 是 `Exhaust_L/R_Tip`，Santana 的 `Exhaust_Tip` 和
+## `Exhaust_Tip_Bore` 是同一根尾管的内外两截，按 0.15 m 去重）。
+## Model Y 是电车、没有排气节点 → 空数组。
+## 合并车身前收，给 ExhaustFx 挂尾气 / 回火发射器用。
+static func _collect_exhaust_tips(scene_root: Node3D, body: Node3D) -> Array:
+	var out: Array = []
+	var stack: Array = [scene_root]
+	while not stack.is_empty():
+		var node := stack.pop_back() as Node
+		for c in node.get_children():
+			stack.append(c)
+			if not (c is MeshInstance3D):
+				continue
+			var mi := c as MeshInstance3D
+			var nm := String(mi.name)
+			if mi.mesh == null or not nm.begins_with("Exhaust") or not nm.contains("Tip"):
+				continue
+			var xf := Transform3D.IDENTITY
+			var cur: Node = mi
+			while cur != null and cur != scene_root:
+				if cur is Node3D:
+					xf = (cur as Node3D).transform * xf
+				cur = cur.get_parent()
+			var center: Vector3 = body.transform * (xf * mi.mesh.get_aabb().get_center())
+			var dup := false
+			for p in out:
+				if (p as Vector3).distance_to(center) < 0.15:
+					dup = true
+					break
+			if not dup:
+				out.append(center)
+	return out
 
 
 ## 从车身上拆一个轮组：卡钳留在车身，其余挂到居中的轮组节点。
