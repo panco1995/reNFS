@@ -47,7 +47,7 @@
      "Barriers": 6,
      "Signage": 92,
      "Props": 706,
-     "Vegetation": 1376,
+     "Vegetation": 4240,
      "Water": 1,
      "Sky": 12
     },
@@ -80,7 +80,7 @@
   "flat_principled_materials": {
    "ok": true,
    "detail": {
-    "materials": 56,
+    "materials": 61,
     "with_extra_nodes": {}
    }
   },
@@ -88,6 +88,8 @@
    "ok": true,
    "detail": {
     "materials": [
+     "Banana_Leaf",
+     "Banana_Stem",
      "Barrier_Concrete",
      "Barrier_Steel",
      "Barrier_TireWall",
@@ -101,11 +103,13 @@
      "Fish_Blue",
      "Fish_Orange",
      "Fish_Yellow",
+     "Grass_Blade",
      "Kerb_Red",
      "Kerb_White",
      "Palm_Coconut",
      "Palm_Frond",
      "Palm_Trunk",
+     "Pandanus_Leaf",
      "Pit_GarageDoor",
      "Pit_Glass",
      "Pit_Roof",
@@ -136,6 +140,7 @@
      "Track_Asphalt",
      "Track_Deck_Planks",
      "Track_Paint",
+     "Tree_Leaf",
      "Villa_Door",
      "Villa_Glass",
      "Villa_Thatch",
@@ -346,31 +351,49 @@
      "Pose2",
      "Pose3"
     ],
-    "palm_instances": 500,
-    "shrub_instances": 876,
+    "palm_instances": 1000,
+    "shrub_instances": 1300,
+    "tree_instances": 220,
+    "banana_instances": 180,
+    "pandanus_instances": 140,
+    "grass_instances": 1400,
     "source_meshes": [
+     "Banana_1",
+     "Banana_2",
+     "Banana_3",
+     "Grass_1",
+     "Grass_2",
+     "Grass_3",
+     "Grass_4",
      "Palm_Pose1_1",
      "Palm_Pose1_2",
      "Palm_Pose2_1",
      "Palm_Pose2_2",
      "Palm_Pose3_1",
      "Palm_Pose3_2",
+     "Pandanus_1",
+     "Pandanus_2",
+     "Pandanus_3",
      "Shrub_1",
      "Shrub_2",
      "Shrub_3",
-     "Shrub_4"
+     "Shrub_4",
+     "Tree_1",
+     "Tree_2",
+     "Tree_3",
+     "Tree_4"
     ]
    }
   },
   "wind_weights_are_vertex_colours": {
    "ok": true,
    "detail": {
-    "meshes_with_wind_attribute": 10,
-    "of": 10,
+    "meshes_with_wind_attribute": 24,
+    "of": 24,
     "sample": [
-     "Palm_Pose1_1",
-     "Palm_Pose1_2",
-     "Palm_Pose2_1"
+     "Banana_1",
+     "Banana_2",
+     "Banana_3"
     ]
    }
   },
@@ -378,7 +401,7 @@
    "ok": true,
    "detail": {
     "vertices_inside_road_corridor": 0,
-    "min_lateral_m": 8.26,
+    "min_lateral_m": 9.42,
     "worst": null,
     "limit_lat_m": 7.5
    }
@@ -446,7 +469,7 @@
    "ok": true,
    "detail": {
     "path": "/Users/tm00013/reNFS/assets/maps/atoll/atoll.glb",
-    "size_mb": 25.86
+    "size_mb": 27.0
    }
   },
   "centerline_json_exported": {
@@ -475,10 +498,10 @@
   "instancing_and_budget": {
    "ok": true,
    "detail": {
-    "mesh_objects": 2184,
-    "unique_meshes": 153,
-    "unique_tris": 699691,
-    "instanced_tris": 1470107,
+    "mesh_objects": 5048,
+    "unique_meshes": 167,
+    "unique_tris": 705119,
+    "instanced_tris": 2537907,
     "collision_tris": 62256
    }
   }

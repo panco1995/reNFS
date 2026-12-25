@@ -248,16 +248,24 @@ check("distance_and_arrow_boards",
            arrow_materials=[m.name for m in arrows.data.materials] if arrows else None))
 
 # --------------------------------------------------------------------------
-# vegetation: 3 palm poses, wind weights as a colour attribute, clear of the driving line
+# vegetation: 3 palm poses, every species carries wind weights as a colour attribute,
+# nothing overhangs the driving line
 # --------------------------------------------------------------------------
 veg = bpy.data.collections["Vegetation"]
-palms = [o for o in veg.all_objects if o.name.startswith("Palm_")]
-shrubs = [o for o in veg.all_objects if o.name.startswith("Shrub_")]
+veg_objs = [o for o in veg.all_objects if o.type == "MESH"]
+palms = [o for o in veg_objs if o.name.startswith("Palm_")]
+shrubs = [o for o in veg_objs if o.name.startswith("Shrub_")]
+trees = [o for o in veg_objs if o.name.startswith("Tree_")]
+bananas = [o for o in veg_objs if o.name.startswith("Banana_")]
+pandanus = [o for o in veg_objs if o.name.startswith("Pandanus_")]
+grass = [o for o in veg_objs if o.name.startswith("Grass_")]
 poses = sorted({o.data.name.split("_")[1] for o in palms})
-src_meshes = {o.data.name for o in palms + shrubs}
-wind = {o.data.name for o in palms + shrubs if "Wind" in o.data.color_attributes}
+src_meshes = {o.data.name for o in veg_objs}
+wind = {o.data.name for o in veg_objs if "Wind" in o.data.color_attributes}
 check("three_palm_poses", len(poses) >= 3,
       dict(poses=poses, palm_instances=len(palms), shrub_instances=len(shrubs),
+           tree_instances=len(trees), banana_instances=len(bananas),
+           pandanus_instances=len(pandanus), grass_instances=len(grass),
            source_meshes=sorted(src_meshes)))
 check("wind_weights_are_vertex_colours", wind == src_meshes and bool(wind),
       dict(meshes_with_wind_attribute=len(wind), of=len(src_meshes), sample=sorted(wind)[:3]))
@@ -265,7 +273,7 @@ check("wind_weights_are_vertex_colours", wind == src_meshes and bool(wind),
 viol = 0
 min_lat = 1e9
 worst = None
-for o in palms + shrubs:
+for o in veg_objs:
     W = world_verts(o)
     oi = int(np.argmin(((C[:, :2] - np.array(o.matrix_world.translation[:2])) ** 2).sum(1)))
     lo, hi = max(0, oi - 60), min(len(C), oi + 61)

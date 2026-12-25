@@ -6,13 +6,13 @@
 
 | 项 | 数值 |
 | --- | --- |
-| 对象总数 | **2201** = 网格 2188（可见 2184 + 碰撞 `COL_*` 4）+ 曲线 1（`Track_Centerline`）+ 灯 1（`Sun`）+ 相机 11（`Cam_*`）；GLB 里也是 2188 个网格节点 / 157 个 mesh |
-| 共享 mesh 数 / 唯一三角 | **153** 个非碰撞 mesh / **699,691** tri |
-| 实例化三角（含重复摆放） | **1,470,107** tri（验收预算上限 3,000,000） |
+| 对象总数 | **5065** = 网格 5052（可见 5048 + 碰撞 `COL_*` 4）+ 曲线 1（`Track_Centerline`）+ 灯 1（`Sun`）+ 相机 11（`Cam_*`）；GLB 里是 5052 个网格节点 / 171 个 mesh |
+| 共享 mesh 数 / 唯一三角 | **167** 个非碰撞 mesh / **705,119** tri |
+| 实例化三角（含重复摆放） | **2,537,907** tri（验收预算上限 3,000,000） |
 | 碰撞三角（`COL_*`） | 62,256 tri |
-| 材质 | **56** 个，全部来自 `source/maps/lib/palette.py` |
-| 家族（`objects.json` 的 `families`） | 52 |
-| 顶层集合 | `Track` 6 · `Kerbs` 2 · `Barriers` 6 · `Signage` 92 · `Props` 706 · `Vegetation` 1376 · `Water` 1 · `Sky` 12 |
+| 材质 | **61** 个，全部来自 `source/maps/lib/palette.py` |
+| 家族（`objects.json` 的 `families`） | 56 |
+| 顶层集合 | `Track` 6 · `Kerbs` 2 · `Barriers` 6 · `Signage` 92 · `Props` 706 · `Vegetation` 4240 · `Water` 1 · `Sky` 12 |
 
 ## 1. 赛道与碰撞
 
@@ -76,8 +76,12 @@
 
 | 家族 | 对象 | 三角 | 集合 | 材质 | 生成 | 复用 |
 | --- | ---: | ---: | --- | --- | --- | --- |
-| `Palm` | 500 | 430,752 | Vegetation | `Palm_Trunk/Frond/Coconut` | `lib/flora_kit.py::palm_mesh` + `plant_data`（6 个源 mesh = 3 姿态 × 2 变体）；`flora.py` 摆放 | 生成器复用；顶点色 `Wind`（R 摆动 / G 高度）给 Godot `foliage.gdshader` |
-| `Shrub` | 876 | 154,980 | Vegetation | `Shrub_Leaf` / `Shrub_Stem` | `flora_kit.shrub_mesh`（4 个源 mesh）；`flora.py` 摆放 | 同上 |
+| `Palm` | 1000 | 987,312 | Vegetation | `Palm_Trunk/Frond/Coconut` | `lib/flora_kit.py::palm_mesh` + `plant_data`（6 个源 mesh = 3 姿态 × 2 变体）；`flora.py` 摆放（行道树 430 / S 弯椰林 268 / 岛内网格行 222 / 海滩带 80） | 生成器复用；顶点色 `Wind`（R 摆动 / G 高度）给 Godot `foliage.gdshader`；弯度 ≤ 0.20，不再有歪树 |
+| `Shrub` | 1300 | 369,820 | Vegetation | `Shrub_Leaf` / `Shrub_Stem` | `flora_kit.shrub_mesh`（4 个源 mesh，圆顶折叶簇）；`flora.py` 摆放（路边双排绿篱 520 / 岛内网格 780） | 同上 |
+| `Tree` | 220 | 104,720 | Vegetation | `Palm_Trunk` / `Tree_Leaf` | `flora_kit.tree_mesh`（4 个源 mesh：阔叶海岸树，树干 + 每簇一根枝 + 70 片折叶）；17×19 m 错位网格 | 同上 |
+| `Banana` | 180 | 71,280 | Vegetation | `Banana_Leaf` / `Banana_Stem` | `flora_kit.banana_mesh`（3 个源 mesh：3 杆假茎 + V 折宽叶）；路边 30 m 带网格 | 同上 |
+| `Pandanus` | 140 | 42,000 | Vegetation | `Palm_Trunk` / `Pandanus_Leaf` | `flora_kit.pandanus_mesh`（3 个源 mesh：分叉树干 + 螺旋条叶莲座）；海岸 16–46 m 带网格 | 同上 |
+| `Grass` | 1400 | 78,400 | Vegetation | `Grass_Blade` | `flora_kit.grass_mesh`（4 个源 mesh：14 片弯叶草丛）；`flora.py` 摆放（路肩 900 / 岛内与沙滩网格 500） | 同上 |
 
 ## 6. 地形与水面
 
@@ -94,7 +98,7 @@
 | `Cam_*`（`Cam_Aerial` / `Cam_AerialLagoon` / `Cam_Causeway` / `Cam_Corals` / `Cam_Loop` / `Cam_Pit` / `Cam_SBends` / `Cam_Shells` / `Cam_StartStraight` / `Cam_Top` / `Cam_Villas`） | 11 | Sky | `atoll/scene_setup.py::build_cameras` | 预览相机，机位是 atoll 私有 |
 | World `Atoll_World` | —（不是对象） | — | `scene_kit.build_world` | 预览天空底色 |
 
-## 材质（56 个，唯一来源 `source/maps/lib/palette.py`）
+## 材质（61 个，唯一来源 `source/maps/lib/palette.py`）
 
 | 前缀 | 数量 | 材质 | Godot `MapMaterials` 处理 |
 | --- | ---: | --- | --- |
@@ -111,12 +115,16 @@
 | `Coral` | 6 | `Coral_Brain`、`Coral_Staghorn_Orange/Purple/Blue`、`Coral_Fan_Red/Purple` | NOISE |
 | `Fish` | 3 | `Fish_Orange/Blue/Yellow` | NOISE |
 | `Shell` | 6 | `Shell_Scallop`、`Shell_Conch`、`Shell_Cowrie`、`Shell_Cowrie_Lip`、`Shell_Nacre`、`Shell_Nacre_Pink` | NOISE |
-| `Palm` | 3 | `Palm_Trunk`、`Palm_Frond`、`Palm_Coconut` | `foliage.gdshader`（Trunk 用贴图分支） |
+| `Palm` | 3 | `Palm_Trunk`、`Palm_Frond`、`Palm_Coconut` | `foliage.gdshader`（Trunk 用贴图分支；树 / 露兜树干也复用它） |
 | `Shrub` | 2 | `Shrub_Leaf`、`Shrub_Stem` | `foliage.gdshader` |
+| `Tree` | 1 | `Tree_Leaf` | `foliage.gdshader` |
+| `Banana` | 2 | `Banana_Leaf`、`Banana_Stem` | `foliage.gdshader` |
+| `Pandanus` | 1 | `Pandanus_Leaf` | `foliage.gdshader` |
+| `Grass` | 1 | `Grass_Blade` | `foliage.gdshader` |
 
 ## 做第二张地图的复用速查
 
 - **原样搬**：`lib/track_kit.py` 整条赛道家具链（路面 / 路肩 / 护栏 / 轮胎墙 / 维修区 / 门架 + 横幅 / 吊带 + 起点倒计时灯 / 标牌 / 碰撞 / 中心线 / 维修楼）、`lib/water_kit.py`（传自己的加密带 / 范围 / 分界函数）、`lib/palette.py` 全部材质、`lib/route_export.py`、`lib/verify_kit.py`（`check_start_lights` 验起点灯）、`lib/scene_kit.py`。Godot 侧 `start_lights.gd` + `session.gd` 的倒计时按节点名工作，不用改。
-- **素材库按需搬**：`lib/reef_kit.py`（礁石 / 珊瑚 / 鱼 / 贝壳）、`lib/flora_kit.py`（椰树 / 灌木）、`lib/villa_kit.py`（水上屋 / 栈桥）——没有海或不想用某个场景就跳过，材质只在使用时由 `palette.material(name)` 创建，不会污染列表。
+- **素材库按需搬**：`lib/reef_kit.py`（礁石 / 珊瑚 / 鱼 / 贝壳）、`lib/flora_kit.py`（椰树 / 灌木 / 阔叶树 / 芭蕉 / 露兜 / 草丛）、`lib/villa_kit.py`（水上屋 / 栈桥）——没有海或不想用某个场景就跳过，材质只在使用时由 `palette.material(name)` 创建，不会污染列表。
 - **照模板改**：`layout.py`（路线 / `Track` / 高度场 / 海域）、`terrain.py`（网格范围与形状）、`water.py`（传自己的加密带 / 范围 / 分界函数）、`props.py` / `flora.py` / `buildings.py` 的 placement、`scene_setup.py` 的相机、`verify.py` 的尺寸 / 计数检查、`build.py` 的路径与编排。
 - **接口约束**：见 [`source/maps/lib/README.md`](../lib/README.md)（8 个集合、材质前缀白名单、节点名、`route.json` 轴）。

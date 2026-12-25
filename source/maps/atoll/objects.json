@@ -3,14 +3,14 @@
  "generated_by": "source/maps/atoll/scripts/inventory.py",
  "blend": "source/maps/atoll/atoll.blend",
  "totals": {
-  "objects": 2201,
-  "mesh_objects": 2184,
-  "unique_meshes": 153,
-  "unique_tris": 699691,
-  "instanced_tris": 1470107,
+  "objects": 5065,
+  "mesh_objects": 5048,
+  "unique_meshes": 167,
+  "unique_tris": 705119,
+  "instanced_tris": 2537907,
   "collision_tris": 62256,
-  "materials": 56,
-  "families": 52
+  "materials": 61,
+  "families": 56
  },
  "collections": {
   "Track": 6,
@@ -18,11 +18,13 @@
   "Barriers": 6,
   "Signage": 92,
   "Props": 706,
-  "Vegetation": 1376,
+  "Vegetation": 4240,
   "Water": 1,
   "Sky": 12
  },
  "materials": [
+  "Banana_Leaf",
+  "Banana_Stem",
   "Barrier_Concrete",
   "Barrier_Steel",
   "Barrier_TireWall",
@@ -36,11 +38,13 @@
   "Fish_Blue",
   "Fish_Orange",
   "Fish_Yellow",
+  "Grass_Blade",
   "Kerb_Red",
   "Kerb_White",
   "Palm_Coconut",
   "Palm_Frond",
   "Palm_Trunk",
+  "Pandanus_Leaf",
   "Pit_GarageDoor",
   "Pit_Glass",
   "Pit_Roof",
@@ -71,6 +75,7 @@
   "Track_Asphalt",
   "Track_Deck_Planks",
   "Track_Paint",
+  "Tree_Leaf",
   "Villa_Door",
   "Villa_Glass",
   "Villa_Thatch",
@@ -81,6 +86,31 @@
   "Water_Ocean"
  ],
  "families": {
+  "Banana": {
+   "count": 180,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Vegetation"
+   ],
+   "unique_meshes": 3,
+   "mesh_names": [
+    "Banana_1",
+    "Banana_2",
+    "Banana_3"
+   ],
+   "tris_total": 71280,
+   "materials": [
+    "Banana_Leaf",
+    "Banana_Stem"
+   ],
+   "examples": [
+    "Banana_000",
+    "Banana_001",
+    "Banana_002"
+   ]
+  },
   "Barrier_Guardrail": {
    "count": 1,
    "types": [
@@ -543,8 +573,33 @@
     "Fish_School_3"
    ]
   },
+  "Grass": {
+   "count": 1400,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Vegetation"
+   ],
+   "unique_meshes": 4,
+   "mesh_names": [
+    "Grass_1",
+    "Grass_2",
+    "Grass_3",
+    "Grass_4"
+   ],
+   "tris_total": 78400,
+   "materials": [
+    "Grass_Blade"
+   ],
+   "examples": [
+    "Grass_000",
+    "Grass_001",
+    "Grass_002"
+   ]
+  },
   "Palm": {
-   "count": 500,
+   "count": 1000,
    "types": [
     "MESH"
    ],
@@ -560,7 +615,7 @@
     "Palm_Pose3_1",
     "Palm_Pose3_2"
    ],
-   "tris_total": 430752,
+   "tris_total": 987312,
    "materials": [
     "Palm_Coconut",
     "Palm_Frond",
@@ -570,6 +625,31 @@
     "Palm_000",
     "Palm_001",
     "Palm_002"
+   ]
+  },
+  "Pandanus": {
+   "count": 140,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Vegetation"
+   ],
+   "unique_meshes": 3,
+   "mesh_names": [
+    "Pandanus_1",
+    "Pandanus_2",
+    "Pandanus_3"
+   ],
+   "tris_total": 42000,
+   "materials": [
+    "Palm_Trunk",
+    "Pandanus_Leaf"
+   ],
+   "examples": [
+    "Pandanus_000",
+    "Pandanus_001",
+    "Pandanus_002"
    ]
   },
   "Pit_Building": {
@@ -744,7 +824,7 @@
    ]
   },
   "Shrub": {
-   "count": 876,
+   "count": 1300,
    "types": [
     "MESH"
    ],
@@ -758,7 +838,7 @@
     "Shrub_3",
     "Shrub_4"
    ],
-   "tris_total": 154980,
+   "tris_total": 369820,
    "materials": [
     "Shrub_Leaf",
     "Shrub_Stem"
@@ -1182,6 +1262,32 @@
    ],
    "examples": [
     "Track_Road"
+   ]
+  },
+  "Tree": {
+   "count": 220,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Vegetation"
+   ],
+   "unique_meshes": 4,
+   "mesh_names": [
+    "Tree_1",
+    "Tree_2",
+    "Tree_3",
+    "Tree_4"
+   ],
+   "tris_total": 104720,
+   "materials": [
+    "Palm_Trunk",
+    "Tree_Leaf"
+   ],
+   "examples": [
+    "Tree_000",
+    "Tree_001",
+    "Tree_002"
    ]
   },
   "Villa": {

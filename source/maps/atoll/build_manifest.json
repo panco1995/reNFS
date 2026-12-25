@@ -219,13 +219,13 @@
   }
  },
  "flora": {
-  "palms": 500,
+  "palms": 1000,
   "palms_by_pose": [
-   271,
-   126,
-   103
+   627,
+   94,
+   279
   ],
-  "shrubs": 876,
+  "shrubs": 1300,
   "grove_sections": [
    [
     631.7,
@@ -236,8 +236,30 @@
     1176.9
    ]
   ],
+  "trees": 220,
+  "bananas": 180,
+  "pandanus": 140,
+  "grass": 1400,
+  "palms_by_bucket": {
+   "avenue": 430,
+   "grove": 268,
+   "interior": 222,
+   "beach": 80
+  },
+  "shrubs_by_bucket": {
+   "hedge": 520,
+   "interior": 780
+  },
+  "grass_by_bucket": {
+   "verge": 900,
+   "patch": 500
+  },
   "palm_source_meshes": 6,
-  "shrub_source_meshes": 4
+  "shrub_source_meshes": 4,
+  "tree_source_meshes": 4,
+  "banana_source_meshes": 3,
+  "pandanus_source_meshes": 3,
+  "grass_source_meshes": 4
  },
  "buildings": {
   "villas": 6,
@@ -263,11 +285,11 @@
  },
  "drivers": 0,
  "bad_drivers": [],
- "objects": 2201,
- "mesh_objects": 2184,
- "unique_meshes": 153,
- "unique_tris": 699691,
- "instanced_tris": 1470107,
+ "objects": 5065,
+ "mesh_objects": 5048,
+ "unique_meshes": 167,
+ "unique_tris": 705119,
+ "instanced_tris": 2537907,
  "col_tris": 62256,
  "collections": {
   "Track": 6,
@@ -275,11 +297,13 @@
   "Barriers": 6,
   "Signage": 92,
   "Props": 706,
-  "Vegetation": 1376,
+  "Vegetation": 4240,
   "Water": 1,
   "Sky": 12
  },
  "materials": [
+  "Banana_Leaf",
+  "Banana_Stem",
   "Barrier_Concrete",
   "Barrier_Steel",
   "Barrier_TireWall",
@@ -293,11 +317,13 @@
   "Fish_Blue",
   "Fish_Orange",
   "Fish_Yellow",
+  "Grass_Blade",
   "Kerb_Red",
   "Kerb_White",
   "Palm_Coconut",
   "Palm_Frond",
   "Palm_Trunk",
+  "Pandanus_Leaf",
   "Pit_GarageDoor",
   "Pit_Glass",
   "Pit_Roof",
@@ -328,6 +354,7 @@
   "Track_Asphalt",
   "Track_Deck_Planks",
   "Track_Paint",
+  "Tree_Leaf",
   "Villa_Door",
   "Villa_Glass",
   "Villa_Thatch",

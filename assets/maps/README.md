@@ -22,7 +22,7 @@ assets/maps/<id>/
 | --- | --- |
 | `scripts/core/map_asset.gd`（`MapAsset`） | 游戏侧唯一读取口：`has_model()` / `model_path()` / `route()` / `start_spec()` / `start()` / `checkpoint_specs()` / `gate_specs()` / `chains()` / `length()`；起终点与检查点统一成通用标记门 `{ kind, index, s, position, forward, yaw }` |
 | `RaceSession._build_map_from_model()` | 实例化 `.glb` → `MapMaterials.apply()` 换写实材质 → 把 `COL_*` 变成碰撞体 → 按 `route.json` 建通用标记门（`Gates` 节点：起终点 `StartFinish` + 检查点 `CheckpointNN`） |
-| `scripts/game/map_materials.gd`（`MapMaterials`） | 材质写实化：按 glb 材质名换贴图 PBR 材质（`MATERIALS` 表），关掉「顶点色当 albedo」；地形三层交给 `terrain_blend.gdshader`；水面交给 `water.gdshader`（`WATER` 表）；植被五件交给 `foliage.gdshader`（`FOLIAGE` 表） |
+| `scripts/game/map_materials.gd`（`MapMaterials`） | 材质写实化：按 glb 材质名换贴图 PBR 材质（`MATERIALS` 表），关掉「顶点色当 albedo」；地形三层交给 `terrain_blend.gdshader`；水面交给 `water.gdshader`（`WATER` 表）；植被 10 个材质交给 `foliage.gdshader`（`FOLIAGE` 表） |
 | `CarSpecs.TRACKS["<id>"]` | 显示名 `display` / 3 张实机景色照 `shots` / 天空·太阳·雾·曝光（环境参数只在这里给）；选图页只显示地图名，走 `locales` 的 `map.<id>.name` |
 | `CarSpecs.TRACK_ORDER` | 选图页列出来的地图（目前只有 `atoll`） |
 
@@ -92,8 +92,8 @@ source/maps/
 
 ## 已知取舍
 
-- `atoll.glb` 是 2188 个平铺的网格节点（157 个共享 Mesh 资源）——桌面端没问题；要压 draw call 的话可以在 Godot 里把 `Palm_*` / `Shrub_*` / `Rock_*` / `Coral_*` 转成 MultiMeshInstance3D（模型不改）。
+- `atoll.glb` 是 5052 个平铺的网格节点（171 个共享 Mesh 资源）——桌面端没问题；要压 draw call 的话可以在 Godot 里把 `Palm_*` / `Shrub_*` / `Tree_*` / `Banana_*` / `Pandanus_*` / `Grass_*` / `Rock_*` / `Coral_*` 转成 MultiMeshInstance3D（模型不改）。
 - 模型只带纯色材质与顶点色（`masks` 植被/礁石权重、`Wind` 摆动权重在顶点色里）。**顶点色是数据不是颜色**：`MapMaterials.apply()` 会把所有材质的 `vertex_color_use_as_albedo` 关掉（否则 B 通道 0 会把地形 / 植物乘黑、乘黄），并把材质表里的 18 个材质换成贴图版（贴图集在 `assets/textures/pbr/`，映射表在 `scripts/game/map_materials.gd`）；地形沙 / 土 / 礁石由 `scripts/game/terrain_blend.gdshader` 按 `masks` 的 R（礁石）/ G（植被）平滑混合；`Barrier_Steel` / `Barrier_TireWall` / `Barrier_TireWall_Band` / `Track_Paint` / `Coral_*` / `Shell_*` / `Fish_*` / `Pit_Roof` / `Pit_GarageDoor`（条纹卷帘门）/ `Pit_Glass` / `Pit_Trim`（大楼腰线 / 雨棚 / 门窗框等深色金属件）/ `Villa_Glass` 走 `NOISE` 表，保留 glb 原色 / 金属度，叠一层运行时生成的粗糙度 + 法线噪声（条纹档另有程序生成的板条贴图，三平面）。
 - **水面**（`Water_Lagoon` / `Water_Ocean`）是 `scripts/game/water.gdshader`：按屏幕深度算垂直水深做浅→深水色与不透明度，屏幕纹理做折射（背景走 `EMISSION`，水体走 `ALBEDO`，`ALPHA = 1` 手动合成），两层噪声法线按世界 xz 滚动，岸线泡沫用水深 + 噪声打散，反射交给引擎镜面。波浪法线 / 泡沫噪声是运行时 `NoiseTexture2D` 生成的（不入库），参数在 `MapMaterials.WATER` 表；水面网格不投影（`cast_shadow` 在 `apply()` 里关掉，否则水下地形被挡光发黑）。
-- **植被**（`Palm_Trunk` / `Palm_Frond` / `Palm_Coconut` / `Shrub_Leaf` / `Shrub_Stem`）是 `scripts/game/foliage.gdshader`：`cull_disabled` 双面（模型是单面薄片几何）、按 `FRONT_FACING` 翻法线、`BACKLIGHT` 逆光透光；顶点着色器用顶点色 `Wind`（R = 摆动权重、G = 高度比例）做风摆（整株按实例原点相位慢摆 + 按世界坐标快抖，位移换算回模型空间）；叶色从底色到叶尖色按 R 渐变，再叠世界空间三平面噪声做明暗斑驳；`Palm_Trunk` 用 `use_texture` 分支走三平面树皮贴图（复用 `MATERIALS` 表里的 `Palm_Trunk` 贴图配置）。参数在 `MapMaterials.FOLIAGE` 表，噪声是运行时 `NoiseTexture2D` 生成（不入库）。植物的轮廓仍是几何薄片，不做 alpha 贴图。
+- **植被**（`Palm_Trunk` / `Palm_Frond` / `Palm_Coconut` / `Shrub_Leaf` / `Shrub_Stem` / `Tree_Leaf` / `Banana_Leaf` / `Banana_Stem` / `Pandanus_Leaf` / `Grass_Blade`）是 `scripts/game/foliage.gdshader`：`cull_disabled` 双面（模型是单面薄片几何）、按 `FRONT_FACING` 翻法线、`BACKLIGHT` 逆光透光；顶点着色器用顶点色 `Wind`（R = 摆动权重、G = 高度比例）做风摆（整株按实例原点相位慢摆 + 按世界坐标快抖，位移换算回模型空间）；叶色从底色到叶尖色按 R 渐变，再叠世界空间三平面噪声做明暗斑驳；`Palm_Trunk` 用 `use_texture` 分支走三平面树皮贴图（复用 `MATERIALS` 表里的 `Palm_Trunk` 贴图配置；阔叶树 / 露兜树干共用）。植被共 6 类（椰树 1000 / 灌木 1300 / 阔叶树 220 / 芭蕉 180 / 露兜 140 / 草丛 1400），叶片是折叶卡片（芭蕉 V 折宽叶、露兜螺旋条叶），不再是单面三角薄片。参数在 `MapMaterials.FOLIAGE` 表，噪声是运行时 `NoiseTexture2D` 生成（不入库）。植物的轮廓仍是几何薄片，不做 alpha 贴图。
 - 只剩标牌（门架横幅 / 文字 / 牌面 / 箭头）是纯色平涂材质 —— 其中门架横幅 `Sign_Gantry_*_Banner` 在 Godot 侧挂 `banner.gdshader`（`MapMaterials._apply_banner_sway`，按实例 surface override：上缘吊死 / 下缘放开的风浪 + 静态褶皱与接触阴影 + 细布纹 + 透光），几何上是 2×2 细分的双面网格 + 9 条吊带；维修区大楼与水上屋都已补几何细节（大楼：壁柱 / 腰线 / 雨棚 / 窗竖梃 / 门框卷帘盒 / 门号牌 / 屋顶女儿墙立边设备 / 落水管 / 端墙门窗；水上屋：墙角柱 / 踢脚 / 檐口梁 / 窗框窗台中梃百叶 / 门框 / 深色屋脊斜脊卷 + 脊饰 / 檐下椽头 / 甲板收边龙骨 / 躺椅小桌）。

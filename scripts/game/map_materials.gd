@@ -253,7 +253,9 @@ const WATER := {
 	},
 }
 
-## 植被材质参数（按 glb 材质名，见 foliage.gdshader）：棕榈三件 + 灌木两件。
+## 植被材质参数（按 glb 材质名，见 foliage.gdshader）：棕榈三件 + 灌木两件 +
+## 阔叶树 / 芭蕉 / 露兜 / 沙草四件（Tree_Leaf / Banana_Leaf / Banana_Stem /
+## Pandanus_Leaf / Grass_Blade）。
 ## - `mat`：指向 MATERIALS 表里的一条，用它的贴图走三平面（树干树皮）
 ## - `color` / `tip`：sRGB 底色 / 叶尖色（tip 按顶点色 R 混合，棕榈沿叶轴、灌木按叶片）
 ## - `backlight`：sRGB 透光色（逆光时阳光透过叶片）；不给就不透光
@@ -284,6 +286,35 @@ const FOLIAGE := {
 		"color": Color(0.34, 0.26, 0.16), "tip_mix": 0.0,
 		"rough": 0.7, "spec": 0.35, "noise": 0.12, "noise_tile": 1.2,
 		"sway": 0.05, "speed": 1.15,
+	},
+	"Tree_Leaf": {
+		"color": Color(0.18, 0.40, 0.13), "tip": Color(0.34, 0.52, 0.16), "tip_mix": 0.85,
+		"backlight": Color(0.24, 0.44, 0.12),
+		"rough": 0.5, "spec": 0.42, "noise": 0.18, "noise_tile": 1.4,
+		"sway": 0.20, "speed": 0.85,
+	},
+	"Banana_Leaf": {
+		"color": Color(0.24, 0.46, 0.14), "tip": Color(0.48, 0.62, 0.20), "tip_mix": 0.9,
+		"backlight": Color(0.36, 0.54, 0.16),
+		"rough": 0.42, "spec": 0.5, "noise": 0.14, "noise_tile": 1.8,
+		"sway": 0.30, "speed": 1.05,
+	},
+	"Banana_Stem": {
+		"color": Color(0.44, 0.48, 0.24), "tip_mix": 0.0,
+		"rough": 0.6, "spec": 0.35, "noise": 0.12, "noise_tile": 1.2,
+		"sway": 0.14, "speed": 1.05,
+	},
+	"Pandanus_Leaf": {
+		"color": Color(0.22, 0.42, 0.18), "tip": Color(0.44, 0.56, 0.24), "tip_mix": 0.85,
+		"backlight": Color(0.30, 0.48, 0.16),
+		"rough": 0.45, "spec": 0.48, "noise": 0.15, "noise_tile": 1.6,
+		"sway": 0.14, "speed": 1.1,
+	},
+	"Grass_Blade": {
+		"color": Color(0.42, 0.46, 0.22), "tip": Color(0.66, 0.62, 0.32), "tip_mix": 0.9,
+		"backlight": Color(0.48, 0.50, 0.22),
+		"rough": 0.65, "spec": 0.35, "noise": 0.16, "noise_tile": 2.0,
+		"sway": 0.10, "speed": 1.5,
 	},
 }
 

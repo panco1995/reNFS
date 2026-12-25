@@ -100,6 +100,11 @@ SPECS = {
     "Palm_Coconut": dict(color=(0.16, 0.19, 0.05), rough=0.5),
     "Shrub_Leaf": dict(color=(0.06, 0.16, 0.04), rough=0.4),
     "Shrub_Stem": dict(color=(0.14, 0.10, 0.06), rough=0.8),
+    "Tree_Leaf": dict(color=(0.045, 0.125, 0.03), rough=0.5),
+    "Banana_Leaf": dict(color=(0.09, 0.22, 0.04), rough=0.45),
+    "Banana_Stem": dict(color=(0.20, 0.26, 0.10), rough=0.65),
+    "Pandanus_Leaf": dict(color=(0.06, 0.16, 0.055), rough=0.45),
+    "Grass_Blade": dict(color=(0.23, 0.26, 0.10), rough=0.7),
     # ---- villas ------------------------------------------------------------
     "Villa_Wall_Cladding": dict(color=(0.30, 0.19, 0.10), rough=0.7),
     "Villa_Thatch": dict(color=(0.36, 0.28, 0.14), rough=0.92),
@@ -111,7 +116,8 @@ SPECS = {
 
 # Prefix whitelist enforced by verify.py (material_names_prefixed).
 NAME_PREFIXES = ("Track", "Kerb", "Barrier", "Sign", "Terrain", "Water", "Palm",
-                 "Shrub", "Coral", "Fish", "Shell", "Reef", "Timber", "Pit", "Villa")
+                 "Shrub", "Tree", "Banana", "Pandanus", "Grass",
+                 "Coral", "Fish", "Shell", "Reef", "Timber", "Pit", "Villa")
 
 
 def _blend(mat):

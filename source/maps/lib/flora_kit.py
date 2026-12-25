@@ -1,9 +1,14 @@
-"""Vegetation mesh generators: coconut palms and low coastal shrubs.
+"""Vegetation mesh generators: coconut palms, broadleaf trees, banana clumps,
+pandanus, coastal shrubs and dune-grass tufts.
 
 No modifiers and no drivers: the wind weight of every vertex is baked into a `Wind`
 colour attribute (R = sway amount, G = height fraction) that a Godot shader can read.
 Extracted from source/maps/atoll/scripts/flora.py; the map supplies placement (spacing,
-corridor checks) and the palette materials Palm_* / Shrub_*.
+corridor checks) and the palette materials Palm_* / Shrub_* / Tree_* / Banana_* /
+Pandanus_* / Grass_*.
+
+Leaves are small folded cards (4 triangles each) instead of single flat triangles so the
+plants read with volume from every side under the double-sided foliage shader.
 """
 import math
 
@@ -13,7 +18,7 @@ import blender_kit as C
 
 
 # --------------------------------------------------------------------------
-# Generators
+# Small helpers
 # --------------------------------------------------------------------------
 def _add(V, F, M, W, verts, faces, mat, weights):
     base = len(V)
@@ -29,13 +34,73 @@ def _norm(v):
     return v / n if n > 1e-9 else v
 
 
+def _frame(axn):
+    """Two unit vectors perpendicular to `axn`."""
+    ref = np.array([0.0, 0.0, 1.0]) if abs(axn[2]) < 0.9 else np.array([1.0, 0.0, 0.0])
+    u = _norm(np.cross(axn, ref))
+    return u, np.cross(axn, u)
+
+
+def _limb(V, F, M, W, p0, p1, r0, r1, sides=6, segs=3, mat=0, w0=0.0, w1=0.2, bend=None):
+    """Tapered (optionally bent) cylinder from p0 to p1."""
+    p0 = np.asarray(p0, dtype=np.float64)
+    p1 = np.asarray(p1, dtype=np.float64)
+    ax = p1 - p0
+    length = float(np.linalg.norm(ax))
+    if length < 1e-6:
+        return
+    axn = ax / length
+    u, w = _frame(axn)
+    ang = np.arange(sides) * (2.0 * math.pi / sides)
+    base = len(V)
+    for i in range(segs + 1):
+        t = i / segs
+        c = p0 + ax * t
+        if bend is not None:
+            c = c + np.asarray(bend, dtype=np.float64) * math.sin(math.pi * t)
+        r = r0 + (r1 - r0) * t
+        V.extend([tuple(c + r * (math.cos(a) * u + math.sin(a) * w)) for a in ang])
+        W.extend([w0 + (w1 - w0) * t] * sides)
+    for i in range(segs):
+        for k in range(sides):
+            a = base + i * sides + k
+            b = base + i * sides + (k + 1) % sides
+            F.append((a, b, b + sides, a + sides))
+            M.append(mat)
+
+
+def _folded_leaf(V, F, M, W, base, d, length, width, rng, mat=0, w0=0.25, w1=0.75, ridge=0.20):
+    """Diamond leaf folded along its midrib (5 verts, 4 tris) — reads as a curved leaf
+    from every side instead of a flat sliver."""
+    d = _norm(np.asarray(d, dtype=np.float64))
+    ref = rng.normal(0.0, 1.0, 3)
+    side = np.cross(d, ref)
+    if np.linalg.norm(side) < 1e-4:
+        side = np.array([1.0, 0.0, 0.0])
+    side = _norm(side)
+    up = np.cross(side, d)
+    base = np.asarray(base, dtype=np.float64)
+    mid = base + d * (length * 0.55)
+    tip = base + d * length
+    lv = mid - side * (width * 0.5) - up * (width * ridge)
+    rv = mid + side * (width * 0.5) - up * (width * ridge)
+    ridge_v = mid + up * (width * ridge * 0.85)
+    _add(V, F, M, W, [tuple(base), tuple(lv), tuple(ridge_v), tuple(rv), tuple(tip)],
+         [(0, 1, 2), (1, 4, 2), (2, 4, 3), (2, 3, 0)], mat, [w0, w1 * 0.85, w1 * 0.9, w1 * 0.85, w1])
+
+
+# --------------------------------------------------------------------------
+# Generators
+# --------------------------------------------------------------------------
 def palm_mesh(rng, height, lean, fronds, frond_len, upright=0.0, trunk_r=0.21):
-    """Coconut palm: curved trunk, drooping feather fronds, coconuts.
-    Returns (verts, faces, face_mats, wind_weights)."""
+    """Coconut palm: gently curved trunk, drooping feather fronds, coconuts.
+    `lean` is the fraction of the height the crown shifts sideways (0.05-0.20 for an
+    upright palm; the old 0.52 read as a tree about to fall over)."""
     V, F, M, W = [], [], [], []
 
     def center(t):
-        return np.array([lean * height * (t ** 1.7), 0.10 * lean * height * math.sin(math.pi * t),
+        # a single smooth lean in +X (no sideways S-bulge — that made trunks look crooked)
+        return np.array([lean * height * (t ** 1.7), 0.02 * lean * height * math.sin(math.pi * t),
                          height * (t - 0.06 * lean * t * t)])
 
     nseg, nsid = 10, 6
@@ -86,13 +151,21 @@ def palm_mesh(rng, height, lean, fronds, frond_len, upright=0.0, trunk_r=0.21):
             side = np.cross(dk, [0.0, 0.0, 1.0])
             side = _norm(side) if np.linalg.norm(side) > 0.15 else side_f
             up_l = np.cross(side, dk)
-            ll = lf * 0.36 * math.sin(math.pi * (0.10 + 0.82 * s)) ** 0.8
-            lw = 0.17 * (1.0 - 0.45 * s)
+            ll = lf * 0.38 * math.sin(math.pi * (0.10 + 0.82 * s)) ** 0.8
+            lw = 0.22 * (1.0 - 0.42 * s)
             for sgn in (1.0, -1.0):
-                ld = _norm(side * sgn * 0.80 + dk * 0.48 - up_l * 0.32)
+                ld = _norm(side * sgn * 0.80 + dk * 0.46 - up_l * 0.30)
+                # leaflet = diamond card (2 tris) canted downwards — cheaper than the folded
+                # 4-tri version but still wider than the old single-triangle sliver
+                lat = _norm(np.cross(ld, up_l))
+                mid = pk + ld * (ll * 0.5)
+                left = mid + lat * (lw * 0.5) - up_l * (lw * 0.12)
+                right = mid - lat * (lw * 0.5) - up_l * (lw * 0.12)
                 tip = pk + ld * ll
-                _add(V, F, M, W, [tuple(pk - dk * lw * 0.5), tuple(pk + dk * lw * 0.5), tuple(tip)],
-                     [(0, 1, 2)], 1, [0.15 + 0.85 * s] * 3)
+                w_lo = 0.15 + 0.85 * s
+                w_hi = min(1.0, 0.25 + 0.85 * s)
+                _add(V, F, M, W, [tuple(pk), tuple(left), tuple(tip), tuple(right)],
+                     [(0, 1, 2), (0, 2, 3)], 1, [w_lo, w_lo, w_hi, w_lo])
     for c in range(4):
         a = c * (2 * math.pi / 4) + rng.uniform(0, 0.5)
         cc = top - ax_top * 0.38 + np.array([math.cos(a) * 0.30, math.sin(a) * 0.30, rng.uniform(-0.08, 0.08)])
@@ -113,25 +186,177 @@ def palm_mesh(rng, height, lean, fronds, frond_len, upright=0.0, trunk_r=0.21):
 
 
 def shrub_mesh(rng, radius, height, leaves):
+    """Low coastal bush: short branching stems carrying a dome of folded leaf clusters."""
     V, F, M, W = [], [], [], []
+    nst = 5
+    for k in range(nst):
+        a = 2 * math.pi * k / nst + rng.uniform(-0.3, 0.3)
+        lean = rng.uniform(0.30, 0.55)
+        p0 = np.array([math.cos(a) * radius * 0.06, math.sin(a) * radius * 0.06, 0.0])
+        p1 = np.array([math.cos(a) * radius * lean, math.sin(a) * radius * lean,
+                       height * rng.uniform(0.38, 0.68)])
+        d = _norm(p1 - p0)
+        s = _norm(np.cross(d, [0.0, 0.0, 1.0])) * 0.022
+        w = np.cross(d, s)
+        for ax in (s, w):
+            _add(V, F, M, W, [tuple(p0 - ax), tuple(p0 + ax), tuple(p1 + ax), tuple(p1 - ax)],
+                 [(0, 1, 2, 3)], 1, [0.0, 0.0, 0.35, 0.35])
+    ncl = max(6, leaves // 7)
+    clusters = []
+    for c in range(ncl):
+        th = rng.uniform(0.0, 2 * math.pi)
+        ph = rng.uniform(0.12, 1.35)            # 0 = straight up, ~1.35 = near horizontal
+        rr = rng.uniform(0.5, 0.98)
+        clusters.append(np.array([math.sin(ph) * math.cos(th) * radius * rr,
+                                  math.sin(ph) * math.sin(th) * radius * rr,
+                                  height * 0.30 + math.cos(ph) * height * 0.62 * rr]))
     for _ in range(leaves):
-        d = np.array([rng.normal(0, 1), rng.normal(0, 1), abs(rng.normal(0, 1)) + 0.05])
-        d = _norm(d)
-        rr = rng.uniform(0.45, 1.0)
-        c = np.array([d[0] * radius * rr, d[1] * radius * rr, d[2] * height * rr])
-        n = _norm(d + rng.normal(0, 0.35, 3))
-        t = _norm(np.cross(n, rng.normal(0, 1, 3)))
-        b = np.cross(n, t)
-        l = rng.uniform(0.28, 0.5)
-        w = l * rng.uniform(0.38, 0.6)
-        _add(V, F, M, W, [tuple(c - t * l * 0.5), tuple(c - b * w * 0.5), tuple(c + t * l * 0.5), tuple(c + b * w * 0.5)],
-             [(0, 1, 2, 3)], 0, [0.6 + 0.4 * rr] * 4)
-    for _ in range(5):
-        a = rng.uniform(0, 2 * math.pi)
-        p1 = np.array([math.cos(a) * radius * 0.4, math.sin(a) * radius * 0.4, height * 0.55])
-        d = _norm(p1)
-        s = _norm(np.cross(d, [0.0, 0.0, 1.0])) * 0.03
-        _add(V, F, M, W, [(-s[0], -s[1], 0.0), (s[0], s[1], 0.0), tuple(p1 + s), tuple(p1 - s)], [(0, 1, 2, 3)], 1, [0.0, 0.0, 0.6, 0.6])
+        cc = clusters[int(rng.integers(0, ncl))]
+        out = _norm(cc - np.array([0.0, 0.0, height * 0.15]))
+        d = _norm(out * 0.6 + rng.normal(0.0, 0.55, 3))
+        l = rng.uniform(0.30, 0.50)
+        base = cc - d * (l * 0.35)
+        _folded_leaf(V, F, M, W, base, d, l, l * rng.uniform(0.46, 0.66), rng,
+                     mat=0, w0=0.55 + 0.2 * rng.random(), w1=0.95, ridge=0.24)
+    return V, F, M, W
+
+
+def tree_mesh(rng, height=6.6, crown_r=2.7, trunk_r=0.26, clusters=7, leaves=10):
+    """Broadleaf coastal tree: trunk, one branch per crown cluster (so nothing floats),
+    dome of small folded leaves."""
+    V, F, M, W = [], [], [], []
+    fork = np.array([rng.uniform(-0.18, 0.18), rng.uniform(-0.2, 0.2), height * 0.42])
+    _limb(V, F, M, W, (0.0, 0.0, 0.0), fork, trunk_r * 1.25, trunk_r * 0.82,
+          sides=7, segs=4, mat=0, w0=0.0, w1=0.10, bend=(0.12, 0.05, 0.0))
+    crown_c = np.array([fork[0], fork[1], height * 0.72])
+    centers = []
+    for c in range(clusters):
+        if c == 0:
+            cc = crown_c + np.array([0.0, 0.0, crown_r * 0.30])
+        else:
+            a = 2 * math.pi * (c - 1) / max(clusters - 1, 1) + rng.uniform(-0.2, 0.2)
+            rr = crown_r * rng.uniform(0.35, 0.75)
+            cc = crown_c + np.array([math.cos(a) * rr, math.sin(a) * rr,
+                                     rng.uniform(-0.35, 0.30) * height * 0.30])
+        centers.append(cc)
+        end = fork + (cc - fork) * 0.82
+        _limb(V, F, M, W, fork, end, trunk_r * 0.50, trunk_r * 0.16,
+              sides=5, segs=2, mat=0, w0=0.10, w1=0.26)
+    for cc in centers:
+        out = _norm(cc - crown_c + np.array([0.0, 0.0, 0.4]))
+        for _ in range(leaves):
+            d = _norm(out * 0.5 + rng.normal(0.0, 0.70, 3))
+            l = rng.uniform(0.55, 0.95)
+            base = cc - d * l * rng.uniform(0.35, 0.6)
+            _folded_leaf(V, F, M, W, base, d, l, l * rng.uniform(0.50, 0.72), rng,
+                         mat=1, w0=0.35, w1=0.78, ridge=0.22)
+    return V, F, M, W
+
+
+def banana_mesh(rng, height=2.4, shoots=3, leaves=4):
+    """Banana clump: several pseudostems carrying big arching paddle leaves
+    (V-folded strips, 4 segments each)."""
+    V, F, M, W = [], [], [], []
+    for s in range(shoots):
+        a = 2 * math.pi * s / shoots + rng.uniform(-0.4, 0.4)
+        spread = rng.uniform(0.15, 0.42) if shoots > 1 else 0.0
+        bx, by = math.cos(a) * spread, math.sin(a) * spread
+        h = height * rng.uniform(0.75, 1.08)
+        top = np.array([bx + math.cos(a) * 0.18 * h, by + math.sin(a) * 0.18 * h, h])
+        _limb(V, F, M, W, (bx, by, 0.0), top, 0.14, 0.09, sides=6, segs=3,
+              mat=1, w0=0.0, w1=0.14)
+        for l in range(leaves):
+            phi = 2 * math.pi * l / leaves + a + rng.uniform(-0.3, 0.3)
+            lf = rng.uniform(1.35, 1.85)
+            elev0 = math.radians(rng.uniform(64.0, 82.0))
+            lw0 = rng.uniform(0.24, 0.36)
+            nseg = 6
+            hx, hy = math.cos(phi), math.sin(phi)
+            side = np.array([-hy, hx, 0.0])
+            p = top + np.array([0.0, 0.0, 0.03])
+            rows = []
+            for k in range(nseg + 1):
+                t = k / nseg
+                el = elev0 - math.radians(115.0) * t
+                dd = np.array([hx * math.cos(el), hy * math.cos(el), math.sin(el)])
+                nrm = np.cross(dd, side)
+                if nrm[2] < 0.0:
+                    nrm = -nrm
+                nrm = _norm(nrm)
+                w = lw0 * (math.sin(math.pi * (0.10 + 0.82 * t)) ** 0.55)
+                rows.append((p.copy(), side * w, nrm * (w * 0.22), 0.12 + 0.84 * t))
+                p = p + dd * (lf / nseg)
+            for k in range(nseg):
+                p0, s0, n0, w0 = rows[k]
+                p1, s1, n1, w1 = rows[k + 1]
+                l0, r0, c0 = p0 - s0, p0 + s0, p0 + n0
+                l1, r1, c1 = p1 - s1, p1 + s1, p1 + n1
+                _add(V, F, M, W, [tuple(l0), tuple(c0), tuple(c1), tuple(l1)],
+                     [(0, 1, 2, 3)], 0, [w0, w0, w1, w1])
+                _add(V, F, M, W, [tuple(c0), tuple(r0), tuple(r1), tuple(c1)],
+                     [(0, 1, 2, 3)], 0, [w0, w0, w1, w1])
+    return V, F, M, W
+
+
+def pandanus_mesh(rng, height=1.9, branches=3, leaves=12):
+    """Pandanus / screw pine: forked trunk carrying rosettes of spiralling strap leaves."""
+    V, F, M, W = [], [], [], []
+    top = np.array([0.0, 0.0, height * 0.42])
+    _limb(V, F, M, W, (0.0, 0.0, 0.0), top, 0.17, 0.13, sides=6, segs=2,
+          mat=0, w0=0.0, w1=0.08)
+    tips = []
+    for b in range(branches):
+        a = 2 * math.pi * b / branches + rng.uniform(-0.4, 0.4)
+        rad = rng.uniform(0.5, 0.95)
+        tip = top + np.array([math.cos(a) * rad, math.sin(a) * rad, height * rng.uniform(0.28, 0.46)])
+        _limb(V, F, M, W, top, tip, 0.10, 0.07, sides=5, segs=2, mat=0, w0=0.08, w1=0.16)
+        tips.append(tip)
+    for tip in tips:
+        for l in range(leaves):
+            ang = 2 * math.pi * l / leaves + rng.uniform(-0.15, 0.15)
+            t = l / max(leaves - 1, 1)
+            elev = math.radians(72.0 - 98.0 * t)
+            ll = rng.uniform(0.85, 1.35)
+            nseg = 3
+            hx, hy = math.cos(ang), math.sin(ang)
+            side = np.array([-hy, hx, 0.0])
+            p = tip.copy()
+            rows = []
+            for k in range(nseg + 1):
+                s = k / nseg
+                el = elev - math.radians(38.0) * s
+                dd = np.array([hx * math.cos(el), hy * math.cos(el), math.sin(el)])
+                w = 0.075 * (1.0 - 0.55 * s)
+                rows.append((p.copy(), side * w, 0.12 + 0.80 * s))
+                p = p + dd * (ll / nseg)
+            for k in range(nseg):
+                p0, s0, w0 = rows[k]
+                p1, s1, w1 = rows[k + 1]
+                _add(V, F, M, W, [tuple(p0 - s0), tuple(p0 + s0), tuple(p1 + s1), tuple(p1 - s1)],
+                     [(0, 1, 2, 3)], 1, [w0, w0, w1, w1])
+    return V, F, M, W
+
+
+def grass_mesh(rng, blades=14, height=0.8, radius=0.32):
+    """Dune-grass tuft: bent blades fanning out in all directions (double-sided shader)."""
+    V, F, M, W = [], [], [], []
+    for b in range(blades):
+        a = 2 * math.pi * b / blades + rng.uniform(-0.35, 0.35)
+        r = rng.uniform(0.04, radius)
+        lean = rng.uniform(0.25, 0.85)
+        h = height * rng.uniform(0.65, 1.15)
+        hdir = np.array([math.cos(a), math.sin(a), 0.0])
+        side = np.array([-math.sin(a), math.cos(a), 0.0])
+        p0 = hdir * r
+        p1 = p0 + np.array([0.0, 0.0, 1.0]) * (h * 0.58) + hdir * (lean * h * 0.16)
+        p2 = p1 + np.array([0.0, 0.0, 1.0]) * (h * 0.34) + hdir * (lean * h * 0.40)
+        w0 = rng.uniform(0.045, 0.075)
+        _add(V, F, M, W, [tuple(p0 - side * w0), tuple(p0 + side * w0),
+                          tuple(p1 + side * w0 * 0.85), tuple(p1 - side * w0 * 0.85)],
+             [(0, 1, 2, 3)], 0, [0.10, 0.10, 0.55, 0.55])
+        _add(V, F, M, W, [tuple(p1 - side * w0 * 0.85), tuple(p1 + side * w0 * 0.85),
+                          tuple(p2 + side * w0 * 0.30), tuple(p2 - side * w0 * 0.30)],
+             [(0, 1, 2, 3)], 0, [0.55, 0.55, 0.96, 0.96])
     return V, F, M, W
 
 

@@ -76,7 +76,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `Timber` / `Timber_Dark` | `track.py`（桥栏杆 / 桥桩） | `MATERIALS` | 三平面 · `weathered_brown_planks` |
 | `Villa_Thatch` | `buildings.py`（茅草屋顶） | `MATERIALS` | 三平面 · `reed_roof_04` |
 | `Palm_Trunk` | `flora.py` | `FOLIAGE["Palm_Trunk"]`（`"mat"` 指向 `MATERIALS` 同名项） | 三平面 0.9 m · `palm_bark` + 风摆 |
-| `Palm_Frond` / `Palm_Coconut` / `Shrub_Leaf` / `Shrub_Stem` | `flora.py` | `FOLIAGE`（纯色路径） | 无贴图：底色→叶尖色渐变 + 三平面噪声斑驳 + 风摆 + 逆光 |
+| `Palm_Frond` / `Palm_Coconut` / `Shrub_Leaf` / `Shrub_Stem` / `Tree_Leaf` / `Banana_Leaf` / `Banana_Stem` / `Pandanus_Leaf` / `Grass_Blade` | `flora.py` | `FOLIAGE`（纯色路径） | 无贴图：底色→叶尖色渐变 + 三平面噪声斑驳 + 风摆 + 逆光 |
 | `Water_Lagoon` / `Water_Ocean` | `water.py`（`Water_Surface` 两个材质槽，按面分配） | `WATER` → `water.gdshader` | 无贴图；水深 / 泡沫 / 折射 / 运行时噪声法线 |
 | `Barrier_Concrete` | `track.py`（维修区墙 `Barrier_PitWall`） | `MATERIALS` | 三平面 2.4 m · `concrete_wall_009` |
 | `Kerb_Red` / `Kerb_White` | `track.py`（`Track_Kerbs`） | `MATERIALS`（同一张混凝土贴图乘红 / 白色） | 三平面 1.0 m · `concrete_wall_009` |
@@ -106,7 +106,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 
 ### 材质侧硬约束（`verify.py` 会挡）
 
-- **前缀白名单**：材质名 `split("_")[0]` 必须在 `Track / Kerb / Barrier / Sign / Terrain / Water / Palm / Shrub / Coral / Fish / Shell / Reef / Timber / Pit / Villa` 里（`verify.py::material_names_prefixed`）。新前缀要同步改白名单。
+- **前缀白名单**：材质名 `split("_")[0]` 必须在 `Track / Kerb / Barrier / Sign / Terrain / Water / Palm / Shrub / Tree / Banana / Pandanus / Grass / Coral / Fish / Shell / Reef / Timber / Pit / Villa` 里（`verify.py::material_names_prefixed`）。新前缀要同步改白名单。
 - **只能扁平 Principled**：材质节点树里只允许 `ShaderNodeOutputMaterial` + `ShaderNodeBsdfPrincipled`（`flat_principled_materials`）—— 不加贴图、节点组、驱动、修改器。写实化一律留到 Godot 侧做。
 
 ## 顶点色数据通道
@@ -116,7 +116,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | 属性名 | 用在哪 | 通道语义 | 生成位置 | Godot 读取 |
 | --- | --- | --- | --- | --- |
 | `masks` | `Terrain_Island_Seabed` | R = 礁石（reef）权重、G = 植被（veg）权重、B = 0、A = 1 | `terrain.py::build_terrain()`（`layout.terrain_info` 的 `reef` / `veg`，路边 verge 切掉 veg） | `terrain_blend.gdshader`：按 R/G 用 `smoothstep`（`veg_range` 0.25–0.60、`reef_range` 0.30–0.65）混合三层 |
-| `Wind` | `Palm_*` / `Shrub_*` 共享 mesh | R = 摆动权重（叶尖 1、树干小）、G = 植株高度比例（顶点 z 归一化到 0–1）、B = 0、A = 1 | `flora.py::_plant_data()`（`col = [W, zf, 0, 1]`） | `foliage.gdshader`：位移 `COLOR.g * 0.12 + COLOR.r * (阵风 + 快抖)`；叶尖色混合用 `COLOR.r` |
+| `Wind` | 全部植被共享 mesh（`Palm_*` / `Shrub_*` / `Tree_*` / `Banana_*` / `Pandanus_*` / `Grass_*`） | R = 摆动权重（叶尖 1、树干小）、G = 植株高度比例（顶点 z 归一化到 0–1）、B = 0、A = 1 | `flora_kit.plant_data()`（`col = [W, zf, 0, 1]`） | `foliage.gdshader`：位移 `COLOR.g * 0.12 + COLOR.r * (阵风 + 快抖)`；叶尖色混合用 `COLOR.r` |
 
 **Godot 端要注意**：
 
@@ -149,7 +149,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `Sign_Gantry_START_FINISH` / `Sign_Gantry_CHECKPOINT_NN`（+ `_Banner` + `_Hang`） | `track.py::build_gantry()` | 门架（装饰，`Signage`）：桁架 `Barrier_Steel`；横幅无文字，满幅 0.55 m 方格 20×2（11.0 × 1.10 m，无边框，棋盘铺到边），起点与检查点统一蓝白棋（起点靠横梁上的倒计时灯区分），背面 `Sign_Banner_Back`；横幅网格 2×2 细分 + 背面同网格（给布面 shader 弯曲）；`_Hang` 是 9 条吊带（挂横梁，`Barrier_Steel`）；Godot 侧对 `*_Banner` 实例挂 `banner.gdshader`（布面风吹 / 褶皱 / 透光） |
 | `Pit_Building` | `track.py::build_pit_building()` | 维修区大楼（Props）：壳体 + 程序化细节件（11 根壁柱、腰线、雨棚 + 斜撑、19 根窗竖梃 + 横档、10 套门框 / 卷帘盒 / 门槛 / 门号牌、屋顶女儿墙 + 立边 + 设备、5 根落水管、端墙检修门 + 百叶）；文字 `Pit_Name_Text` / `Pit_Door_Num_01..10` 也由 `_flush_texts()` 转 mesh（同在 Props，`verify.py` 的 Signage 文本检查不管它们） |
 | `Villa_Overwater` / `Villa_1..6` | `buildings.py::villa_mesh()` / `build_buildings()` | 水上屋（Props，6 个实例共享同一份 mesh）：木甲板 + 木屋 + 茅草四坡顶；细节件（墙角柱 / 踢脚 / 檐口梁 / 窗框 + 窗台 + 中梃 + 百叶 / 门框把手 / 深色屋脊卷 + 斜脊卷 + 脊饰 / 檐下椽头 / 甲板收边 + 龙骨 / 躺椅 + 小桌）。`build_buildings()` 返回 `villas` / `villa_names` |
-| `Palm_*` / `Shrub_*` 实例 | `flora.py` | `common.instance()` 链接副本共享同一份 mesh；**同一株的树干 / 叶 / 椰子实例共享同一个原点** —— `foliage.gdshader` 按实例原点（`MODEL_MATRIX[3]`）取风摆相位，原点不一致会各摆各的 |
+| `Palm_*` / `Shrub_*` / `Tree_*` / `Banana_*` / `Pandanus_*` / `Grass_*` 实例 | `flora.py` | `common.instance()` 链接副本共享同一份 mesh（6 类 24 个源 mesh：椰树 6、灌木 4、阔叶树 4、芭蕉 3、露兜 3、草丛 4）；**同一株的树干 / 叶 / 椰子实例共享同一个原点** —— `foliage.gdshader` 按实例原点（`MODEL_MATRIX[3]`）取风摆相位，原点不一致会各摆各的 |
 
 - 碰撞体在 Blender 里必须 `hide_render=True` + 自定义属性 `collision=True`（`verify.py::collision_meshes` 会检查这 4 个名字都存在）。Godot 只按名字取：`COL_*` 前缀的都做成碰撞形状（`backface_collision=true`），只有 `COL_Road` 进 `RoadBody`。
 - 目前 `test_model_map.gd` 写死了：4 个 `COL_*`、`MapGroundBody` 3 个形状、`RoadBody` 至少 4000 三角 —— 加新 `COL_*` 或改路面面数要同步改门禁。
@@ -217,10 +217,10 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | --- | --- |
 | `math_kit.py` | 纯 numpy 数学（`smoothstep` / `perlin2` / `fbm2` / `se_dist` / `Spacing` 撒点 …） |
 | `blender_kit.py` | Blender 基础：`reset_scene`、8 个顶层集合、`mesh_data`（UV / 顶点色属性）、`MB`（箱体 / 圆柱）、`instance`、`simple_material`、`tri_count` |
-| `palette.py` | **56 个地图材质的唯一来源**（名字 / 默认色 / 粗糙度 / 金属度）+ 材质前缀白名单 `NAME_PREFIXES` |
+| `palette.py` | **61 个地图材质的唯一来源**（名字 / 默认色 / 粗糙度 / 金属度）+ 材质前缀白名单 `NAME_PREFIXES` |
 | `track_kit.py` | 路面 / 路缘 / 护栏 / 轮胎墙 / 桥面 / 维修区 / 标牌与门架 / 维修楼 / 碰撞体 / 中心线（`build_track()`） |
 | `reef_kit.py` | 礁石 / 珊瑚 / 鱼群 / 贝壳网格生成器（纯几何） |
-| `flora_kit.py` | 棕榈（含 `Wind` 顶点色）与灌木网格生成器 + `plant_data` |
+| `flora_kit.py` | 六类植被网格生成器（椰树 `palm_mesh` / 阔叶树 `tree_mesh` / 芭蕉 `banana_mesh` / 露兜 `pandanus_mesh` / 灌木 `shrub_mesh` / 草丛 `grass_mesh`，均含 `Wind` 顶点色）+ `plant_data` |
 | `villa_kit.py` | 水上茅草屋 `villa_mesh` + 木栈桥 `jetty(..., terrain=)` |
 | `scene_kit.py` | 预览用世界 / 太阳 / Cycles 渲染设置 |
 | `water_kit.py` | 静态海面 `build_water(fine_x, fine_y, extent, split)` → `Water_Surface`（z=0 平面，按 `split<0` 分 `Water_Lagoon` / `Water_Ocean`） |
@@ -236,7 +236,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `track.py` ★ | 薄 shim：`from track_kit import *` |
 | `terrain.py` | `Terrain_Island_Seabed`（3 材质 + `masks`）与 `COL_Terrain`（atoll 高度场模板） |
 | `water.py` ★ | 薄封装：`FINE_X` / `FINE_Y` / `EXTENT` + `L.ring_dist` 传给 `water_kit.build_water`（`Water_Surface` 网格生成在 `lib/water_kit.py`） |
-| `flora.py` ★ | 摆放两个函数（`grove_sections` / `build_flora`）；网格生成器来自 `flora_kit` |
+| `flora.py` ★ | 摆放（`grove_sections` / `build_flora`：道路行道树 / 路边绿篱草带 / 岛内网格行 / S 弯椰林行 / 海岸带）；网格生成器来自 `flora_kit` |
 | `props.py` ★ | 摆放（`_seg_dist` / `_water_spot` / `build_props`）；生成器来自 `reef_kit` |
 | `buildings.py` ★ | 摆放（`build_buildings`）；几何来自 `villa_kit` |
 | `scene_setup.py` / `preview_map.py` | 预览用相机 / 灯光 / 渲染（相机与预设 atoll 私有，世界/太阳/渲染调 `scene_kit`；不进 glb） |
