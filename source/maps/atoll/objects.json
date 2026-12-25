@@ -3,20 +3,20 @@
  "generated_by": "source/maps/atoll/scripts/inventory.py",
  "blend": "source/maps/atoll/atoll.blend",
  "totals": {
-  "objects": 2188,
-  "mesh_objects": 2171,
-  "unique_meshes": 140,
-  "unique_tris": 691221,
-  "instanced_tris": 1461637,
+  "objects": 2201,
+  "mesh_objects": 2184,
+  "unique_meshes": 153,
+  "unique_tris": 703991,
+  "instanced_tris": 1474407,
   "collision_tris": 62256,
-  "materials": 58,
-  "families": 51
+  "materials": 57,
+  "families": 52
  },
  "collections": {
   "Track": 6,
   "Kerbs": 2,
   "Barriers": 6,
-  "Signage": 79,
+  "Signage": 92,
   "Props": 706,
   "Vegetation": 1376,
   "Water": 1,
@@ -59,7 +59,6 @@
   "Sign_Banner_Back",
   "Sign_Banner_Black",
   "Sign_Banner_Blue",
-  "Sign_Banner_Red",
   "Sign_Banner_White",
   "Sign_Board_Black",
   "Sign_StartLight",
@@ -916,18 +915,51 @@
     "Sign_Gantry_CHECKPOINT_12_Banner",
     "Sign_Gantry_START_FINISH_Banner"
    ],
-   "tris_total": 1222,
+   "tris_total": 12432,
    "materials": [
     "Sign_Banner_Back",
     "Sign_Banner_Black",
     "Sign_Banner_Blue",
-    "Sign_Banner_Red",
     "Sign_Banner_White"
    ],
    "examples": [
     "Sign_Gantry_CHECKPOINT_01_Banner",
     "Sign_Gantry_CHECKPOINT_02_Banner",
     "Sign_Gantry_CHECKPOINT_03_Banner"
+   ]
+  },
+  "Sign_Gantry_Hang": {
+   "count": 13,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Signage"
+   ],
+   "unique_meshes": 13,
+   "mesh_names": [
+    "Sign_Gantry_CHECKPOINT_01_Hang",
+    "Sign_Gantry_CHECKPOINT_02_Hang",
+    "Sign_Gantry_CHECKPOINT_03_Hang",
+    "Sign_Gantry_CHECKPOINT_04_Hang",
+    "Sign_Gantry_CHECKPOINT_05_Hang",
+    "Sign_Gantry_CHECKPOINT_06_Hang",
+    "Sign_Gantry_CHECKPOINT_07_Hang",
+    "Sign_Gantry_CHECKPOINT_08_Hang",
+    "Sign_Gantry_CHECKPOINT_09_Hang",
+    "Sign_Gantry_CHECKPOINT_10_Hang",
+    "Sign_Gantry_CHECKPOINT_11_Hang",
+    "Sign_Gantry_CHECKPOINT_12_Hang",
+    "Sign_Gantry_START_FINISH_Hang"
+   ],
+   "tris_total": 1560,
+   "materials": [
+    "Barrier_Steel"
+   ],
+   "examples": [
+    "Sign_Gantry_CHECKPOINT_01_Hang",
+    "Sign_Gantry_CHECKPOINT_02_Hang",
+    "Sign_Gantry_CHECKPOINT_03_Hang"
    ]
   },
   "Sign_StartLight": {

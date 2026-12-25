@@ -6,13 +6,13 @@
 
 | 项 | 数值 |
 | --- | --- |
-| 对象总数 | **2188** = 网格 2175（可见 2171 + 碰撞 `COL_*` 4）+ 曲线 1（`Track_Centerline`）+ 灯 1（`Sun`）+ 相机 11（`Cam_*`）；GLB 里也是 2175 个网格节点 / 144 个 mesh |
-| 共享 mesh 数 / 唯一三角 | **140** 个非碰撞 mesh / **691,221** tri |
-| 实例化三角（含重复摆放） | **1,461,637** tri（验收预算上限 3,000,000） |
+| 对象总数 | **2201** = 网格 2188（可见 2184 + 碰撞 `COL_*` 4）+ 曲线 1（`Track_Centerline`）+ 灯 1（`Sun`）+ 相机 11（`Cam_*`）；GLB 里也是 2188 个网格节点 / 157 个 mesh |
+| 共享 mesh 数 / 唯一三角 | **153** 个非碰撞 mesh / **703,991** tri |
+| 实例化三角（含重复摆放） | **1,474,407** tri（验收预算上限 3,000,000） |
 | 碰撞三角（`COL_*`） | 62,256 tri |
-| 材质 | **58** 个，全部来自 `source/maps/lib/palette.py` |
-| 家族（`objects.json` 的 `families`） | 51 |
-| 顶层集合 | `Track` 6 · `Kerbs` 2 · `Barriers` 6 · `Signage` 79 · `Props` 706 · `Vegetation` 1376 · `Water` 1 · `Sky` 12 |
+| 材质 | **57** 个，全部来自 `source/maps/lib/palette.py` |
+| 家族（`objects.json` 的 `families`） | 52 |
+| 顶层集合 | `Track` 6 · `Kerbs` 2 · `Barriers` 6 · `Signage` 92 · `Props` 706 · `Vegetation` 1376 · `Water` 1 · `Sky` 12 |
 
 ## 1. 赛道与碰撞
 
@@ -41,7 +41,8 @@
 | 家族 | 对象 | 三角 | 集合 | 材质 | 生成 | 复用 |
 | --- | ---: | ---: | --- | --- | --- | --- |
 | `Sign_Gantry` | 13（`START_FINISH` + `CHECKPOINT_01..12`） | 31,192 | Signage | `Barrier_Steel` | `lib/track_kit.py::build_gantry` | 直接复用（桁架 + 立柱；`CHECKPOINT_COUNT` 可改） |
-| `Sign_Gantry_Banner` | 13 | 1,222 | Signage | `Sign_Banner_Red/Blue/White/Black/Back` | `track_kit.build_gantry` | 直接复用（**横幅无文字**；起终点红边 + 满幅棋格、检查点蓝边 + 中间棋格带；Godot `banner.gdshader` 风吹） |
+| `Sign_Gantry_Banner` | 13 | 12,432 | Signage | `Sign_Banner_Black/Blue/White/Back` | `track_kit.build_gantry` | 直接复用（**横幅无文字**；满幅 0.55 m 方格 20×3、11.0 × 1.65 m、无边框：起点黑白、检查点蓝白；正面 2×2 细分 + 背面同网格；Godot `banner.gdshader` 布面风吹） |
+| `Sign_Gantry_Hang` | 13 | 1,560 | Signage | `Barrier_Steel` | `track_kit.build_gantry` | 直接复用（9 条吊带挂横梁 + 底边压条；纯装饰，不进 `Sign_Gantry` 计数） |
 | `Sign_Board_Frames` | 1 | 3,252 | Signage | `Barrier_Steel` / `Sign_Banner_White` | `track_kit.build_signage` | 直接复用（45 块距离牌框架） |
 | `Sign_Dist` | 45 | 1,500 | Signage | `Sign_Text_Black` | `track_kit._text` + `_flush_texts`（`build_signage` 调用） | 复用；文字已转 mesh（glTF 不带字体） |
 | `Sign_Arrow_Boards` | 1 | 680 | Signage | `Sign_Board_Black` / `Sign_Arrow_Yellow` | `track_kit.build_signage` | 复用（**68** 块弯道箭头牌） |
@@ -93,14 +94,14 @@
 | `Cam_*`（`Cam_Aerial` / `Cam_AerialLagoon` / `Cam_Causeway` / `Cam_Corals` / `Cam_Loop` / `Cam_Pit` / `Cam_SBends` / `Cam_Shells` / `Cam_StartStraight` / `Cam_Top` / `Cam_Villas`） | 11 | Sky | `atoll/scene_setup.py::build_cameras` | 预览相机，机位是 atoll 私有 |
 | World `Atoll_World` | —（不是对象） | — | `scene_kit.build_world` | 预览天空底色 |
 
-## 材质（58 个，唯一来源 `source/maps/lib/palette.py`）
+## 材质（57 个，唯一来源 `source/maps/lib/palette.py`）
 
 | 前缀 | 数量 | 材质 | Godot `MapMaterials` 处理 |
 | --- | ---: | --- | --- |
 | `Track` | 3 | `Track_Asphalt`、`Track_Paint`、`Track_Deck_Planks` | Asphalt / Deck 走 PBR 贴图，Paint 走 NOISE |
 | `Kerb` | 2 | `Kerb_Red`、`Kerb_White` | PBR 贴图 |
 | `Barrier` | 4 | `Barrier_Concrete`、`Barrier_Steel`、`Barrier_TireWall`、`Barrier_TireWall_Band` | Concrete PBR；其余 NOISE |
-| `Sign` | 10 | `Sign_Arrow_Yellow`、`Sign_Banner_Back/Black/Blue/Red/White`、`Sign_Board_Black`、`Sign_Text_Black/White`、`Sign_StartLight` | 纯色平涂（门架横幅额外挂 `banner.gdshader` 做风吹摆动；`Sign_StartLight` 由 `start_lights.gd` 运行时逐盏 override 发光材质，倒计时红 / GO 绿 / 平时灭） |
+| `Sign` | 9 | `Sign_Arrow_Yellow`、`Sign_Banner_Back/Black/Blue/White`、`Sign_Board_Black`、`Sign_Text_Black/White`、`Sign_StartLight` | 纯色平涂（门架横幅额外挂 `banner.gdshader` 做布面风吹 + 褶皱 / 布纹 / 透光，门牌 / 距离牌等硬板不受影响；`Sign_StartLight` 由 `start_lights.gd` 运行时逐盏 override 发光材质，倒计时红 / GO 绿 / 平时灭） |
 | `Terrain` | 3 | `Terrain_Sand`、`Terrain_Soil`、`Terrain_ReefRock` | `terrain_blend.gdshader` 三层混合（贴图 + `masks` 顶点色） |
 | `Water` | 2 | `Water_Lagoon`、`Water_Ocean` | `water.gdshader`（水深染色 / 泡沫 / 折射 / 波浪） |
 | `Timber` | 2 | `Timber`、`Timber_Dark` | PBR 贴图 |
@@ -115,7 +116,7 @@
 
 ## 做第二张地图的复用速查
 
-- **原样搬**：`lib/track_kit.py` 整条赛道家具链（路面 / 路肩 / 护栏 / 轮胎墙 / 维修区 / 门架 + 起点倒计时灯 / 标牌 / 碰撞 / 中心线 / 维修楼）、`lib/water_kit.py`（传自己的加密带 / 范围 / 分界函数）、`lib/palette.py` 全部材质、`lib/route_export.py`、`lib/verify_kit.py`（`check_start_lights` 验起点灯）、`lib/scene_kit.py`。Godot 侧 `start_lights.gd` + `session.gd` 的倒计时按节点名工作，不用改。
+- **原样搬**：`lib/track_kit.py` 整条赛道家具链（路面 / 路肩 / 护栏 / 轮胎墙 / 维修区 / 门架 + 横幅 / 吊带 + 起点倒计时灯 / 标牌 / 碰撞 / 中心线 / 维修楼）、`lib/water_kit.py`（传自己的加密带 / 范围 / 分界函数）、`lib/palette.py` 全部材质、`lib/route_export.py`、`lib/verify_kit.py`（`check_start_lights` 验起点灯）、`lib/scene_kit.py`。Godot 侧 `start_lights.gd` + `session.gd` 的倒计时按节点名工作，不用改。
 - **素材库按需搬**：`lib/reef_kit.py`（礁石 / 珊瑚 / 鱼 / 贝壳）、`lib/flora_kit.py`（椰树 / 灌木）、`lib/villa_kit.py`（水上屋 / 栈桥）——没有海或不想用某个场景就跳过，材质只在使用时由 `palette.material(name)` 创建，不会污染列表。
 - **照模板改**：`layout.py`（路线 / `Track` / 高度场 / 海域）、`terrain.py`（网格范围与形状）、`water.py`（传自己的加密带 / 范围 / 分界函数）、`props.py` / `flora.py` / `buildings.py` 的 placement、`scene_setup.py` 的相机、`verify.py` 的尺寸 / 计数检查、`build.py` 的路径与编排。
 - **接口约束**：见 [`source/maps/lib/README.md`](../lib/README.md)（8 个集合、材质前缀白名单、节点名、`route.json` 轴）。

@@ -448,63 +448,39 @@ def build_gantry(tr, f, label, mats, start=False):
     name = "Sign_Gantry_" + label
     ob = mb.build(name, "Signage", [mats["steel"]])
     # banner: front faces the approaching driver (local -X), back is plain grey.
-    # No text on the banner. Colours only identify the gate type as a thin edge
-    # stripe (11 cm) with an off-white inner trim — full-width blocks of red / blue
-    # read as too loud against the island / sky.
-    #   start/finish: RED edge stripe + white trim + full-face 2-row 0.55 m chequer field
-    #   checkpoint:   BLUE edge stripe + white trim + centred 2-row 0.55 m chequer band
-    # Both share the same outer size and the same chequer cell size.
+    # No text on the banner.  The chequer grid *is* the banner: square 0.55 m cells,
+    # 3 rows filling the 1.65 m height exactly, `cols` columns -> 11.0 m wide on atoll,
+    # flush to every edge (no trim / margins — the pattern touches the border).
+    #   start/finish: black & white chequer (classic finish-line banner)
+    #   checkpoint:   blue & white chequer
+    # The sheet is subdivided (2x2 sub-quads per cell) and the back face is gridded too,
+    # so the Godot cloth shader (scripts/game/banner.gdshader) bends it like fabric
+    # instead of wobbling a 4-vertex card.
     uq = UVQ()
-    bw = min(2 * half - 1.4, 11.5)
     z0, z1 = 4.5, 6.15
     x = -0.28
     bh = z1 - z0
-    cell = 0.55
-    rows = 2
-    band_h = rows * cell                        # 1.10 m
-    margin = 0.5 * (bh - band_h)                # 0.275 m above / below the chequer
-    accent = 0.11                               # coloured edge stripe (thin)
-
-    def rect(y0, y1, za, zb, mat):
-        uq.quad((x, y0, za), (x, y1, za), (x, y1, zb), (x, y0, zb), mat=mat)
-
-    if start:
-        hw = bw / 2 - margin                    # chequer field half width (10.95 m wide)
-        # coloured outer frame: bottom / top / left / right strips
-        rect(bw / 2, -bw / 2, z0, z0 + accent, 0)
-        rect(bw / 2, -bw / 2, z1 - accent, z1, 0)
-        rect(bw / 2, bw / 2 - accent, z0 + accent, z1 - accent, 0)
-        rect(-bw / 2 + accent, -bw / 2, z0 + accent, z1 - accent, 0)
-        # off-white inner trim frame
-        yi = bw / 2 - accent
-        rect(yi, -yi, z0 + accent, z0 + margin, 1)
-        rect(yi, -yi, z1 - margin, z1 - accent, 1)
-        rect(yi, hw, z0 + margin, z1 - margin, 1)
-        rect(-hw, -yi, z0 + margin, z1 - margin, 1)
-        cols = max(1, int(round((2 * hw) / cell)))
-        cw = (2 * hw) / cols
-        for r in range(rows):
-            za, zb = z0 + margin + r * cell, z0 + margin + (r + 1) * cell
-            for c in range(cols):
-                ya = hw - c * cw
-                rect(ya, ya - cw, za, zb, 1 + (r + c) % 2)
-    else:
-        # coloured edge stripes top / bottom + off-white trim strips
-        rect(bw / 2, -bw / 2, z0, z0 + accent, 0)
-        rect(bw / 2, -bw / 2, z1 - accent, z1, 0)
-        rect(bw / 2, -bw / 2, z0 + accent, z0 + margin, 1)
-        rect(bw / 2, -bw / 2, z1 - margin, z1 - accent, 1)
-        cols = max(1, int(round(bw / cell)))
-        cw = bw / cols
-        for r in range(rows):
-            za, zb = z0 + margin + r * cell, z0 + margin + (r + 1) * cell
-            for c in range(cols):
-                ya = bw / 2 - c * cw
-                rect(ya, ya - cw, za, zb, 1 + (r + c) % 2)
-    ban_mats = [mats["banner_red"] if start else mats["banner_cp"],
-                mats["banner_white"], mats["banner_black"], mats["banner_back"]]
-    uq.quad((x + 0.04, -bw / 2, z0), (x + 0.04, bw / 2, z0), (x + 0.04, bw / 2, z1), (x + 0.04, -bw / 2, z1),
-            mat=len(ban_mats) - 1)
+    rows = 3
+    cell = bh / rows                                # 0.55 m: three rows fill the height exactly
+    cols = max(2, int(min(2 * half - 1.4, 11.5) / cell + 1e-6))
+    bw = cols * cell                                # 11.0 m on atoll — the grid IS the banner
+    sub = 2
+    nx, ny = cols * sub, rows * sub
+    ban_mats = [mats["banner_white"],
+                mats["banner_black"] if start else mats["banner_cp"],
+                mats["banner_back"]]
+    for j in range(ny):
+        za, zb = z0 + j * bh / ny, z0 + (j + 1) * bh / ny
+        for i in range(nx):
+            ya, yb = -bw / 2 + i * bw / nx, -bw / 2 + (i + 1) * bw / nx
+            ck = ((i // sub) + (j // sub)) % 2
+            uq.quad((x, yb, za), (x, ya, za), (x, ya, zb), (x, yb, zb), mat=ck)
+    xb = x + 0.02                                   # back face 2 cm behind (thin cloth, not a slab)
+    for j in range(ny):
+        za, zb = z0 + j * bh / ny, z0 + (j + 1) * bh / ny
+        for i in range(nx):
+            ya, yb = -bw / 2 + i * bw / nx, -bw / 2 + (i + 1) * bw / nx
+            uq.quad((xb, ya, za), (xb, yb, za), (xb, yb, zb), (xb, ya, zb), mat=2)
     ban = uq.build(name + "_Banner", "Signage", ban_mats)
     ban.matrix_world = M
     if start:
@@ -534,6 +510,14 @@ def build_gantry(tr, f, label, mats, start=False):
         assert z1 < lz - lh / 2 and lz + lh / 2 < top, \
             "light panel (z %.2f..%.2f) must sit between banner top (%.2f) and beam top (%.2f)" % (lz - lh / 2, lz + lh / 2, z1, top)
         assert lw < bw - 0.4, "start light bar (%.2f m) wider than the banner (%.2f m)" % (lw, bw)
+    # hanging hardware: 9 steel straps from the banner's top edge up into the truss beam
+    # plus a slim tension batten in the bottom hem — the sheet reads as hung cloth instead
+    # of floating in front of the truss
+    hg = C.MB()
+    for hy in np.linspace(-bw / 2 + 0.35, bw / 2 - 0.35, 9):
+        hg.box((-0.29, float(hy), 6.225), (0.05, 0.09, 0.19), mat=0, matrix=M)
+    hg.box((-0.275, 0.0, z0 + 0.03), (0.06, bw + 0.05, 0.06), mat=0, matrix=M)
+    hg.build(name + "_Hang", "Signage", [mats["steel"]])
     return ob, ban
 
 

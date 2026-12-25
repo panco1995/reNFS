@@ -23,7 +23,11 @@ def tri_count(me):
 
 def family(name):
     if name.startswith("Sign_Gantry_"):
-        return "Sign_Gantry_Banner" if name.endswith("_Banner") else "Sign_Gantry"
+        if name.endswith("_Banner"):
+            return "Sign_Gantry_Banner"
+        if name.endswith("_Hang"):
+            return "Sign_Gantry_Hang"
+        return "Sign_Gantry"
     if name.startswith("Sign_Dist_"):
         return "Sign_Dist"
     if name.startswith("Pit_Door_Num_"):

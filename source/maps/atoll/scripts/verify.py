@@ -169,7 +169,8 @@ bars = sorted(o.name for o in bpy.data.collections["Barriers"].all_objects)
 check("barriers", all(n in bars for n in ("Barrier_Guardrail", "Barrier_TireWall", "Barrier_PitWall", "Track_Deck_Rails")),
       dict(objects=bars))
 gantries = sorted(o.name for o in bpy.data.collections["Signage"].all_objects
-                  if o.name.startswith("Sign_Gantry_") and not o.name.endswith("_Banner"))
+                  if o.name.startswith("Sign_Gantry_")
+                  and not o.name.endswith(("_Banner", "_Hang")))
 cps = [g for g in gantries if "CHECKPOINT" in g]
 check("gantries_start_plus_12_checkpoints",
       len(cps) == CHECKPOINT_COUNT and len(gantries) == GATE_OBJECTS and any("START" in g for g in gantries),
@@ -186,21 +187,49 @@ start_banner = bpy.data.objects.get("Sign_Gantry_START_FINISH_Banner")
 cp_banner = bpy.data.objects.get(cps[0] + "_Banner") if cps else None
 
 
-def frame_faces(ob):
-    """Number of polygons using the first material (frame / plate colour)."""
+def banner_cover(ob):
+    """Checker face coverage: the front quads must tile the whole banner rectangle edge
+    to edge (no trim / blank margin) with exactly two chequer colours, and the back face
+    must be gridded too (so the cloth wind shader bends both sides together)."""
     if ob is None:
-        return -1
-    return sum(1 for p in ob.data.polygons if p.material_index == 0)
+        return None
+    me = ob.data
+    back = len(me.materials) - 1
+    front = [p for p in me.polygons if p.material_index != back]
+    rear = [p for p in me.polygons if p.material_index == back]
+    if not front or not rear:
+        return None
+    vs = np.array([v.co[:] for v in me.vertices])
+    fv = np.array([vs[list(p.vertices)] for p in front])
+    w = float(fv[..., 1].max() - fv[..., 1].min())      # local y = lateral
+    h = float(fv[..., 2].max() - fv[..., 2].min())      # local z = height
+    area = float(sum(p.area for p in front))
+    return dict(width=round(w, 3), height=round(h, 3),
+                cover=round(area / (w * h), 4) if w * h > 0 else 0.0,
+                colors=sorted({me.materials[p.material_index].name for p in front}),
+                front_faces=len(front), back_faces=len(rear))
+
+
+sc = banner_cover(start_banner)
+cc = banner_cover(cp_banner)
+
+
+def full_bleed(cov):
+    return (cov is not None and abs(cov["cover"] - 1.0) < 0.005
+            and len(cov["colors"]) == 2 and cov["back_faces"] >= cov["front_faces"])
 
 
 check("gantry_banners_no_text_distinct_styles",
       not gantry_texts and start_banner is not None and cp_banner is not None
-      and banner_mats(start_banner) == ["Sign_Banner_Red", "Sign_Banner_White", "Sign_Banner_Black", "Sign_Banner_Back"]
-      and banner_mats(cp_banner) == ["Sign_Banner_Blue", "Sign_Banner_White", "Sign_Banner_Black", "Sign_Banner_Back"]
-      and frame_faces(start_banner) == 4 and frame_faces(cp_banner) == 2,
+      and banner_mats(start_banner) == ["Sign_Banner_White", "Sign_Banner_Black", "Sign_Banner_Back"]
+      and banner_mats(cp_banner) == ["Sign_Banner_White", "Sign_Banner_Blue", "Sign_Banner_Back"]
+      and full_bleed(sc) and full_bleed(cc)
+      and sc["width"] == cc["width"] and sc["height"] == cc["height"]
+      and sc["colors"] == ["Sign_Banner_Black", "Sign_Banner_White"]
+      and cc["colors"] == ["Sign_Banner_Blue", "Sign_Banner_White"],
       dict(gantry_texts=gantry_texts, start_materials=banner_mats(start_banner),
            checkpoint_materials=banner_mats(cp_banner),
-           start_frame_faces=frame_faces(start_banner), checkpoint_frame_faces=frame_faces(cp_banner)))
+           start_cover=sc, checkpoint_cover=cc))
 _start_ok, _start_detail = check_start_lights(bpy.data.objects, near_xy=C[0][:2])
 check("start_gantry_countdown_lights", _start_ok, _start_detail)
 markings = bpy.data.objects.get("Track_Markings")

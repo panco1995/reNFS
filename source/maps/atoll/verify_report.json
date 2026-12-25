@@ -45,7 +45,7 @@
      "Track": 6,
      "Kerbs": 2,
      "Barriers": 6,
-     "Signage": 79,
+     "Signage": 92,
      "Props": 706,
      "Vegetation": 1376,
      "Water": 1,
@@ -80,7 +80,7 @@
   "flat_principled_materials": {
    "ok": true,
    "detail": {
-    "materials": 58,
+    "materials": 57,
     "with_extra_nodes": {}
    }
   },
@@ -124,7 +124,6 @@
      "Sign_Banner_Back",
      "Sign_Banner_Black",
      "Sign_Banner_Blue",
-     "Sign_Banner_Red",
      "Sign_Banner_White",
      "Sign_Board_Black",
      "Sign_StartLight",
@@ -254,19 +253,37 @@
    "detail": {
     "gantry_texts": [],
     "start_materials": [
-     "Sign_Banner_Red",
      "Sign_Banner_White",
      "Sign_Banner_Black",
      "Sign_Banner_Back"
     ],
     "checkpoint_materials": [
-     "Sign_Banner_Blue",
      "Sign_Banner_White",
-     "Sign_Banner_Black",
+     "Sign_Banner_Blue",
      "Sign_Banner_Back"
     ],
-    "start_frame_faces": 4,
-    "checkpoint_frame_faces": 2
+    "start_cover": {
+     "width": 11.0,
+     "height": 1.65,
+     "cover": 1.0,
+     "colors": [
+      "Sign_Banner_Black",
+      "Sign_Banner_White"
+     ],
+     "front_faces": 240,
+     "back_faces": 240
+    },
+    "checkpoint_cover": {
+     "width": 11.0,
+     "height": 1.65,
+     "cover": 1.0,
+     "colors": [
+      "Sign_Banner_Blue",
+      "Sign_Banner_White"
+     ],
+     "front_faces": 240,
+     "back_faces": 240
+    }
    }
   },
   "start_gantry_countdown_lights": {
@@ -430,7 +447,7 @@
    "ok": true,
    "detail": {
     "path": "/Users/tm00013/reNFS/assets/maps/atoll/atoll.glb",
-    "size_mb": 25.33
+    "size_mb": 26.14
    }
   },
   "centerline_json_exported": {
@@ -459,10 +476,10 @@
   "instancing_and_budget": {
    "ok": true,
    "detail": {
-    "mesh_objects": 2171,
-    "unique_meshes": 140,
-    "unique_tris": 691221,
-    "instanced_tris": 1461637,
+    "mesh_objects": 2184,
+    "unique_meshes": 153,
+    "unique_tris": 703991,
+    "instanced_tris": 1474407,
     "collision_tris": 62256
    }
   }
