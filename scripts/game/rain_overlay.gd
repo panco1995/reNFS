@@ -1,10 +1,11 @@
 class_name RainOverlay
 extends CanvasLayer
-## 雨天屏幕空间雨丝遮罩（天气表配了 `"rain": 0..1` 的档位，例如 overcast）。
+## 雨天屏幕空间雨丝遮罩（每档天气都有下雨概率，掷中才建；见 CarSpecs.roll_rain）。
 ##
 ## 不建 3D 几何、不读写场景节点：一层 CanvasLayer（layer 5，在 HUD 的 10 之下）
 ## + 全屏 ColorRect，由 rain_screen.gdshader 在屏幕空间画三层斜雨丝。
-## 强度来自 `CarSpecs.WEATHERS[<id>]["rain"]`（0 档不建这个节点）。
+## 强度 = 本局实际雨强 `session.rain`（掷中时 = `CarSpecs.WEATHERS[<id>]["rain"]`，
+## 0 = 这局没下雨，不建这个节点）。
 ##
 ## 用法（session.gd::_build_rain_overlay）：
 ##   var fx := RainOverlay.new()

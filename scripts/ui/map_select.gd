@@ -138,7 +138,9 @@ func _rebuild_weather_tiles() -> void:
 		var def: Dictionary = CarSpecs.weather_def(wid)
 		var tile := WeatherTile.new()
 		tile.setup(label, _load_tex(str(def.get("icon", ""))), WEATHER_TILE_W, WEATHER_TILE_H)
-		tile.tooltip_text = label
+		# 悬停提示带上这一档的下雨概率（每局开赛按它掷骰，见 CarSpecs.roll_rain）
+		tile.tooltip_text = "%s · %d%% %s" % [
+			label, roundi(CarSpecs.rain_chance_of(wid) * 100.0), I18n.t("map.rain_chance")]
 		var col := i % WEATHER_COLS
 		var row := int(i / float(WEATHER_COLS))
 		var offset_x := 0.0

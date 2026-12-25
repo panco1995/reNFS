@@ -7,7 +7,7 @@ extends Node3D
 ##     `Wheel.slip_vector`（跟 SkidMarks 的 `slip_strength()` 同一组阈值）
 ##   - dust  扬尘：离地（草地 / 沙地 / 路肩，GEVP 把非路面都归到 "Grass" 组）
 ##     车速 > 3 m/s 就起尘，车速越高 / 滑得越狠越浓
-##   - spray 水雾：天气表 `rain` > 0 的雨天在路面上高速行驶时，轮后甩起的水雾
+##   - spray 水雾：本局下雨（`rain` = session.rain > 0）时在路面上高速行驶，轮后甩起的水雾
 ## 平时 `emitting = false`（不模拟、不画），只有对应条件成立才打开并写 `amount_ratio`。
 ##
 ## 用法（session.gd）：

@@ -41,6 +41,11 @@ var track: Dictionary = {}
 var env_cfg: Dictionary = {}
 ## 合并后的水面参数覆盖（地图 water ← 天气 water，见 CarSpecs.weather_water）
 var water_cfg: Dictionary = {}
+## 本局实际雨强（0..1）：天气定下来后按 CarSpecs.roll_rain 掷一次骰子得到，0 = 这局不下雨。
+## 雨丝遮罩 / 湿路面 / 水面雨点涟漪 / 轮后水雾全看它（不直接读 env_cfg["rain"]）。
+var rain := 0.0
+## 掷骰覆盖：< 0 用随机骰子；>= 0 固定用这个骰子值（门禁 / 截图脚本要可复现的结果时设它）。
+var rain_roll := -1.0
 var spec: Dictionary = {}
 
 var vehicle: Vehicle
@@ -123,6 +128,8 @@ func build(p_track_id: String, p_car_id: String, p_weather_id: String = "") -> b
 	track = CarSpecs.TRACKS[map_id]
 	env_cfg = CarSpecs.weather_env(map_id, weather_id)
 	water_cfg = CarSpecs.weather_water(map_id, weather_id)
+	# 每档天气都有下雨概率：这一局下不下雨由一次骰子决定（rain_roll >= 0 = 固定骰子）
+	rain = CarSpecs.roll_rain(weather_id, rain_roll if rain_roll >= 0.0 else randf())
 	spec = CarSpecs.CARS[car_id]
 
 	_build_environment()
@@ -270,8 +277,7 @@ func _build_environment() -> void:
 
 	# 画质项：屏幕空间反射 / 环境光遮蔽 / 抗锯齿（都在设置里，默认开）。
 	_apply_quality(env)
-	# 雨天：屏幕空间雨丝遮罩（天气表 "rain" > 0 才建；0 档不建节点）
-	var rain := float(env_cfg.get("rain", 0.0))
+	# 雨天：屏幕空间雨丝遮罩（本局掷骰掷中了才建，即 rain > 0；没下雨不建节点）
 	if rain > 0.0:
 		_build_rain_overlay(rain)
 	var vp := get_viewport()
@@ -298,8 +304,8 @@ func _build_birds() -> void:
 
 
 ## 雨天屏幕空间雨丝遮罩（见 rain_overlay.gd / rain_screen.gdshader）：
-## 强度来自天气表 `WEATHERS[<id>]["rain"]`（0..1），节点名固定 `RainOverlay`
-## （test_model_map 按名字查）。没有雨的天气不建节点。
+## 强度 = 本局掷骰得到的实际雨强 `rain`（0..1，掷中时 = 天气表 `WEATHERS[<id>]["rain"]`），
+## 节点名固定 `RainOverlay`（test_model_map 按名字查）。这局没下雨就不建节点。
 func _build_rain_overlay(intensity: float) -> void:
 	var rain_fx := RainOverlay.new()
 	rain_fx.name = "RainOverlay"
@@ -396,9 +402,10 @@ func _build_map_from_model(map_id: String) -> bool:
 	add_child(model)
 	# 纯色材质 → 贴图 PBR 材质（按材质名换，见 map_materials.gd）。
 	# water_cfg 是合并后的水面参数覆盖（地图 water ← 天气 water，材质名 → WATER 表的键 → 新值）；
-	# 第三个参数是天气表的 "rain"（0..1）：> 0 时湿化路面 / 路缘 / 混凝土（MapMaterials.WET）。
+	# 第三个参数是本局实际雨强 `rain`（0..1）：> 0 时湿化路面 / 路缘 / 混凝土（MapMaterials.WET）
+	# 并把水面 rain_ripple 设成这个强度。
 	# 换天空 / 换天气只改 car_specs.gd 的 TRACKS / WEATHERS 条目，不动 MapMaterials 默认表。
-	MapMaterials.apply(model, water_cfg, float(env_cfg.get("rain", 0.0)))
+	MapMaterials.apply(model, water_cfg, rain)
 	# 水面平面反射：镜像相机渲染到 SubViewport，water.gdshader 采它当反射色
 	var wmats := MapMaterials.water_materials(model)
 	if not wmats.is_empty():
@@ -762,7 +769,7 @@ func _build_vehicle() -> bool:
 	add_child(skid_marks)
 	wheel_fx = WheelFx.new()
 	wheel_fx.name = "WheelFx"
-	wheel_fx.setup(vehicle, fx_widths, env_cfg, float(env_cfg.get("rain", 0.0)))
+	wheel_fx.setup(vehicle, fx_widths, env_cfg, rain)
 	add_child(wheel_fx)
 	exhaust_fx = ExhaustFx.new()
 	exhaust_fx.name = "ExhaustFx"

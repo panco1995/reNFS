@@ -132,6 +132,10 @@ func _run() -> void:
 	# --- 3) the session: the model goes into the game
 	var sess := RaceSession.new()
 	sess.name = "MapGateSession"
+	# 固定骰子（不下雨）：默认天气这一局保持干爽 —— 每档天气都有下雨概率了，
+	# 不固定的话默认天气也有小概率下雨，这里的「默认晴天」断言会随机翻脸。
+	# 下雨的路径在下面天气探针（roll=0）+ 雨档探针（wet_probe）里确定性验证。
+	sess.rain_roll = 1.0
 	get_root().add_child(sess)
 	await process_frame
 	var ok: bool = await sess.build(map_id, "gt1")
@@ -276,6 +280,9 @@ func _run() -> void:
 				w_bad.append("%s.%s (unknown env key)" % [wid, key])
 		if wdef.has("rain") and (float(wdef["rain"]) < 0.0 or float(wdef["rain"]) > 1.0):
 			w_bad.append("%s.rain (out of 0..1: %s)" % [wid, str(wdef["rain"])])
+		if wdef.has("rain_chance") and (float(wdef["rain_chance"]) < 0.0
+				or float(wdef["rain_chance"]) > 1.0):
+			w_bad.append("%s.rain_chance (out of 0..1: %s)" % [wid, str(wdef["rain_chance"])])
 		var icon_path := str(wdef.get("icon", ""))
 		if icon_path.is_empty() or not ResourceLoader.exists(icon_path):
 			w_bad.append("%s.icon (missing %s)" % [wid, icon_path])
@@ -292,6 +299,23 @@ func _run() -> void:
 						w_bad.append("%s.water.%s.%s (unknown key)" % [wid, om, wk])
 	_check(w_bad.is_empty(),
 		"%s: every weather preset uses valid env / water keys (%s)" % [map_id, str(w_bad)])
+	# 每档天气都要配下雨概率（旧行为「只有阴天会下雨、其余天气写死 0」在这里被挡掉）
+	var rc_bad: Array = []
+	for wid in CarSpecs.WEATHERS:
+		var wd: Dictionary = CarSpecs.WEATHERS[wid]
+		var rc_v = wd.get("rain_chance", null)
+		var ri_v := float(wd.get("rain", 0.0))
+		if rc_v == null or not (rc_v is float or rc_v is int):
+			rc_bad.append("%s (missing rain_chance)" % wid)
+		elif float(rc_v) < 0.0 or float(rc_v) > 1.0:
+			rc_bad.append("%s.rain_chance=%s (out of 0..1)" % [wid, str(rc_v)])
+		elif float(rc_v) > 0.0 and (ri_v <= 0.0 or ri_v > 1.0):
+			rc_bad.append("%s (chance=%s but rain=%s)" % [wid, str(rc_v), str(ri_v)])
+		elif ri_v < 0.0 or ri_v > 1.0:
+			rc_bad.append("%s.rain=%s (out of 0..1)" % [wid, str(ri_v)])
+	_check(rc_bad.is_empty(),
+		"%s: every weather preset has a valid rain_chance / rain intensity (%s)" % [
+			map_id, str(rc_bad)])
 	var w_default := String(CarSpecs.TRACKS.get(map_id, {}).get("weather", ""))
 	_check(not wl.is_empty() and wl.has(w_default) and CarSpecs.default_weather(map_id) == w_default,
 		"%s: the map's default weather is one of its selectable weathers ('%s' in %s)" % [
@@ -312,21 +336,30 @@ func _run() -> void:
 					w_merge_ok = false
 	_check(w_merge_ok,
 		"%s: weather water overrides merge over the map's own water overrides" % map_id)
-	# 有雨的天气要在水面 override 里开雨点涟漪（只加了 rain 忘了水面 → 雨里湖面纹丝不动）
-	var rain_water_bad: Array = []
-	for wid in wl:
-		if not CarSpecs.WEATHERS.has(wid):
-			continue
-		if float(CarSpecs.WEATHERS[wid].get("rain", 0.0)) <= 0.0:
-			continue
-		var merged_r := CarSpecs.weather_water(map_id, wid)
-		for om in MapMaterials.WATER:
-			var r_uni: Dictionary = MapMaterials.water_uniforms(om, merged_r.get(om, {}))
-			if float(r_uni.get("rain_ripple", 0.0)) <= 0.0:
-				rain_water_bad.append(str(wid) + "." + str(om))
-	_check(rain_water_bad.is_empty(),
-		"%s: every rainy weather turns on the water rain ripples (%s)" % [
-			map_id, str(rain_water_bad)])
+	# 下雨概率掷骰（CarSpecs.roll_rain）：roll=0 必中（雨强 = 该档 rain）、roll=1 必不中；
+	# chance=0 的档永远不下。水面涟漪由 MapMaterials.apply 按实际雨强写（在 wet_probe 里验）。
+	var roll_bad: Array = []
+	for wid in CarSpecs.WEATHERS:
+		var ri := CarSpecs.rain_intensity_of(wid)
+		var ch := CarSpecs.rain_chance_of(wid)
+		if ch > 0.0 and ri > 0.0:
+			if absf(CarSpecs.roll_rain(wid, 0.0) - ri) > 0.0001:
+				roll_bad.append("%s roll=0 -> %s (want %s)" % [
+					wid, str(CarSpecs.roll_rain(wid, 0.0)), str(ri)])
+			if CarSpecs.roll_rain(wid, 1.0) != 0.0:
+				roll_bad.append("%s roll=1 -> %s (want 0)" % [
+					wid, str(CarSpecs.roll_rain(wid, 1.0))])
+			# 概率是「门槛」：刚好低于概率的下雨、刚好等于概率的（roll == chance）不下
+			if CarSpecs.roll_rain(wid, maxf(ch - 0.0001, 0.0)) <= 0.0:
+				roll_bad.append("%s roll just below chance -> dry" % wid)
+			if CarSpecs.roll_rain(wid, ch) != 0.0:
+				roll_bad.append("%s roll == chance -> %s (want 0)" % [
+					wid, str(CarSpecs.roll_rain(wid, ch))])
+		elif CarSpecs.roll_rain(wid, 0.0) != 0.0:
+			roll_bad.append("%s should never rain" % wid)
+	_check(roll_bad.is_empty(),
+		"%s: the rain roll maps [0, chance) to rain and the rest to dry (%s)" % [
+			map_id, str(roll_bad)])
 	# 空 / 未知天气 id 收束成地图默认天气（选图页与 session 共用这条规则）
 	_check(CarSpecs.resolve_weather(map_id, "") == CarSpecs.default_weather(map_id)
 		and CarSpecs.resolve_weather(map_id, "bogus") == CarSpecs.default_weather(map_id),
@@ -510,14 +543,13 @@ func _run() -> void:
 	_check(sess.weather_id == CarSpecs.default_weather(map_id),
 		"%s: the session starts on the map's default weather (%s)" % [map_id, sess.weather_id])
 	var def_env: Dictionary = CarSpecs.weather_env(map_id, CarSpecs.default_weather(map_id))
-	# 雨丝遮罩 / 湿路面只在配了 rain > 0 的天气出现；晴天不该有 —— 反过来漏建是雨天「看着没下雨」
-	var want_rain_def := float(def_env.get("rain", 0.0))
-	_check((sess.get_node_or_null("RainOverlay") != null) == (want_rain_def > 0.0),
-		"%s: the rain overlay is built only for rainy weather (rain=%s)" % [map_id, str(want_rain_def)])
-	if want_rain_def <= 0.0:
-		var dry_road_m := mats.get("Track_Asphalt") as StandardMaterial3D
-		_check(dry_road_m != null and not dry_road_m.clearcoat_enabled,
-			"%s: dry weather leaves the road material dry (no clearcoat water film)" % map_id)
+	# 雨丝遮罩 / 湿路面跟着本局掷骰结果 sess.rain 走（这一局用固定骰子让它没下雨），
+	# 不再看天气表的静态 rain —— 否则默认天气没下雨也会被当成雨天
+	_check(sess.rain == 0.0 and sess.get_node_or_null("RainOverlay") == null,
+		"%s: a dry roll builds no rain overlay (rain=%s)" % [map_id, str(sess.rain)])
+	var dry_road_m := mats.get("Track_Asphalt") as StandardMaterial3D
+	_check(dry_road_m != null and not dry_road_m.clearcoat_enabled,
+		"%s: dry weather leaves the road material dry (no clearcoat water film)" % map_id)
 	var hdri := String(def_env.get("sky_hdri", ""))
 	if not hdri.is_empty() and env != null and env.sky != null:
 		# HDRI 天空走 sky_drift.gdshader（全景图 uniform `panorama` + 云层漂移）；
@@ -545,6 +577,8 @@ func _run() -> void:
 		probe.weather_id = wid
 		probe.track = CarSpecs.TRACKS[map_id]
 		probe.env_cfg = CarSpecs.weather_env(map_id, wid)
+		# 固定骰子 roll = 0：这一档必掷中 → 本局雨强 = 该档 rain（会下雨的一侧）
+		probe.rain = CarSpecs.roll_rain(wid, 0.0)
 		get_root().add_child(probe)
 		await process_frame
 		probe._build_environment()
@@ -586,7 +620,7 @@ func _run() -> void:
 							cfg.get("vfog_albedo", Color(0.86, 0.92, 0.98)) as Color) \
 						or absf(penv.volumetric_fog_anisotropy - float(cfg.get("vfog_anisotropy", 0.55))) > 0.001:
 					wx_env_bad.append("%s:volumetric-fog" % wid)
-		var want_rain := float(cfg.get("rain", 0.0))
+		var want_rain := probe.rain
 		var rain_fx := probe.get_node_or_null("RainOverlay")
 		if want_rain > 0.0:
 			var rain_mat: ShaderMaterial = null
@@ -611,6 +645,27 @@ func _run() -> void:
 		"%s: every weather preset reaches the environment / sun (%s)" % [map_id, str(wx_env_bad)])
 	if wl.size() > 1:
 		_check(wx_fp.size() > 1, "%s: switching weather changes the environment" % map_id)
+	# 没掷中（roll = 1）时即使是原先必定下雨的阴天也必须是干的（没有 RainOverlay）
+	var dry_wid := ""
+	if CarSpecs.WEATHERS.has("overcast"):
+		dry_wid = "overcast"
+	elif not wl.is_empty():
+		dry_wid = str(wl[0])
+	if dry_wid != "" and CarSpecs.WEATHERS.has(dry_wid):
+		var dry_probe := RaceSession.new()
+		dry_probe.name = "DryProbe"
+		dry_probe.map_id = map_id
+		dry_probe.weather_id = dry_wid
+		dry_probe.track = CarSpecs.TRACKS[map_id]
+		dry_probe.env_cfg = CarSpecs.weather_env(map_id, dry_wid)
+		dry_probe.rain = CarSpecs.roll_rain(dry_wid, 1.0)
+		get_root().add_child(dry_probe)
+		await process_frame
+		dry_probe._build_environment()
+		_check(dry_probe.rain == 0.0 and dry_probe.get_node_or_null("RainOverlay") == null,
+			"%s: a %s weather that didn't roll rain stays dry (rain=%s)" % [
+				map_id, dry_wid, str(dry_probe.rain)])
+		dry_probe.free()
 
 	# --- 4) the collision bodies
 	# 海鸥群：配置声明了就该建出来且群数 × 每群只数对得上；没声明就一个都不建
@@ -764,10 +819,14 @@ func _run() -> void:
 	# 或水面 override 没写，都能在这里抓到。session 用 CACHE_MODE_IGNORE 载模型，
 	# 两局不会共享 Mesh / 材质，所以这里也顺带验了「换天气重开不会残留上一局的材质」。
 	var rain_wid := ""
+	var rain_wid_int := 0.0
 	for wid in wl:
-		if CarSpecs.WEATHERS.has(wid) and float(CarSpecs.WEATHERS[wid].get("rain", 0.0)) > 0.0:
+		if not CarSpecs.WEATHERS.has(wid):
+			continue
+		var ri := CarSpecs.rain_intensity_of(str(wid))
+		if ri > rain_wid_int:
 			rain_wid = str(wid)
-			break
+			rain_wid_int = ri
 	if rain_wid != "" and ResourceLoader.exists(glb):
 		var wet_probe := RaceSession.new()
 		wet_probe.name = "WetProbe"
@@ -776,6 +835,8 @@ func _run() -> void:
 		wet_probe.track = CarSpecs.TRACKS[map_id]
 		wet_probe.env_cfg = CarSpecs.weather_env(map_id, rain_wid)
 		wet_probe.water_cfg = CarSpecs.weather_water(map_id, rain_wid)
+		# 固定骰子 roll = 0：这一档必掷中 → 雨强 = 该档 rain
+		wet_probe.rain = CarSpecs.roll_rain(rain_wid, 0.0)
 		get_root().add_child(wet_probe)
 		await process_frame
 		var wet_built := false
@@ -796,7 +857,7 @@ func _run() -> void:
 			var wet_road := wmats.get("Track_Asphalt") as StandardMaterial3D
 			var wet_water := wmats.get("Water_Ocean") as ShaderMaterial
 			var want_rip := float(CarSpecs.weather_water(map_id, rain_wid).get(
-				"Water_Ocean", {}).get("rain_ripple", MapMaterials.WATER_DEFAULTS.get("rain_ripple", 0.0)))
+				"Water_Ocean", {}).get("rain_ripple", clampf(wet_probe.rain, 0.0, 1.0)))
 			var road_wet := dry_road != null and wet_road != null and wet_road != dry_road \
 				and wet_road.roughness < dry_road.roughness * 0.8 \
 				and wet_road.clearcoat_enabled and wet_road.clearcoat > 0.2 \

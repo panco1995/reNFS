@@ -216,8 +216,10 @@ const TRACKS := {
 ##
 ## 覆盖规则（见 `weather_env()` / `weather_water()`）：
 ##   - 环境只覆盖 `WEATHER_ENV_KEYS` 里的键（键名写错会被 test_model_map 挡下）；
-##     其中 `"rain"`（0..1）不是 Environment 字段：session 用它建屏幕空间雨丝遮罩
-##     （`rain_overlay.gd`）+ 把 `MapMaterials.WET` 表湿化到路面 + 水面 `rain_ripple`；
+##     其中 `"rain"`（0..1，下雨时的雨强）与 `"rain_chance"`（0..1，这一档的下雨概率）
+##     不是 Environment 字段：每局开始时 session 掷一次骰子（`roll_rain`），掷中了才用
+##     `"rain"` 建屏幕空间雨丝遮罩（`rain_overlay.gd`）+ 把 `MapMaterials.WET` 表湿化到
+##     路面 + 水面 `rain_ripple` + 轮后水雾；没掷中就是干爽的这一档；
 ##   - 水面沿用 `TRACKS[<id>]["water"]` 的格式，按「地图 water ← 天气 water」逐材质、
 ##     逐键叠上去 —— 天气没写的键沿用地图 / MapMaterials.WATER 默认值。
 ##   - `day` 不写任何覆盖字段：沿用地图自己的天空（atoll 是晴天 HDRI）。
@@ -229,6 +231,9 @@ const WEATHERS := {
 	"day": {
 		"display": "Day",
 		"icon": "res://assets/icons/weather/day.svg",
+		# 晴天也有小概率飘一场弱太阳雨（8% 概率，雨强 0.35）
+		"rain_chance": 0.08,
+		"rain": 0.35,
 		# 体积雾：正午只留一层极薄的水汽（几乎看不见，给海面一点空气感）
 		"vfog_density": 0.0035,
 		"vfog_albedo": Color(0.88, 0.93, 0.98),
@@ -252,6 +257,9 @@ const WEATHERS := {
 		"fog_color": Color(0.84, 0.78, 0.74),
 		"fog_density": 0.00028,
 		"exposure": 0.82,
+		# 清晨阵雨概率 15%，雨强 0.45
+		"rain_chance": 0.15,
+		"rain": 0.45,
 		# 体积雾：清晨低太阳 + 暖色散射，海面一层金粉色薄雾
 		"vfog_density": 0.016,
 		"vfog_albedo": Color(0.95, 0.85, 0.80),
@@ -287,6 +295,9 @@ const WEATHERS := {
 		"fog_color": Color(0.86, 0.54, 0.36),
 		"fog_density": 0.00024,
 		"exposure": 0.85,
+		# 日落阵雨概率 12%，雨强 0.45
+		"rain_chance": 0.12,
+		"rain": 0.45,
 		# 体积雾：日落橙色低角度光 + 高各向异性，逆光路段有光晕
 		"vfog_density": 0.014,
 		"vfog_albedo": Color(0.98, 0.84, 0.72),
@@ -304,8 +315,9 @@ const WEATHERS := {
 			},
 		},
 	},
-	# 阴天：灰白低对比天空，偏弱的漫射光 + 更浓的雾，水面反光压低；下雨（雨丝 + 湿路面 +
-	# 水面雨点涟漪：rain 0.85 / 水的 rain_ripple 0.85）
+	# 阴天：灰白低对比天空，偏弱的漫射光 + 更浓的雾，水面反光压低；
+	# 下雨概率 75%（最高的一档）：掷中就按雨强 0.85 下大雨（雨丝 + 湿路面 + 水面雨点涟漪），
+	# 没掷中就是干阴天（水面涟漪由 MapMaterials.apply 按本局实际雨强写，不在 water 里写死）
 	"overcast": {
 		"display": "Overcast",
 		"icon": "res://assets/icons/weather/overcast.svg",
@@ -321,6 +333,7 @@ const WEATHERS := {
 		"fog_color": Color(0.54, 0.58, 0.62),
 		"fog_density": 0.00026,
 		"exposure": 0.72,
+		"rain_chance": 0.75,
 		"rain": 0.85,
 		# 体积雾：阴雨灰冷、散射均匀（各向异性压低，别出现明显光柱）
 		"vfog_density": 0.012,
@@ -332,12 +345,12 @@ const WEATHERS := {
 			"Water_Lagoon": {
 				"shallow": Color(0.24, 0.42, 0.46), "deep": Color(0.05, 0.12, 0.18),
 				"sky_horizon": Color(0.58, 0.62, 0.67), "sky_zenith": Color(0.30, 0.35, 0.42),
-				"refl_strength": 0.62, "rain_ripple": 0.85,
+				"refl_strength": 0.62,
 			},
 			"Water_Ocean": {
 				"shallow": Color(0.10, 0.23, 0.30), "deep": Color(0.025, 0.07, 0.13),
 				"sky_horizon": Color(0.56, 0.60, 0.65), "sky_zenith": Color(0.28, 0.33, 0.40),
-				"refl_strength": 0.62, "rain_ripple": 0.85,
+				"refl_strength": 0.62,
 			},
 		},
 	},
@@ -357,6 +370,9 @@ const WEATHERS := {
 		"fog_color": Color(0.08, 0.11, 0.18),
 		"fog_density": 0.00022,
 		"exposure": 1.25,
+		# 夜雨概率 15%，雨强 0.45
+		"rain_chance": 0.15,
+		"rain": 0.45,
 		# 体积雾：夜里偏冷蓝的薄雾，车灯 / 尾灯的光柱在雾里打出来
 		"vfog_density": 0.011,
 		"vfog_albedo": Color(0.55, 0.62, 0.78),
@@ -385,13 +401,14 @@ const WEATHER_ORDER := ["day", "dawn", "sunset", "overcast", "night"]
 
 ## 天气预设允许覆盖的环境字段（= session.gd::_build_environment 读的那组字段）。
 ## 写错键名（如 sky_top_color）会被 test_model_map 挡下 —— 否则静默不生效。
-## `"rain"`（0..1）不在 Environment 上：session 按它建屏幕空间雨丝遮罩 + 湿路面 + 水面涟漪。
+## `"rain"`（0..1，下雨时的雨强）/ `"rain_chance"`（0..1，下雨概率）不在 Environment 上：
+## session 每局掷骰（roll_rain）决定本局雨强 → 雨丝遮罩 + 湿路面 + 水面涟漪 + 轮后水雾。
 const WEATHER_ENV_KEYS := [
 	"sky_hdri", "sky_rotation", "sky_energy",
 	"sky_top", "sky_horizon", "ground_horizon", "ground_bottom",
 	"sun_rot", "sun_color", "sun_energy",
 	"ambient", "fog_color", "fog_density", "exposure", "glow",
-	"rain",
+	"rain", "rain_chance",
 	# 体积雾（session._apply_quality 读；设置里关掉时整组不生效）
 	"vfog_density", "vfog_albedo", "vfog_anisotropy", "vfog_length", "vfog_ambient",
 ]
@@ -794,6 +811,31 @@ static func resolve_weather(track_id: String, weather_id: String) -> String:
 ## 天气预设（未知 id 返回空 dict）。
 static func weather_def(weather_id: String) -> Dictionary:
 	return WEATHERS.get(weather_id, {})
+
+
+## 某档天气的下雨概率（0..1）。表里没写 `rain_chance` 的旧档位沿用旧行为：
+## rain > 0 就必下（1.0），rain = 0 就永不下（0.0）。
+static func rain_chance_of(weather_id: String) -> float:
+	var w := weather_def(weather_id)
+	if not w.has("rain_chance"):
+		return 1.0 if float(w.get("rain", 0.0)) > 0.0 else 0.0
+	return clampf(float(w["rain_chance"]), 0.0, 1.0)
+
+
+## 某档天气下雨时的雨强（0..1；0 = 这档永远不下雨）。
+static func rain_intensity_of(weather_id: String) -> float:
+	return clampf(float(weather_def(weather_id).get("rain", 0.0)), 0.0, 1.0)
+
+
+## 按一次均匀骰子 `roll`（0..1）算这局实际雨强：掷中（roll < 下雨概率）→ 该档 `rain`，
+## 没掷中 / 该档不会下雨 → 0.0。纯函数，门禁 / 截图脚本也能直接调它拿确定结果。
+static func roll_rain(weather_id: String, roll: float) -> float:
+	var intensity := rain_intensity_of(weather_id)
+	if intensity <= 0.0:
+		return 0.0
+	if roll < rain_chance_of(weather_id):
+		return intensity
+	return 0.0
 
 
 ## 合并后的环境参数：地图自己的字段 ← 天气预设覆盖（只覆盖 WEATHER_ENV_KEYS 里的键）。

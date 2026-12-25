@@ -19,7 +19,8 @@ render_mode blend_mix, cull_back, diffuse_burley, specular_schlick_ggx;
 //    写进 EMISSION；太阳高光仍交给引擎 DirectionalLight3D（roughness 由噪声调制）。
 // 6. 岸线泡沫：深度带随正弦「涌动」推拉（swash），噪声两层错位打散；浪尖白沫由
 //    噪声尖峰 × 波面坡度 × crest_foam 生成。
-// 7. 雨点涟漪（rain_ripple > 0，overcast 档）：两层错位网格的圆环扩散，圆环斜率叠加
+// 7. 雨点涟漪（rain_ripple > 0，本局下雨时由 MapMaterials.apply_rain_ripples 写成本局雨强）：
+//    两层错位网格的圆环扩散，圆环斜率叠加
 //    到波面法线 + 环峰淡色高光；远处按距离淡出。
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
@@ -56,7 +57,7 @@ uniform float rough_max = 0.20;      // 粗糙度上限
 uniform vec3 sky_horizon = vec3(0.70, 0.83, 0.91); // 反射天空地平线色（线性）
 uniform vec3 sky_zenith = vec3(0.20, 0.42, 0.68);  // 反射天空天顶色（线性）
 uniform float refl_strength = 0.85;  // 反射强度（菲涅尔上限系数）
-uniform float rain_ripple = 0.0;     // 雨点涟漪强度（0 = 无雨；overcast 档在天气 water 里开）
+uniform float rain_ripple = 0.0;     // 雨点涟漪强度（0 = 无雨；下雨的局由 MapMaterials 按雨强写）
 
 // 解析天空反射：反射向量越朝天顶越蓝，越贴地平线越白；
 // 朝下的向量（浪面背向天空）看到的是深水色，否则整片水会发白。

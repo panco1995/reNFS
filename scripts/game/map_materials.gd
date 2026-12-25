@@ -353,7 +353,7 @@ const WATER_UNIFORMS := {
 ## 值类型是 sRGB Color、要转成线性 Vector3 再传 shader 的键
 const WATER_COLOR_KEYS := ["shallow", "deep", "sky_horizon", "sky_zenith"]
 
-## 雨天湿化（天气表 `"rain"` > 0 时由 `apply()` 叠在已建好的 StandardMaterial3D 上，不换 shader）：
+## 雨天湿化（本局 rain > 0 时由 `apply()` 叠在已建好的 StandardMaterial3D 上，不换 shader）：
 ## 材质名 → 湿化参数（全部按 rain 0..1 线性插值）：
 ## - `rough`：roughness 乘的倍率（湿了更光滑 → 天空 / 车灯倒影更亮）
 ## - `dark`：albedo 压暗比例（湿沥青 / 湿混凝土变深）
@@ -465,8 +465,8 @@ const FOLIAGE := {
 ## 把整张地图模型的材质换成写实版（原地改 `model` 下各 MeshInstance3D 的网格材质）。
 ## `overrides`：可选的地图级材质参数覆盖（`CarSpecs.TRACKS[<id>]["water"]`）：
 ##   材质名 → WATER 表的键 → 新值（如 `{"Water_Ocean": {"sky_horizon": Color(...)}}`）。
-## `rain`：天气表 `"rain"`（0..1）；> 0 时把 WET 表里的路面 / 路缘 / 混凝土湿化
-##   （roughness 降低 + albedo 压暗 + 清漆层水膜高光），0 完全不动。
+## `rain`：本局实际雨强（session.rain，0..1）；> 0 时把 WET 表里的路面 / 路缘 / 混凝土湿化
+##   （roughness 降低 + albedo 压暗 + 清漆层水膜高光）+ 水面 `rain_ripple` 设成 rain，0 完全不动。
 ## 返回命中 MATERIALS 表的材质个数（给加载日志 / 门禁看）。
 static func apply(model: Node, overrides: Dictionary = {}, rain: float = 0.0) -> int:
 	for om in overrides:
@@ -547,9 +547,10 @@ static func apply(model: Node, overrides: Dictionary = {}, rain: float = 0.0) ->
 			if m is ShaderMaterial and WATER.has(String(m.resource_name)):
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				break
-	# 雨天：湿路面 / 湿混凝土（只有天气配了 rain > 0 才改，晴天材质完全不动）
+	# 雨天：湿路面 / 湿混凝土 + 水面雨点涟漪（本局掷骰掷中了 rain > 0 才改，干天材质完全不动）
 	if rain > 0.0:
 		apply_wet(built, rain)
+		apply_rain_ripples(built, overrides, rain)
 	# 门架横幅：风吹摆动（只改实例的 surface override，共享材质不动）
 	_apply_banner_sway(model)
 	return textured
@@ -577,6 +578,26 @@ static func apply_wet(built: Dictionary, rain: float) -> int:
 			m.clearcoat_enabled = true
 			m.clearcoat = coat
 			m.clearcoat_roughness = float(spec.get("clear_rough", 0.16))
+		n += 1
+	return n
+
+
+## 水面雨点涟漪随本局实际雨强走（`rain` <= 0 时什么都不做）：把 built 里每张水面
+## ShaderMaterial 的 `rain_ripple` 设成 rain（0..1）。overrides 里显式写了
+## `rain_ripple` 的材质尊重覆盖值（建材质时已写进去），不在这里改。返回改到的材质数。
+static func apply_rain_ripples(built: Dictionary, overrides: Dictionary, rain: float) -> int:
+	var k := clampf(rain, 0.0, 1.0)
+	if k <= 0.0:
+		return 0
+	var n := 0
+	for mat_name in WATER:
+		var sm := built.get(mat_name) as ShaderMaterial
+		if sm == null:
+			continue
+		var ov: Dictionary = overrides.get(mat_name, {}) as Dictionary
+		if ov.has("rain_ripple"):
+			continue
+		sm.set_shader_parameter("rain_ripple", k)
 		n += 1
 	return n
 
