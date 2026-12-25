@@ -1,6 +1,9 @@
 class_name BirdFlock
 extends Node3D
-## 海鸥环境生物群：4 群 × 9 只 = 36 只，单个 MultiMeshInstance3D（1 个 draw call）。
+## 海鸥环境生物群：**按地图配置**（`CarSpecs.TRACKS[<id>]["birds"]`）建，没配就没有。
+##
+## 海鸥只适合海岛 / 海岸图：atoll 的路侧 55..70 m 外就是海和沙地上空；内陆图不写
+## 这一节就不会建节点（`session._build_birds` 先看配置，空就跳过）。
 ##
 ## 程序化低模（约 16 个三角形，0 贴图）：
 ##   - 机身：白灰（顶点色 0.95）
@@ -12,17 +15,18 @@ extends Node3D
 ##   - 高度：群基准高度 ±4 m + 慢速上下起伏
 ## 拍翅在 bird.gdshader 里按局部翼展坐标做（翼根不动、翼尖摆幅最大）。
 ##
-## 群中心：沿 route.json 的中心线取 4 个采样点（SAMPLE_FRACTIONS），横向偏移
-## LATERAL（路侧 55..70 m 的海岸 / 沙地上空）再抬 ALTITUDE。
+## 群中心（配置见 CarSpecs.TRACKS 的 `birds`）：
+##   groups   群数；每群中心取 route.json 中心线上一个采样点（`sample`，不写就
+##            按 0.08..0.90 均匀撒），再横向偏移 `lateral[g]`（米，行进方向右为正）
+##            并抬高 `altitude[g]` 米。
 ##
 ## 用法（session.gd）：
-##   setup(map_id, env_cfg)   # 找不到路线 / 采样点不够时返回 false（不建节点）
+##   setup(map_id, env_cfg, birds_cfg)   # 配置空 / 找不到路线 / 采样点不够 → false
 
-const GROUPS := 4
+## 每群只数（固定）
 const PER_GROUP := 9
-const SAMPLE_FRACTIONS := [0.06, 0.32, 0.58, 0.84]
-const LATERAL := [58.0, -66.0, 72.0, -54.0]
-const ALTITUDE := [21.0, 27.0, 23.0, 30.0]
+const SAMPLE_START := 0.08
+const SAMPLE_END := 0.90
 const RADIUS_MIN := 13.0
 const RADIUS_MAX := 34.0
 const OMEGA_MIN := 0.13
@@ -38,7 +42,16 @@ var _birds: Array = []
 var _t := 0.0
 
 
-func setup(map_id: String, env_cfg: Dictionary) -> bool:
+func setup(map_id: String, env_cfg: Dictionary, birds_cfg: Dictionary) -> bool:
+	# --- 地图配置（CarSpecs.TRACKS[<id>]["birds"]）：缺项 / 长度不对 → 不建（门禁会先挡下）
+	var groups := int(birds_cfg.get("groups", 0))
+	var lateral: Array = birds_cfg.get("lateral", []) as Array
+	var altitude: Array = birds_cfg.get("altitude", []) as Array
+	if groups <= 0 or lateral.size() != groups or altitude.size() != groups:
+		return false
+	var sample: Array = birds_cfg.get("sample", []) as Array
+	if not sample.is_empty() and sample.size() != groups:
+		return false
 	var cl: Array = (MapAsset.route(map_id) as Dictionary).get("centerline", []) as Array
 	if cl.size() < 8:
 		return false
@@ -54,7 +67,7 @@ func setup(map_id: String, env_cfg: Dictionary) -> bool:
 	_mm.use_colors = false
 	_mm.use_custom_data = true
 	_mm.mesh = _build_mesh()
-	_mm.instance_count = GROUPS * PER_GROUP
+	_mm.instance_count = groups * PER_GROUP
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = RNG_SEED
@@ -62,8 +75,13 @@ func setup(map_id: String, env_cfg: Dictionary) -> bool:
 	var idx := 0
 	var lo := Vector3(INF, INF, INF)
 	var hi := Vector3(-INF, -INF, -INF)
-	for g in GROUPS:
-		var f := float(SAMPLE_FRACTIONS[g])
+	for g in groups:
+		# 采样位置：配置给了 sample 就用它，否则 0.08..0.90 均匀撒（单群落 0.5）
+		var f := 0.5
+		if not sample.is_empty():
+			f = clampf(float(sample[g]), 0.0, 1.0)
+		elif groups > 1:
+			f = lerpf(SAMPLE_START, SAMPLE_END, float(g) / float(groups - 1))
 		var ci := clampi(int(round(f * float(cl.size() - 1))), 1, cl.size() - 2)
 		var p := _pt(cl[ci])
 		var tan := _pt(cl[ci + 1]) - _pt(cl[ci - 1])
@@ -72,7 +90,7 @@ func setup(map_id: String, env_cfg: Dictionary) -> bool:
 			tan = Vector3.FORWARD
 		tan = tan.normalized()
 		var side := Vector3(-tan.z, 0.0, tan.x)
-		var center := p + side * float(LATERAL[g]) + Vector3(0.0, float(ALTITUDE[g]), 0.0)
+		var center := p + side * float(lateral[g]) + Vector3(0.0, float(altitude[g]), 0.0)
 		var dir_sign := 1.0 if g % 2 == 0 else -1.0
 		for k in PER_GROUP:
 			var radius := rng.randf_range(RADIUS_MIN, RADIUS_MAX)

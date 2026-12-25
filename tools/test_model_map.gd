@@ -230,6 +230,32 @@ func _run() -> void:
 				w_ov_bad.append("%s.%s (got %s, want %s)" % [om, key, str(got), str(want)])
 	_check(w_ov_bad.is_empty(),
 		"%s: every TRACKS water override reaches the water shader (%s)" % [map_id, str(w_ov_bad)])
+	# 地图级海鸥群配置（TRACKS[<id>]["birds"]，可选）：键名 / 长度写错 = 静默没鸟或全堆在一处
+	var birds_cfg: Dictionary = CarSpecs.TRACKS.get(map_id, {}).get("birds", {})
+	var bird_bad: Array = []
+	if not birds_cfg.is_empty():
+		for bk in birds_cfg:
+			if not CarSpecs.BIRD_KEYS.has(bk):
+				bird_bad.append("%s (unknown key)" % bk)
+		var b_groups := int(birds_cfg.get("groups", 0))
+		if b_groups <= 0:
+			bird_bad.append("groups must be > 0")
+		for arr_key in ["lateral", "altitude"]:
+			var arr: Array = birds_cfg.get(arr_key, [])
+			if arr.size() != b_groups:
+				bird_bad.append("%s size %d != groups %d" % [arr_key, arr.size(), b_groups])
+		var smp: Array = birds_cfg.get("sample", [])
+		if not smp.is_empty():
+			if smp.size() != b_groups:
+				bird_bad.append("sample size %d != groups %d" % [smp.size(), b_groups])
+			else:
+				for i in smp.size():
+					var fv := float(smp[i])
+					if fv < 0.0 or fv > 1.0 or (i > 0 and fv <= float(smp[i - 1])):
+						bird_bad.append("sample must increase in 0..1")
+						break
+	_check(bird_bad.is_empty(),
+		"%s: the TRACKS birds config is valid (%s)" % [map_id, str(bird_bad)])
 	# 天气预设（WEATHERS + TRACKS[<id>]["weathers"]）：键名 / 材质名写错都是静默无效，
 	# 换天气会「看起来改了其实没改」—— 表本身和每档合并结果都在这里验一遍
 	var wl: Array = CarSpecs.weathers_of(map_id)
@@ -587,6 +613,17 @@ func _run() -> void:
 		_check(wx_fp.size() > 1, "%s: switching weather changes the environment" % map_id)
 
 	# --- 4) the collision bodies
+	# 海鸥群：配置声明了就该建出来且群数 × 每群只数对得上；没声明就一个都不建
+	var want_birds := not birds_cfg.is_empty() and int(birds_cfg.get("groups", 0)) > 0
+	if want_birds:
+		var bf: BirdFlock = sess.bird_flock
+		_check(bf != null and bf._birds.size() == int(birds_cfg.get("groups", 0)) * BirdFlock.PER_GROUP,
+			"%s: the bird flock follows the TRACKS birds config (%s)" % [
+				map_id, str(bf._birds.size()) if bf != null else "none"])
+	else:
+		_check(sess.bird_flock == null,
+			"%s: no birds config -> no bird flock" % map_id)
+
 	var road_body := sess.get_node_or_null("RoadBody") as StaticBody3D
 	var ground_body := sess.get_node_or_null("MapGroundBody") as StaticBody3D
 	_check(road_body != null and ground_body != null, "%s: the collision bodies exist" % map_id)

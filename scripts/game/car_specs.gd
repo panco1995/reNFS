@@ -126,6 +126,10 @@ extends RefCounted
 ## 改完必须跑 `make bench` 复测 —— 光看参数看不出极速对不对。
 ## 调参工具：tools/bench_perf.gd（平直路面全油门，量 0-100 / 0-200 / 极速）。
 
+## 每张地图 `TRACKS[<id>]["birds"]` 允许出现的键（见 bird_flock.gd）。
+## 写错键名会被 test_model_map 挡下 —— 否则配置静默不生效（没鸟或位置不对）。
+const BIRD_KEYS := ["groups", "lateral", "altitude", "sample"]
+
 const TRACKS := {
 	# 模型地图（当前唯一的正式地图）：整张地图是 Blender 建好的 assets/maps/atoll/atoll.glb，
 	# 路面 / 地形 / 布景 / 碰撞（COL_*）全在模型里，游戏不再程序化生成；路线读同目录的
@@ -189,6 +193,18 @@ const TRACKS := {
 		# wave_* / foam_* / crest_foam / refract / rough_min / rough_max /
 		# sky_horizon / sky_zenith / refl_strength）；键名拼错会被 test_model_map 挡下。
 		"water": {},
+		# 海鸥群（bird_flock.gd，可选：不写这一节 = 这张图没有海鸥）。海鸥只适合
+		# 海岛 / 海岸图 —— atoll 路侧 54..72 m 外就是海面和沙滩上空；内陆图别抄。
+		#   groups   群数；群中心沿 route.json 中心线均匀撒（或按 sample）
+		#   lateral  每群横向偏移（米，行进方向右为正），长度 = groups
+		#   altitude 每群离地高度（米），长度 = groups
+		#   sample   可选：采样位置 0..1 递增，长度 = groups；不写就 0.08..0.90 均匀撒
+		# 键名 / 长度写错会被 test_model_map 挡下（否则静默没鸟或全堆在一处）。
+		"birds": {
+			"groups": 4,
+			"lateral": [58.0, -66.0, 72.0, -54.0],
+			"altitude": [21.0, 27.0, 23.0, 30.0],
+		},
 	},
 }
 

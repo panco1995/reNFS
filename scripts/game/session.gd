@@ -279,13 +279,17 @@ func _build_environment() -> void:
 		vp.msaa_3d = RenderSettings.msaa_level()
 
 
-## 海鸥群（见 bird_flock.gd）：沿 route.json 中心线撒 4 群，程序化低模 + 单 MultiMesh。
-## 路线采样点不足时 setup 返回 false，不建节点（不影响其他系统）。
+## 海鸥群（见 bird_flock.gd）：按地图配置 `TRACKS[<id>]["birds"]` 在路线两侧上空建几群
+## （程序化低模 + 单 MultiMesh）。没配这一节的地图不建节点；配置有缺 / 路线采样不足
+## 时 setup 返回 false 也不建（不影响其他系统）。
 func _build_birds() -> void:
+	var birds_cfg: Dictionary = track.get("birds", {}) as Dictionary
+	if birds_cfg.is_empty():
+		return
 	var flock := BirdFlock.new()
 	flock.name = "BirdFlockRoot"
 	add_child(flock)
-	if not flock.setup(map_id, env_cfg):
+	if not flock.setup(map_id, env_cfg, birds_cfg):
 		bird_flock = null
 		remove_child(flock)
 		flock.free()
