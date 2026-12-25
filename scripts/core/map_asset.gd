@@ -87,9 +87,19 @@ static func start_spec(map_id: String) -> Dictionary:
 	return _gate_spec(r.get("start", {}), 0, "start")
 
 
+## 发车位（车实际生成的位置，route.json 的可选 `spawn` 字段）：形状与起终点门一致。
+## 起点线后方的格位（车停在门架后面，起步后再过线）；旧地图没有 `spawn` 就退回 `start`。
+static func spawn_spec(map_id: String) -> Dictionary:
+	var r := route(map_id)
+	if r.is_empty():
+		return _gate_spec({}, 0, "start")
+	return _gate_spec(r.get("spawn", r.get("start", {})), 0, "start")
+
+
 ## 起跑点与朝向：{ "point": Vector3, "yaw": float }。没有 route.json 时返回零点。
+## 读 `spawn`（发车位），没有该字段时退回起点线。
 static func start(map_id: String) -> Dictionary:
-	var sp := start_spec(map_id)
+	var sp := spawn_spec(map_id)
 	return {"point": sp.get("position", Vector3.ZERO), "yaw": float(sp.get("yaw", 0.0))}
 
 

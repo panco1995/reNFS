@@ -43,6 +43,9 @@ KERB_W = 1.2               # m
 DECK_Z = 1.0               # m, causeway deck height over the lagoon
 LAND_Z = 2.6               # m, nominal road height on land
 PIT_SIDE = 1               # +1 = pit lane on the left (infield) of the main straight
+## 发车位（车实际生成的格位）在起终点线后方多少米：车停在起点门架后面，开门就能看到
+## 倒计时灯 / 门架横幅，起步后再过线。route_export 会把它写成 route.json 的 `spawn`。
+SPAWN_BACK_M = 8.0
 
 # design units (trace pixels): the circuit spans x +-836, y +-349
 ISLAND = dict(cx=0.0, cy=5.0, a=940.0, b=430.0, n=3.5)

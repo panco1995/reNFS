@@ -316,13 +316,38 @@ if os.path.isfile(route_json):
     if len(cp_idx) == len(rt["checkpoints"]) and len(cp_idx) > 0:
         cp_dev = max(float(np.linalg.norm(
             np.array([c["x"], c["y"], c["z"]]) - want[int(j)])) for j, c in zip(cp_idx, rt["checkpoints"]))
+    # optional spawn slot (grid position behind the start line): must sit on the centreline
+    # polyline, point the same way as the tangent, and be behind the line by a sane distance
+    spw = rt.get("spawn")
+    spawn_dev = 0.0
+    spawn_back = 0.0
+    spawn_yaw_ok = True
+    if spw:
+        p = np.array([spw["x"], spw["y"], spw["z"]], dtype=np.float64)
+        ab = np.roll(want, -1, axis=0) - want
+        ap = p[None, :] - want
+        t = np.clip((ap * ab).sum(1) / np.maximum((ab ** 2).sum(1), 1e-12), 0.0, 1.0)
+        closest = want + t[:, None] * ab
+        dist = np.linalg.norm(closest - p, axis=1)
+        j = int(np.argmin(dist))
+        spawn_dev = float(dist[j])
+        spawn_back = (float(st["s"]) - float(spw.get("s", 0.0))) % float(rt["length_m"])
+        seg_t = ab[j] / max(float(np.linalg.norm(ab[j])), 1e-9)
+        fwd = np.array([float(spw.get("tx", 0.0)), 0.0, float(spw.get("tz", 1.0))])
+        spawn_yaw_ok = bool(np.linalg.norm(fwd) > 0.0
+                            and float(np.dot(fwd / np.linalg.norm(fwd), seg_t)) > 0.99)
+        spawn_ok = spawn_dev < 0.05 and 0.0 < spawn_back < 200.0 and spawn_yaw_ok
+    else:
+        spawn_ok = True
     check("route_json_in_godot_axes",
           dev < 0.02 and s_dev < 0.05 and cp_dev < 0.05 and "s" in st and
           len(rt["checkpoints"]) == CHECKPOINT_COUNT == len(cp_idx) and rt["closed"] and
-          abs(rt["length_m"] - length) < 2.0 and abs(rt["road_width_m"] - 12.0) < 0.01,
+          abs(rt["length_m"] - length) < 2.0 and abs(rt["road_width_m"] - 12.0) < 0.01 and spawn_ok,
           dict(points=len(GP), axis_error_m=round(dev, 4), start_error_m=round(s_dev, 4),
                checkpoint_error_m=round(cp_dev, 4), checkpoints=len(rt["checkpoints"]),
-               centerline_checkpoints=len(cp_idx), length_m=rt["length_m"]))
+               centerline_checkpoints=len(cp_idx), length_m=rt["length_m"],
+               has_spawn=bool(spw), spawn_error_m=round(spawn_dev, 4),
+               spawn_back_m=round(spawn_back, 2), spawn_yaw_ok=spawn_yaw_ok))
 else:
     check("route_json_in_godot_axes", False, dict(path=route_json, exists=False))
 

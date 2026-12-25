@@ -91,6 +91,21 @@ func _run() -> void:
 		and (start_spec.get("forward", Vector3.ZERO) as Vector3).dot(
 			Vector3(float(st.get("tx", 0.0)), 0.0, float(st.get("tz", 1.0))).normalized()) > 0.99,
 		"%s: MapAsset.start_spec gives the generic start/finish marker" % map_id)
+	# 发车位（可选 spawn）：车实际生成的格位在起点线后方、中心线上；没有该字段就退回起点线
+	var spw: Dictionary = route.get("spawn", st)
+	var spawn_pt := Vector3(float(spw.get("x", 0.0)), float(spw.get("y", 0.0)), float(spw.get("z", 0.0)))
+	_check(_dist_to_centerline(spawn_pt) < 1.0,
+		"%s: the spawn point sits on the centreline (%.2f m off)" % [map_id, _dist_to_centerline(spawn_pt)])
+	var spawn_spec: Dictionary = MapAsset.spawn_spec(map_id)
+	_check((spawn_spec.get("position", Vector3.ZERO) as Vector3).distance_to(spawn_pt) < 0.05
+		and (spawn_spec.get("forward", Vector3.ZERO) as Vector3).dot(
+			Vector3(float(spw.get("tx", 0.0)), 0.0, float(spw.get("tz", 1.0))).normalized()) > 0.99,
+		"%s: MapAsset.spawn_spec gives the grid slot (behind the line)" % map_id)
+	if route.has("spawn"):
+		var spawn_back := fposmod(float(start_spec.get("s", 0.0)) - float(spw.get("s", 0.0)),
+			float(route.get("length_m", 1.0)))
+		_check(spawn_back > 1.0 and spawn_back < 60.0,
+			"%s: the spawn slot is %.1f m behind the start line" % [map_id, spawn_back])
 	var bad_cp := 0
 	var worst_cp := 0.0
 	for raw in cps:
@@ -248,7 +263,9 @@ func _run() -> void:
 		_check(absf(hy - sess.spawn_point.y) < 0.3,
 			"%s: spawn rests on the road surface (ray %.2f, spawn %.2f)" % [map_id, hy, sess.spawn_point.y])
 		_check(hit.collider == road_body, "%s: the spawn ray hits RoadBody" % map_id)
-		_check(absf(hy - sp.y) < 0.3, "%s: road height at the start matches route.json (y=%.2f)" % [map_id, hy])
+		_check(absf(hy - sess.spawn_point.y) < 0.3 and absf(hy - spawn_pt.y) < 0.3,
+			"%s: road height at the spawn matches route.json (ray %.2f, spawn y=%.2f)" % [
+				map_id, hy, spawn_pt.y])
 
 	# --- 6) the wheels rest on the ground
 	#
@@ -309,10 +326,11 @@ func _run() -> void:
 		_check(off == 0, "%s: every gate stands over the road (%d off)" % [map_id, off])
 		_check(cp_gates == cps.size(), "%s: one gate per route checkpoint (%d/%d)" % [
 			map_id, cp_gates, cps.size()])
+		var start_pos: Vector3 = start_spec.get("position", Vector3.ZERO)
 		_check(start_gate != null and start_gate.name == "StartFinish"
 			and int(start_gate.get_meta("gate_index", -1)) == 0
-			and start_gate.global_position.distance_to(sess.spawn_point + Vector3(0.0, 3.0, 0.0)) < 0.5,
-			"%s: start/finish gate sits on the route start" % map_id)
+			and start_gate.global_position.distance_to(start_pos + Vector3(0.0, 3.0, 0.0)) < 0.5,
+			"%s: start/finish gate sits on the route start (start line, not the grid slot)" % map_id)
 
 	# --- 8) the minimap chain
 	var chains: Array[PackedVector3Array] = MapAsset.chains(map_id)

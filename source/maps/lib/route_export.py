@@ -32,14 +32,24 @@ def write_centerline_json(tr, out_path):
     return out_path
 
 
-def write_route_json(tr, map_id, out_path):
-    """The route data the game reads: start line, checkpoints and the centreline, all in
-    **Godot axes** (x = Blender x, y = Blender z, z = -Blender y — the glTF Y-up conversion).
+def write_route_json(tr, map_id, out_path, spawn_back=None):
+    """The route data the game reads: start line, spawn slot, checkpoints and the centreline,
+    all in **Godot axes** (x = Blender x, y = Blender z, z = -Blender y — the glTF Y-up
+    conversion).
 
-    The game spawns on `start`, turns the checkpoints into gates and draws the centreline on
-    the minimap, so a wrong axis here is silent: the car appears underground or off the map.
+    `start` is the start/finish line (gate 0, and where the gantry stands); `spawn` (optional,
+    written when `spawn_back > 0`) is the grid slot `spawn_back` metres *behind* the line
+    along the centreline — the game spawns the car there so it starts behind the gantry and
+    crosses the line after the lights go out.  `spawn_back` defaults to the map's
+    `layout.SPAWN_BACK_M` (0 = no `spawn` field; the car spawns on `start`, old behaviour).
+
+    The game spawns on `spawn` (or `start`), turns the checkpoints into gates and draws the
+    centreline on the minimap, so a wrong axis here is silent: the car appears underground
+    or off the map.
     """
     S = L.SCALE
+    if spawn_back is None:
+        spawn_back = float(getattr(L, "SPAWN_BACK_M", 0.0))
     P = np.stack([tr.x * S, tr.z, -tr.y * S], axis=1)              # Godot (x, y, z)
     n = len(P)
     tan = np.roll(P, -1, axis=0) - np.roll(P, 1, axis=0)
@@ -72,6 +82,23 @@ def write_route_json(tr, map_id, out_path):
         checkpoints=cps,
         centerline=[[round(float(v), 2) for v in p] for p in P],
     )
+
+    if spawn_back > 0.0:
+        # interpolate the centreline `spawn_back` metres behind the start sample
+        dsf = float(tr.ds) * S
+        f = (i0 - float(spawn_back) / dsf) % n
+        a = int(np.floor(f))
+        b = (a + 1) % n
+        t = f - a
+        pos = P[a] * (1.0 - t) + P[b] * t
+        tv = tan[a] * (1.0 - t) + tan[b] * t
+        tv /= np.linalg.norm(tv)
+        s_m = (float(tr.s[i0]) * S - float(spawn_back)) % (float(tr.L_design) * S)
+        data["spawn"] = dict(
+            x=round(float(pos[0]), 3), y=round(float(pos[1]), 3), z=round(float(pos[2]), 3),
+            tx=round(float(tv[0]), 5), tz=round(float(tv[2]), 5), s=round(float(s_m), 2),
+            yaw=round(float(np.arctan2(-tv[0], -tv[2])), 5))
+
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     with open(out_path, "w") as f:
         json.dump(data, f)
