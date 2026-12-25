@@ -7,8 +7,8 @@
 | 项 | 数值 |
 | --- | --- |
 | 对象总数 | **5145** = 网格 5132（可见 5128 + 碰撞 `COL_*` 4）+ 曲线 1（`Track_Centerline`）+ 灯 1（`Sun`）+ 相机 11（`Cam_*`）；GLB 里是 5128 个网格节点 / 207 个 mesh |
-| 共享 mesh 数 / 唯一三角 | **207** 个非碰撞 mesh / **743,780** tri |
-| 实例化三角（含重复摆放） | **2,582,383** tri（验收预算上限 3,000,000） |
+| 共享 mesh 数 / 唯一三角 | **207** 个非碰撞 mesh / **747,504** tri |
+| 实例化三角（含重复摆放） | **2,586,107** tri（验收预算上限 3,000,000） |
 | 碰撞三角（`COL_*`） | 62,256 tri |
 | 材质 | **68** 个，全部来自 `source/maps/lib/palette.py` |
 | 家族（`objects.json` 的 `families`） | 72 |
@@ -18,15 +18,15 @@
 
 | 家族 | 对象 | 三角 | 集合 | 材质 | 生成 | 复用 |
 | --- | ---: | ---: | --- | --- | --- | --- |
-| `Track_Road` | 1 | 36,944 | Track | `Track_Asphalt` / `Track_Deck_Planks` / `Track_Paint` | `lib/track_kit.py::build_road` | 直接复用（按 layout 协议） |
+| `Track_Road` | 1 | 36,944 | Track | `Track_Asphalt` / `Track_Deck_Planks` / `Track_Paint` / `Timber_Dark` | `lib/track_kit.py::build_road` | 直接复用（按 layout 协议）；木桥段侧面 / 底面用 `Timber_Dark`（米制 UV 的 u 在竖直侧面上为常数会被抽成竖条） |
 | `Track_Kerbs` | 1 | 9,552 | Kerbs | `Kerb_Red` / `Kerb_White` | `track_kit.build_kerbs` | 直接复用 |
 | `Track_PitLane` | 1 | 2,220 | Track | `Track_Asphalt` / `Track_Paint` | `track_kit.build_pit_lane` | 直接复用（`PIT_SIDE` 决定左右） |
 | `Track_Markings` | 1 | 72 | Track | `Track_Paint` | `track_kit.build_markings` | 复用（12 个发车格框；起跑线 / 格号是独立对象，见下两行） |
 | `Track_StartLine` | 1 | 2 | Track | `Track_Paint` | `track_kit.build_markings` | 复用；纯白 0.45 m 横带、全路宽 12 m、c z +0.012 m，居中于 `tr.i_start`（= `route.json` `start` = 门 0 = `StartFinish`）；**不是棋盘格** —— 棋盘格留在 13 座门架横幅上，避免视觉重复 |
 | `Track_SlotNum`（`Track_SlotNum_01..12`） | 12 | 640 | Track | `Track_Paint` | `track_kit.build_markings` + `_text` / `_flush_texts`（字体曲线转 mesh，`resolution_u=4`） | 复用；双位编号 `"01"`..`"12"`，平贴内倾 / 坡度路面，读向朝驶来车手；首排与 `route.json` `spawn` 同读 `layout.SPAWN_BACK_M=8 m`，往后每 8 m 一排、横向交替 ±2.6 m（编号比格框中心再后 0.8 m） |
 | `Track_Centerline` | 1 | 曲线 | Track | — | `track_kit.build_centerline` | 复用；cyclic 曲线带 `length_m` / `road_width_m`，验收按它算路线 |
-| `Track_Deck_Rails` | 1 | 15,168 | Barriers | `Timber` | `track_kit.build_deck_structure` | 复用（跨海 / 木桥段，`tr.deck` 为真处才生成） |
-| `Track_Deck_Piles` | 1 | 6,936 | Track | `Timber_Dark` | `track_kit.build_deck_structure` | 同上 |
+| `Track_Deck_Rails` | 1 | 18,960 | Barriers | `Timber` | `track_kit.build_deck_structure` | 复用（跨海 / 木桥段，`tr.deck` 为真处才生成：两侧栏杆 + ±4.6 纵梁 + 甲板边缘边梁） |
+| `Track_Deck_Piles` | 1 | 6,936 | Track | `Timber_Dark` | `track_kit.build_deck_structure` | 同上（桥桩 + 12.3 m 横梁，梁端伸进边梁里不外露） |
 | `Barrier_Guardrail` | 1 | 61,096 | Barriers | `Barrier_Steel` | `track_kit.build_guardrails` | 直接复用（W 型护栏 ribbon + 立柱） |
 | `Barrier_Guardrail_Posts` | 1 | 26,208 | Barriers | `Barrier_Steel` | `track_kit.build_guardrails` | 直接复用（**2184** 根立柱，每 2 个采样一根） |
 | `Barrier_TireWall` | 1 | 26,260 | Barriers | `Barrier_TireWall` / `_Band` | `track_kit.build_tire_walls` | 直接复用（弯半径 < 70 m 的弯外侧，长 **891 m**） |
@@ -42,8 +42,8 @@
 
 | 家族 | 对象 | 三角 | 集合 | 材质 | 生成 | 复用 |
 | --- | ---: | ---: | --- | --- | --- | --- |
-| `Sign_Gantry` | 13（`START_FINISH` + `CHECKPOINT_01..12`） | 31,192 | Signage | `Barrier_Steel` | `lib/track_kit.py::build_gantry` | 直接复用（桁架 + 立柱；`CHECKPOINT_COUNT` 可改） |
-| `Sign_Gantry_Banner` | 13 | 8,288 | Signage | `Sign_Banner_Blue/White/Back` | `track_kit.build_gantry` | 直接复用（**横幅无文字**；满幅 0.55 m 方格 20×2、11.0 × 1.10 m、无边框；起点与检查点统一蓝白（靠倒计时灯区分起点）；正面 2×2 细分 + 背面同网格；Godot `banner.gdshader` 布面风吹） |
+| `Sign_Gantry` | 13（`START_FINISH` + `CHECKPOINT_01..12`） | 31,156 | Signage | `Barrier_Steel` | `lib/track_kit.py::build_gantry` | 直接复用（桁架 + 立柱；`CHECKPOINT_COUNT` 可改；木桥段立柱 `half = 5.70` 站在甲板边缘、栏杆内侧，带钢底板，腿底不埋地） |
+| `Sign_Gantry_Banner` | 13 | 8,256 | Signage | `Sign_Banner_Blue/White/Back` | `track_kit.build_gantry` | 直接复用（**横幅无文字**；满幅 0.55 m 方格 20×2、11.0 × 1.10 m、无边框；起点与检查点统一蓝白（靠倒计时灯区分起点）；正面 2×2 细分 + 背面同网格；Godot `banner.gdshader` 布面风吹） |
 | `Sign_Gantry_Hang` | 13 | 1,404 | Signage | `Barrier_Steel` | `track_kit.build_gantry` | 直接复用（9 条吊带挂横梁；纯装饰，不进 `Sign_Gantry` 计数） |
 | `Sign_Board_Frames` | 1 | 3,252 | Signage | `Barrier_Steel` / `Sign_Banner_White` | `track_kit.build_signage` | 直接复用（45 块距离牌框架） |
 | `Sign_Dist` | 45 | 1,500 | Signage | `Sign_Text_Black` | `track_kit._text` + `_flush_texts`（`build_signage` 调用） | 复用；文字已转 mesh（glTF 不带字体） |

@@ -70,10 +70,10 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | glb 材质名 | Blender 侧来源 | Godot 处理 | 投影 / 贴图 |
 | --- | --- | --- | --- |
 | `Track_Asphalt` | `track.py`（`Track_Road` 沥青段） | `MATERIALS` → 贴图 PBR | 米制 UV（u=横向 m，v=沿路里程 m）· `asphalt_04` |
-| `Track_Deck_Planks` | `track.py`（`Track_Road` 木桥段） | `MATERIALS` | 米制 UV（tile 2.4×1.2 m）· `weathered_brown_planks` |
+| `Track_Deck_Planks` | `track.py`（`Track_Road` 木桥段顶面） | `MATERIALS` | 米制 UV（tile 2.4×1.2 m）· `weathered_brown_planks`；只给顶面（侧面 lat 恒定、u 不变，用它会抽成竖条） |
 | `Terrain_Sand` / `Terrain_Soil` / `Terrain_ReefRock` | `terrain.py`（`Terrain_Island_Seabed` 三个材质槽，按面分配） | 三层合成一个 `Terrain_Blend` 材质 → `terrain_blend.gdshader` | 三平面 · `sand_01` / `park_dirt` / `coral_ground_02`，按 `masks` 顶点色 R/G 混合；另叠水位线湿沙带（压暗 + 降粗糙度）和水下焦散（两层移动等值线噪声，`caustic_noise` 运行时生成） |
 | `Reef_Rock` | `props.py`（礁石） | `MATERIALS` | 三平面 1.6 m · `coral_ground_02` |
-| `Timber` / `Timber_Dark` | `track.py`（桥栏杆 / 桥桩） | `MATERIALS` | 三平面 · `weathered_brown_planks` |
+| `Timber` / `Timber_Dark` | `track.py`（桥栏杆 / 纵梁 + 边梁 / 桥桩 + 横梁 / 甲板侧面与底面） | `MATERIALS` | 三平面 · `weathered_brown_planks` |
 | `Villa_Thatch` | `buildings.py`（茅草屋顶） | `MATERIALS` | 三平面 · `reed_roof_04` |
 | `Palm_Trunk` | `flora.py` | `FOLIAGE["Palm_Trunk"]`（`"mat"` 指向 `MATERIALS` 同名项） | 三平面 0.9 m · `palm_bark` + 风摆 |
 | `Palm_Frond` / `Palm_Coconut` / `Shrub_Leaf` / `Shrub_Stem` / `Tree_Leaf` / `Banana_Leaf` / `Banana_Stem` / `Pandanus_Leaf` / `Grass_Blade` | `flora.py` | `FOLIAGE`（纯色路径） | 无贴图：底色→叶尖色渐变 + 三平面噪声斑驳 + 风摆 + 逆光 + alpha 轮廓（按叶卡 UV `discard` 裁出叶形 / 锯齿 / 撕裂边，不用贴图；参数 `cut`）+ 叶片级细节（叶脉 `vein` / 枯边 `dry` / 每叶色相抖动 `hue`；树干 / 椰子 / 茎不写 = 关闭） |

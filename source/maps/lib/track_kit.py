@@ -198,9 +198,13 @@ def build_road(tr, mats):
                 lat.append(-ROAD_HALF)
                 dz.append(-d)
             base = 2 if is_deck else 0
-            seg = [base, base, 1, base, 1, base, base] + ([base] if is_deck else [])
+            # 木桥段甲板的两个竖直侧面 + 底面用 Timber_Dark（slot 3）：米制 UV 的 u = 横向米数
+            # 在侧面（lat 恒为 +-ROAD_HALF）不变，用桥面贴图会被抽成竖条；换成三平面的深色木作
+            # 与横梁 / 桥桩同料，侧面读作连续木裙边。陆地段的裙边埋在地下，保持原样。
+            seg = [3, base, 1, base, 1, base, 3, 3] if is_deck else [base, base, 1, base, 1, base, base]
             rib.add(ribbon(tr, run, lat, dz), seg)
-    return rib.build("Track_Road", "Track", [mats["asphalt"], mats["paint"], mats["deck"]], sharp_angle=35)
+    return rib.build("Track_Road", "Track",
+                     [mats["asphalt"], mats["paint"], mats["deck"], mats["timber_dark"]], sharp_angle=35)
 
 
 def build_kerbs(tr, mats):
@@ -286,9 +290,13 @@ def build_pit_wall(tr, mats):
 
 
 def build_deck_structure(tr, mats):
-    """Timber rails on the deck edges, piles, cross beams and stringers.
+    """Timber rails on the deck edges, piles, cross beams, stringers and edge girders.
 
     DECK_Z is only 1.0 m above the water, so the whole substructure is kept above z = 0.4.
+    The cross beams stop at +-6.15 m and frame into a longitudinal edge girder at the deck
+    edge (lat 5.98..6.20, z 0.38..0.72 abs) so no beam end pokes out past the deck as a
+    floating stub: from the side the girder hides the beam ends, from below they meet its
+    inner face.
     """
     rib = Rib()
     mb = C.MB()
@@ -308,15 +316,20 @@ def build_deck_structure(tr, mats):
         if len(run) < 2:
             continue
         for sgn in (1, -1):
-            lat = sgn * 4.6 + np.array([-0.15, -0.15, 0.15, 0.15, -0.15])
-            dz = np.array([-0.55, -0.2, -0.2, -0.55, -0.55])
-            lat2, dz2 = mirror(lat, dz, 1)
-            rib.add(ribbon(tr, run, lat2, dz2), 0)
+            # longitudinal stringers at +-4.6 (0.30 x 0.35) and the edge girder at the deck
+            # edge (0.22 x 0.34, z 0.38..0.72 abs): the girder top tucks up behind the deck
+            # skirt, its bottom sits below the cross beams (z 0.40..0.70)
+            for (lat, dz) in [
+                (np.array([4.45, 4.45, 4.75, 4.75, 4.45]), np.array([-0.55, -0.2, -0.2, -0.55, -0.55])),
+                (np.array([5.98, 5.98, 6.20, 6.20, 5.98]), np.array([-0.62, -0.28, -0.28, -0.62, -0.62])),
+            ]:
+                lat2, dz2 = mirror(lat, dz, sgn)
+                rib.add(ribbon(tr, run, lat2, dz2), 0)
         for f in run[::4]:
             fr = frame(tr, np.array([f]))
             zc = float(fr["z"][0])
             M = matrix_at(tr, f, 0.0, -0.45)
-            mb.box((0, 0, 0), (0.35, 12.6, 0.30), mat=0, matrix=M)
+            mb.box((0, 0, 0), (0.35, 12.3, 0.30), mat=0, matrix=M)
             for sgn in (1, -1):
                 p = pts(tr, np.array([f]), sgn * 4.6)[0]
                 bed = float(L.terrain(p[0], p[1]))
@@ -457,15 +470,22 @@ def build_gantry(tr, f, label, mats, start=False):
     mb = C.MB()
     fi = int(f) % tr.n
     deck = bool(tr.deck[fi])
-    half = 6.15 if deck else float(tr.bar_off[fi]) + 0.9
+    # On the deck the truss legs stand on the timber deck itself, inside the edge fence:
+    # the 0.5 m leg cluster spans half +- 0.295, so half = 5.70 puts the outer tube at
+    # 5.995 (clear of the fence's inner face at 6.02) and the whole cluster on the 12 m
+    # deck.  Legs stop on the deck surface (z = 0) instead of being buried to -0.6.
+    half = 5.70 if deck else float(tr.bar_off[fi]) + 0.9
+    leg_z0 = 0.0 if deck else -0.6
     M = matrix_at(tr, f, 0.0, 0.0)
     top, bot = 7.1, 6.3
     r = 0.045
     for sgn in (1, -1):
         y = sgn * half
+        if deck:
+            mb.box((0.0, y, 0.045), (0.60, 0.60, 0.08), mat=0, matrix=M)  # base plate on the planks
         for dx in (-0.25, 0.25):
             for dy in (-0.25, 0.25):
-                mb.cyl((dx, y + dy, -0.6), (dx, y + dy, top), r, sides=6, mat=0, matrix=M, caps=False)
+                mb.cyl((dx, y + dy, leg_z0), (dx, y + dy, top), r, sides=6, mat=0, matrix=M, caps=False)
         for z in np.arange(0.0, top, 1.0):
             c = [(-0.25, y - 0.25), (0.25, y - 0.25), (0.25, y + 0.25), (-0.25, y + 0.25)]
             for a in range(4):

@@ -621,7 +621,7 @@
    "ok": true,
    "detail": {
     "path": "/Users/tm00013/reNFS/assets/maps/atoll/atoll.glb",
-    "size_mb": 28.76
+    "size_mb": 28.9
    }
   },
   "centerline_json_exported": {
@@ -652,8 +652,8 @@
    "detail": {
     "mesh_objects": 5128,
     "unique_meshes": 207,
-    "unique_tris": 743780,
-    "instanced_tris": 2582383,
+    "unique_tris": 747504,
+    "instanced_tris": 2586107,
     "collision_tris": 62256
    }
   }

@@ -6,8 +6,8 @@
   "objects": 5145,
   "mesh_objects": 5128,
   "unique_meshes": 207,
-  "unique_tris": 743780,
-  "instanced_tris": 2582383,
+  "unique_tris": 747504,
+  "instanced_tris": 2586107,
   "collision_tris": 62256,
   "materials": 68,
   "families": 72
@@ -1295,7 +1295,7 @@
     "Sign_Gantry_CHECKPOINT_12",
     "Sign_Gantry_START_FINISH"
    ],
-   "tris_total": 31192,
+   "tris_total": 31156,
    "materials": [
     "Barrier_Steel"
    ],
@@ -1329,7 +1329,7 @@
     "Sign_Gantry_CHECKPOINT_12_Banner",
     "Sign_Gantry_START_FINISH_Banner"
    ],
-   "tris_total": 8288,
+   "tris_total": 8256,
    "materials": [
     "Sign_Banner_Back",
     "Sign_Banner_Blue",
@@ -1507,7 +1507,7 @@
    "mesh_names": [
     "Track_Deck_Rails"
    ],
-   "tris_total": 15168,
+   "tris_total": 18960,
    "materials": [
     "Timber"
    ],
@@ -1591,6 +1591,7 @@
    ],
    "tris_total": 36944,
    "materials": [
+    "Timber_Dark",
     "Track_Asphalt",
     "Track_Deck_Planks",
     "Track_Paint"
