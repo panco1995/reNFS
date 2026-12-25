@@ -94,7 +94,7 @@ const TABS := [
 ##
 ## bind 为空 = 还没实现，置灰。bind 有值 = 真接上的设置：
 ##   "look:<Opt>"   → LookSettings.Opt 的名字
-##   "render:<Opt>" → RenderSettings.Opt 的名字（辉光 / 反射 / 遮蔽 / 柔影 / 抗锯齿）
+##   "render:<Opt>" → RenderSettings.Opt 的名字（辉光 / 反射 / 遮蔽 / 体积雾 / 柔影 / 抗锯齿）
 ##   "display:<项>" → DisplaySettings（fullscreen / resolution）
 ##   "i18n:lang"    → 界面语言（OptionsPanel 自己处理）
 ##
@@ -130,6 +130,7 @@ const PAGES := {
 			{"name_key": "options.row.glow", "bind": "render:glow"},
 			{"name_key": "options.row.ssr", "bind": "render:ssr"},
 			{"name_key": "options.row.ssao", "bind": "render:ssao"},
+			{"name_key": "options.row.volumetric_fog", "bind": "render:volumetric_fog"},
 			{"name_key": "options.row.soft_shadow", "bind": "render:soft_shadow"},
 			{"name_key": "options.row.antialiasing", "bind": "render:antialiasing"},
 			{"name_key": "options.row.camera_view", "bind": "look:view"},
@@ -578,6 +579,8 @@ func _render_opt(name: String) -> int:
 			return RenderSettings.Opt.SSR
 		"ssao":
 			return RenderSettings.Opt.SSAO
+		"volumetric_fog":
+			return RenderSettings.Opt.VOLUMETRIC_FOG
 		"soft_shadow":
 			return RenderSettings.Opt.SOFT_SHADOW
 		"antialiasing":

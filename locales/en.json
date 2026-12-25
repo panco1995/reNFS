@@ -110,6 +110,7 @@
   "options.row.resolution": "Resolution",
   "options.row.ssr": "Screen-Space Reflections",
   "options.row.ssao": "Ambient Occlusion",
+  "options.row.volumetric_fog": "Volumetric Fog",
   "options.row.soft_shadow": "Soft Shadows",
   "options.row.antialiasing": "Anti-Aliasing",
   "options.row.mouse_look": "Mouse Look",

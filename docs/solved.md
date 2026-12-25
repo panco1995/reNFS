@@ -11,6 +11,7 @@
 - **低扭矩车起步发木**：上游起步要等发动机空转到 `clutch_out_rpm` 才接合离合。现在踩油门时离合从怠速线性滑磨接合，空挡立即挂 1 挡。
 - **落地扎进路面 / 胎顶插翼子板 / 急刹前唇刮地**：胎壁压缩 + 硬限位 + bump stop 改用地面法线，`rest` 统一 0.5；低前唇车抬 `ride_height`（实现为轮子挂点下移，操控零影响）。细节见[车辆物理与配色](vehicle-physics.md#悬挂行程与轮胎穿模)。防复发：`test_suspension`。
 - **轮胎 30°~40° 侧偏犁地**：GEVP 刷子胎没有过峰回落，已换成简化 Pacejka（峰值 6.9°、峰后回落、摩擦圆、载荷敏感）。防复发：`make probe` / `make bench`。
+- **撞车音效 / 镜头抖动 / 火花一直不触发**：`RigidBody3D` 没有 `get_contact_impulse`（只有 `get_contact_count`），早先的 `_on_body_entered` 调它拿到 null、冲量恒为 0 → `strength` 永远 0。接触点 / 法线 / 冲量要走 `PhysicsServer3D.body_get_direct_state(vehicle.get_rid())`：遍历 `get_contact_count()`，优先本次碰撞对象且冲量最大的那个接触（`get_contact_impulse(ci).length()` 42 km/h 撞地形约 12500），`get_contact_local_position/local_normal` 都是全局坐标。`body_entered` 回调和 `_physics_process` 里都能读。防复发：`auto_test` 的撞墙段（镜头抖动 / 火花）与 `test_camera` 的震动检查。
 - **高速满舵反而转不动 / 手刹漂移反打没反应**：锁转角不随车速、车身侧偏收紧；防滑介入误判且介入时挡掉反打。已改成速度敏感锁转角 + 漂移反打放开 + 横摆误差判据（见 vehicle-physics）。防复发：`make probe`。
 
 ## 音频
@@ -29,6 +30,7 @@
 - **地图地形发黑、棕榈发黄绿**：glb 的顶点色是**数据通道**（地形 `masks`：R=礁石 / G=植被、植物 `Wind`：R=摆动 / G=高度，B 都是 0），Godot 导入器一律 `vertex_color_use_as_albedo = true`，B 通道 0 把颜色乘没。`MapMaterials.apply()` 统一关掉；读顶点色的 shader 直接读 `COLOR` 即可，不靠 albedo 乘色。防复发：`test_model_map` 检查没有材质开着 `vertex_color_use_as_albedo`。
 - **自定义 shader 里法线图采样出「朝下的法线」**：法线图按 `compress/normal_map=1` 导入会压成 RGTC（只有 R/G 两通道，Godot 自己的材质在 shader 里重建 B），自定义 shader 直接 `texture()` 取不到蓝通道，法线方向整个翻掉（地形全黑）。做法：法线图改 BC7 三通道（`compress/normal_map=0` + `compress/high_quality=true`），shader 里也不加 `hint_normal`。防复发：地形 shader 渲染结果看得到正常受光（见 `terrain_blend.gdshader`）。
 - **把 `sampler2D` 传给同一个 helper 函数会编译失败**：报 `Sampler argument 0 of function 'tri_sample' called more than once using textures that differ in either filter, repeat, or texture hint setting` —— 噪声图没写 `filter_linear_mipmap_anisotropic`，和贴图 sampler 的 hint 不一致。做法：所有会传进同一个三平面 helper 的 sampler 用完全相同的 filter/repeat hint（`foliage.gdshader` 的 `detail_noise` 和贴图一致）。
+- **一次性发射器「在发射」却一个粒子都没有**：`GPUParticles3D.amount_ratio` 默认 1，但 `FxAssets.new_emitter()` 为省开销建好即设 0（平时不模拟的发射器）；回火这类按需 `restart()` 的 one_shot 发射器要先写 `amount_ratio = 1.0`，否则 `emitting` 走过一轮、`restart()` 也不出粒子（尾气烟常驻发射所以看不出来，只有回火 / 火花这种一次性发射会空）。撞墙火花在 `burst()` 里同时写 `amount_ratio`，回火在 `_make_flame()` 里写死 1.0。
 - **木屋细节件配太暗会糊成一团黑**：`Villa_Trim` 第一次给 glb 基色 (0.10, 0.066, 0.042)（线性转 sRGB ≈ 0.35）加 planks `tint 0.34`，叠上阴影面后门窗框 / 椽头 / 甲板收边和墙板分不出层次；木件 `tint` 要落在门（0.42）和墙板（0.86）之间、约 0.55–0.60（最终 0.58/0.47/0.37），阴面阳面都读得出框线。
 - **弯道箭头牌插进护栏**：`Sign_Arrow_Boards` 原来中心按 `bar_off + 0.7` 摆，但牌宽 1.9 m、立柱在 ±0.8 m，内侧立柱落到 `bar_off - 0.10`、牌面内缘落到 `bar_off - 0.25`，与护栏带（`bar_off -0.08..+0.04`、立柱 `+0.10`）直接穿插。中心要退到 `bar_off + 1.25`（内侧立柱 `+0.45`、牌内缘 `+0.30`）才完全在护栏外；距离牌（`bar_off + 1.3`）本来就够远。
 - **给非标牌物体加文字漏了 flush**：`_text()` 只是排队，`_flush_texts()` 只在 `build_signage()` 末尾调一次；在 `build_pit_building()` 里排门号牌 / 楼名文字后必须自己再调一次 `_flush_texts()`，否则文字永远不生成也不报错（门号牌只剩空蓝板）。建筑文字用 `coll_name="Props"`，`verify.py` 的 Signage 文本检查不会管它们。

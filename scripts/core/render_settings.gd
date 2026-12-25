@@ -1,6 +1,6 @@
 class_name RenderSettings
 extends RefCounted
-## 画面设置：辉光、屏幕空间反射、环境光遮蔽、柔和阴影、抗锯齿。
+## 画面设置：辉光、屏幕空间反射、环境光遮蔽、柔和阴影、抗锯齿、体积雾。
 ##
 ## 跟 LookSettings 分开：那边管的是「怎么看」（镜头、鼠标视角），这边管的是
 ## 「画面本身长什么样」。
@@ -12,7 +12,8 @@ extends RefCounted
 
 const SECTION := "render"
 
-enum Opt { GLOW, SSR, SSAO, SOFT_SHADOW, ANTIALIASING }
+## ⚠️ 枚举顺序 = OPTIONS 表顺序（value_of 用同一套下标），新增项一律往后加。
+enum Opt { GLOW, SSR, SSAO, SOFT_SHADOW, ANTIALIASING, VOLUMETRIC_FOG }
 
 ## 每一项：
 ##   id       存进设置文件的键名
@@ -52,6 +53,13 @@ const OPTIONS := [
 		"id": "antialiasing", "label": "抗锯齿",
 		# 车缘、灯带、格栅的锯齿。
 		"values": ["value.msaa_4x", "value.msaa_2x", "common.off"], "default": 0,
+	},
+	{
+		"id": "volumetric_fog", "label": "体积雾",
+		# 屏幕空间体积散射（sunray / 车灯光柱 / 景点薄雾）；密度与颜色按天气表
+		# （car_specs.gd 的 vfog_*）。默认开：白天压得很淡，几乎只影响清晨 / 日落 / 夜晚；
+		# 关掉只省渲染开销（省一遍体积雾的深度切片）。
+		"values": ["common.on", "common.off"], "default": 0,
 	},
 ]
 
@@ -134,6 +142,11 @@ static func ssao_enabled() -> bool:
 ## 柔和阴影开着吗
 static func soft_shadow_enabled() -> bool:
 	return value_of(Opt.SOFT_SHADOW) == 0
+
+
+## 体积雾开着吗（默认开）
+static func volumetric_fog_enabled() -> bool:
+	return value_of(Opt.VOLUMETRIC_FOG) == 0
 
 
 ## 抗锯齿档位 → Viewport 的 MSAA 档

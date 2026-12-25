@@ -550,6 +550,16 @@ func _run() -> void:
 			var fd := float(cfg.get("fog_density", 0.0))
 			if fd > 0.0 and (not penv.fog_enabled or absf(penv.fog_density - fd) > 0.00001):
 				wx_env_bad.append("%s:fog" % wid)
+			# 体积雾：开关跟设置走；开着时密度 / 颜色 / 各向异性必须来自这档天气
+			var vf_on := RenderSettings.volumetric_fog_enabled()
+			if penv.volumetric_fog_enabled != vf_on:
+				wx_env_bad.append("%s:volumetric-fog-toggle" % wid)
+			elif vf_on:
+				if absf(penv.volumetric_fog_density - float(cfg.get("vfog_density", 0.006))) > 0.00001 \
+						or not penv.volumetric_fog_albedo.is_equal_approx(
+							cfg.get("vfog_albedo", Color(0.86, 0.92, 0.98)) as Color) \
+						or absf(penv.volumetric_fog_anisotropy - float(cfg.get("vfog_anisotropy", 0.55))) > 0.001:
+					wx_env_bad.append("%s:volumetric-fog" % wid)
 		var want_rain := float(cfg.get("rain", 0.0))
 		var rain_fx := probe.get_node_or_null("RainOverlay")
 		if want_rain > 0.0:

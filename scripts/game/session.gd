@@ -324,6 +324,26 @@ func _apply_quality(env: Environment) -> void:
 		env.ssao_horizon = 0.06
 		env.ssao_sharpness = 0.98
 		env.ssao_light_affect = 0.2
+	# --- 体积雾（设置里默认开、可关；参数按天气表）
+	#
+	# 跟普通深度雾（fog_*，只染远处的颜色）不同：体积雾是屏幕空间里的散射，
+	# 车灯 / 太阳光柱 / 景点雾团有真实的光束与前后遮挡。密度整体压得很低，
+	# 白天几乎是「薄薄一层水汽」，只有清晨 / 日落 / 夜晚的车灯光柱明显。
+	# 参数全部来自 env_cfg 的 vfog_*（缺省用下面的默认值），关掉时 Godot 不跑这一步。
+	env.volumetric_fog_enabled = RenderSettings.volumetric_fog_enabled()
+	if env.volumetric_fog_enabled:
+		env.volumetric_fog_density = float(env_cfg.get("vfog_density", 0.006))
+		env.volumetric_fog_albedo = env_cfg.get("vfog_albedo", Color(0.86, 0.92, 0.98))
+		env.volumetric_fog_emission = Color(0.0, 0.0, 0.0)
+		env.volumetric_fog_emission_energy = 0.0
+		env.volumetric_fog_anisotropy = float(env_cfg.get("vfog_anisotropy", 0.55))
+		env.volumetric_fog_length = float(env_cfg.get("vfog_length", 110.0))
+		env.volumetric_fog_detail_spread = 1.5
+		env.volumetric_fog_ambient_inject = float(env_cfg.get("vfog_ambient", 0.35))
+		env.volumetric_fog_gi_inject = 0.0
+		env.volumetric_fog_sky_affect = 0.0
+		env.volumetric_fog_temporal_reprojection_enabled = true
+		env.volumetric_fog_temporal_reprojection_amount = 0.9
 
 
 ## 把画面设置应用到已经建好的环境（暂停菜单里改了辉光 / 反射 / 遮蔽时调）。

@@ -110,6 +110,7 @@
   "options.row.resolution": "解像度",
   "options.row.ssr": "スクリーン空間反射",
   "options.row.ssao": "アンビエントオクルージョン",
+  "options.row.volumetric_fog": "ボリュームフォグ",
   "options.row.soft_shadow": "ソフトシャドウ",
   "options.row.antialiasing": "アンチエイリアス",
   "options.row.mouse_look": "マウス視点",

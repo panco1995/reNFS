@@ -213,6 +213,12 @@ const WEATHERS := {
 	"day": {
 		"display": "Day",
 		"icon": "res://assets/icons/weather/day.svg",
+		# 体积雾：正午只留一层极薄的水汽（几乎看不见，给海面一点空气感）
+		"vfog_density": 0.0035,
+		"vfog_albedo": Color(0.88, 0.93, 0.98),
+		"vfog_anisotropy": 0.60,
+		"vfog_length": 96.0,
+		"vfog_ambient": 0.30,
 	},
 	# 清晨：低角度的暖白太阳 + 偏粉的地平线，海面有一层薄雾
 	"dawn": {
@@ -230,6 +236,12 @@ const WEATHERS := {
 		"fog_color": Color(0.84, 0.78, 0.74),
 		"fog_density": 0.00028,
 		"exposure": 0.82,
+		# 体积雾：清晨低太阳 + 暖色散射，海面一层金粉色薄雾
+		"vfog_density": 0.016,
+		"vfog_albedo": Color(0.95, 0.85, 0.80),
+		"vfog_anisotropy": 0.68,
+		"vfog_length": 140.0,
+		"vfog_ambient": 0.40,
 		"water": {
 			"Water_Lagoon": {
 				"shallow": Color(0.22, 0.44, 0.52), "deep": Color(0.03, 0.12, 0.26),
@@ -259,6 +271,12 @@ const WEATHERS := {
 		"fog_color": Color(0.86, 0.54, 0.36),
 		"fog_density": 0.00024,
 		"exposure": 0.85,
+		# 体积雾：日落橙色低角度光 + 高各向异性，逆光路段有光晕
+		"vfog_density": 0.014,
+		"vfog_albedo": Color(0.98, 0.84, 0.72),
+		"vfog_anisotropy": 0.72,
+		"vfog_length": 130.0,
+		"vfog_ambient": 0.35,
 		"water": {
 			"Water_Lagoon": {
 				"shallow": Color(0.34, 0.42, 0.40), "deep": Color(0.05, 0.13, 0.24),
@@ -288,6 +306,12 @@ const WEATHERS := {
 		"fog_density": 0.00026,
 		"exposure": 0.72,
 		"rain": 0.85,
+		# 体积雾：阴雨灰冷、散射均匀（各向异性压低，别出现明显光柱）
+		"vfog_density": 0.012,
+		"vfog_albedo": Color(0.78, 0.82, 0.86),
+		"vfog_anisotropy": 0.45,
+		"vfog_length": 120.0,
+		"vfog_ambient": 0.45,
 		"water": {
 			"Water_Lagoon": {
 				"shallow": Color(0.24, 0.42, 0.46), "deep": Color(0.05, 0.12, 0.18),
@@ -317,6 +341,12 @@ const WEATHERS := {
 		"fog_color": Color(0.08, 0.11, 0.18),
 		"fog_density": 0.00022,
 		"exposure": 1.25,
+		# 体积雾：夜里偏冷蓝的薄雾，车灯 / 尾灯的光柱在雾里打出来
+		"vfog_density": 0.011,
+		"vfog_albedo": Color(0.55, 0.62, 0.78),
+		"vfog_anisotropy": 0.55,
+		"vfog_length": 120.0,
+		"vfog_ambient": 0.25,
 		"water": {
 			"Water_Lagoon": {
 				"shallow": Color(0.03, 0.06, 0.10), "deep": Color(0.006, 0.018, 0.045),
@@ -346,6 +376,8 @@ const WEATHER_ENV_KEYS := [
 	"sun_rot", "sun_color", "sun_energy",
 	"ambient", "fog_color", "fog_density", "exposure", "glow",
 	"rain",
+	# 体积雾（session._apply_quality 读；设置里关掉时整组不生效）
+	"vfog_density", "vfog_albedo", "vfog_anisotropy", "vfog_length", "vfog_ambient",
 ]
 
 const CAR_ORDER := ["gt1", "996", "f40", "model_y", "santana"]

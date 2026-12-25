@@ -332,6 +332,8 @@ func _run() -> void:
 			"the ambient occlusion follows the setting (%s)" % str(we.environment.ssao_enabled))
 		_check(we.environment.glow_enabled == RenderSettings.glow_enabled(),
 			"the glow follows the setting (%s)" % str(we.environment.glow_enabled))
+		_check(we.environment.volumetric_fog_enabled == RenderSettings.volumetric_fog_enabled(),
+			"the volumetric fog follows the setting (%s)" % str(we.environment.volumetric_fog_enabled))
 		_check(we.environment.background_mode == Environment.BG_SKY,
 			"the sky is the background (%d)" % int(we.environment.background_mode))
 	_check(get_root().msaa_3d == RenderSettings.msaa_level(),

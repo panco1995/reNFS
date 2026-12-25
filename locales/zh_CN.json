@@ -110,6 +110,7 @@
   "options.row.resolution": "分辨率",
   "options.row.ssr": "屏幕空间反射",
   "options.row.ssao": "环境光遮蔽",
+  "options.row.volumetric_fog": "体积雾",
   "options.row.soft_shadow": "柔和阴影",
   "options.row.antialiasing": "抗锯齿",
   "options.row.mouse_look": "鼠标视角",
