@@ -8,13 +8,13 @@
 
 | 项 | 数值 |
 | --- | --- |
-| 对象总数 | **5215** = 网格 5207（可见 5203 + 碰撞 `COL_*` 4）+ 曲线 1（`Track_Centerline`）+ 灯 1（`Sun`）+ 相机 6（`Cam_*`） |
+| 对象总数 | **10386** = 网格 10378（可见 10374 + 碰撞 `COL_*` 4）+ 曲线 1（`Track_Centerline`）+ 灯 1（`Sun`）+ 相机 6（`Cam_*`） |
 | 共享 mesh 数 / 唯一三角 | **135** 个非碰撞 mesh / **677,516** tri |
-| 实例化三角（含重复摆放） | **1,622,916** tri（验收预算上限 5,000,000） |
+| 实例化三角（含重复摆放） | **2,031,680** tri（验收预算上限 5,000,000） |
 | 碰撞三角（`COL_*`） | 183,498 tri |
 | 材质（物体上真正用到的） | **43** 个，全部来自 `source/maps/lib/palette.py`（含 `Tunnel_*` 隧道混凝土 / 顶灯与 `Prop_*` 布景材质） |
 | 家族（`objects.json` 的 `families`） | 42 |
-| 顶层集合 | `Track` 4 · `Kerbs` 2 · `Barriers` 3 · `Signage` 95 · `Props` 594 · `Vegetation` 4510 · `Water` 0 · `Sky` 7 |
+| 顶层集合 | `Track` 4 · `Kerbs` 2 · `Barriers` 3 · `Signage` 95 · `Props` 594 · `Vegetation` 9681 · `Water` 0 · `Sky` 7 |
 
 ## 1. 赛道与碰撞
 
@@ -101,12 +101,12 @@
 
 | 家族 | 对象 | 三角 | 集合 | 材质 | 生成 | 复用 |
 | --- | ---: | ---: | --- | --- | --- | --- |
-| `Pine` | 1350 | 372,600 | Vegetation | `Pine_Trunk` / `Pine_Needle` | `lib/flora_kit.py::conifer_mesh`（4 个源 mesh `Pine_1..4`，高 5.6 / 7.4 / 9.2 / 8.2 m、冠半径 1.30 / 1.75 / 2.15 / 1.90 m，276 tri/棵：6 边 5 段树干 + 8 层折叶枝 + 2 片顶芽；顶点色 `Wind` 同其他植物）；`alpine/flora.py` 摆放（8.0×8.8 m 错位网格，`h < TREE_LINE=238`、陡坡 / 岩石权重压概率，3.4 m 间距去重 + 布景清场区） | 共享库新增生成器；摆放是 alpine 私有 |
-| `Tree` | 60 | 60,960 | Vegetation | `Palm_Trunk` / `Tree_Leaf` | `lib/flora_kit.py::tree_mesh`（4 个源 mesh `Tree_1..4`） | 生成器复用；低处缓坡（h < 150 m、steep < 0.36）稀疏点缀 |
-| `Shrub` | 900 | 259,072 | Vegetation | `Shrub_Leaf` / `Shrub_Stem` | `flora_kit.shrub_mesh`（4 个源 mesh `Shrub_1..4`） | 同上（7.6×8.2 m 网格，林线以下、`rock < 0.55`） |
-| `Grass` | 2200 | 123,200 | Vegetation | `Grass_Blade` | `flora_kit.grass_mesh`（4 个源 mesh `Grass_1..4`） | 同上（路肩草带 521 + 草地格 1679） |
+| `Pine` | 1850 | 510,600 | Vegetation | `Pine_Trunk` / `Pine_Needle` | `lib/flora_kit.py::conifer_mesh`（4 个源 mesh `Pine_1..4`，高 5.6 / 7.4 / 9.2 / 8.2 m、冠半径 1.30 / 1.75 / 2.15 / 1.90 m，276 tri/棵：6 边 5 段树干 + 8 层折叶枝 + 2 片顶芽；顶点色 `Wind` 同其他植物）；`alpine/flora.py` 摆放（`grove()` 噪声场 = 215 m 大尺度 + 74 m 细节的 `smoothstep` 成林带与空地；概率 `(0.07+0.93·cover)·(0.20+0.80·band)·(1−0.92·rock)·road_open`，`band` 从 160 m 起向树线 `TREE_LINE=238` 衰减、`road_open` 近路 0.30→远路 1.0；7.4×8.2 m 错位网格 + 2.7 m 抖动；尺寸 `0.80..1.12` × (1.20−0.36·树线衰减) × (0.93+0.14·cover)，间距 `2.6+1.1·sz`；隧道山体（`tunnel_span`+3 m 且 \|lat\| ≤ 24）跳过；布景清场区 pad 1.2） | 共享库新增生成器；摆放是 alpine 私有 |
+| `Tree` | 72 | 73,152 | Vegetation | `Palm_Trunk` / `Tree_Leaf` | `lib/flora_kit.py::tree_mesh`（4 个源 mesh `Tree_1..4`） | 生成器复用；林缘小树丛（`edge = 4·cover·(1−cover)` 权重 + 低处带 42–172 m 衰减 + 95 m 聚簇噪声），丛内 1–3 株（偏移 4.2–8.5 m），间距 4.4 m |
+| `Shrub` | 900 | 256,740 | Vegetation | `Shrub_Leaf` / `Shrub_Stem` | `flora_kit.shrub_mesh`（4 个源 mesh `Shrub_1..4`） | 同上（7.4×8.0 m 网格；概率 = 林缘 `edge` 权重 0.42 + 路侧带 `clear+0..+7 m` 起 0.26（+16 m 衰减），林线 185–224 m 衰减、`rock < 0.55`，间距 1.8 m） |
+| `Grass` | 6859 | 384,104 | Vegetation | `Grass_Blade` | `flora_kit.grass_mesh`（4 个源 mesh `Grass_1..4`，56 tri/丛） | 同上（路侧带 3000 = 护栏外连续草带 1900 + 路廊外排 1100；草甸漂移 3859 = `drift()` 噪声场，距路 `clear+0.8..+18 m` 带内、每簇 2–4 株，簇心间距 1.2–2.2 m、单株 0.36 m；密度沿 s 以 55 m 噪声起伏） |
 
-> 全部植被 / 岩石顶点都在行车走廊外（`verify.py::vegetation_and_rocks_clear_of_driving_line`：最靠路最近 8.09 m，限 7.5 m）。
+> 全部植被 / 岩石顶点都在行车走廊外（`verify.py::vegetation_and_rocks_clear_of_driving_line`：最靠路最近 7.75 m，限 7.5 m）。
 > 16 个源 mesh 全部带 `Wind` 顶点色（R 摆动权重 / G 高度比例）。
 
 ## 6. 地形

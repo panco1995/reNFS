@@ -76,7 +76,7 @@
      "Barriers": 3,
      "Signage": 95,
      "Props": 594,
-     "Vegetation": 4510,
+     "Vegetation": 9681,
      "Water": 0,
      "Sky": 7
     },
@@ -602,10 +602,10 @@
   "alpine_flora_species": {
    "ok": true,
    "detail": {
-    "pines": 1350,
-    "trees": 60,
+    "pines": 1850,
+    "trees": 72,
     "shrubs": 900,
-    "grass": 2200,
+    "grass": 6859,
     "pine_materials": [
      "Pine_Needle",
      "Pine_Trunk"
@@ -646,7 +646,7 @@
    "ok": true,
    "detail": {
     "vertices_inside_road_corridor": 0,
-    "min_lateral_m": 8.09,
+    "min_lateral_m": 7.75,
     "worst": null,
     "limit_lat_m": 7.5
    }
@@ -673,7 +673,7 @@
    "ok": true,
    "detail": {
     "path": "/Users/tm00013/reNFS/assets/maps/alpine/alpine.glb",
-    "size_mb": 29.21
+    "size_mb": 30.4
    }
   },
   "centerline_json_exported": {
@@ -702,10 +702,10 @@
   "instancing_and_budget": {
    "ok": true,
    "detail": {
-    "mesh_objects": 5203,
+    "mesh_objects": 10374,
     "unique_meshes": 135,
     "unique_tris": 677516,
-    "instanced_tris": 1622916,
+    "instanced_tris": 2031680,
     "collision_tris": 183498
    }
   }

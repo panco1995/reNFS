@@ -3,11 +3,11 @@
  "generated_by": "source/maps/alpine/scripts/inventory.py",
  "blend": "source/maps/alpine/alpine.blend",
  "totals": {
-  "objects": 5215,
-  "mesh_objects": 5203,
+  "objects": 10386,
+  "mesh_objects": 10374,
   "unique_meshes": 135,
   "unique_tris": 677516,
-  "instanced_tris": 1622916,
+  "instanced_tris": 2031680,
   "collision_tris": 183498,
   "materials": 43,
   "families": 42
@@ -18,7 +18,7 @@
   "Barriers": 3,
   "Signage": 95,
   "Props": 594,
-  "Vegetation": 4510,
+  "Vegetation": 9681,
   "Water": 0,
   "Sky": 7
  },
@@ -328,7 +328,7 @@
    ]
   },
   "Grass": {
-   "count": 2200,
+   "count": 6859,
    "types": [
     "MESH"
    ],
@@ -342,7 +342,7 @@
     "Grass_3",
     "Grass_4"
    ],
-   "tris_total": 123200,
+   "tris_total": 384104,
    "materials": [
     "Grass_Blade"
    ],
@@ -397,7 +397,7 @@
    ]
   },
   "Pine": {
-   "count": 1350,
+   "count": 1850,
    "types": [
     "MESH"
    ],
@@ -411,7 +411,7 @@
     "Pine_3",
     "Pine_4"
    ],
-   "tris_total": 372600,
+   "tris_total": 510600,
    "materials": [
     "Pine_Needle",
     "Pine_Trunk"
@@ -486,7 +486,7 @@
     "Shrub_3",
     "Shrub_4"
    ],
-   "tris_total": 259072,
+   "tris_total": 256740,
    "materials": [
     "Shrub_Leaf",
     "Shrub_Stem"
@@ -877,7 +877,7 @@
    ]
   },
   "Tree": {
-   "count": 60,
+   "count": 72,
    "types": [
     "MESH"
    ],
@@ -891,7 +891,7 @@
     "Tree_3",
     "Tree_4"
    ],
-   "tris_total": 60960,
+   "tris_total": 73152,
    "materials": [
     "Palm_Trunk",
     "Tree_Leaf"
