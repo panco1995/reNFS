@@ -87,6 +87,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `Coral_Brain` / `Coral_Staghorn_*` / `Coral_Fan_*` | `props.py`（珊瑚） | `NOISE`（`soft`） | 三平面 0.6–0.8 m · 保留原色 + 有机起伏噪声（水下透过水面 shader 仍看得出纹理） |
 | `Shell_*`（6 种） | `props.py`（贝壳） | `NOISE`（`soft`） | 三平面 0.3–0.4 m · 保留原色（珠光面只叠轻法线） |
 | `Fish_*`（3 种） | `props.py`（鱼群） | `NOISE`（`soft`） | 三平面 0.3 m · 保留原色 + 轻噪声 |
+| `Sign_Banner_White` / `Sign_Board_Black` / `Sign_Arrow_Yellow` / `Sign_Text_Black` / `Sign_Text_White` | `track_kit.build_signage` / `build_gantry` / `build_pit_building`（距离牌白板、箭头牌黑板 + 黄 chevron、距离数字与门牌文字） | `NOISE`（`soft`） | 三平面 0.9–1.1 m · 漆面磨损噪声 + 轻法线噪声（黑漆面 tint 微提亮，保留原色；`Sign_Banner_White` 不 tint —— 门架横幅 `banner.gdshader` 从它读底色 / 粗糙度） |
 | `Pit_Wall` | `track.py`（`Pit_Building` 墙体） | `MATERIALS` | 三平面 2.4 m · `concrete_wall_009`（tint 提亮成白墙） |
 | `Pit_Roof` | `track.py`（`Pit_Building` 屋顶板） | `NOISE`（`soft`） | 三平面 2.0 m · 金属漆面噪声（metallic 0.25） |
 | `Pit_GarageDoor` | `track.py`（`Pit_Building` 10 个卷帘门） | `NOISE`（`ribbed` 条纹档） | 三平面 1.2 m · 12 条板程序贴图（albedo 接缝暗 / roughness / 圆棱法线 ≈ 10 cm 一条） |
@@ -100,9 +101,9 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 
 ### 未接管（保持 glb 纯色 + 原 roughness / metallic）
 
-`Sign_*`（9 种：横幅蓝 / 白 / 黑 / 背面、文字黑 / 白、牌面黑、箭头黄、起步灯 `Sign_StartLight`）。
+`Sign_*` 里只剩 3 种：门架横幅蓝 / 背（`Sign_Banner_Blue` / `Sign_Banner_Back`）和起步灯占位 `Sign_StartLight`。
 
-按 2026-12 统计共 9 个（标牌平涂漆面 / 文字 / 箭头本来就不需要噪声；起步灯由下面的 `StartLights` 单独接管）。`MapMaterials.apply()` 对它们只做一件事：关掉 `vertex_color_use_as_albedo`；另外给门架横幅实例（`Sign_Gantry_*_Banner`）加 surface override → `banner.gdshader`（布面：上缘吊死、下缘放开的风浪 + 静态褶皱 / 布纹 / 接触阴影 / 透光；共享材质本身不改，维修区门牌 / 距离牌背板等硬板不受影响）；起步灯 `Sign_StartLight` 由 `scripts/game/start_lights.gd`（`StartLights`）按节点名逐盏挂 surface override 的发光材质（红 / 绿 / 灭），共享材质同样不改。
+其余 5 种（横幅白 / 牌面黑 / 箭头黄 / 文字黑 / 文字白）已走 `NOISE`（见上表）。这 3 种的 `MapMaterials.apply()` 只做一件事：关掉 `vertex_color_use_as_albedo`；门架横幅实例（`Sign_Gantry_*_Banner`）另外加 surface override → `banner.gdshader`（布面：上缘吊死、下缘放开的风浪 + 静态褶皱 / 布纹 / 接触阴影 / 透光；共享材质本身不改，维修区门牌 / 距离牌背板等硬板不受影响；布面底色 / 粗糙度从 `Sign_Banner_*` 材质读）；起步灯 `Sign_StartLight` 由 `scripts/game/start_lights.gd`（`StartLights`）按节点名逐盏挂 surface override 的发光材质（红 / 绿 / 灭），共享材质同样不改。
 
 ### 材质侧硬约束（`verify.py` 会挡）
 

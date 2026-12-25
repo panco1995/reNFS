@@ -155,6 +155,27 @@ const NOISE := {
 	"Track_Paint": {
 		"kind": "soft", "tile": 1.2, "rough": 1.4, "normal": 0.10,
 	},
+	# --- 标牌（漆面板 / 文字漆面）：叠低频漆面磨损噪声 + 轻法线；不给 tint 的保留 glb 原色
+	#     `Sign_Banner_White` 同时是门架横幅的共享基材质 —— `_apply_banner_sway` 会从它读
+	#     albedo / roughness 当布面参数，所以这里不 tint（横幅底色不变）。
+	"Sign_Banner_White": {
+		"kind": "soft", "tile": 1.0, "rough": 1.35, "normal": 0.08,
+	},
+	"Sign_Board_Black": {
+		"kind": "soft", "tile": 1.1, "rough": 1.5, "normal": 0.12,
+		"tint": Color(0.055, 0.057, 0.062),
+	},
+	"Sign_Arrow_Yellow": {
+		"kind": "soft", "tile": 0.9, "rough": 1.3, "normal": 0.10,
+		"tint": Color(0.93, 0.69, 0.03),
+	},
+	"Sign_Text_Black": {
+		"kind": "soft", "tile": 0.9, "rough": 1.4, "normal": 0.05,
+		"tint": Color(0.06, 0.06, 0.065),
+	},
+	"Sign_Text_White": {
+		"kind": "soft", "tile": 0.9, "rough": 1.35, "normal": 0.05,
+	},
 	# --- 珊瑚（水下，保留 glb 原色，只叠有机起伏噪声）
 	"Coral_Brain": {
 		"kind": "soft", "tile": 0.8, "rough": 1.5, "normal": 0.55,
