@@ -84,8 +84,9 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `Barrier_TireWall` | `track.py`（轮胎墙黑色段） | `NOISE` | 三平面 0.9 m · 低频 roughness 噪声 + 法线噪声 |
 | `Barrier_TireWall_Band` | `track.py`（轮胎墙白色段） | `NOISE`（`soft`） | 三平面 0.9 m · 同轮胎墙 + tint 压成旧白 |
 | `Track_Paint` | `track.py`（路面边线 / 维修区车道 / 起跑线 `Track_StartLine` / 发车格 `Track_Markings` / 格号文字 `Track_SlotNum_*`） | `NOISE` | 三平面 1.2 m · 低频 roughness 噪声 + 轻法线噪声 |
-| `Coral_Brain` / `Coral_Staghorn_*` / `Coral_Fan_*` | `props.py`（珊瑚） | `NOISE`（`soft`） | 三平面 0.6–0.8 m · 保留原色 + 有机起伏噪声（水下透过水面 shader 仍看得出纹理） |
-| `Shell_*`（6 种） | `props.py`（贝壳） | `NOISE`（`soft`） | 三平面 0.3–0.4 m · 保留原色（珠光面只叠轻法线） |
+| `Coral_Brain` / `Coral_Staghorn_*` / `Coral_Fan_*` | `props.py`（珊瑚） | `CORAL` → `coral.gdshader` | 无贴图：0 几何，花纹由网格局部坐标推出来（`cull_disabled` 双面）—— Brain 用 3D Voronoi 细胞边界做脑纹沟槽 + 细胞提亮；Fan 用方位角主肋（约 15 条）+ 径向细纹（扇面在局部 XZ 平面，见 `reef_kit.fan_mesh`）；Staghorn 用沿枝长的生长环纹 + 枝梢提亮；保留 glb 原色 / 粗糙度 / 金属度 |
+| `Shell_Nacre` / `Shell_Nacre_Pink` / `Shell_Cowrie_Lip` | `props.py`（珠光贝壳面 / 宝螺唇） | `CORAL` → `coral.gdshader`（pattern 3） | 无贴图：视角相关 Fresnel 虹彩（EMISSION 叠加 + 微微染 albedo），保留原色 / 粗糙度 / 金属度 |
+| `Shell_Conch` / `Shell_Scallop` / `Shell_Cowrie`（3 种非珠光） | `props.py`（贝壳） | `NOISE`（`soft`） | 三平面 0.3–0.4 m · 保留原色 + 轻噪声 |
 | `Fish_*`（3 种） | `props.py`（鱼群，`reef_kit.school_mesh`） | `SWIM` → `reef_swim.gdshader` | 无贴图：`cull_disabled` 双面；顶点阶段整群绕实例本地原点 Y 轴慢转（`spin`）+ 上下浮动（`bob`）+ 摆尾（`wiggle`，由 `Swim` 顶点色解出的侧向轴驱动、`UV.x` 尾重）；保留 glb 原色 / 粗糙度 / 金属度 + 世界坐标明暗斑 |
 | `Sign_Banner_White` / `Sign_Board_Black` / `Sign_Arrow_Yellow` / `Sign_Text_Black` / `Sign_Text_White` | `track_kit.build_signage` / `build_gantry` / `build_pit_building`（距离牌白板、箭头牌黑板 + 黄 chevron、距离数字与门牌文字） | `NOISE`（`soft`） | 三平面 0.9–1.1 m · 漆面磨损噪声 + 轻法线噪声（黑漆面 tint 微提亮，保留原色；`Sign_Banner_White` 不 tint —— 门架横幅 `banner.gdshader` 从它读底色 / 粗糙度） |
 | `Pit_Wall` | `track.py`（`Pit_Building` 墙体） | `MATERIALS` | 三平面 2.4 m · `concrete_wall_009`（tint 提亮成白墙） |
@@ -181,6 +182,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 ### 鱼群游动与天空漂移（Godot shader）
 
 - **鱼群**：`reef_swim.gdshader`（`MapMaterials.SWIM` 表：`Fish_Orange` / `Fish_Blue` / `Fish_Yellow`，参数 `spin` 群转速度 / `bob` 上下浮动 / `wiggle` 摆尾幅度 / `rate` 摆尾频率）；几何不变，靠 `Swim` 顶点色 + UV 驱动；`NOISE` 表里已不再包含这 3 个材质。`test_model_map.gd` 查 3 个材质是 shader、`Fish_School_*` 带 `COLOR` + UV。
+- **珊瑚 / 贝壳**：`coral.gdshader`（`MapMaterials.CORAL` 表：`pattern` 0 脑纹 / 1 扇面放射肋 / 2 鹿角环纹 + 枝梢 / 3 珠光虹彩；`scale` / `groove` / `ridge` / `accent` / `irid` / `irid_power`）；局部坐标由 `vertex()` 传 `varying v_local`（同一共享 mesh 的每个实例自带一套花纹）；`NOISE` 表里不再包含 6 个珊瑚材质和 3 个珠光贝壳（仅 `Shell_Conch` / `Shell_Scallop` / `Shell_Cowrie` 仍在）。`test_model_map.gd` 查每个 `CORAL` 材质挂的是 `ShaderMaterial` + `base_color` / `pattern`，且 nacre 有 `iridescence > 0`、非 nacre 有 `groove_depth > 0`。
 - **天空**：`sky_drift.gdshader`（`shader_type sky`，`panorama` + `energy`，`SKY_COORDS` 与 `PanoramaSkyMaterial` 同映射，正弦方位漂移 `drift_amount` / `drift_speed` + 垂直呼吸 `breath_amount` / `breath_speed`）；`session.gd::_build_environment` 在 HDRI 分支建 `ShaderMaterial` 并设 `Sky.PROCESS_MODE_INCREMENTAL`（防 TIME 每帧重渲染辐射图），shader / 贴图缺失退回 `PanoramaSkyMaterial`。`panorama` 采样用 `filter_linear`（不用 mipmap）——`filter_linear_mipmap` 会在经度接缝处出现斜向亮线。`test_model_map.gd` 接受 `PanoramaSkyMaterial` 或带 `panorama` 的 `ShaderMaterial`。
 
 ## 坐标、单位与 `route.json`
@@ -210,7 +212,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | 其他自定义 shader（水面 / 地形那种） | 占位纯色材质 + 需要的顶点色 / 分面材质 | 新 `scripts/game/<name>.gdshader` + `MapMaterials` 表 + `apply()` 分支 + `make import` 生成 `.uid` + `test_model_map.gd` 加检查 + 本文档补一行 |
 
 - 自定义 shader 的几条硬经验：双面薄片要 `cull_disabled` + 按 `FRONT_FACING` 翻法线；法线贴图用 BC7 三通道（不加 `hint_normal`）；同一个采样 helper 函数接收的 `sampler2D` 必须 hint 一致（见[已解决的问题](solved.md)）。
-- 新增 `MapMaterials` 表项后，`test_model_map.gd` 会自动查它：`MATERIALS` 的材质在 glb 里存在时必须有 albedo / 法线 / 粗糙度，`NOISE` 的材质必须有粗糙度 + 法线噪声且开了世界三平面（或对应 shader 参数）；`SWIM` 的材质必须是挂了 `reef_swim.gdshader` 的 `ShaderMaterial`。
+- 新增 `MapMaterials` 表项后，`test_model_map.gd` 会自动查它：`MATERIALS` 的材质在 glb 里存在时必须有 albedo / 法线 / 粗糙度，`NOISE` 的材质必须有粗糙度 + 法线噪声且开了世界三平面（或对应 shader 参数）；`SWIM` 的材质必须是挂了 `reef_swim.gdshader` 的 `ShaderMaterial`；`CORAL` 的材质必须是挂了 `coral.gdshader` 的 `ShaderMaterial`（nacre 查 `iridescence`，其余查 `groove_depth`）。
 
 **新碰撞体**
 
@@ -275,8 +277,8 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `scripts/game/session.gd` | `_build_map_from_model()`：实例化 → `MapMaterials.apply()` → `WaterReflection`（水面平面反射）→ `StartLights.build()` → `COL_*` → 碰撞体 → 通用标记门（`_build_gates`：起终点 `StartFinish` + 检查点 `CheckpointNN`）；`_build_environment()` 的 HDRI 分支用 `sky_drift.gdshader`（`SKY_DRIFT_SHADER`，`PROCESS_MODE_INCREMENTAL`，缺失退回 `PanoramaSkyMaterial`）；起步倒计时 / 输入锁 / `race_started` / `skip_countdown()` |
 | `scripts/game/water_reflection.gd` | 水面平面反射（`WaterReflection`）：关于水面 y=0 镜像的主相机渲染到半分辨率 `SubViewport`，`water.gdshader` 采它当反射色（纹理左右翻转 → `1-SCREEN_UV.x`）；没有水面材质的地图不建 |
 | `scripts/game/start_lights.gd` | 起步灯控制（`StartLights`）：按节点名找 `Sign_StartLight_01..05`，共享 off / red / green 发光材质用 surface override 逐盏切换；`show_state()` / `flash_green()` / `all_off()` |
-| `scripts/game/map_materials.gd` | `MATERIALS` / `NOISE` / `WATER` / `FOLIAGE` / `SWIM` 表、`apply()` 分支、噪声贴图生成 |
-| `scripts/game/terrain_blend.gdshader` / `water.gdshader` / `foliage.gdshader` / `banner.gdshader` / `reef_swim.gdshader` / `sky_drift.gdshader` | 地形混合 / 水面 / 植被（风摆 + 双面逆光 + 程序化 alpha 轮廓 + 叶脉 / 枯边 / 色相抖动）/ 门架横幅布面（风摆 + 褶皱 + 布纹 + 接触阴影 + 透光；按实例 surface override，只作用于 `Sign_Gantry_*_Banner`）/ 鱼群（群转 + 浮动 + 摆尾，`SWIM` 表）/ 天空全景（缓慢漂移 + 呼吸） |
+| `scripts/game/map_materials.gd` | `MATERIALS` / `NOISE` / `WATER` / `FOLIAGE` / `SWIM` / `CORAL` 表、`apply()` 分支、噪声贴图生成 |
+| `scripts/game/terrain_blend.gdshader` / `water.gdshader` / `foliage.gdshader` / `banner.gdshader` / `reef_swim.gdshader` / `sky_drift.gdshader` / `coral.gdshader` | 地形混合 / 水面 / 植被（风摆 + 双面逆光 + 程序化 alpha 轮廓 + 叶脉 / 枯边 / 色相抖动）/ 门架横幅布面（风摆 + 褶皱 + 布纹 + 接触阴影 + 透光；按实例 surface override，只作用于 `Sign_Gantry_*_Banner`）/ 鱼群（群转 + 浮动 + 摆尾，`SWIM` 表）/ 天空全景（缓慢漂移 + 呼吸）/ 珊瑚 + 珠光贝壳（脑纹 Voronoi / 扇面肋条 / 鹿角环纹 / Fresnel 虹彩，`CORAL` 表） |
 | `scripts/game/car_specs.gd` | `TRACKS`：显示名、3 张实机景色照 `shots`、天空 HDRI / 太阳 / 雾 / 曝光 |
 | `tools/test_model_map.gd` | 模型地图门禁（glb / route / `COL_*` / 出生点 / 通用标记门（起终点 + 检查点）/ 起跑线 + 格号 + `start_line_crossed` 过线平面 / 鱼群 `SWIM` + `Swim` 顶点色 / HDRI 天空 shader / 小地图 / 材质表） |
 | `assets/textures/pbr/` | 8 套 CC0 贴图（`<id>/<id>_{diff,nor_gl,arm}_1k.jpg`） |

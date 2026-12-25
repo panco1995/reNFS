@@ -354,6 +354,25 @@ func _run() -> void:
 	_check(noise_bad.is_empty(),
 		"%s: every noise material has its roughness + normal noise (triplanar) (%s)" % [
 			map_id, str(noise_bad)])
+	# 珊瑚 / 贝壳程序化图案（coral.gdshader）：材质得挂 shader + 花纹 / 虹彩参数——
+	# 漏传不会报错，只是花纹悄悄消失或是整块死色
+	var coral_bad: Array = []
+	for mat_name in MapMaterials.CORAL:
+		var cm := mats.get(mat_name) as ShaderMaterial
+		if cm == null or cm.shader == null or cm.get_shader_parameter("base_color") == null \
+				or cm.get_shader_parameter("pattern") == null:
+			coral_bad.append(mat_name)
+			continue
+		var cspec: Dictionary = MapMaterials.CORAL[mat_name]
+		if int(cspec.get("pattern", 0)) == 3 \
+				and float(cm.get_shader_parameter("iridescence")) <= 0.0:
+			coral_bad.append(mat_name + ":iridescence")
+		if int(cspec.get("pattern", 0)) != 3 \
+				and float(cm.get_shader_parameter("groove_depth")) <= 0.0:
+			coral_bad.append(mat_name + ":groove_depth")
+	_check(coral_bad.is_empty(),
+		"%s: every coral / nacre material runs the coral pattern shader (%s)" % [
+			map_id, str(coral_bad)])
 	# 鱼群游动（reef_swim.gdshader）：材质得是泳动 shader，网格得带 COLOR（侧向轴编码）
 	# 和 UV（尾重 / 相位）—— 缺任何一个，鱼会冻成标本且没有任何报错
 	var swim_bad: Array = []

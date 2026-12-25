@@ -45,6 +45,10 @@ const BANNER_SHADER := "res://scripts/game/banner.gdshader"
 ## 鱼群游动 shader（见 reef_swim.gdshader）：整群巡游 + 逐鱼摆尾
 const REEF_SWIM_SHADER := "res://scripts/game/reef_swim.gdshader"
 
+## 珊瑚 / 贝壳程序化图案 shader（见 coral.gdshader）：脑纹 Voronoi / 扇面放射肋 /
+## 鹿角节瘤 / 珠光虹彩（0 几何，花纹由局部坐标推出来）
+const CORAL_SHADER := "res://scripts/game/coral.gdshader"
+
 ## glb 材质名 → 贴图覆盖配置。
 ##
 ## - `tex`：贴图集目录名（assets/textures/pbr/<tex>/）
@@ -179,43 +183,15 @@ const NOISE := {
 	"Sign_Text_White": {
 		"kind": "soft", "tile": 0.9, "rough": 1.35, "normal": 0.05,
 	},
-	# --- 珊瑚（水下，保留 glb 原色，只叠有机起伏噪声）
-	"Coral_Brain": {
-		"kind": "soft", "tile": 0.8, "rough": 1.5, "normal": 0.55,
-	},
-	"Coral_Staghorn_Orange": {
-		"kind": "soft", "tile": 0.7, "rough": 1.5, "normal": 0.50,
-	},
-	"Coral_Staghorn_Purple": {
-		"kind": "soft", "tile": 0.7, "rough": 1.5, "normal": 0.50,
-	},
-	"Coral_Staghorn_Blue": {
-		"kind": "soft", "tile": 0.7, "rough": 1.5, "normal": 0.50,
-	},
-	"Coral_Fan_Red": {
-		"kind": "soft", "tile": 0.6, "rough": 1.5, "normal": 0.45,
-	},
-	"Coral_Fan_Purple": {
-		"kind": "soft", "tile": 0.6, "rough": 1.5, "normal": 0.45,
-	},
-	# --- 贝壳（岸边 / 沙滩小物件，保留原色；珠光面只叠轻噪声）
+	# --- 贝壳（非珠光的 3 种：保留原色，叠轻噪声；珠光 / 珊瑚走 CORAL 表）
 	"Shell_Conch": {
 		"kind": "soft", "tile": 0.4, "rough": 1.3, "normal": 0.30,
-	},
-	"Shell_Nacre": {
-		"kind": "soft", "tile": 0.35, "rough": 1.4, "normal": 0.12,
-	},
-	"Shell_Nacre_Pink": {
-		"kind": "soft", "tile": 0.35, "rough": 1.4, "normal": 0.12,
 	},
 	"Shell_Scallop": {
 		"kind": "soft", "tile": 0.4, "rough": 1.3, "normal": 0.35,
 	},
 	"Shell_Cowrie": {
 		"kind": "soft", "tile": 0.3, "rough": 1.4, "normal": 0.16,
-	},
-	"Shell_Cowrie_Lip": {
-		"kind": "soft", "tile": 0.3, "rough": 1.4, "normal": 0.14,
 	},
 	# --- 维修区大楼（屋顶金属板 / 条纹卷帘门 / 上层玻璃带 / 深色金属构件）
 	"Pit_Trim": {
@@ -250,6 +226,50 @@ const SWIM := {
 	"Fish_Orange": {"spin": 0.055, "bob": 0.14, "wiggle": 0.020, "rate": 6.4},
 	"Fish_Blue": {"spin": -0.048, "bob": 0.12, "wiggle": 0.018, "rate": 7.2},
 	"Fish_Yellow": {"spin": 0.041, "bob": 0.16, "wiggle": 0.022, "rate": 5.8},
+}
+
+## 珊瑚 / 贝壳程序化图案材质（按 glb 材质名，见 coral.gdshader）。
+## 0 几何：花纹全部由网格局部坐标推出来；保留 glb 原色 / 粗糙度 / 金属度
+## （`_build_coral_material` 从 src 材质换算成线性传 `base_color` 等）。
+## - `pattern`：0 = 脑纹 Voronoi 沟槽（Coral_Brain）、1 = 放射条纹（Coral_Fan_*）、
+##   2 = 节瘤 / 分枝噪声（Coral_Staghorn_*）、3 = 珠光虹彩（nacre，无花纹）
+## - `scale`：图案密度（局部空间倍率）；`groove`：沟槽压暗强度；`ridge`：隆起提亮强度
+## - `accent`：隆起 / 条纹的提亮色（sRGB）；不给 = 原色提亮
+## - `irid` / `irid_power`：虹彩强度 / Fresnel 指数（只对 pattern 3 有效）
+const CORAL := {
+	"Coral_Brain": {
+		"pattern": 0, "scale": 1.0, "groove": 0.62, "ridge": 0.38,
+		"accent": Color(0.62, 0.55, 0.34),
+	},
+	"Coral_Staghorn_Orange": {
+		"pattern": 2, "scale": 1.0, "groove": 0.55, "ridge": 0.72,
+		"accent": Color(1.0, 0.92, 0.78),
+	},
+	"Coral_Staghorn_Purple": {
+		"pattern": 2, "scale": 1.0, "groove": 0.55, "ridge": 0.72,
+		"accent": Color(0.92, 0.82, 1.0),
+	},
+	"Coral_Staghorn_Blue": {
+		"pattern": 2, "scale": 1.0, "groove": 0.55, "ridge": 0.72,
+		"accent": Color(0.88, 0.96, 1.0),
+	},
+	"Coral_Fan_Red": {
+		"pattern": 1, "scale": 1.0, "groove": 0.58, "ridge": 0.55,
+		"accent": Color(0.95, 0.55, 0.50),
+	},
+	"Coral_Fan_Purple": {
+		"pattern": 1, "scale": 1.0, "groove": 0.58, "ridge": 0.55,
+		"accent": Color(0.80, 0.55, 0.95),
+	},
+	"Shell_Nacre": {
+		"pattern": 3, "irid": 0.62, "irid_power": 2.1,
+	},
+	"Shell_Nacre_Pink": {
+		"pattern": 3, "irid": 0.58, "irid_power": 2.2,
+	},
+	"Shell_Cowrie_Lip": {
+		"pattern": 3, "irid": 0.40, "irid_power": 2.4,
+	},
 }
 
 ## 水面材质参数（按 glb 材质名，见 water.gdshader）。
@@ -473,6 +493,9 @@ static func apply(model: Node, overrides: Dictionary = {}) -> int:
 			textured += 1
 		elif SWIM.has(mat_name):
 			built[mat_name] = _build_swim_material(mat_name, sources[mat_name])
+			textured += 1
+		elif CORAL.has(mat_name):
+			built[mat_name] = _build_coral_material(mat_name, sources[mat_name])
 			textured += 1
 		elif NOISE.has(mat_name):
 			if surface_noise.is_empty():
@@ -885,6 +908,28 @@ static func _build_swim_material(mat_name: String, src: StandardMaterial3D) -> S
 	sm.set_shader_parameter("bob_amp", float(spec.get("bob", 0.14)))
 	sm.set_shader_parameter("wiggle_amp", float(spec.get("wiggle", 0.02)))
 	sm.set_shader_parameter("wiggle_rate", float(spec.get("rate", 6.6)))
+	return sm
+
+
+## 按 CORAL 表的一项造一份珊瑚 / 贝壳程序化图案 ShaderMaterial（见 coral.gdshader）：
+## 保留 glb 原色 / 粗糙度 / 金属度，花纹参数来自表。
+static func _build_coral_material(mat_name: String, src: StandardMaterial3D) -> ShaderMaterial:
+	var spec: Dictionary = CORAL[mat_name]
+	var sm := ShaderMaterial.new()
+	sm.resource_name = mat_name
+	sm.shader = load(CORAL_SHADER) as Shader
+	var lin: Color = src.albedo_color.srgb_to_linear()
+	sm.set_shader_parameter("base_color", Vector3(lin.r, lin.g, lin.b))
+	sm.set_shader_parameter("base_roughness", src.roughness)
+	sm.set_shader_parameter("base_metallic", src.metallic)
+	sm.set_shader_parameter("pattern", float(spec.get("pattern", 0)))
+	sm.set_shader_parameter("pattern_scale", float(spec.get("scale", 1.0)))
+	sm.set_shader_parameter("groove_depth", float(spec.get("groove", 0.55)))
+	sm.set_shader_parameter("ridge_light", float(spec.get("ridge", 0.35)))
+	var accent: Color = (spec.get("accent", Color(1.0, 1.0, 1.0)) as Color).srgb_to_linear()
+	sm.set_shader_parameter("accent_color", Vector3(accent.r, accent.g, accent.b))
+	sm.set_shader_parameter("iridescence", float(spec.get("irid", 0.0)))
+	sm.set_shader_parameter("iridescence_power", float(spec.get("irid_power", 2.2)))
 	return sm
 
 
