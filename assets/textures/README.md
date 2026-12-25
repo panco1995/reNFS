@@ -53,4 +53,4 @@
 - 这是「Pure Sky」类贴图（只有天空，没有地面）：蓝天 + 积云 + 太阳，地平线以下是一层灰蓝雾气，海面 / 陆地会盖住它。
 - 导入设置：`compress/mode=0`（无损 —— 天空是大片平滑渐变，有损压缩会出色带）、`mipmaps/generate=true`、`detect_3d/compress_to=0`。
 - 贴图里太阳的位置（算过）：u=0.5947、v=0.2334 → 高度 48°、方位 214°。游戏侧 `sun_rot` 俯仰设 -48°、`sky_rotation.y = 2.1°` 把贴图太阳转到与 `DirectionalLight` 同一方向；换 HDRI 要重新量并按 [docs/solved.md](../../docs/solved.md) 的公式改这两个字段。
-- 每张图的天空 / 太阳 / 曝光参数在 `scripts/game/car_specs.gd` 的 `TRACKS`（`sky_hdri` / `sky_rotation` / `sky_energy` / `sun_rot` / `ambient` / `exposure`）；没配 `sky_hdri` 的地图回退程序化渐变天空。
+- 每张图的天空 / 太阳 / 曝光参数在 `scripts/game/car_specs.gd` 的 `TRACKS`（`sky_hdri` / `sky_rotation` / `sky_energy` / `sun_rot` / `ambient` / `exposure`）；没配 `sky_hdri` 的地图回退程序化渐变天空。选图页可选的天气档位在 `CarSpecs.WEATHERS`：`day` 沿用地图自己的 HDRI，其余档（`dawn` / `sunset` / `overcast` / `night`）`sky_hdri` 置空走程序化渐变天空，没有额外 HDR 资源。

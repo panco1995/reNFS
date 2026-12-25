@@ -218,6 +218,55 @@ func _run() -> void:
 				w_ov_bad.append("%s.%s (got %s, want %s)" % [om, key, str(got), str(want)])
 	_check(w_ov_bad.is_empty(),
 		"%s: every TRACKS water override reaches the water shader (%s)" % [map_id, str(w_ov_bad)])
+	# 天气预设（WEATHERS + TRACKS[<id>]["weathers"]）：键名 / 材质名写错都是静默无效，
+	# 换天气会「看起来改了其实没改」—— 表本身和每档合并结果都在这里验一遍
+	var wl: Array = CarSpecs.weathers_of(map_id)
+	var w_bad: Array = []
+	var seen_w := {}
+	for wid in wl:
+		if seen_w.has(wid):
+			w_bad.append("%s (duplicate)" % wid)
+		seen_w[wid] = true
+		if not CarSpecs.WEATHERS.has(wid):
+			w_bad.append("%s (not in WEATHERS)" % wid)
+			continue
+		var wdef: Dictionary = CarSpecs.WEATHERS[wid]
+		for key in wdef:
+			if key == "display" or key == "water":
+				continue
+			if not CarSpecs.WEATHER_ENV_KEYS.has(key):
+				w_bad.append("%s.%s (unknown env key)" % [wid, key])
+		var ww = wdef.get("water", {})
+		if ww is Dictionary:
+			for om in ww:
+				if not MapMaterials.WATER.has(om):
+					w_bad.append("%s.water.%s (not a WATER material)" % [wid, om])
+					continue
+				for wk in (ww[om] as Dictionary):
+					if not MapMaterials.WATER_DEFAULTS.has(wk):
+						w_bad.append("%s.water.%s.%s (unknown key)" % [wid, om, wk])
+	_check(w_bad.is_empty(),
+		"%s: every weather preset uses valid env / water keys (%s)" % [map_id, str(w_bad)])
+	var w_default := String(CarSpecs.TRACKS.get(map_id, {}).get("weather", ""))
+	_check(not wl.is_empty() and wl.has(w_default) and CarSpecs.default_weather(map_id) == w_default,
+		"%s: the map's default weather is one of its selectable weathers ('%s' in %s)" % [
+			map_id, w_default, str(wl)])
+	# 合并规则：天气 water 按材质 / 键叠在地图 water 上（只改点名的键，其余沿用地图 / 默认）
+	var w_merge_ok := true
+	for wid in wl:
+		if not CarSpecs.WEATHERS.has(wid):
+			continue
+		var base_w: Dictionary = CarSpecs.TRACKS.get(map_id, {}).get("water", {})
+		var merged := CarSpecs.weather_water(map_id, wid)
+		var wdef2: Dictionary = CarSpecs.WEATHERS[wid]
+		for om in merged:
+			for key in (merged[om] as Dictionary):
+				var want_v = (wdef2.get("water", {}).get(om, {}) as Dictionary).get(key,
+					(base_w.get(om, {}) as Dictionary).get(key))
+				if want_v == null or merged[om][key] != want_v:
+					w_merge_ok = false
+	_check(w_merge_ok,
+		"%s: weather water overrides merge over the map's own water overrides" % map_id)
 	# 覆盖路径自检（不管这张图有没有配 override）：部分覆盖只改点名的键，其余沿用默认
 	var w_def := MapMaterials.water_uniforms("Water_Lagoon")
 	var w_one := MapMaterials.water_uniforms("Water_Lagoon", {
@@ -279,14 +328,67 @@ func _run() -> void:
 	var env: Environment = we.environment if we != null else null
 	_check(env != null and env.sky != null and env.sky.sky_material != null,
 		"%s: the session builds a sky and environment" % map_id)
-	var track_cfg: Dictionary = CarSpecs.TRACKS.get(map_id, {})
-	var hdri := String(track_cfg.get("sky_hdri", ""))
+	_check(sess.weather_id == CarSpecs.default_weather(map_id),
+		"%s: the session starts on the map's default weather (%s)" % [map_id, sess.weather_id])
+	var def_env: Dictionary = CarSpecs.weather_env(map_id, CarSpecs.default_weather(map_id))
+	var hdri := String(def_env.get("sky_hdri", ""))
 	if not hdri.is_empty() and env != null and env.sky != null:
 		var pano := env.sky.sky_material as PanoramaSkyMaterial
 		_check(pano != null and pano.panorama != null,
 			"%s: the HDRI sky loads as a PanoramaSkyMaterial (%s)" % [map_id, hdri.get_file()])
 		_check(env.sky.radiance_size == Sky.RADIANCE_SIZE_256,
 			"%s: the sky radiance map is 256 (paint / water reflections need it)" % map_id)
+	# --- 3d) 每档天气真的落到环境上：只靠静态表无法发现「weather_env 没被读」
+	# （太阳 / 曝光 / 天空类型全看 env_cfg）；这里不载地图，只调 _build_environment
+	var wx_env_bad: Array = []
+	var wx_fp := {}
+	for wid in wl:
+		if not CarSpecs.WEATHERS.has(wid):
+			continue
+		var probe := RaceSession.new()
+		probe.name = "WeatherProbe"
+		probe.map_id = map_id
+		probe.weather_id = wid
+		probe.track = CarSpecs.TRACKS[map_id]
+		probe.env_cfg = CarSpecs.weather_env(map_id, wid)
+		get_root().add_child(probe)
+		await process_frame
+		probe._build_environment()
+		var pwe := probe.get_node_or_null("WorldEnvironment") as WorldEnvironment
+		var psun := probe.get_node_or_null("Sun") as DirectionalLight3D
+		var penv: Environment = pwe.environment if pwe != null else null
+		var cfg: Dictionary = probe.env_cfg
+		if penv == null or penv.sky == null or penv.sky.sky_material == null:
+			wx_env_bad.append("%s:no-sky" % wid)
+		else:
+			var want_hdri := String(cfg.get("sky_hdri", ""))
+			if not want_hdri.is_empty() and ResourceLoader.exists(want_hdri):
+				var pano2 := penv.sky.sky_material as PanoramaSkyMaterial
+				if pano2 == null or pano2.panorama == null:
+					wx_env_bad.append("%s:hdri-not-bound" % wid)
+			else:
+				var grad := penv.sky.sky_material as ProceduralSkyMaterial
+				if grad == null or not grad.sky_top_color.is_equal_approx(
+						cfg.get("sky_top", Color(0.10, 0.35, 0.71))):
+					wx_env_bad.append("%s:procedural-sky" % wid)
+			if absf(penv.tonemap_exposure - float(cfg.get("exposure", 1.0))) > 0.001 \
+					or absf(penv.ambient_light_energy - float(cfg.get("ambient", 1.0))) > 0.001:
+				wx_env_bad.append("%s:exposure/ambient" % wid)
+			var fd := float(cfg.get("fog_density", 0.0))
+			if fd > 0.0 and (not penv.fog_enabled or absf(penv.fog_density - fd) > 0.00001):
+				wx_env_bad.append("%s:fog" % wid)
+		if psun == null \
+				or absf(psun.light_energy - float(cfg.get("sun_energy", 1.2))) > 0.001 \
+				or not psun.rotation_degrees.is_equal_approx(cfg.get("sun_rot", Vector3(-48, -32, 0))) \
+				or not psun.light_color.is_equal_approx(cfg.get("sun_color", Color(1, 0.97, 0.9))):
+			wx_env_bad.append("%s:sun" % wid)
+		wx_fp[str([cfg.get("sun_energy"), cfg.get("sky_hdri"), cfg.get("sky_top"),
+			cfg.get("exposure"), cfg.get("fog_density")])] = true
+		probe.free()
+	_check(wx_env_bad.is_empty(),
+		"%s: every weather preset reaches the environment / sun (%s)" % [map_id, str(wx_env_bad)])
+	if wl.size() > 1:
+		_check(wx_fp.size() > 1, "%s: switching weather changes the environment" % map_id)
 
 	# --- 4) the collision bodies
 	var road_body := sess.get_node_or_null("RoadBody") as StaticBody3D

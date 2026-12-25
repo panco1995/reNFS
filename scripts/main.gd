@@ -21,6 +21,7 @@ var map_select: Control
 ## 当前选中的车与赛道 —— 两个页面共用，开赛时用
 var selected_car := "gt1"
 var selected_track := "atoll"
+var selected_weather := "day"
 var hud: CanvasLayer
 var pause_ui: CanvasLayer
 var loading: CanvasLayer
@@ -71,6 +72,7 @@ func _build_ui() -> void:
 	map_select.back_requested.connect(_back_to_main_menu)
 	map_select.next_requested.connect(_open_car_select)
 	map_select.track_changed.connect(_on_track_changed)
+	map_select.weather_changed.connect(_on_weather_changed)
 
 	hud = HudScript.new()
 	hud.name = "Hud"
@@ -114,6 +116,7 @@ func _open_map_select() -> void:
 	car_select.visible = false
 	map_select.visible = true
 	map_select.selected_track = selected_track
+	map_select.selected_weather = selected_weather
 	map_select.selected_car = selected_car
 	map_select.refresh()
 	map_select.focus_selected.call_deferred()
@@ -159,15 +162,22 @@ func _on_car_changed(car_id: String) -> void:
 		map_select.refresh()
 
 
-## 选赛道页换了赛道：主流程这边同步一份。
+## 选赛道页换了赛道：主流程这边同步一份（天气可能被收束成新地图的默认档）。
 func _on_track_changed(track_id: String) -> void:
 	selected_track = track_id
+	if map_select != null:
+		selected_weather = map_select.selected_weather
 
 
-## 选车页点了开始游戏：赛道用当前选中的，车用刚点的那台。
+## 选赛道页换了天气：主流程这边同步一份。
+func _on_weather_changed(weather_id: String) -> void:
+	selected_weather = weather_id
+
+
+## 选车页点了开始游戏：赛道 / 天气用当前选中的，车用刚点的那台。
 func _on_car_race_requested(car_id: String) -> void:
 	selected_car = car_id
-	_on_start_requested(selected_track, selected_car)
+	_on_start_requested(selected_track, selected_car, selected_weather)
 
 
 func _quit_game() -> void:
@@ -183,9 +193,10 @@ func _restart_race() -> void:
 		return
 	var map_id := session.map_id
 	var car_id := session.car_id
+	var weather := session.weather_id
 	get_tree().paused = false
 	pause_ui.hide_menu()
-	_start_session(map_id, car_id)
+	_start_session(map_id, car_id, weather)
 
 
 # ---------------------------------------------------------------- 设置页
@@ -252,12 +263,12 @@ func _on_audio_changed() -> void:
 
 # ---------------------------------------------------------------- flow
 
-func _on_start_requested(map_id: String, car_id: String) -> void:
+func _on_start_requested(map_id: String, car_id: String, weather_id: String = "") -> void:
 	if state != State.MENU:
 		return
-	_start_session(map_id, car_id)
+	_start_session(map_id, car_id, weather_id)
 
-func _start_session(map_id: String, car_id: String) -> void:
+func _start_session(map_id: String, car_id: String, weather_id: String = "") -> void:
 	state = State.LOADING
 	main_menu.visible = false
 	car_select.visible = false
@@ -283,7 +294,7 @@ func _start_session(map_id: String, car_id: String) -> void:
 	session = s
 	add_child(session)
 
-	var ok: bool = await session.build(map_id, car_id)
+	var ok: bool = await session.build(map_id, car_id, weather_id)
 	if not ok or session == null:
 		if session != null:
 			session.queue_free()

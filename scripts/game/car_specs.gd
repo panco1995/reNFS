@@ -134,6 +134,10 @@ const TRACKS := {
 		"id": "atoll",
 		"display": "atoll",
 		"surface": "沥青路面",
+		# 可选天气（选图页第二个列表）：从 WEATHERS 里挑这张图能用的档位，
+		# "weather" 是默认档（也决定没传天气时 session 建哪一档）。
+		"weathers": ["day", "dawn", "sunset", "overcast", "night"],
+		"weather": "day",
 		# shots = 选图页四宫格用的 3 张实机景色照（tools/capture_map_art.gd 按 3 个
 		# 不同路段各截一张：起终点直道 / 低段（跨海木栈桥）/ 最急弯；第 4 张
 		# 「照片」是选图页现画的路线图）。左边列表是文字选项，用地图名。选图页只
@@ -187,6 +191,151 @@ const TRACKS := {
 		"water": {},
 	},
 }
+
+## 天气预设表：选图页可选，session.gd 按「地图基础环境 ← 天气覆盖」建场景。
+##
+## 每张地图在 `TRACKS[<id>]["weathers"]` 里列出可用档位（从这张表按 id 挑），
+## `"weather"` 是默认档。天气只覆盖环境（天空 / 太阳 / 雾 / 曝光 / 环境光 / 辉光）
+## 与水面参数，不改地图几何。id 是通用的：同一套天气任何地图都能挂。
+##
+## 覆盖规则（见 `weather_env()` / `weather_water()`）：
+##   - 环境只覆盖 `WEATHER_ENV_KEYS` 里的键（键名写错会被 test_model_map 挡下）；
+##   - 水面沿用 `TRACKS[<id>]["water"]` 的格式，按「地图 water ← 天气 water」逐材质、
+##     逐键叠上去 —— 天气没写的键沿用地图 / MapMaterials.WATER 默认值。
+##   - `day` 不写任何覆盖字段：沿用地图自己的天空（atoll 是晴天 HDRI）。
+##
+## 没有 HDRI 的天气（`"sky_hdri": ""`）走 `ProceduralSkyMaterial` 渐变（session.gd）：
+## 太阳圆盘 / 地平线光晕由太阳方向自动生成，不用额外贴图。
+const WEATHERS := {
+	# 白天：晴天正午，沿用地图自己的 HDRI 天空与太阳（= 原来的 atoll 默认画面）
+	"day": {
+		"display": "Day",
+	},
+	# 清晨：低角度的暖白太阳 + 偏粉的地平线，海面有一层薄雾
+	"dawn": {
+		"display": "Dawn",
+		"sky_hdri": "",
+		"sky_top": Color(0.17, 0.29, 0.56),
+		"sky_horizon": Color(0.92, 0.64, 0.50),
+		"ground_horizon": Color(0.64, 0.55, 0.54),
+		"ground_bottom": Color(0.06, 0.11, 0.19),
+		"sun_rot": Vector3(-14.0, -32.0, 0.0),
+		"sun_color": Color(1.0, 0.80, 0.66),
+		"sun_energy": 1.05,
+		"ambient": 0.40,
+		"fog_color": Color(0.84, 0.78, 0.74),
+		"fog_density": 0.00028,
+		"exposure": 0.82,
+		"water": {
+			"Water_Lagoon": {
+				"shallow": Color(0.22, 0.44, 0.52), "deep": Color(0.03, 0.12, 0.26),
+				"sky_horizon": Color(0.82, 0.60, 0.54), "sky_zenith": Color(0.20, 0.32, 0.54),
+				"refl_strength": 0.66,
+			},
+			"Water_Ocean": {
+				"shallow": Color(0.12, 0.27, 0.40), "deep": Color(0.02, 0.07, 0.19),
+				"sky_horizon": Color(0.78, 0.56, 0.50), "sky_zenith": Color(0.18, 0.30, 0.52),
+				"refl_strength": 0.66,
+			},
+		},
+	},
+	# 日落：贴地平线的橙色太阳 + 紫蓝高空，海面映晚霞（水面数值已在 atoll 实拍验证）
+	"sunset": {
+		"display": "Sunset",
+		"sky_hdri": "",
+		"sky_top": Color(0.16, 0.22, 0.46),
+		"sky_horizon": Color(0.96, 0.56, 0.32),
+		"ground_horizon": Color(0.74, 0.40, 0.24),
+		"ground_bottom": Color(0.05, 0.06, 0.12),
+		"sun_rot": Vector3(-9.0, -32.0, 0.0),
+		"sun_color": Color(1.0, 0.56, 0.30),
+		"sun_energy": 1.35,
+		"ambient": 0.30,
+		"fog_color": Color(0.86, 0.54, 0.36),
+		"fog_density": 0.00024,
+		"exposure": 0.85,
+		"water": {
+			"Water_Lagoon": {
+				"shallow": Color(0.34, 0.42, 0.40), "deep": Color(0.05, 0.13, 0.24),
+				"sky_horizon": Color(0.96, 0.62, 0.36), "sky_zenith": Color(0.26, 0.34, 0.58),
+			},
+			"Water_Ocean": {
+				"shallow": Color(0.16, 0.30, 0.40), "deep": Color(0.02, 0.07, 0.18),
+				"sky_horizon": Color(0.94, 0.58, 0.34), "sky_zenith": Color(0.24, 0.32, 0.56),
+			},
+		},
+	},
+	# 阴天：灰白低对比天空，偏弱的漫射光 + 更浓的雾，水面反光压低
+	"overcast": {
+		"display": "Overcast",
+		"sky_hdri": "",
+		"sky_top": Color(0.36, 0.40, 0.46),
+		"sky_horizon": Color(0.56, 0.60, 0.64),
+		"ground_horizon": Color(0.44, 0.48, 0.52),
+		"ground_bottom": Color(0.09, 0.11, 0.13),
+		"sun_rot": Vector3(-58.0, -32.0, 0.0),
+		"sun_color": Color(0.86, 0.88, 0.92),
+		"sun_energy": 0.50,
+		"ambient": 0.46,
+		"fog_color": Color(0.54, 0.58, 0.62),
+		"fog_density": 0.00026,
+		"exposure": 0.72,
+		"water": {
+			"Water_Lagoon": {
+				"shallow": Color(0.24, 0.42, 0.46), "deep": Color(0.05, 0.12, 0.18),
+				"sky_horizon": Color(0.58, 0.62, 0.67), "sky_zenith": Color(0.30, 0.35, 0.42),
+				"refl_strength": 0.62,
+			},
+			"Water_Ocean": {
+				"shallow": Color(0.10, 0.23, 0.30), "deep": Color(0.025, 0.07, 0.13),
+				"sky_horizon": Color(0.56, 0.60, 0.65), "sky_zenith": Color(0.28, 0.33, 0.40),
+				"refl_strength": 0.62,
+			},
+		},
+	},
+	# 夜晚：深蓝夜空 + 冷蓝月光（提高曝光 / 环境光保证能看清路面），水面映夜色
+	"night": {
+		"display": "Night",
+		"sky_hdri": "",
+		"sky_top": Color(0.03, 0.05, 0.11),
+		"sky_horizon": Color(0.10, 0.15, 0.26),
+		"ground_horizon": Color(0.07, 0.11, 0.18),
+		"ground_bottom": Color(0.02, 0.03, 0.05),
+		"sun_rot": Vector3(-38.0, -32.0, 0.0),
+		"sun_color": Color(0.66, 0.78, 1.0),
+		"sun_energy": 0.55,
+		"ambient": 1.3,
+		"fog_color": Color(0.08, 0.11, 0.18),
+		"fog_density": 0.00022,
+		"exposure": 1.25,
+		"water": {
+			"Water_Lagoon": {
+				"shallow": Color(0.03, 0.06, 0.10), "deep": Color(0.006, 0.018, 0.045),
+				"sky_horizon": Color(0.035, 0.06, 0.11), "sky_zenith": Color(0.008, 0.016, 0.040),
+				"absorb": 1.8, "depth_scale": 2.0,
+				"refl_strength": 0.55,
+			},
+			"Water_Ocean": {
+				"shallow": Color(0.02, 0.04, 0.075), "deep": Color(0.004, 0.012, 0.035),
+				"sky_horizon": Color(0.03, 0.055, 0.10), "sky_zenith": Color(0.006, 0.014, 0.035),
+				"absorb": 0.9, "depth_scale": 9.0,
+				"refl_strength": 0.55,
+			},
+		},
+	},
+}
+
+## 天气下拉顺序（选图页每个地图在自己 "weathers" 里的顺序为准，这里只是全局登记顺序）
+const WEATHER_ORDER := ["day", "dawn", "sunset", "overcast", "night"]
+
+## 天气预设允许覆盖的环境字段（= session.gd::_build_environment 读的那组字段）。
+## 写错键名（如 sky_top_color）会被 test_model_map 挡下 —— 否则静默不生效。
+const WEATHER_ENV_KEYS := [
+	"sky_hdri", "sky_rotation", "sky_energy",
+	"sky_top", "sky_horizon", "ground_horizon", "ground_bottom",
+	"sun_rot", "sun_color", "sun_energy",
+	"ambient", "fog_color", "fog_density", "exposure", "glow",
+]
 
 const CAR_ORDER := ["gt1", "996", "f40", "model_y", "santana"]
 
@@ -556,3 +705,63 @@ const TRACK_ORDER := [
 ]
 
 const STAT_NAMES := ["动力", "操控", "极速"]
+
+# ---------------------------------------------------------------- 天气
+
+## 某张地图可选的天气 id 列表（TRACKS[<id>]["weathers"]；没配就退回 ["day"]）。
+static func weathers_of(track_id: String) -> Array:
+	var raw = TRACKS.get(track_id, {}).get("weathers", ["day"])
+	if raw is Array and not (raw as Array).is_empty():
+		return (raw as Array).duplicate()
+	return ["day"]
+
+
+## 某张地图的默认天气 id（TRACKS[<id>]["weather"]；没配或不在列表里就用列表第一项）。
+static func default_weather(track_id: String) -> String:
+	var list := weathers_of(track_id)
+	var w := str(TRACKS.get(track_id, {}).get("weather", ""))
+	if list.has(w):
+		return w
+	return str(list[0])
+
+
+## 把请求的天气 id 收束成这张地图真的有的那一档：未知 / 空 → 地图默认天气。
+static func resolve_weather(track_id: String, weather_id: String) -> String:
+	if weathers_of(track_id).has(weather_id):
+		return weather_id
+	return default_weather(track_id)
+
+
+## 天气预设（未知 id 返回空 dict）。
+static func weather_def(weather_id: String) -> Dictionary:
+	return WEATHERS.get(weather_id, {})
+
+
+## 合并后的环境参数：地图自己的字段 ← 天气预设覆盖（只覆盖 WEATHER_ENV_KEYS 里的键）。
+## session.gd::_build_environment() 就按这份读天空 / 太阳 / 雾 / 曝光 / 环境光。
+static func weather_env(track_id: String, weather_id: String) -> Dictionary:
+	var out: Dictionary = TRACKS.get(track_id, {}).duplicate()
+	var w := weather_def(resolve_weather(track_id, weather_id))
+	for key in w:
+		if WEATHER_ENV_KEYS.has(key):
+			out[key] = w[key]
+	return out
+
+
+## 合并后的水面参数覆盖：地图 ["water"] ← 天气 ["water"]（按材质名、按键逐层叠上去）。
+## 格式与 MapMaterials.apply(model, overrides) 一致，可直接传给它。
+static func weather_water(track_id: String, weather_id: String) -> Dictionary:
+	var out: Dictionary = {}
+	_merge_water(out, TRACKS.get(track_id, {}).get("water", {}))
+	_merge_water(out, weather_def(resolve_weather(track_id, weather_id)).get("water", {}))
+	return out
+
+
+static func _merge_water(dst: Dictionary, src: Dictionary) -> void:
+	for mat_name in src:
+		var mat_src: Dictionary = src[mat_name]
+		if not dst.has(mat_name):
+			dst[mat_name] = {}
+		var mat_dst: Dictionary = dst[mat_name]
+		for key in mat_src:
+			mat_dst[key] = mat_src[key]

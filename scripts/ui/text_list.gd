@@ -53,6 +53,11 @@ func setup(items: Array) -> void:
 	_down.pressed.connect(func(): _scroll_by(1))
 	add_child(_down)
 
+	# 放得下就把箭头藏掉（容器重排后才知道真实高度）
+	_scroll.resized.connect(_update_arrows)
+	_inner.minimum_size_changed.connect(_update_arrows)
+	_update_arrows.call_deferred()
+
 	for item in items:
 		var id := str(item.get("id", ""))
 		var row := TextItem.new()
@@ -65,6 +70,18 @@ func setup(items: Array) -> void:
 		_inner.add_child(row)
 		_items[id] = row
 		_order.append(id)
+
+
+## 内容放得下就隐藏上下箭头（箭头只在真的溢出时才出现，不占版面）。
+## 判定用整个控件的 size.y：箭头显示中但内容其实 <= size.y 时也收回，
+## 这样不会出现「藏了才放得下、放了又放不下」的抖动。
+func _update_arrows() -> void:
+	if _up == null or _down == null or _inner == null:
+		return
+	var content_h := _inner.get_combined_minimum_size().y
+	var overflow := content_h > size.y + 0.5
+	_up.visible = overflow
+	_down.visible = overflow
 
 
 func _make_arrow(up: bool) -> Button:

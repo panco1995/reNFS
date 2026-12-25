@@ -19,6 +19,14 @@
   "map.best": "BEST LAP:",
   "map.car_label": "CAR  {car}",
 
+
+  "map.weather": "WEATHER",
+  "weather.day.name": "Day",
+  "weather.dawn.name": "Dawn",
+  "weather.sunset.name": "Sunset",
+  "weather.overcast.name": "Overcast",
+  "weather.night.name": "Night",
+
   "map.route": "ROUTE",
   "map.atoll.name": "atoll",
 

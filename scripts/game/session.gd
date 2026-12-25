@@ -32,7 +32,13 @@ const COUNTDOWN_GO := 1.2
 
 var map_id := ""
 var car_id := ""
+## 本局用的天气 id（CarSpecs.WEATHERS 的键，已收束成这张地图真有的那一档）
+var weather_id := ""
 var track: Dictionary = {}
+## 合并后的环境参数（地图字段 ← 天气覆盖，见 CarSpecs.weather_env）
+var env_cfg: Dictionary = {}
+## 合并后的水面参数覆盖（地图 water ← 天气 water，见 CarSpecs.weather_water）
+var water_cfg: Dictionary = {}
 var spec: Dictionary = {}
 
 var vehicle: Vehicle
@@ -100,10 +106,13 @@ var _skid_level := 0.0
 ## 撞车音效的冷却（跟镜头抖动分开：轻蹭不抖镜头，但也要有声音）
 var _crash_cd := 0.0
 
-func build(p_track_id: String, p_car_id: String) -> bool:
+func build(p_track_id: String, p_car_id: String, p_weather_id: String = "") -> bool:
 	map_id = p_track_id
 	car_id = p_car_id
+	weather_id = CarSpecs.resolve_weather(map_id, p_weather_id)
 	track = CarSpecs.TRACKS[map_id]
+	env_cfg = CarSpecs.weather_env(map_id, weather_id)
+	water_cfg = CarSpecs.weather_water(map_id, weather_id)
 	spec = CarSpecs.CARS[car_id]
 
 	_build_environment()
@@ -141,23 +150,24 @@ func _build_environment() -> void:
 	# 唯一来源，车漆 / 玻璃 / 水面 / 金属都靠它）；没有就退回程序化渐变。
 	# `sky_rotation` 是贴图相对世界的旋转（度）：把贴图里的太阳转到与 `sun_rot`
 	# 同一个方向，否则影子方向和画面里的太阳圆盘会错位（见 docs/solved.md）。
+	# 天气通过 env_cfg 覆盖这组字段（见 CarSpecs.WEATHERS）。
 	var sky := Sky.new()
 	var sky_mat: Material
-	var hdri_path := String(track.get("sky_hdri", ""))
+	var hdri_path := String(env_cfg.get("sky_hdri", ""))
 	if not hdri_path.is_empty() and ResourceLoader.exists(hdri_path):
 		var pano := PanoramaSkyMaterial.new()
 		pano.panorama = load(hdri_path) as Texture2D
-		pano.energy_multiplier = float(track.get("sky_energy", 1.0))
+		pano.energy_multiplier = float(env_cfg.get("sky_energy", 1.0))
 		sky_mat = pano
-		var rot: Vector3 = track.get("sky_rotation", Vector3.ZERO)
+		var rot: Vector3 = env_cfg.get("sky_rotation", Vector3.ZERO)
 		env.sky_rotation = Vector3(deg_to_rad(rot.x), deg_to_rad(rot.y), deg_to_rad(rot.z))
 	else:
 		var grad := ProceduralSkyMaterial.new()
-		grad.sky_top_color = track.sky_top
-		grad.sky_horizon_color = track.sky_horizon
+		grad.sky_top_color = env_cfg.get("sky_top", Color(0.10, 0.35, 0.71))
+		grad.sky_horizon_color = env_cfg.get("sky_horizon", Color(0.64, 0.81, 0.93))
 		grad.sky_curve = 0.12
-		grad.ground_horizon_color = track.ground_horizon
-		grad.ground_bottom_color = track.ground_bottom
+		grad.ground_horizon_color = env_cfg.get("ground_horizon", Color(0.52, 0.78, 0.86))
+		grad.ground_bottom_color = env_cfg.get("ground_bottom", Color(0.04, 0.20, 0.32))
 		grad.ground_curve = 0.06
 		grad.sun_angle_max = 10.0
 		grad.sun_curve = 0.1
@@ -169,17 +179,17 @@ func _build_environment() -> void:
 	env.sky = sky
 
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = float(track.ambient)
+	env.ambient_light_energy = float(env_cfg.get("ambient", 1.0))
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = float(track.exposure)
+	env.tonemap_exposure = float(env_cfg.get("exposure", 1.0))
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.06
 	env.adjustment_saturation = 1.1
-	var fog_density: float = float(track.fog_density)
+	var fog_density: float = float(env_cfg.get("fog_density", 0.0))
 	if fog_density > 0.0:
 		env.fog_enabled = true
-		env.fog_light_color = track.fog_color
+		env.fog_light_color = env_cfg.get("fog_color", Color(0.72, 0.85, 0.93))
 		env.fog_density = fog_density
 		env.fog_sky_affect = 0.1
 
@@ -198,7 +208,7 @@ func _build_environment() -> void:
 	#
 	# 要按赛道微调就在 car_specs 的该赛道里加 "glow" 字段（不给就用默认值）。
 	env.glow_enabled = RenderSettings.glow_enabled()
-	env.glow_intensity = float(track.get("glow", 1.5))
+	env.glow_intensity = float(env_cfg.get("glow", 1.5))
 	env.glow_strength = 1.5
 	env.glow_bloom = 0.0
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
@@ -217,9 +227,9 @@ func _build_environment() -> void:
 
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
-	sun.rotation_degrees = track.sun_rot
-	sun.light_color = track.sun_color
-	sun.light_energy = float(track.sun_energy)
+	sun.rotation_degrees = env_cfg.get("sun_rot", Vector3(-48.0, -32.0, 0.0))
+	sun.light_color = env_cfg.get("sun_color", Color(1.0, 0.97, 0.90))
+	sun.light_energy = float(env_cfg.get("sun_energy", 1.2))
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 140.0
@@ -304,9 +314,9 @@ func _build_map_from_model(map_id: String) -> bool:
 	model.name = "MapModel"
 	add_child(model)
 	# 纯色材质 → 贴图 PBR 材质（按材质名换，见 map_materials.gd）。
-	# track["water"] 是可选的地图级水面参数覆盖（材质名 → WATER 表的键 → 新值），
-	# 换不同天空的新地图只改 car_specs.gd 的 TRACKS 条目，不动 MapMaterials.WATER 默认表。
-	MapMaterials.apply(model, track.get("water", {}))
+	# water_cfg 是合并后的水面参数覆盖（地图 water ← 天气 water，材质名 → WATER 表的键 → 新值），
+	# 换天空 / 换天气只改 car_specs.gd 的 TRACKS / WEATHERS 条目，不动 MapMaterials.WATER 默认表。
+	MapMaterials.apply(model, water_cfg)
 	# 水面平面反射：镜像相机渲染到 SubViewport，water.gdshader 采它当反射色
 	var wmats := MapMaterials.water_materials(model)
 	if not wmats.is_empty():

@@ -19,6 +19,14 @@
   "map.best": "最佳单圈：",
   "map.car_label": "车辆  {car}",
 
+
+  "map.weather": "天气",
+  "weather.day.name": "白天",
+  "weather.dawn.name": "清晨",
+  "weather.sunset.name": "日落",
+  "weather.overcast.name": "阴天",
+  "weather.night.name": "夜晚",
+
   "map.route": "路线",
   "map.atoll.name": "atoll",
 

@@ -511,6 +511,15 @@ func _run() -> void:
 	await _frames(4)
 	_check(main.selected_track == "atoll", "clicking the atoll entry selects it (selected=%s)" % main.selected_track)
 	await _shot("test_map_atoll.png")
+	# 天气：点“日落”，主流程同步天气并开赛用这档
+	var sunset_btn: Control = main.map_select._weather_list.item_of("sunset")
+	_check(sunset_btn != null, "map select has a sunset weather entry")
+	if sunset_btn != null:
+		_click_at(sunset_btn.get_global_rect().get_center())
+	await _frames(4)
+	_check(main.selected_weather == "sunset",
+		"clicking the sunset weather selects it (selected=%s)" % main.selected_weather)
+	await _shot("test_map_atoll_sunset.png")
 	# 地图选完点下一步 → 选车页
 	_click_at(main.map_select._next_btn.get_global_rect().get_center())
 	await _frames(8)
@@ -568,6 +577,7 @@ func _run() -> void:
 		s = main.session
 		v = s.vehicle
 		_check(s.map_id == "atoll" and s.car_id == "996", "session uses atoll + 996 Turbo (%s/%s)" % [s.map_id, s.car_id])
+		_check(s.weather_id == "sunset", "session uses the chosen sunset weather (%s)" % s.weather_id)
 		await _frames(150)
 		_log("atoll settle: pos=%s contact=%d spawn=%s" % [str(v.global_position), v.get_wheel_contact_count(), str(s.spawn_point)])
 		_check(v.get_wheel_contact_count() >= 3, "atoll: wheels rest on the road (contacts=%d)" % v.get_wheel_contact_count())

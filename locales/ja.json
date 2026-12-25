@@ -19,6 +19,14 @@
   "map.best": "ベストラップ：",
   "map.car_label": "マシン  {car}",
 
+
+  "map.weather": "天気",
+  "weather.day.name": "昼",
+  "weather.dawn.name": "早朝",
+  "weather.sunset.name": "夕焼け",
+  "weather.overcast.name": "曇り",
+  "weather.night.name": "夜",
+
   "map.route": "コース",
   "map.atoll.name": "atoll",
 
