@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://6sla4edvto"
-path.bptc="res://.godot/imported/rock_face_diff_1k.jpg-edccd3f0f400b262f5e505536b2a4098.bptc.ctex"
+uid="uid://b70x6tg3dwtcs"
+path.bptc="res://.godot/imported/rock_08_nor_gl_1k.jpg-403ba67958610c7081d32b21441bc166.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/textures/pbr/rock_face/rock_face_diff_1k.jpg"
-dest_files=["res://.godot/imported/rock_face_diff_1k.jpg-edccd3f0f400b262f5e505536b2a4098.bptc.ctex"]
+source_file="res://assets/textures/pbr/rock_08/rock_08_nor_gl_1k.jpg"
+dest_files=["res://.godot/imported/rock_08_nor_gl_1k.jpg-403ba67958610c7081d32b21441bc166.bptc.ctex"]
 
 [params]
 

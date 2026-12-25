@@ -103,15 +103,20 @@ void fragment() {
 		nrm += tri_normal(grass_normal, p, w, wn, grass_normal_scale) * w_veg;
 	}
 	if (w_rock > 0.002) {
-		vec3 p = wp / rock_tile;
-		vec3 p2 = wp / (rock_tile * 2.7) + vec3(0.61, 0.29, 0.13);
-		vec3 alb = mix(tri_sample(rock_albedo, p, w).rgb,
-			tri_sample(rock_albedo, p2, w).rgb, 0.45);
-		albedo += alb * rock_tint * w_rock;
-		vec3 orm = mix(tri_sample(rock_orm, p, w).rgb, tri_sample(rock_orm, p2, w).rgb, 0.45);
+		// 岩壁：纵向坐标放大 1.15 倍 → 竖直方向特征变短，读起来像横向岩层 / 裂隙
+		vec3 pr = vec3(wp.x, wp.y * 1.15, wp.z) / rock_tile;
+		vec3 pr2 = vec3(wp.x, wp.y * 1.15, wp.z) / (rock_tile * 2.7) + vec3(0.61, 0.29, 0.13);
+		vec3 alb = mix(tri_sample(rock_albedo, pr, w).rgb,
+			tri_sample(rock_albedo, pr2, w).rgb, 0.45);
+		// 大尺度明暗斑（8 倍平铺，一百多米一斑）打破整面岩壁均匀一片灰
+		float macro_l = dot(tri_sample(rock_albedo,
+			wp / (rock_tile * 8.0) + vec3(0.13, 0.57, 0.21), w).rgb, vec3(0.333));
+		float macro = mix(0.70, 1.30, clamp(macro_l * 2.4, 0.0, 1.0));
+		albedo += alb * rock_tint * macro * w_rock;
+		vec3 orm = mix(tri_sample(rock_orm, pr, w).rgb, tri_sample(rock_orm, pr2, w).rgb, 0.45);
 		rough += orm.g * rock_rough * w_rock;
 		ao += orm.r * w_rock;
-		nrm += tri_normal(rock_normal, p, w, wn, rock_normal_scale) * w_rock;
+		nrm += tri_normal(rock_normal, pr, w, wn, rock_normal_scale) * w_rock;
 	}
 	if (w_snow > 0.002) {
 		vec3 p = wp / snow_tile;

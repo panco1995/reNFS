@@ -8,8 +8,9 @@ different grades (max ~10 %, a third of the lap steeper than 5 %), with the star
 straight kept almost level (the phases are shifted so the straight sits in a flat spot).
 
 Terrain: a mountain valley.  The ground is graded to the road inside the corridor
-(CLEAR metres + 18 m blend), stays close to road height for a short shelf, then rises into
-fbm ridges and peaks (up to ~280 m above the road) - "群山绵延".  There is no water:
+(CLEAR metres + 18 m blend), stays close to road height for a short shelf, then climbs
+over a meadow pedestal into **ridged** peaks and crags (crests at 450..640 m, the road
+valley floor at 80..110 m) - "群山绵延" with a jagged skyline.  There is no water:
 the map sits on a mountainside, every surface is above z = 0.
 
 Coordinates: +X east, +Y north, +Z up, metres.  Driving direction is clockwise.
@@ -66,8 +67,15 @@ Z_HARMONICS = [(1, 23.70, 0.0319), (2, 8.54, 0.2123), (3, 0.30, 0.5952),
                 (4, 6.91, 0.8215), (5, 4.27, 0.9754)]
 
 # Peak / snow line for the terrain masks (metres above z = 0; road is 30..111 m)
-SNOW_LINE = (280.0, 360.0)
-ALPINE_ROCK_SLOPE = (0.62, 0.95)   # tan(slope) where bare rock takes over from meadow
+SNOW_LINE = (310.0, 430.0)
+# high ground above this is rock too (peaks stand 450..640 m, the valley floor ~80..110 m)
+ALPINE_HIGH_ROCK = (250.0, 360.0)
+ALPINE_ROCK_SLOPE = (0.80, 1.30)   # tan(slope) where bare rock takes over from meadow
+# slope jitter (fbm at 38 m) so the rock / meadow boundary is ragged, not a clean line
+ROCK_SLOPE_JITTER = 0.30
+# snow thins out on the steep faces (dark rock shows through), rock thins under snow
+SNOW_STEEP_FADE = 0.30
+ROCK_UNDER_SNOW = 0.50
 
 ROUTE_JSON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "route_trace.json")
 
@@ -272,6 +280,26 @@ def _fbm(x, y, seed=0, octaves=4, lac=2.03, gain=0.5):
     return tot / norm
 
 
+def _ridged(x, y, seed=0, octaves=3, gain=0.42, lac=2.03):
+    """Ridged sum of _p2 octaves in [0, 1] - sharp crests where the noise crosses zero.
+
+    `fbm` tops out in rounded domes; alpine needs a jagged skyline, so the mountain
+    range is carved from ridged noise (1 - |n| per octave): the zero crossings of n
+    become sharp crest lines / peaks, the creases between them become the valleys.
+    """
+    amp = 1.0
+    f = 1.0
+    tot = 0.0
+    norm = 0.0
+    for o in range(octaves):
+        n = 1.0 - np.abs(_p2(np.asarray(x) * f, np.asarray(y) * f, seed + o * 19))
+        tot = tot + amp * np.clip(n, 0.0, 1.0)
+        norm += amp
+        amp *= gain
+        f *= lac
+    return tot / norm
+
+
 def _smooth_road_z(x, y):
     """Smooth reference elevation from the road loop, continuous across the medial axis.
 
@@ -337,18 +365,28 @@ def _terrain_base(x, y):
     w_sm = smoothstep(18.0, 58.0, dist)
     rz = tr.z[idx] * (1.0 - w_sm) + _smooth_road_z(x, y) * w_sm
     d = np.maximum(dist - CLEAR, 0.0)
-    t = smoothstep(10.0, 620.0, d)
-    big = _fbm(x / 560.0, y / 560.0, seed=11, octaves=4)
-    mid = _fbm(x / 180.0, y / 180.0, seed=12, octaves=3)
-    fine = _fbm(x / 46.0, y / 46.0, seed=13, octaves=2)
-    # radial valley wall + large-scale mountain shape (big in [-0.6, 0.6])
-    hills = 170.0 * t + 260.0 * t * t
-    h = rz - 0.30 + hills * (0.55 + 0.75 * big) + 32.0 * t * mid \
-        + (3.0 * t + 0.45 * smoothstep(14.0, 50.0, d)) * fine
+    # Mountain foot: a slow field pushes the foot of the range in and out (a valley that
+    # opens one way, a rock wall close to the road the other) so the skyline is not a ring.
+    foot = _fbm(x / 760.0, y / 760.0, seed=51, octaves=3)
+    t = smoothstep(8.0, 260.0 + 340.0 * smoothstep(-0.30, 0.30, foot), d)
+    big = _fbm(x / 1300.0, y / 1300.0, seed=11, octaves=2)
+    mid = _fbm(x / 260.0, y / 260.0, seed=12, octaves=2)
+    fine = _fbm(x / 44.0, y / 44.0, seed=13, octaves=2)
+    ridge = _ridged(x / 950.0, y / 950.0, seed=21, octaves=3)
+    crag = _ridged(x / 300.0, y / 300.0, seed=27, octaves=2, gain=0.45)
+    ledge = _ridged(x / 130.0, y / 130.0, seed=33, octaves=2, gain=0.5)
+    grit = _ridged(x / 62.0, y / 62.0, seed=37, octaves=2, gain=0.5)
+    # meadow pedestal (valley walls) + sharp ridged peaks standing on top of it + crags
+    # (300 m buttresses, 130 / 62 m ledges and broken rock faces so cliffs are not smooth slabs)
+    ped = 55.0 * t + 85.0 * t * t
+    peaks = 430.0 * t * (ridge ** 2.6) * (0.60 + 0.60 * big)
+    h = rz - 0.30 + ped + peaks + 70.0 * t * (crag ** 2.2) + 15.0 * t * (ledge ** 2.0) \
+        + 10.0 * t * (grit ** 2.0) + 22.0 * t * mid \
+        + (4.0 * t + 0.45 * smoothstep(14.0, 50.0, d)) * fine
     # masks (R = rock, G = meadow/veg) - refined later by the mesh gradient, these are the
     # analytic hints used by placement
     rock = np.clip(smoothstep(0.55, 0.80, t) * (0.5 + 0.5 * smoothstep(-0.1, 0.35, mid))
-                   + smoothstep(165.0, 215.0, h), 0.0, 1.0)
+                   + smoothstep(ALPINE_HIGH_ROCK[0], ALPINE_HIGH_ROCK[1], h) * 0.8, 0.0, 1.0)
     veg = smoothstep(0.03, 0.15, t) * (1.0 - rock) * (1.0 - smoothstep(SNOW_LINE[0] - 30.0, SNOW_LINE[0], h))
     return h, dist, idx, lat, rock, veg
 
@@ -402,12 +440,16 @@ def terrain_masks(X, Y, Z):
     dzdx = np.gradient(Z, axis=1) / np.maximum(np.gradient(X, axis=1), 1e-6)
     dzdy = np.gradient(Z, axis=0) / np.maximum(np.gradient(Y, axis=0), 1e-6)
     steep = np.hypot(dzdx, dzdy)
-    rock = smoothstep(ALPINE_ROCK_SLOPE[0], ALPINE_ROCK_SLOPE[1], steep)
+    # ragged rock / meadow boundary: the effective slope wobbles with a 38 m noise
+    steep_eff = steep * (1.0 + ROCK_SLOPE_JITTER * _fbm(X / 38.0, Y / 38.0, seed=33, octaves=2))
+    rock = smoothstep(ALPINE_ROCK_SLOPE[0], ALPINE_ROCK_SLOPE[1], steep_eff)
     # high ground above the tree line is mostly rock too, plus a patchy noise
     patch = _fbm(X / 70.0, Y / 70.0, seed=31, octaves=2)
-    rock = np.clip(np.maximum(rock, smoothstep(175.0, 250.0, Z) * (0.55 + 0.45 * patch)), 0.0, 1.0)
-    snow = smoothstep(SNOW_LINE[0], SNOW_LINE[1], Z + 18.0 * patch) * (1.0 - 0.30 * smoothstep(1.0, 1.9, steep))
-    rock = rock * (1.0 - 0.65 * snow)
+    rock = np.clip(np.maximum(rock, smoothstep(ALPINE_HIGH_ROCK[0], ALPINE_HIGH_ROCK[1], Z)
+                              * (0.40 + 0.50 * patch)), 0.0, 1.0)
+    snow = smoothstep(SNOW_LINE[0], SNOW_LINE[1], Z + 18.0 * patch) \
+        * (1.0 - SNOW_STEEP_FADE * smoothstep(1.0, 1.9, steep))
+    rock = rock * (1.0 - ROCK_UNDER_SNOW * snow)
     veg = (1.0 - rock) * (1.0 - snow) * (0.72 + 0.28 * smoothstep(-0.25, 0.25, _fbm(X / 90.0, Y / 90.0, seed=41, octaves=2)))
     # the graded corridor itself is bare / grassy verge, not cliff rock
     return np.clip(veg, 0.0, 1.0), rock, np.clip(snow, 0.0, 1.0)

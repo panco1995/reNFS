@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://jet6cr3bba"
-path.s3tc="res://.godot/imported/rock_face_arm_1k.jpg-1a2a5d880e9d04ab1309ac2b9f59e2a6.s3tc.ctex"
+uid="uid://do27xqkt56mg4"
+path.bptc="res://.godot/imported/rock_face_03_diff_1k.jpg-fd7035a3216dca1535b4bf7b81de71c3.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,13 +11,13 @@ metadata={
 
 [deps]
 
-source_file="res://assets/textures/pbr/rock_face/rock_face_arm_1k.jpg"
-dest_files=["res://.godot/imported/rock_face_arm_1k.jpg-1a2a5d880e9d04ab1309ac2b9f59e2a6.s3tc.ctex"]
+source_file="res://assets/textures/pbr/rock_face_03/rock_face_03_diff_1k.jpg"
+dest_files=["res://.godot/imported/rock_face_03_diff_1k.jpg-fd7035a3216dca1535b4bf7b81de71c3.bptc.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

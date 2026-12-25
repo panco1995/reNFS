@@ -97,19 +97,19 @@ const MATERIALS := {
 	# --- 山地地形三层（alpine：草甸 / 裸岩 / 积雪，无 UV，三平面投影）与花岗岩巨石
 	"Terrain_Grass": {
 		"tex": "aerial_grass_rock", "map": "triplanar", "tile": 13.0,
-		"tint": Color(0.72, 0.98, 0.94), "rough": 1.0, "normal": 0.50,
+		"tint": Color(0.60, 0.84, 0.92), "rough": 1.0, "normal": 0.50,
 	},
 	"Terrain_Rock": {
-		"tex": "rock_face", "map": "triplanar", "tile": 14.0,
-		"tint": Color(0.86, 1.00, 1.20), "rough": 1.0, "normal": 0.75,
+		"tex": "rock_face_03", "map": "triplanar", "tile": 26.0,
+		"tint": Color(0.70, 0.86, 1.14), "rough": 1.0, "normal": 1.05,
 	},
 	"Terrain_Snow": {
 		"tex": "snow_02", "map": "triplanar", "tile": 20.0,
-		"tint": Color(1.06, 1.06, 1.09), "rough": 1.0, "normal": 1.15,
+		"tint": Color(1.10, 1.11, 1.15), "rough": 1.0, "normal": 1.15,
 	},
 	"Rock_Granite": {
-		"tex": "rock_face", "map": "triplanar", "tile": 2.6,
-		"tint": Color(0.82, 0.94, 1.12), "rough": 1.0, "normal": 1.0,
+		"tex": "rock_08", "map": "triplanar", "tile": 2.6,
+		"tint": Color(0.80, 0.92, 1.06), "rough": 1.0, "normal": 1.0,
 	},
 	# 针叶树干（Pine_Trunk 走 foliage shader 的三平面树皮分支，贴图 / 平铺 / 色调取自这里）
 	"Pine_Trunk": {

@@ -4,11 +4,11 @@
   "nx": 515,
   "ny": 442,
   "quads": 226674,
-  "grass": 167522,
-  "rock": 33890,
-  "snow": 25262,
+  "grass": 152581,
+  "rock": 40636,
+  "snow": 33457,
   "z_min": 36.74,
-  "z_max": 524.63,
+  "z_max": 650.45,
   "collision_quads": 81168
  },
  "track": {
@@ -167,7 +167,7 @@
  "mesh_objects": 4801,
  "unique_meshes": 122,
  "unique_tris": 662850,
- "instanced_tris": 1570926,
+ "instanced_tris": 1570090,
  "col_tris": 184156,
  "collections": {
   "Track": 4,

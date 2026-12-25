@@ -369,17 +369,17 @@
     "snow_max": 1.0,
     "alpha_min": 1.0,
     "mask_means": [
-     0.18,
-     0.636,
-     0.114
+     0.279,
+     0.528,
+     0.158
     ],
     "face_counts": [
-     167522,
-     33890,
-     25262
+     152581,
+     40636,
+     33457
     ],
     "z_min": 36.74,
-    "z_max": 524.63,
+    "z_max": 650.45,
     "extent_x": [
      -2723.0,
      2723.0
@@ -464,7 +464,7 @@
    "ok": true,
    "detail": {
     "path": "/Users/tm00013/reNFS/assets/maps/alpine/alpine.glb",
-    "size_mb": 28.98
+    "size_mb": 28.75
    }
   },
   "centerline_json_exported": {
@@ -496,7 +496,7 @@
     "mesh_objects": 4801,
     "unique_meshes": 122,
     "unique_tris": 662850,
-    "instanced_tris": 1570926,
+    "instanced_tris": 1570090,
     "collision_tris": 184156
    }
   }

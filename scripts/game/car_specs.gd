@@ -235,7 +235,7 @@ const TRACKS := {
 		"sun_energy": 1.20,
 		"ambient": 0.45,
 		"fog_color": Color(0.76, 0.86, 0.94),
-		"fog_density": 0.00018,
+		"fog_density": 0.00012,
 		"exposure": 0.75,
 		"water": {},
 	},
