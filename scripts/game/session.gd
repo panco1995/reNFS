@@ -50,6 +50,8 @@ var is_active := false
 ## 起步倒计时灯：起点门架上的 `Sign_StartLight_01..05`（按节点名找，见 start_lights.gd）。
 ## 没有灯的地图 lamp_count() 是 0。
 var start_lights: StartLights
+## 水面平面反射（镜像相机 → SubViewport，见 water_reflection.gd）。没有水面的地图是 null。
+var water_reflection: WaterReflection
 ## 开赛中（倒计时结束才置 true）。手动构造的 session（bench / probe / test_suspension
 ## 直接 RaceSession.new() + _build_vehicle()，不走 build()）默认 true —— 行为不变。
 var racing := true
@@ -303,6 +305,14 @@ func _build_map_from_model(map_id: String) -> bool:
 	add_child(model)
 	# 纯色材质 → 贴图 PBR 材质（按材质名换，见 map_materials.gd）
 	MapMaterials.apply(model)
+	# 水面平面反射：镜像相机渲染到 SubViewport，water.gdshader 采它当反射色
+	var wmats := MapMaterials.water_materials(model)
+	if not wmats.is_empty():
+		water_reflection = WaterReflection.new()
+		water_reflection.name = "WaterReflection"
+		add_child(water_reflection)
+		if not water_reflection.setup(wmats):
+			water_reflection = null
 	# 起步倒计时灯：起点门架上的 Sign_StartLight_01..05（按名找，找不到就 0 盏）
 	start_lights = StartLights.build(model)
 

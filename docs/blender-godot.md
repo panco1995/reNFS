@@ -77,7 +77,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `Villa_Thatch` | `buildings.py`（茅草屋顶） | `MATERIALS` | 三平面 · `reed_roof_04` |
 | `Palm_Trunk` | `flora.py` | `FOLIAGE["Palm_Trunk"]`（`"mat"` 指向 `MATERIALS` 同名项） | 三平面 0.9 m · `palm_bark` + 风摆 |
 | `Palm_Frond` / `Palm_Coconut` / `Shrub_Leaf` / `Shrub_Stem` / `Tree_Leaf` / `Banana_Leaf` / `Banana_Stem` / `Pandanus_Leaf` / `Grass_Blade` | `flora.py` | `FOLIAGE`（纯色路径） | 无贴图：底色→叶尖色渐变 + 三平面噪声斑驳 + 风摆 + 逆光 |
-| `Water_Lagoon` / `Water_Ocean` | `water.py`（`Water_Surface` 两个材质槽，按面分配） | `WATER` → `water.gdshader` | 无贴图：深度 RGB 吸收水色 / 4 层噪声法线（域扭曲 + 距离淡出）+ 解析远波 / Fresnel 天空反射 / 动态泡沫 + 浪尖白沫 / 运行时噪声 |
+| `Water_Lagoon` / `Water_Ocean` | `water.py`（`Water_Surface` 两个材质槽，按面分配） | `WATER` → `water.gdshader` (+ `WaterReflection` 平面反射纹理) | 无贴图：深度 RGB 吸收水色 / 4 层噪声法线（域扭曲 + 距离淡出）+ 解析远波 / 平面反射 + Fresnel 天空 / 动态泡沫 + 浪尖白沫 / 运行时噪声 |
 | `Barrier_Concrete` | `track.py`（维修区墙 `Barrier_PitWall`） | `MATERIALS` | 三平面 2.4 m · `concrete_wall_009` |
 | `Kerb_Red` / `Kerb_White` | `track.py`（`Track_Kerbs`） | `MATERIALS`（同一张混凝土贴图乘红 / 白色） | 三平面 1.0 m · `concrete_wall_009` |
 | `Barrier_Steel` | `track.py`（护栏条带 + 立柱 + 门架桁架） | `NOISE`（噪声微变化，保留原色 / 金属度） | 三平面 0.8 m · 细颗粒 roughness 噪声 + 轻法线噪声 |
@@ -250,7 +250,8 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | 文件 | 管什么 |
 | --- | --- |
 | `scripts/core/map_asset.gd` | 读 `<id>.glb` / `<id>.route.json` 的唯一入口；起终点 / 检查点统一成通用标记门（`start_spec` / `checkpoint_specs` / `gate_specs`）；`spawn_spec` / `start()` 给发车位（`spawn`，缺省回退 `start`） |
-| `scripts/game/session.gd` | `_build_map_from_model()`：实例化 → `MapMaterials.apply()` → `StartLights.build()` → `COL_*` → 碰撞体 → 通用标记门（`_build_gates`：起终点 `StartFinish` + 检查点 `CheckpointNN`）；起步倒计时 / 输入锁 / `race_started` / `skip_countdown()` |
+| `scripts/game/session.gd` | `_build_map_from_model()`：实例化 → `MapMaterials.apply()` → `WaterReflection`（水面平面反射）→ `StartLights.build()` → `COL_*` → 碰撞体 → 通用标记门（`_build_gates`：起终点 `StartFinish` + 检查点 `CheckpointNN`）；起步倒计时 / 输入锁 / `race_started` / `skip_countdown()` |
+| `scripts/game/water_reflection.gd` | 水面平面反射（`WaterReflection`）：关于水面 y=0 镜像的主相机渲染到半分辨率 `SubViewport`，`water.gdshader` 采它当反射色（纹理左右翻转 → `1-SCREEN_UV.x`）；没有水面材质的地图不建 |
 | `scripts/game/start_lights.gd` | 起步灯控制（`StartLights`）：按节点名找 `Sign_StartLight_01..05`，共享 off / red / green 发光材质用 surface override 逐盏切换；`show_state()` / `flash_green()` / `all_off()` |
 | `scripts/game/map_materials.gd` | `MATERIALS` / `NOISE` / `WATER` / `FOLIAGE` 表、`apply()` 分支、噪声贴图生成 |
 | `scripts/game/terrain_blend.gdshader` / `water.gdshader` / `foliage.gdshader` / `banner.gdshader` | 地形混合 / 水面 / 植被 / 门架横幅布面（风摆 + 褶皱 + 布纹 + 接触阴影 + 透光；按实例 surface override，只作用于 `Sign_Gantry_*_Banner`） |

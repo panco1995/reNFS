@@ -25,6 +25,10 @@ uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 uniform sampler2D wave_normal_a : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wave_normal_b : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D foam_noise : filter_linear_mipmap, repeat_enable;
+// 平面反射（water_reflection.gd 绑的 SubViewport 纹理；没绑定就退回解析天空）
+uniform sampler2D reflection_tex : filter_linear_mipmap, repeat_disable;
+uniform float reflection_enabled = 0.0;
+uniform float reflection_gain = 0.65; // 反射缓冲已经过一次色调映射，压一点亮度跟解析天空对齐
 
 // 水色（线性空间，脚本里从 sRGB 转好再传）
 uniform vec3 shallow_color = vec3(0.18, 0.55, 0.55);
@@ -114,7 +118,17 @@ void fragment() {
 	float ndv = clamp(dot(n_world, V), 0.0, 1.0);
 	float fres = clamp(refl_strength * (0.02 + 0.98 * pow(1.0 - ndv, 5.0)), 0.0, 0.92);
 	vec3 R = reflect(-V, n_world);
-	vec3 sky_refl = sky_reflection(R);
+	vec3 sky_refl;
+	if (reflection_enabled > 0.5) {
+		// 平面反射：镜像相机渲染出来的画面（左右翻转，所以 x 用 1-SCREEN_UV.x），
+		// 采样前按波浪斜率扰动；反射向量朝下的波面仍取深水色（否则会映出「水下」）。
+		vec2 ruv = vec2(1.0 - SCREEN_UV.x, SCREEN_UV.y)
+			+ clamp(slope * refract_amount * 0.8, vec2(-0.03), vec2(0.03));
+		vec3 rt = texture(reflection_tex, clamp(ruv, vec2(0.002), vec2(0.998))).rgb * reflection_gain;
+		sky_refl = mix(deep_color * 0.75, rt, smoothstep(-0.06, 0.05, R.y));
+	} else {
+		sky_refl = sky_reflection(R);
+	}
 
 	// --- 水色 / 吸收 / 不透明度 / 泡沫
 	float deep_t = clamp(depth_m / max(depth_scale, 0.01), 0.0, 1.0);

@@ -455,6 +455,21 @@ static func _has_all(dict: Dictionary, keys: Array) -> bool:
 	return true
 
 
+## 模型里所有跑 water.gdshader 的材质（去重）。给水面平面反射绑反射纹理用
+## （见 water_reflection.gd）。
+static func water_materials(model: Node) -> Array:
+	var out: Array = []
+	for node in _mesh_instances(model):
+		var mi := node as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		for i in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(i)
+			if m is ShaderMaterial and WATER.has(String(m.resource_name)) and not out.has(m):
+				out.append(m)
+	return out
+
+
 ## 模型里所有去重后的渲染用 Mesh（跳过隐藏的 COL_* 碰撞网格）。
 static func _unique_meshes(model: Node) -> Array:
 	var out: Array = []
