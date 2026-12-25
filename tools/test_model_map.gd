@@ -178,7 +178,9 @@ func _run() -> void:
 		for prefix in ["sand", "soil", "reef"]:
 			if blend.get_shader_parameter(prefix + "_albedo") == null:
 				blend_ok = false
-	_check(blend_ok, "%s: the terrain blend shader has its textures" % map_id)
+		if blend.get_shader_parameter("caustic_noise") == null:
+			blend_ok = false
+	_check(blend_ok, "%s: the terrain blend shader has its textures (3 layers + caustic noise)" % map_id)
 	var water_bad: Array = []
 	for mat_name in MapMaterials.WATER:
 		var wm := mats.get(mat_name) as ShaderMaterial

@@ -71,13 +71,13 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | --- | --- | --- | --- |
 | `Track_Asphalt` | `track.py`（`Track_Road` 沥青段） | `MATERIALS` → 贴图 PBR | 米制 UV（u=横向 m，v=沿路里程 m）· `asphalt_04` |
 | `Track_Deck_Planks` | `track.py`（`Track_Road` 木桥段） | `MATERIALS` | 米制 UV（tile 2.4×1.2 m）· `weathered_brown_planks` |
-| `Terrain_Sand` / `Terrain_Soil` / `Terrain_ReefRock` | `terrain.py`（`Terrain_Island_Seabed` 三个材质槽，按面分配） | 三层合成一个 `Terrain_Blend` 材质 → `terrain_blend.gdshader` | 三平面 · `sand_01` / `park_dirt` / `coral_ground_02`，按 `masks` 顶点色 R/G 混合 |
+| `Terrain_Sand` / `Terrain_Soil` / `Terrain_ReefRock` | `terrain.py`（`Terrain_Island_Seabed` 三个材质槽，按面分配） | 三层合成一个 `Terrain_Blend` 材质 → `terrain_blend.gdshader` | 三平面 · `sand_01` / `park_dirt` / `coral_ground_02`，按 `masks` 顶点色 R/G 混合；另叠水位线湿沙带（压暗 + 降粗糙度）和水下焦散（两层移动等值线噪声，`caustic_noise` 运行时生成） |
 | `Reef_Rock` | `props.py`（礁石） | `MATERIALS` | 三平面 1.6 m · `coral_ground_02` |
 | `Timber` / `Timber_Dark` | `track.py`（桥栏杆 / 桥桩） | `MATERIALS` | 三平面 · `weathered_brown_planks` |
 | `Villa_Thatch` | `buildings.py`（茅草屋顶） | `MATERIALS` | 三平面 · `reed_roof_04` |
 | `Palm_Trunk` | `flora.py` | `FOLIAGE["Palm_Trunk"]`（`"mat"` 指向 `MATERIALS` 同名项） | 三平面 0.9 m · `palm_bark` + 风摆 |
 | `Palm_Frond` / `Palm_Coconut` / `Shrub_Leaf` / `Shrub_Stem` / `Tree_Leaf` / `Banana_Leaf` / `Banana_Stem` / `Pandanus_Leaf` / `Grass_Blade` | `flora.py` | `FOLIAGE`（纯色路径） | 无贴图：底色→叶尖色渐变 + 三平面噪声斑驳 + 风摆 + 逆光 |
-| `Water_Lagoon` / `Water_Ocean` | `water.py`（`Water_Surface` 两个材质槽，按面分配） | `WATER` → `water.gdshader` | 无贴图；水深 / 泡沫 / 折射 / 运行时噪声法线 |
+| `Water_Lagoon` / `Water_Ocean` | `water.py`（`Water_Surface` 两个材质槽，按面分配） | `WATER` → `water.gdshader` | 无贴图：深度 RGB 吸收水色 / 4 层噪声法线（域扭曲 + 距离淡出）+ 解析远波 / Fresnel 天空反射 / 动态泡沫 + 浪尖白沫 / 运行时噪声 |
 | `Barrier_Concrete` | `track.py`（维修区墙 `Barrier_PitWall`） | `MATERIALS` | 三平面 2.4 m · `concrete_wall_009` |
 | `Kerb_Red` / `Kerb_White` | `track.py`（`Track_Kerbs`） | `MATERIALS`（同一张混凝土贴图乘红 / 白色） | 三平面 1.0 m · `concrete_wall_009` |
 | `Barrier_Steel` | `track.py`（护栏条带 + 立柱 + 门架桁架） | `NOISE`（噪声微变化，保留原色 / 金属度） | 三平面 0.8 m · 细颗粒 roughness 噪声 + 轻法线噪声 |

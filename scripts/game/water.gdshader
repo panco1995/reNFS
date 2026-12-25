@@ -7,14 +7,17 @@ render_mode blend_mix, cull_back, diffuse_burley, specular_schlick_ggx;
 // 没有波浪——这里全部用世界坐标和屏幕纹理在 shader 里做：
 //
 // 1. 水深：屏幕深度纹理里读出「水面后面」不透明场景的距离，减去水面本身的距离，
-//    按视线俯角换算成**垂直水深**（米）。深浅决定水色和不透明度。
-// 2. 水色 = shallow→deep 按水深渐变；不透明度 alpha = 1 - exp(-深度 × absorb)。
+//    按视线俯角换算成**垂直水深**（米）。深浅决定吸收、水色和泡沫带。
+// 2. 水色 = 浅/深水渐变色 × 低频斑驳噪声；透传的背景按 `exp(-深度 × absorb_rgb)`
+//    做 RGB 分通道吸收（浅水偏青、深处偏蓝），比原来单通道 alpha 更像真水。
 // 3. 折射：拿背景的场景颜色（屏幕纹理）按波浪法线的斜率做偏移，再按 (1-alpha) 混进来。
 //    **背景是「已经渲染好的颜色」**，所以走 EMISSION（不受光）传过去；水本身的颜色
 //    走 ALBEDO（受阳光、阴影、雾影响）。透传用 ALPHA = 1 手动合成，不让引擎再混一遍。
-// 4. 波浪法线：两张噪声法线图按世界 xz 平铺、各自滚动叠加（不依赖 UV）。
-// 5. 岸线泡沫：水深很小的地方起泡沫，用噪声打散；浪尖不做了。
-// 6. 反射：交给引擎的镜面反射（低粗糙度 + 波浪法线），天空反射 / 太阳高光自动有。
+// 4. 波浪法线：4 层噪声法线（同一张图错位滚动 + 域扭曲），远两层按距离淡出防闪烁。
+// 5. Fresnel 天空反射：解析天空（地平线色→天顶色）按反射向量取色，乘 Schlick 菲涅尔
+//    写进 EMISSION；太阳高光仍交给引擎 DirectionalLight3D（roughness 由噪声调制）。
+// 6. 岸线泡沫：深度带随正弦「涌动」推拉（swash），噪声两层错位打散；浪尖白沫由
+//    噪声尖峰 × 波面坡度 × crest_foam 生成。
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
@@ -26,15 +29,34 @@ uniform sampler2D foam_noise : filter_linear_mipmap, repeat_enable;
 // 水色（线性空间，脚本里从 sRGB 转好再传）
 uniform vec3 shallow_color = vec3(0.18, 0.55, 0.55);
 uniform vec3 deep_color = vec3(0.01, 0.10, 0.16);
+uniform vec3 absorb_rgb = vec3(0.42, 0.14, 0.09); // 每米 RGB 吸收系数
 uniform float depth_scale = 5.0;     // shallow→deep 渐变的水深（米）
 uniform float absorb = 0.5;          // 不透明度系数：alpha = 1 - exp(-深度 × absorb)
 uniform float wave_tile = 11.0;      // 波浪法线一张图覆盖的米数（大层）
 uniform float wave_tile_b = 37.0;    // 小层（细浪）
 uniform float wave_speed = 0.35;     // 滚动速度
 uniform float wave_strength = 0.35;  // 法线扰动强度
+uniform float wave_warp = 2.5;       // 域扭曲幅度（米）
 uniform float foam_width = 1.2;      // 岸线泡沫带宽（米）
 uniform float foam_tile = 4.0;       // 泡沫噪声平铺米数
+uniform float foam_runup = 0.15;     // 泡沫带涌动推拉幅度（占带宽比例）
+uniform float foam_speed = 0.6;      // 涌动速度
+uniform float crest_foam = 0.2;      // 浪尖白沫强度（0 = 无）
 uniform float refract_amount = 0.05; // 折射偏移强度（屏幕 UV 单位 / 斜率）
+uniform float rough_min = 0.05;      // 粗糙度下限（噪声调制：碎高光）
+uniform float rough_max = 0.20;      // 粗糙度上限
+uniform vec3 sky_horizon = vec3(0.70, 0.83, 0.91); // 反射天空地平线色（线性）
+uniform vec3 sky_zenith = vec3(0.20, 0.42, 0.68);  // 反射天空天顶色（线性）
+uniform float refl_strength = 0.85;  // 反射强度（菲涅尔上限系数）
+
+// 解析天空反射：反射向量越朝天顶越蓝，越贴地平线越白；
+// 朝下的向量（浪面背向天空）看到的是深水色，否则整片水会发白。
+vec3 sky_reflection(vec3 r) {
+	float h = clamp(r.y, 0.0, 1.0);
+	vec3 sky = mix(sky_horizon, sky_zenith, smoothstep(0.0, 0.22, h));
+	vec3 below = deep_color * 0.75;
+	return mix(below, sky, smoothstep(-0.16, 0.10, r.y));
+}
 
 void fragment() {
 	// --- 世界坐标与相机（片元里的 VERTEX / NORMAL 是观察空间）
@@ -54,35 +76,82 @@ void fragment() {
 	float cos_t = max(dot(ray / ray_len, fwd), 1e-3);
 	float depth_m = clamp(max(scene_dist - frag_dist, 0.0) * abs(ray.y) / (ray_len * cos_t), 0.0, 80.0);
 
-	// --- 波浪法线：两层噪声按世界 xz 平铺、各自朝不同方向滚动
-	vec2 uv_a = wp.xz / wave_tile + vec2(0.045, 0.075) * wave_speed * TIME;
-	vec2 uv_b = wp.xz / wave_tile_b + vec2(-0.060, 0.040) * wave_speed * TIME;
-	vec3 na = texture(wave_normal_a, uv_a).xyz * 2.0 - 1.0;
-	vec3 nb = texture(wave_normal_b, uv_b).xyz * 2.0 - 1.0;
-	vec2 slope = na.xy + nb.xy;
+	// --- 距离淡出：细浪两层按相机距离淡出，防远处法线噪声闪烁
+	float cam_dist = length(cam - wp);
+	float fade_c = 1.0 - smoothstep(50.0, 220.0, cam_dist);
+	float fade_d = 1.0 - smoothstep(100.0, 420.0, cam_dist);
+
+	// --- 2D 域扭曲：用泡沫噪声两次错位采样，让波浪层次不那么规整
+	vec2 wuv = wp.xz / wave_tile * 0.35 + vec2(0.012, 0.018) * TIME * wave_speed;
+	float w0 = texture(foam_noise, wuv).r - 0.5;
+	float w1 = texture(foam_noise, wuv + vec2(0.41, 0.73)).r - 0.5;
+	vec2 wpos = wp.xz + vec2(w0, w1) * wave_warp;
+
+	// --- 波浪法线：4 层（大小两层各错位滚动两次）
+	float t = TIME * wave_speed;
+	vec2 uv1 = wpos / wave_tile + vec2(0.045, 0.075) * t;
+	vec2 uv2 = wp.xz / wave_tile_b + vec2(-0.060, 0.040) * t;
+	vec2 uv3 = wpos / (wave_tile * 0.42) + vec2(0.11, -0.07) * t;
+	vec2 uv4 = wp.xz / (wave_tile_b * 0.55) + vec2(-0.035, 0.095) * t;
+	vec3 na = texture(wave_normal_a, uv1).xyz * 2.0 - 1.0;
+	vec3 nb = texture(wave_normal_b, uv2).xyz * 2.0 - 1.0;
+	vec3 nc = texture(wave_normal_b, uv3).xyz * 2.0 - 1.0;
+	vec3 nd = texture(wave_normal_a, uv4).xyz * 2.0 - 1.0;
+	// 远处的法线贴图被 mip 抹平 → 补几道解析正弦波坡度（波长 5~12 m，不会被 mip 模糊），
+	// 让远海的面片仍有起伏：一部分反射蓝天、一部分反射深水，而不是整片贴地平线的白。
+	float far_mix = smoothstep(50.0, 240.0, cam_dist);
+	float at = TIME * 0.75;
+	vec2 analytic_slope = vec2(0.40, 0.26) * sin(dot(wp.xz, vec2(0.50, 0.22)) + at * 1.1)
+		+ vec2(-0.30, 0.28) * sin(dot(wp.xz, vec2(-0.36, 0.52)) + at * 0.8 + 1.7)
+		+ vec2(0.20, -0.22) * sin(dot(wp.xz, vec2(0.58, -0.86)) + at * 1.6 + 3.1);
+	vec2 slope = na.xy + nb.xy * 0.75 + nc.xy * 0.42 * fade_c + nd.xy * 0.30 * fade_d
+		+ analytic_slope * far_mix;
 	// 法线图 UV=(x,z)：切线的 x 对应世界 X、y 对应世界 Z
 	vec3 n_world = normalize(vec3(slope.x * wave_strength, 1.0, slope.y * wave_strength));
 
-	// --- 水色 / 不透明度 / 泡沫
+	// --- 视角与菲涅尔
+	vec3 V = normalize(cam - wp);
+	float ndv = clamp(dot(n_world, V), 0.0, 1.0);
+	float fres = clamp(refl_strength * (0.02 + 0.98 * pow(1.0 - ndv, 5.0)), 0.0, 0.92);
+	vec3 R = reflect(-V, n_world);
+	vec3 sky_refl = sky_reflection(R);
+
+	// --- 水色 / 吸收 / 不透明度 / 泡沫
+	float deep_t = clamp(depth_m / max(depth_scale, 0.01), 0.0, 1.0);
+	float mottle = texture(foam_noise, wp.xz / (foam_tile * 5.5) + vec2(0.004, 0.003) * TIME).r;
+	vec3 body = mix(shallow_color, deep_color, smoothstep(0.0, 1.0, deep_t))
+		* mix(0.84, 1.14, smoothstep(0.30, 0.78, mottle));
+	vec3 trans = exp(-depth_m * absorb_rgb);
 	float alpha = 1.0 - exp(-depth_m * absorb);
-	vec3 body = mix(shallow_color, deep_color, clamp(depth_m / max(depth_scale, 0.01), 0.0, 1.0));
-	float shore = smoothstep(foam_width, 0.0, depth_m);
-	float rim = smoothstep(foam_width * 0.35, 0.0, depth_m);
-	float fn = texture(foam_noise, wp.xz / foam_tile + vec2(0.06, 0.035) * TIME).r;
-	float foam = clamp(max(rim * 0.65, shore * smoothstep(0.55, 0.85, fn)), 0.0, 1.0);
+
+	// 岸线泡沫：带宽随正弦涌动推拉（相位混入世界坐标，海岸各段不同步）
+	float ph = TIME * foam_speed + (wp.x + wp.z) * 0.06;
+	float runup = foam_width * (1.0 + foam_runup * sin(ph));
+	float shore = smoothstep(runup, 0.0, depth_m);
+	float rim = smoothstep(runup * 0.40, 0.0, depth_m);
+	vec2 fuv = wp.xz / foam_tile;
+	float fn1 = texture(foam_noise, fuv + vec2(0.06, 0.035) * TIME).r;
+	float fn2 = texture(foam_noise, fuv * 2.1 - vec2(0.030, 0.050) * TIME).r;
+	float fn = fn1 * 0.65 + fn2 * 0.35;
+	float crest = smoothstep(0.55, 0.80, fn2) * smoothstep(0.25, 0.85, length(slope)) * crest_foam;
+	float shore_f = shore * smoothstep(0.42, 0.78, fn);
+	float rim_f = rim * mix(0.45, 0.95, smoothstep(0.30, 0.70, fn));
+	float foam = clamp(max(rim_f, shore_f) + crest, 0.0, 1.0);
 
 	// --- 折射：背景按波浪斜率偏移（水越浅偏移越小）
-	vec2 offs = slope * refract_amount * clamp(depth_m / max(depth_scale, 0.01), 0.0, 1.0);
+	vec2 offs = slope * refract_amount * deep_t;
 	vec3 bg = texture(screen_tex, SCREEN_UV + clamp(offs, vec2(-0.04), vec2(0.04))).rgb;
 
-	// --- 合成：透传的背景走 EMISSION，水体和泡沫走 ALBEDO（受光 / 阴影 / 雾）
+	// --- 合成：透传背景与天空反射走 EMISSION，水体和泡沫走 ALBEDO（受光 / 阴影 / 雾）
 	float see_through = (1.0 - alpha) * (1.0 - foam);
-	ALBEDO = mix(body * alpha, vec3(0.92), foam);
-	EMISSION = bg * see_through;
+	float keep = 1.0 - fres * (1.0 - foam);
+	ALBEDO = mix(body * alpha, vec3(0.92, 0.94, 0.93), foam) * keep;
+	EMISSION = bg * trans * see_through * (1.0 - fres) + sky_refl * fres * (1.0 - foam);
 	ALPHA = 1.0;
-	// 粗糙度 0.07 时掠射角的太阳高光会糊成一整片白（实测跨海木桥那张）；0.12 把高光打散。
-	ROUGHNESS = mix(0.12, 0.55, foam);
+	// 粗糙度由泡沫噪声调制（碎高光不能糊成一整片白）；泡沫处更糙
+	float rn = texture(foam_noise, wp.xz / (foam_tile * 1.7) + vec2(-0.02, 0.03) * TIME).r;
+	ROUGHNESS = mix(mix(rough_min, rough_max, rn), 0.55, foam);
 	METALLIC = 0.0;
-	SPECULAR = 0.32;
+	SPECULAR = 0.45;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_world, 0.0)).xyz);
 }

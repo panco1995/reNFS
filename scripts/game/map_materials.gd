@@ -230,26 +230,39 @@ const NOISE := {
 ## 水面材质参数（按 glb 材质名，见 water.gdshader）。
 ## `Water_Lagoon` = 礁盘内的浅水泻湖，`Water_Ocean` = 礁盘外的深海。
 ## 颜色是 sRGB（给 shader 前转成线性）；深度 / 平铺 / 带宽都是米。
+## `absorb_rgb`（线性）：每米 RGB 吸收系数，透传背景按 exp(-深度 × absorb_rgb) 衰减；
+## `sky_horizon` / `sky_zenith`（sRGB）：解析天空反射的渐变色；
+## `refl_strength`：菲涅尔反射强度系数（0~1）。
 const WATER := {
 	"Water_Lagoon": {
-		"shallow": Color(0.38, 0.83, 0.82),   # 浅处：看得见沙底，偏青绿
-		"deep": Color(0.04, 0.36, 0.48),      # 深处：蒂芙尼蓝往深里走
+		"shallow": Color(0.30, 0.78, 0.76),   # 浅处：看得见沙底，偏青绿
+		"deep": Color(0.025, 0.28, 0.46),     # 深处：蒂芙尼蓝往深里走
+		"absorb_rgb": Vector3(0.55, 0.18, 0.12),
 		"depth_scale": 3.5,                   # shallow → deep 渐变的水深
-		"absorb": 0.75,                       # alpha = 1 - exp(-深度 × absorb)
+		"absorb": 0.85,                       # alpha = 1 - exp(-深度 × absorb)
 		"wave_tile": 9.0, "wave_tile_b": 31.0,
-		"wave_strength": 0.28, "wave_speed": 0.35,
-		"foam_width": 0.7, "foam_tile": 3.5,
-		"refract": 0.055,
+		"wave_strength": 0.40, "wave_speed": 0.35, "wave_warp": 2.2,
+		"foam_width": 1.0, "foam_tile": 3.5,
+		"foam_runup": 0.16, "foam_speed": 0.65, "crest_foam": 0.10,
+		"refract": 0.06,
+		"rough_min": 0.04, "rough_max": 0.20,
+		"sky_horizon": Color(0.64, 0.78, 0.88), "sky_zenith": Color(0.17, 0.38, 0.66),
+		"refl_strength": 0.85,
 	},
 	"Water_Ocean": {
-		"shallow": Color(0.08, 0.42, 0.56),   # 礁石外沿的浅蓝
-		"deep": Color(0.015, 0.085, 0.22),    # 深海
-		"depth_scale": 14.0,
+		"shallow": Color(0.06, 0.38, 0.52),   # 礁石外沿的浅蓝
+		"deep": Color(0.012, 0.07, 0.20),     # 深海
+		"absorb_rgb": Vector3(0.50, 0.15, 0.09),
+		"depth_scale": 16.0,
 		"absorb": 0.34,
 		"wave_tile": 16.0, "wave_tile_b": 58.0,
-		"wave_strength": 0.42, "wave_speed": 0.45,
-		"foam_width": 1.2, "foam_tile": 5.5,
+		"wave_strength": 0.85, "wave_speed": 0.45, "wave_warp": 4.0,
+		"foam_width": 1.4, "foam_tile": 5.5,
+		"foam_runup": 0.24, "foam_speed": 0.75, "crest_foam": 0.35,
 		"refract": 0.035,
+		"rough_min": 0.03, "rough_max": 0.18,
+		"sky_horizon": Color(0.62, 0.77, 0.87), "sky_zenith": Color(0.16, 0.36, 0.64),
+		"refl_strength": 0.85,
 	},
 }
 
@@ -479,6 +492,8 @@ static func _build_terrain_material(sources: Dictionary) -> ShaderMaterial:
 		sm.set_shader_parameter(prefix + "_rough",
 			float(sources[layer_name].roughness) * float(spec.get("rough", 1.0)))
 		sm.set_shader_parameter(prefix + "_normal_scale", float(spec.get("normal", 1.0)))
+	# 水下焦散噪声（灰度，运行时生成，不入库）
+	sm.set_shader_parameter("caustic_noise", _noise_tex(7301, 0.045, 256, false, 0.0, 3))
 	return sm
 
 
@@ -631,15 +646,27 @@ static func _build_water_material(mat_name: String, noise: Dictionary) -> Shader
 	var deep: Color = (spec.get("deep", Color(0.02, 0.1, 0.2)) as Color).srgb_to_linear()
 	sm.set_shader_parameter("shallow_color", Vector3(shallow.r, shallow.g, shallow.b))
 	sm.set_shader_parameter("deep_color", Vector3(deep.r, deep.g, deep.b))
+	sm.set_shader_parameter("absorb_rgb", spec.get("absorb_rgb", Vector3(0.42, 0.14, 0.09)))
 	sm.set_shader_parameter("depth_scale", float(spec.get("depth_scale", 5.0)))
 	sm.set_shader_parameter("absorb", float(spec.get("absorb", 0.5)))
 	sm.set_shader_parameter("wave_tile", float(spec.get("wave_tile", 10.0)))
 	sm.set_shader_parameter("wave_tile_b", float(spec.get("wave_tile_b", 30.0)))
 	sm.set_shader_parameter("wave_strength", float(spec.get("wave_strength", 0.4)))
 	sm.set_shader_parameter("wave_speed", float(spec.get("wave_speed", 0.4)))
+	sm.set_shader_parameter("wave_warp", float(spec.get("wave_warp", 2.5)))
 	sm.set_shader_parameter("foam_width", float(spec.get("foam_width", 1.2)))
 	sm.set_shader_parameter("foam_tile", float(spec.get("foam_tile", 4.0)))
+	sm.set_shader_parameter("foam_runup", float(spec.get("foam_runup", 0.15)))
+	sm.set_shader_parameter("foam_speed", float(spec.get("foam_speed", 0.6)))
+	sm.set_shader_parameter("crest_foam", float(spec.get("crest_foam", 0.2)))
 	sm.set_shader_parameter("refract_amount", float(spec.get("refract", 0.04)))
+	sm.set_shader_parameter("rough_min", float(spec.get("rough_min", 0.05)))
+	sm.set_shader_parameter("rough_max", float(spec.get("rough_max", 0.20)))
+	var horizon: Color = (spec.get("sky_horizon", Color(0.70, 0.83, 0.91)) as Color).srgb_to_linear()
+	var zenith: Color = (spec.get("sky_zenith", Color(0.20, 0.42, 0.68)) as Color).srgb_to_linear()
+	sm.set_shader_parameter("sky_horizon", Vector3(horizon.r, horizon.g, horizon.b))
+	sm.set_shader_parameter("sky_zenith", Vector3(zenith.r, zenith.g, zenith.b))
+	sm.set_shader_parameter("refl_strength", float(spec.get("refl_strength", 0.85)))
 	return sm
 
 

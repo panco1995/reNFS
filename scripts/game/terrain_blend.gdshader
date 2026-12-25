@@ -22,6 +22,8 @@ uniform sampler2D soil_orm : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D reef_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D reef_normal : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D reef_orm : filter_linear_mipmap_anisotropic, repeat_enable;
+// 水下焦散用的灰度噪声（运行时生成，不入库）
+uniform sampler2D caustic_noise : filter_linear_mipmap, repeat_enable;
 
 uniform float sand_tile = 7.0;
 uniform float soil_tile = 6.0;
@@ -41,6 +43,15 @@ uniform float reef_normal_scale = 0.8;
 // 顶点色权重 → 过渡区间（和 source/maps/<id>/scripts/terrain.py 挑面材质用的阈值同量级）
 uniform vec2 veg_range = vec2(0.25, 0.60);
 uniform vec2 reef_range = vec2(0.30, 0.65);
+
+// 水位线（水面在 y=0）：湿沙带压暗 + 降粗糙度，带一点水下的淡出避免海床发黑
+uniform float wet_height = 0.8;
+uniform float wet_darken = 0.52;
+uniform float wet_rough = 0.26;
+// 水下焦散（世界 y < 0 的朝上表面）：两层移动等值线噪声
+uniform float caustic_tile = 4.5;
+uniform float caustic_strength = 0.9;
+uniform vec3 caustic_color = vec3(0.85, 0.97, 1.0);
 
 // 三平面权重：法线越贴近某个轴，那个轴的投影权重越大
 vec3 tri_weights(vec3 n) {
@@ -109,9 +120,35 @@ void fragment() {
 		nrm += tri_normal(reef_normal, p, w, wn, reef_normal_scale) * w_reef;
 	}
 
+	// --- 湿沙带：水位线上方一条（压暗 + 降粗糙度反光），水下 0.6m 内渐隐
+	float wet = (1.0 - smoothstep(0.02, wet_height, wp.y)) * smoothstep(-0.6, -0.05, wp.y);
+	albedo *= mix(1.0, wet_darken, wet);
+	rough = mix(rough, wet_rough, wet);
+
+	// --- 水下焦散：水下朝上的面叠两层移动脊线噪声（透过水面看得见）
+	vec3 emission = vec3(0.0);
+	float under = smoothstep(0.05, -0.15, wp.y);
+	if (under > 0.001) {
+		float flatness = smoothstep(0.35, 0.75, wn.y);
+		float dfade = 1.0 - smoothstep(1.0, 7.0, -wp.y);
+		if (flatness * dfade > 0.001) {
+			vec2 cuv = wp.xz / caustic_tile;
+			float ct = TIME * 0.05;
+			float a1 = texture(caustic_noise, cuv + vec2(ct, ct * 0.6)).r * 2.0 - 1.0;
+			float a2 = texture(caustic_noise, cuv * 1.37 + vec2(-ct * 0.8, ct * 0.9)).r * 2.0 - 1.0;
+			float b1 = texture(caustic_noise, cuv * 0.71 + vec2(-ct * 0.5, ct * 0.35)).r * 2.0 - 1.0;
+			// 等值线：两路噪声相等处形成细亮丝 → 类焦散网纹
+			float c1 = pow(clamp(1.0 - abs(a1 - a2) * 2.6, 0.0, 1.0), 3.0);
+			float c2 = pow(clamp(1.0 - abs(b1 + a1) * 2.6, 0.0, 1.0), 3.0);
+			float caus = clamp(c1 + c2 * 0.7, 0.0, 1.0);
+			emission = caustic_color * caus * caustic_strength * under * flatness * dfade;
+		}
+	}
+
 	ALBEDO = albedo;
 	ROUGHNESS = clamp(rough, 0.02, 1.0);
 	METALLIC = 0.0;
+	EMISSION = emission;
 	AO = ao;
 	AO_LIGHT_AFFECT = 0.0;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(nrm), 0.0)).xyz);

@@ -107,7 +107,7 @@
 | `Barrier` | 4 | `Barrier_Concrete`、`Barrier_Steel`、`Barrier_TireWall`、`Barrier_TireWall_Band` | Concrete PBR；其余 NOISE |
 | `Sign` | 8 | `Sign_Arrow_Yellow`、`Sign_Banner_Back/Blue/White`、`Sign_Board_Black`、`Sign_Text_Black/White`、`Sign_StartLight` | 纯色平涂（门架横幅额外挂 `banner.gdshader` 做布面风吹 + 褶皱 / 布纹 / 透光，门牌 / 距离牌等硬板不受影响；`Sign_StartLight` 由 `start_lights.gd` 运行时逐盏 override 发光材质，倒计时红 / GO 绿 / 平时灭） |
 | `Terrain` | 3 | `Terrain_Sand`、`Terrain_Soil`、`Terrain_ReefRock` | `terrain_blend.gdshader` 三层混合（贴图 + `masks` 顶点色） |
-| `Water` | 2 | `Water_Lagoon`、`Water_Ocean` | `water.gdshader`（水深染色 / 泡沫 / 折射 / 波浪） |
+| `Water` | 2 | `Water_Lagoon`、`Water_Ocean` | `water.gdshader`（深度吸收水色 / Fresnel 天空反射 / 动态泡沫 + 浪尖白沫 / 波浪；地形另有湿沙带 + 水下焦散） |
 | `Timber` | 2 | `Timber`、`Timber_Dark` | PBR 贴图 |
 | `Pit` | 5 | `Pit_Wall`、`Pit_Glass`、`Pit_Roof`、`Pit_GarageDoor`、`Pit_Trim` | Wall PBR；其余 NOISE |
 | `Villa` | 6 | `Villa_Wall_Cladding`、`Villa_Thatch`、`Villa_Thatch_Dark`、`Villa_Glass`、`Villa_Door`、`Villa_Trim` | 除 Glass（NOISE）外 PBR 贴图 |
