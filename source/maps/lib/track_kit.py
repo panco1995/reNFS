@@ -709,7 +709,9 @@ def build_pit_building(tr, mats):
     a flat metal roof; all the relief (pilasters, belt course, shutter canopy, curtain-wall
     mullions, door frames / roller boxes / number plates, roof parapet + standing seams +
     plant, downpipes, side service doors and louvres) is extra solids so it survives the
-    flat-material glTF export.
+    flat-material glTF export.  The lived-in props (tyre stacks, tool chests, gas bottles,
+    roof AC units, timing tower + screens, flag poles) are separate objects built by
+    `build_pit_details()` in the same local frame.
     """
     mb = C.MB()
     f = tr.i_start + 50.0 / (tr.ds * L.SCALE)
@@ -812,8 +814,133 @@ def build_pit_building(tr, mats):
             mb.box((x + sgn * 0.03, -1.5 + sy, 2.52), (0.16, 0.1, 1.21), mat=TRIM, matrix=M)
 
     _flush_texts()
-    return mb.build("Pit_Building", "Props",
-                    [mats["wall"], mats["glass"], mats["roof"], mats["door"], mats["trim"], mats["banner_cp"]])
+    building = mb.build("Pit_Building", "Props",
+                        [mats["wall"], mats["glass"], mats["roof"], mats["door"], mats["trim"], mats["banner_cp"]])
+    build_pit_details(M, mats)
+    return building
+
+
+def _banner_ribbon(mb, M, x0, y0, z0, z1, width, wobble, thick, mat_a, mat_b):
+    """Vertical hanging banner with a gentle wave across its width.
+
+    Built as a thin double-sided ribbon (front / back / bottom hem / two side edges) so
+    the columns alternate colours without slits between them; `wobble` is one y offset per
+    column boundary (n_strips + 1 values), `thick` the cloth thickness.
+    """
+    n = len(wobble) - 1
+    xs = [x0 + width * j / n for j in range(n + 1)]
+    ys = [y0 + wobble[j] for j in range(n + 1)]
+    h = thick * 0.5
+    for j in range(n):
+        xa, xb = xs[j], xs[j + 1]
+        m = mat_a if j % 2 == 0 else mat_b
+        yaf, ybf = ys[j] - h, ys[j + 1] - h
+        mb.add([(xa, yaf, z0), (xb, ybf, z0), (xb, ybf, z1), (xa, yaf, z1)],
+               [(0, 1, 2, 3)], mat=m, matrix=M)
+        yab, ybb = ys[j] + h, ys[j + 1] + h
+        mb.add([(xa, yab, z1), (xb, ybb, z1), (xb, ybb, z0), (xa, yab, z0)],
+               [(0, 1, 2, 3)], mat=m, matrix=M)
+        mb.add([(xa, yaf, z0), (xa, yab, z0), (xb, ybb, z0), (xb, ybf, z0)],
+               [(0, 1, 2, 3)], mat=m, matrix=M)
+    m_end = mat_a if (n - 1) % 2 == 0 else mat_b
+    mb.add([(xs[0], ys[0] - h, z0), (xs[0], ys[0] + h, z0),
+            (xs[0], ys[0] + h, z1), (xs[0], ys[0] - h, z1)], [(0, 1, 2, 3)], mat=m_end, matrix=M)
+    mb.add([(xs[-1], ys[-1] - h, z0), (xs[-1], ys[-1] + h, z0),
+            (xs[-1], ys[-1] + h, z1), (xs[-1], ys[-1] - h, z1)], [(0, 1, 2, 3)], mat=m_end, matrix=M)
+
+
+def build_pit_details(M, mats):
+    """Lived-in details for the pit block, in the same local frame `M` as build_pit_building
+    (+X along the pit lane, -Y faces the pit lane, +Z up).
+
+    Separate objects so each can be checked / retextured on its own:
+      - Pit_TireStacks      10 tyre piles beside the shutters (alternating sides)
+      - Pit_GarageClutter   10 tool chests + 20 gas bottles at the doors (opposite side)
+      - Pit_RoofUnits       6 AC condensers on the rear of the roof
+      - Pit_TimingTower     timing tower on the roof front edge (mast, beacon, screen bezels)
+      - Pit_TimingScreen_01/02  two glass screens (runtime laps / best-lap hook-up later)
+      - Pit_Flags           4 flag poles on the front parapet with long vertical banners
+    """
+    out = {}
+
+    # --- tyre stacks beside the shutters (alternate sides of each door) ------
+    mb = C.MB()
+    for k in range(10):
+        x = -36.0 + k * 8.0 + (3.55 if k % 2 == 0 else -3.55)
+        y = -5.35 + (0.04 if k % 2 else -0.03)
+        z = 0.0
+        for j in range(3 + k % 3):                      # 3 / 4 / 5 tyres
+            r = 0.37 if (j + k) % 2 == 0 else 0.345
+            p = Vector((x + (0.03 if (j + 2 * k) % 3 == 0 else -0.025),
+                        y + (0.025 if (j + k) % 2 else -0.02), z))
+            mb.cyl(p, p + Vector((0, 0, 0.105)), r - 0.035, r, sides=9, mat=0, matrix=M)
+            mb.cyl(p + Vector((0, 0, 0.105)), p + Vector((0, 0, 0.22)), r, r - 0.035,
+                   sides=9, mat=0, matrix=M)
+            z += 0.24
+    out["Pit_TireStacks"] = mb.build("Pit_TireStacks", "Props", [mats["tire"]])
+
+    # --- garage clutter: tool chest + gas bottles ----------------------------
+    mb = C.MB()
+    for k in range(10):
+        door = -36.0 + k * 8.0
+        sx = -1.0 if k % 2 == 0 else 1.0                # opposite side to the tyre stack
+        x = door + sx * 3.25
+        mb.box((x, -5.22, 0.36), (0.85, 0.55, 0.72), mat=0, matrix=M)          # chest body
+        mb.box((x, -5.22, 0.77), (0.90, 0.60, 0.10), mat=1, matrix=M)          # red lid
+        for z in (0.23, 0.47):
+            mb.box((x, -5.505, z), (0.55, 0.035, 0.05), mat=1, matrix=M)       # drawer pulls
+        for yb in (-5.30, -5.64):
+            bx = door + sx * 2.42
+            mb.cyl((bx, yb, 0.0), (bx, yb, 0.95), 0.13, sides=8, mat=1, matrix=M)
+            mb.cyl((bx, yb, 0.95), (bx, yb, 1.09), 0.055, sides=6, mat=0, matrix=M)
+    out["Pit_GarageClutter"] = mb.build("Pit_GarageClutter", "Props",
+                                        [mats["trim"], mats["kerb_red"]])
+
+    # --- roof AC condensers ---------------------------------------------------
+    mb = C.MB()
+    for x in (-30.0, -18.0, -6.0, 6.0, 18.0, 30.0):
+        mb.box((x, 3.3, 6.30), (1.6, 1.05, 0.70), mat=0, matrix=M)             # casing
+        mb.cyl((x, 3.3, 6.66), (x, 3.3, 6.79), 0.44, sides=12, mat=1, caps=False, matrix=M)
+        mb.cyl((x, 3.3, 6.66), (x, 3.3, 6.72), 0.36, sides=10, mat=0, matrix=M)  # fan hub
+        for i in range(5):
+            mb.box((x, 2.757, 6.08 + 0.12 * i), (1.15, 0.05, 0.07), mat=1, matrix=M)
+    out["Pit_RoofUnits"] = mb.build("Pit_RoofUnits", "Props", [mats["trim"], mats["roof"]])
+
+    # --- timing tower on the roof front edge ----------------------------------
+    mb = C.MB()
+    mb.box((0.0, -2.8, 8.0), (3.2, 1.4, 4.1), mat=0, matrix=M)                 # shaft
+    mb.box((0.0, -2.8, 6.10), (3.5, 1.7, 0.30), mat=1, matrix=M)               # plinth
+    mb.box((0.0, -2.8, 10.16), (3.45, 1.65, 0.22), mat=1, matrix=M)            # coping
+    for sgn in (-1.0, 1.0):
+        mb.box((sgn * 1.51, -3.52, 8.0), (0.18, 0.08, 4.1), mat=1, matrix=M)   # front pilasters
+        mb.box((sgn * 0.85, -3.51, 8.6), (1.48, 0.06, 1.04), mat=1, matrix=M)  # screen bezels
+    mb.box((0.0, -3.53, 7.80), (3.3, 0.10, 0.16), mat=1, matrix=M)             # belt under screens
+    mb.box((0.0, -3.53, 9.55), (2.6, 0.08, 0.30), mat=2, matrix=M)             # red header band
+    mb.cyl((-1.2, -2.35, 10.27), (-1.2, -2.35, 11.50), 0.05, sides=6, mat=1,
+           caps=False, matrix=M)
+    mb.cyl((-1.2, -2.35, 11.50), (-1.2, -2.35, 11.66), 0.11, sides=8, mat=2, matrix=M)
+    mb.box((-1.2, -2.35, 10.95), (0.70, 0.05, 0.05), mat=1, matrix=M)          # cross arm
+    out["Pit_TimingTower"] = mb.build("Pit_TimingTower", "Props",
+                                      [mats["wall"], mats["trim"], mats["kerb_red"]])
+
+    # --- two screens in front of the tower (runtime lap readouts later) -------
+    for i, sx in enumerate((-0.85, 0.85)):
+        mb = C.MB()
+        mb.box((sx, -3.59, 8.6), (1.36, 0.10, 0.92), mat=0, matrix=M)
+        name = "Pit_TimingScreen_%02d" % (i + 1)
+        out[name] = mb.build(name, "Props", [mats["glass"]])
+
+    # --- flag poles on the roof front parapet ---------------------------------
+    mb = C.MB()
+    for x in (-36.0, -20.0, 20.0, 36.0):
+        mb.cyl((x, -5.95, 6.42), (x, -5.95, 9.55), 0.06, sides=6, mat=2, matrix=M)
+        mb.cyl((x, -5.95, 9.55), (x, -5.95, 9.68), 0.10, sides=8, mat=2, matrix=M)
+        mb.box((x + 0.42, -5.95, 9.45), (0.74, 0.05, 0.05), mat=2, matrix=M)   # arm
+        _banner_ribbon(mb, M, x + 0.16, -5.95, 7.575, 9.425, 0.55,
+                       (0.0, 0.06, 0.085, 0.045, 0.01), 0.02, 0, 1)
+    out["Pit_Flags"] = mb.build("Pit_Flags", "Props",
+                                [mats["banner_cp"], mats["banner_white"], mats["trim"]])
+    return out
 
 
 def build_track():

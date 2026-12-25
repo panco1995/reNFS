@@ -14,7 +14,7 @@ source/maps/<id>/scripts/*.py                          assets/maps/<id>/<id>.glb
         │  make maps（build.py -- --save）                     ▲                      ├─ COL_* → 碰撞体（RoadBody / MapGroundBody）
         ▼                                                      │ glTF Y-up            └─ route.json → 出生点 / 通用标记门（起终点 + 检查点） / 小地图中心线
   <id>.glb + <id>.route.json + track_centerline.json ──────────┘
-  verify.py（make map-check）只读交付文件做 41 项验收；test_model_map.gd（make test-map）验 Godot 侧加载结果
+  verify.py（make map-check）只读交付文件做 43 项验收；test_model_map.gd（make test-map）验 Godot 侧加载结果
 ```
 
 - `source/maps/.gdignore` 覆盖整个目录树，Godot 不扫描 Blender 源码 / `.blend`。
@@ -79,9 +79,9 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `Palm_Frond` / `Palm_Coconut` / `Shrub_Leaf` / `Shrub_Stem` / `Tree_Leaf` / `Banana_Leaf` / `Banana_Stem` / `Pandanus_Leaf` / `Grass_Blade` | `flora.py` | `FOLIAGE`（纯色路径） | 无贴图：底色→叶尖色渐变 + 三平面噪声斑驳 + 风摆 + 逆光 + alpha 轮廓（按叶卡 UV `discard` 裁出叶形 / 锯齿 / 撕裂边，不用贴图；参数 `cut`）+ 叶片级细节（叶脉 `vein` / 枯边 `dry` / 每叶色相抖动 `hue`；树干 / 椰子 / 茎不写 = 关闭） |
 | `Water_Lagoon` / `Water_Ocean` | `water.py`（`Water_Surface` 两个材质槽，按面分配） | `WATER` → `water.gdshader` (+ `WaterReflection` 平面反射纹理)；`CarSpecs.TRACKS[<id>]["water"]` 可按材质覆盖任意 `WATER` 键 | 无贴图：深度 RGB 吸收水色 / 4 层噪声法线（域扭曲 + 距离淡出）+ 解析远波 / 顶点位移波浪（`Wave` 权重）/ 平面反射 + Fresnel 天空 / 动态泡沫 + 浪尖白沫 / 运行时噪声 |
 | `Barrier_Concrete` | `track.py`（维修区墙 `Barrier_PitWall`） | `MATERIALS` | 三平面 2.4 m · `concrete_wall_009` |
-| `Kerb_Red` / `Kerb_White` | `track.py`（`Track_Kerbs`） | `MATERIALS`（同一张混凝土贴图乘红 / 白色） | 三平面 1.0 m · `concrete_wall_009` |
+| `Kerb_Red` / `Kerb_White` | `track.py`（`Track_Kerbs`；红也用在维修区工具箱盖 / 抽屉拉手、气瓶、计时塔色带与信标 `Pit_GarageClutter` / `Pit_TimingTower`） | `MATERIALS`（同一张混凝土贴图乘红 / 白色） | 三平面 1.0 m · `concrete_wall_009` |
 | `Barrier_Steel` | `track.py`（护栏条带 + 立柱 + 门架桁架） | `NOISE`（噪声微变化，保留原色 / 金属度） | 三平面 0.8 m · 细颗粒 roughness 噪声 + 轻法线噪声 |
-| `Barrier_TireWall` | `track.py`（轮胎墙黑色段） | `NOISE` | 三平面 0.9 m · 低频 roughness 噪声 + 法线噪声 |
+| `Barrier_TireWall` | `track.py`（轮胎墙黑色段；维修区门口轮胎堆 `Pit_TireStacks`） | `NOISE` | 三平面 0.9 m · 低频 roughness 噪声 + 法线噪声 |
 | `Barrier_TireWall_Band` | `track.py`（轮胎墙白色段） | `NOISE`（`soft`） | 三平面 0.9 m · 同轮胎墙 + tint 压成旧白 |
 | `Track_Paint` | `track.py`（路面边线 / 维修区车道 / 起跑线 `Track_StartLine` / 发车格 `Track_Markings` / 格号文字 `Track_SlotNum_*`） | `NOISE` | 三平面 1.2 m · 低频 roughness 噪声 + 轻法线噪声 |
 | `Coral_Brain` / `Coral_Staghorn_*` / `Coral_Fan_*` | `props.py`（珊瑚） | `CORAL` → `coral.gdshader` | 无贴图：0 几何，花纹由网格局部坐标推出来（`cull_disabled` 双面）—— Brain 用 3D Voronoi 细胞边界做脑纹沟槽 + 细胞提亮；Fan 用方位角主肋（约 15 条）+ 径向细纹（扇面在局部 XZ 平面，见 `reef_kit.fan_mesh`）；Staghorn 用沿枝长的生长环纹 + 枝梢提亮；保留 glb 原色 / 粗糙度 / 金属度 |
@@ -89,11 +89,11 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `Shell_Conch` / `Shell_Scallop` / `Shell_Cowrie`（3 种非珠光） | `props.py`（贝壳） | `NOISE`（`soft`） | 三平面 0.3–0.4 m · 保留原色 + 轻噪声 |
 | `Fish_*`（3 种） | `props.py`（鱼群，`reef_kit.school_mesh`） | `SWIM` → `reef_swim.gdshader` | 无贴图：`cull_disabled` 双面；顶点阶段整群绕实例本地原点 Y 轴慢转（`spin`）+ 上下浮动（`bob`）+ 摆尾（`wiggle`，由 `Swim` 顶点色解出的侧向轴驱动、`UV.x` 尾重）；保留 glb 原色 / 粗糙度 / 金属度 + 世界坐标明暗斑 |
 | `Sign_Banner_White` / `Sign_Board_Black` / `Sign_Arrow_Yellow` / `Sign_Text_Black` / `Sign_Text_White` | `track_kit.build_signage` / `build_gantry` / `build_pit_building`（距离牌白板、箭头牌黑板 + 黄 chevron、距离数字与门牌文字） | `NOISE`（`soft`） | 三平面 0.9–1.1 m · 漆面磨损噪声 + 轻法线噪声（黑漆面 tint 微提亮，保留原色；`Sign_Banner_White` 不 tint —— 门架横幅 `banner.gdshader` 从它读底色 / 粗糙度） |
-| `Pit_Wall` | `track.py`（`Pit_Building` 墙体） | `MATERIALS` | 三平面 2.4 m · `concrete_wall_009`（tint 提亮成白墙） |
-| `Pit_Roof` | `track.py`（`Pit_Building` 屋顶板） | `NOISE`（`soft`） | 三平面 2.0 m · 金属漆面噪声（metallic 0.25） |
+| `Pit_Wall` | `track.py`（`Pit_Building` 墙体；计时塔塔身 `Pit_TimingTower`） | `MATERIALS` | 三平面 2.4 m · `concrete_wall_009`（tint 提亮成白墙） |
+| `Pit_Roof` | `track.py`（`Pit_Building` 屋顶板；屋顶空调机组风扇罩 / 百叶 `Pit_RoofUnits`） | `NOISE`（`soft`） | 三平面 2.0 m · 金属漆面噪声（metallic 0.25） |
 | `Pit_GarageDoor` | `track.py`（`Pit_Building` 10 个卷帘门） | `NOISE`（`ribbed` 条纹档） | 三平面 1.2 m · 12 条板程序贴图（albedo 接缝暗 / roughness / 圆棱法线 ≈ 10 cm 一条） |
-| `Pit_Glass` | `track.py`（`Pit_Building` 上层玻璃带） | `NOISE`（`soft`） | 三平面 2.0 m · 深蓝反射玻璃（metallic 0.55） |
-| `Pit_Trim` | `track.py`（`Pit_Building` 腰线 / 雨棚 + 斜撑 / 玻璃竖梃 / 门框卷帘盒 / 屋顶收边与设备 / 落水管） | `NOISE`（`steel`） | 三平面 0.9 m · 深色金属细颗粒噪声（metallic 0.55） |
+| `Pit_Glass` | `track.py`（`Pit_Building` 上层玻璃带；计时塔两块屏 `Pit_TimingScreen_01..02`） | `NOISE`（`soft`） | 三平面 2.0 m · 深蓝反射玻璃（metallic 0.55） |
+| `Pit_Trim` | `track.py`（`Pit_Building` 腰线 / 雨棚 + 斜撑 / 玻璃竖梃 / 门框卷帘盒 / 屋顶收边与设备 / 落水管；维修区道具工具箱 / 气瓶阀帽 / 空调箱体与风叶 / 计时塔收边与天线 / 旗杆横臂 `Pit_GarageClutter` / `Pit_RoofUnits` / `Pit_TimingTower` / `Pit_Flags`） | `NOISE`（`steel`） | 三平面 0.9 m · 深色金属细颗粒噪声（metallic 0.55） |
 | `Villa_Wall_Cladding` | `buildings.py`（`Villa_*` 木墙板） | `MATERIALS` | 三平面 1.4 m · `weathered_brown_planks` |
 | `Villa_Door` | `buildings.py`（`Villa_*` 门） | `MATERIALS` | 三平面 1.0 m · `weathered_brown_planks`（深色木） |
 | `Villa_Trim` | `buildings.py`（`Villa_*` 角柱 / 踢脚 / 檐口梁 / 窗框百叶 / 门框把手 / 檐下椽头 / 甲板收边 / 躺椅） | `MATERIALS` | 三平面 0.8 m · `weathered_brown_planks`（中深柚木色） |
@@ -102,7 +102,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 
 ### 未接管（保持 glb 纯色 + 原 roughness / metallic）
 
-`Sign_*` 里只剩 3 种：门架横幅蓝 / 背（`Sign_Banner_Blue` / `Sign_Banner_Back`）和起步灯占位 `Sign_StartLight`。海边道具的 `Prop_*` 7 种（`Prop_Boat_Hull` / `Prop_Boat_Trim` / `Prop_Kayak_Orange` / `Prop_Canvas_Red` / `Prop_Canvas_Cream` / `Prop_Buoy_Red` / `Prop_Buoy_White`，见 `lib/beach_kit.py`）同样保持 glb 纯色。
+`Sign_*` 里只剩 3 种：门架横幅蓝 / 背（`Sign_Banner_Blue` / `Sign_Banner_Back`）和起步灯占位 `Sign_StartLight`（`Sign_Banner_Blue` 也用在维修区旗面 `Pit_Flags`，旗面与门牌一样是硬板，不挂 `banner.gdshader`）。海边道具的 `Prop_*` 7 种（`Prop_Boat_Hull` / `Prop_Boat_Trim` / `Prop_Kayak_Orange` / `Prop_Canvas_Red` / `Prop_Canvas_Cream` / `Prop_Buoy_Red` / `Prop_Buoy_White`，见 `lib/beach_kit.py`）同样保持 glb 纯色。
 
 其余 5 种（横幅白 / 牌面黑 / 箭头黄 / 文字黑 / 文字白）已走 `NOISE`（见上表）。这些未接管材质在 `MapMaterials.apply()` 里只做一件事：关掉 `vertex_color_use_as_albedo`；门架横幅实例（`Sign_Gantry_*_Banner`）另外加 surface override → `banner.gdshader`（布面：上缘吊死、下缘放开的风浪 + 静态褶皱 / 布纹 / 接触阴影 / 透光；共享材质本身不改，维修区门牌 / 距离牌背板等硬板不受影响；布面底色 / 粗糙度从 `Sign_Banner_*` 材质读）；起步灯 `Sign_StartLight` 由 `scripts/game/start_lights.gd`（`StartLights`）按节点名逐盏挂 surface override 的发光材质（红 / 绿 / 灭），共享材质同样不改。
 
@@ -157,6 +157,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `Fish_School_1..9` | `props.py::build_props` + `reef_kit.school_mesh` | 9 组鱼群共享 mesh（455 条）；带 `Swim` 顶点色 + 鱼群 UV，Godot `reef_swim.gdshader` 做群游 / 摆尾；`Fish_*` 材质走 `SWIM` 表 |
 | `Sign_Gantry_START_FINISH` / `Sign_Gantry_CHECKPOINT_NN`（+ `_Banner` + `_Hang`） | `track.py::build_gantry()` | 门架（装饰，`Signage`）：桁架 `Barrier_Steel`；横幅无文字，满幅 0.55 m 方格 20×2（11.0 × 1.10 m，无边框，棋盘铺到边），起点与检查点统一蓝白棋（起点靠横梁上的倒计时灯区分），背面 `Sign_Banner_Back`；横幅网格 2×2 细分 + 背面同网格（给布面 shader 弯曲）；`_Hang` 是 9 条吊带（挂横梁，`Barrier_Steel`）；Godot 侧对 `*_Banner` 实例挂 `banner.gdshader`（布面风吹 / 褶皱 / 透光） |
 | `Pit_Building` | `track.py::build_pit_building()` | 维修区大楼（Props）：壳体 + 程序化细节件（11 根壁柱、腰线、雨棚 + 斜撑、19 根窗竖梃 + 横档、10 套门框 / 卷帘盒 / 门槛 / 门号牌、屋顶女儿墙 + 立边 + 设备、5 根落水管、端墙检修门 + 百叶）；文字 `Pit_Name_Text` / `Pit_Door_Num_01..10` 也由 `_flush_texts()` 转 mesh（同在 Props，`verify.py` 的 Signage 文本检查不管它们） |
+| `Pit_TireStacks` / `Pit_GarageClutter` / `Pit_RoofUnits` / `Pit_TimingTower` / `Pit_TimingScreen_01..02` / `Pit_Flags` | `track.py::build_pit_details()`（`build_pit_building` 末尾同局建，同一局部系 `M`） | 维修区生活化道具（Props，6 个独立对象，共 5,264 tri）：门口轮胎堆 10 垛（5 个中间桥墩两侧各一垛，`Barrier_TireWall`）/ 10 个工具箱 + 20 个气瓶（每门对侧，`Pit_Trim` + `Kerb_Red`）/ 屋顶后侧 6 台空调机组（`Pit_Trim` + `Pit_Roof`，风扇罩 + 百叶）/ 屋顶前缘计时塔（`Pit_Wall` + `Pit_Trim` + `Kerb_Red`，含天线 + 红色信标 + 屏幕边框）/ 塔正面两块玻璃屏 `Pit_TimingScreen_01..02`（1.36 × 0.10 × 0.92 m，单材质 `Pit_Glass`、12 tri，留作以后接圈数 / 最佳圈）/ 女儿墙 4 根旗杆 + 竖向蓝白长旗（1.85 × 0.55 m，双面薄带 `_banner_ribbon`，硬板不摆）；`verify.py` 的 `pit_details` / `pit_timing_screens` 验名字 / 材质 / 高度 / 聚簇 / 屏幕尺寸与朝向 |
 | `Villa_Overwater` / `Villa_1..6` | `buildings.py::villa_mesh()` / `build_buildings()` | 水上屋（Props，6 个实例共享同一份 mesh）：木甲板 + 木屋 + 茅草四坡顶；细节件（墙角柱 / 踢脚 / 檐口梁 / 窗框 + 窗台 + 中梃 + 百叶 / 门框把手 / 深色屋脊卷 + 斜脊卷 + 脊饰 / 檐下椽头 / 甲板收边 + 龙骨 / 躺椅 + 小桌）。`build_buildings()` 返回 `villas` / `villa_names` |
 | `Palm_*` / `Shrub_*` / `Tree_*` / `Banana_*` / `Pandanus_*` / `Grass_*` 实例 | `flora.py` | `common.instance()` 链接副本共享同一份 mesh（6 类 24 个源 mesh：椰树 6、灌木 4、阔叶树 4、芭蕉 3、露兜 3、草丛 4）；**同一株的树干 / 叶 / 椰子实例共享同一个原点** —— `foliage.gdshader` 按实例原点（`MODEL_MATRIX[3]`）取风摆相位，原点不一致会各摆各的 |
 
@@ -265,7 +266,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `buildings.py` ★ | 摆放（`build_buildings`）；几何来自 `villa_kit` |
 | `scene_setup.py` / `preview_map.py` | 预览用相机 / 灯光 / 渲染（相机与预设 atoll 私有，世界/太阳/渲染调 `scene_kit`；不进 glb） |
 | `common.py` ★ | 薄 shim：`from blender_kit import *`（+ atoll 场景名） |
-| `verify.py` | 41 项验收（检查项 atoll 私有，框架调 `verify_kit`；只读交付文件） |
+| `verify.py` | 43 项验收（检查项 atoll 私有，框架调 `verify_kit`；只读交付文件） |
 | `inventory.py` | 读 `atoll.blend` 生成物体清单 `../objects.json`（`make map-inventory`） |
 | `trace_route.py` | 从 `route_reference.png` 提取中心线（一次性工具） |
 

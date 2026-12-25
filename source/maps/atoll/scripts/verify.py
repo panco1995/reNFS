@@ -399,6 +399,142 @@ check("beach_life_props",
            tris=sum(tri_count(o.data) for v in beach.values() for o in v)))
 
 # --------------------------------------------------------------------------
+# pit block details (lib/track_kit.py::build_pit_details — separate Props objects)
+# --------------------------------------------------------------------------
+pit_bld = bpy.data.objects.get("Pit_Building")
+PIT_DETAIL = ["Pit_TireStacks", "Pit_GarageClutter", "Pit_RoofUnits", "Pit_TimingTower",
+              "Pit_TimingScreen_01", "Pit_TimingScreen_02", "Pit_Flags"]
+pit_want_mats = {
+    "Pit_TireStacks": ["Barrier_TireWall"],
+    "Pit_GarageClutter": ["Pit_Trim", "Kerb_Red"],
+    "Pit_RoofUnits": ["Pit_Trim", "Pit_Roof"],
+    "Pit_TimingTower": ["Pit_Wall", "Pit_Trim", "Kerb_Red"],
+    "Pit_TimingScreen_01": ["Pit_Glass"],
+    "Pit_TimingScreen_02": ["Pit_Glass"],
+    "Pit_Flags": ["Sign_Banner_Blue", "Sign_Banner_White", "Pit_Trim"],
+}
+pit_ob = {n: bpy.data.objects.get(n) for n in PIT_DETAIL}
+
+
+def _runs(proj, gap):
+    """Number of runs of 1-D projections separated by more than `gap` metres."""
+    if len(proj) == 0:
+        return 0
+    s = np.sort(np.asarray(proj, dtype=np.float64))
+    return 1 + int((np.diff(s) > gap).sum())
+
+
+pit_present = pit_bld is not None and all(
+    o is not None and o.type == "MESH" and "Props" in [c.name for c in o.users_collection]
+    for o in pit_ob.values())
+ZG = U_LANE = N_FRONT = PIT_C = None
+if pit_bld is not None and pit_bld.type == "MESH":
+    _PV = world_verts(pit_bld)
+    PIT_C = 0.5 * (_PV.min(axis=0) + _PV.max(axis=0))
+    _pid = int(nearest(PIT_C[None, :], C)[0])
+    U_LANE = np.array([t[_pid][0], t[_pid][1], 0.0], dtype=np.float64)
+    U_LANE /= np.linalg.norm(U_LANE)
+    N_FRONT = np.array([-N[_pid][0], -N[_pid][1], 0.0], dtype=np.float64)
+    N_FRONT /= np.linalg.norm(N_FRONT)
+    ZG = float(_PV[:, 2].min()) + 0.15   # shell bottom is local z -0.15 → ZG = local z 0
+
+pit_ok = False
+pit_detail = dict(present=pit_present, missing=[n for n, o in pit_ob.items() if o is None])
+if pit_present and ZG is not None:
+    DV = {n: world_verts(pit_ob[n]) for n in PIT_DETAIL}
+    zmin = {n: round(float(DV[n][:, 2].min()) - ZG, 3) for n in PIT_DETAIL}
+    zmax = {n: round(float(DV[n][:, 2].max()) - ZG, 3) for n in PIT_DETAIL}
+    tris = {n: tri_count(pit_ob[n].data) for n in PIT_DETAIL}
+    bad_mats = [n for n in PIT_DETAIL
+                if [m.name for m in pit_ob[n].data.materials] != pit_want_mats[n]]
+    far = [n for n in PIT_DETAIL
+           if float(np.linalg.norm(DV[n].mean(axis=0) - PIT_C)) >= 45.0]
+    ground = lambda n: DV[n][DV[n][:, 2] < ZG + 0.03]
+    clusters = dict(
+        tyre_pairs=_runs(DV["Pit_TireStacks"] @ U_LANE, 4.0),      # two piles flanking each mid pier
+        roof_units=_runs(DV["Pit_RoofUnits"] @ U_LANE, 4.0),
+        flag_poles=_runs(DV["Pit_Flags"] @ U_LANE, 5.0),
+    )
+    clutter_span = round(float(np.ptp(ground("Pit_GarageClutter") @ U_LANE)), 2)
+    fl = pit_ob["Pit_Flags"].data
+    ftm = [m.name for m in fl.materials]
+    bidx = [i for i, n in enumerate(ftm) if n.startswith("Sign_Banner_")]
+    bpoly = [p for p in fl.polygons if p.material_index in bidx]
+    bset = set()
+    for p in bpoly:
+        bset.update(p.vertices)
+    bz = DV["Pit_Flags"][sorted(bset), 2] - ZG if bset else np.zeros(1)
+    flag_faces = dict(count=len(bpoly), height=round(float(bz.max() - bz.min()), 3),
+                      colors=sorted({ftm[p.material_index] for p in bpoly}))
+    pit_ok = (
+        not bad_mats and not far
+        and clusters["tyre_pairs"] == 5 and clutter_span > 75.0
+        and clusters["roof_units"] == 6 and clusters["flag_poles"] == 4
+        and abs(zmin["Pit_TireStacks"]) < 0.02 and abs(zmax["Pit_TireStacks"] - 1.18) < 0.03
+        and abs(zmin["Pit_GarageClutter"]) < 0.02 and abs(zmax["Pit_GarageClutter"] - 1.09) < 0.03
+        and abs(zmin["Pit_RoofUnits"] - 5.95) < 0.03 and abs(zmax["Pit_RoofUnits"] - 6.79) < 0.04
+        and abs(zmin["Pit_TimingTower"] - 5.95) < 0.03 and abs(zmax["Pit_TimingTower"] - 11.66) < 0.05
+        and abs(zmin["Pit_Flags"] - 6.42) < 0.03 and abs(zmax["Pit_Flags"] - 9.68) < 0.04
+        and tris["Pit_TireStacks"] >= 2200 and tris["Pit_GarageClutter"] >= 1300
+        and tris["Pit_RoofUnits"] >= 700 and tris["Pit_TimingTower"] >= 140
+        and tris["Pit_Flags"] >= 300
+        and flag_faces["count"] >= 48 and abs(flag_faces["height"] - 1.85) < 0.04
+        and flag_faces["colors"] == ["Sign_Banner_Blue", "Sign_Banner_White"])
+    pit_detail.update(tris=tris, clusters=clusters, clutter_span=clutter_span,
+                      zmin=zmin, zmax=zmax, bad_materials=bad_mats,
+                      far_from_building=far, flags=flag_faces)
+check("pit_details", pit_ok, pit_detail)
+
+# timing tower screens: two 1.36 × 0.92 m glass plates side by side on the tower front
+s1, s2 = pit_ob.get("Pit_TimingScreen_01"), pit_ob.get("Pit_TimingScreen_02")
+scr_ok = False
+scr_detail = {}
+if (s1 is not None and s2 is not None and s1.type == "MESH" and s2.type == "MESH"
+        and ZG is not None and pit_present):
+    v1, v2 = world_verts(s1), world_verts(s2)
+    c1, c2 = v1.mean(axis=0), v2.mean(axis=0)
+    us = c2 - c1
+    us[2] = 0.0
+    sep = float(np.linalg.norm(us))
+    if sep > 1e-6:
+        us /= sep
+        ns = np.cross(us, np.array([0.0, 0.0, 1.0]))
+        panels = {}
+        for nm, vv, cc in (("Pit_TimingScreen_01", v1, c1), ("Pit_TimingScreen_02", v2, c2)):
+            dv = vv - cc
+            panels[nm] = dict(
+                width=round(float(np.ptp(dv @ us)), 3),
+                height=round(float(np.ptp(dv[:, 2])), 3),
+                thick=round(float(np.ptp(dv @ ns)), 3),
+                tris=tri_count(pit_ob[nm].data),
+                mats=[m.name for m in pit_ob[nm].data.materials],
+            )
+        pair_c = 0.5 * (c1 + c2)
+        tower = None
+        tv = world_verts(pit_ob["Pit_TimingTower"])
+        tc = 0.5 * (tv.min(axis=0) + tv.max(axis=0))
+        tower = dict(
+            lateral=round(float((pair_c - tc) @ U_LANE), 3),
+            front=round(float((pair_c - tc) @ N_FRONT), 3),
+            top=round(float(tv[:, 2].max() - ZG), 3),
+        )
+        scr_detail = dict(separation=round(sep, 3), dz=round(float(abs(c1[2] - c2[2])), 4),
+                          z_local=round(float(pair_c[2] - ZG), 3),
+                          panels=panels, tower=tower)
+        scr_ok = (
+            all(p["mats"] == ["Pit_Glass"] for p in panels.values())
+            and all(p["tris"] == 12
+                    and abs(p["width"] - 1.36) < 0.02
+                    and abs(p["height"] - 0.92) < 0.02
+                    and abs(p["thick"] - 0.10) < 0.02
+                    for p in panels.values())
+            and abs(sep - 1.70) < 0.03 and abs(c1[2] - c2[2]) < 0.02
+            and abs(pair_c[2] - ZG - 8.6) < 0.05
+            and abs(tower["lateral"]) < 0.05
+            and 0.60 < tower["front"] < 0.95 and tower["top"] > 11.0)
+check("pit_timing_screens", scr_ok, scr_detail)
+
+# --------------------------------------------------------------------------
 # water
 # --------------------------------------------------------------------------
 w = bpy.data.objects.get("Water_Surface")

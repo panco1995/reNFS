@@ -3,21 +3,21 @@
  "generated_by": "source/maps/atoll/scripts/inventory.py",
  "blend": "source/maps/atoll/atoll.blend",
  "totals": {
-  "objects": 5138,
-  "mesh_objects": 5121,
-  "unique_meshes": 200,
-  "unique_tris": 738516,
-  "instanced_tris": 2577119,
+  "objects": 5145,
+  "mesh_objects": 5128,
+  "unique_meshes": 207,
+  "unique_tris": 743780,
+  "instanced_tris": 2582383,
   "collision_tris": 62256,
   "materials": 68,
-  "families": 66
+  "families": 72
  },
  "collections": {
   "Track": 19,
   "Kerbs": 2,
   "Barriers": 6,
   "Signage": 92,
-  "Props": 766,
+  "Props": 773,
   "Vegetation": 4240,
   "Water": 1,
   "Sky": 12
@@ -915,6 +915,49 @@
     "Pit_Door_Num_03"
    ]
   },
+  "Pit_Flags": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Pit_Flags"
+   ],
+   "tris_total": 352,
+   "materials": [
+    "Pit_Trim",
+    "Sign_Banner_Blue",
+    "Sign_Banner_White"
+   ],
+   "examples": [
+    "Pit_Flags"
+   ]
+  },
+  "Pit_GarageClutter": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Pit_GarageClutter"
+   ],
+   "tris_total": 1440,
+   "materials": [
+    "Kerb_Red",
+    "Pit_Trim"
+   ],
+   "examples": [
+    "Pit_GarageClutter"
+   ]
+  },
   "Pit_Name_Text": {
    "count": 1,
    "types": [
@@ -933,6 +976,91 @@
    ],
    "examples": [
     "Pit_Name_Text"
+   ]
+  },
+  "Pit_RoofUnits": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Pit_RoofUnits"
+   ],
+   "tris_total": 792,
+   "materials": [
+    "Pit_Roof",
+    "Pit_Trim"
+   ],
+   "examples": [
+    "Pit_RoofUnits"
+   ]
+  },
+  "Pit_TimingScreen": {
+   "count": 2,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 2,
+   "mesh_names": [
+    "Pit_TimingScreen_01",
+    "Pit_TimingScreen_02"
+   ],
+   "tris_total": 24,
+   "materials": [
+    "Pit_Glass"
+   ],
+   "examples": [
+    "Pit_TimingScreen_01",
+    "Pit_TimingScreen_02"
+   ]
+  },
+  "Pit_TimingTower": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Pit_TimingTower"
+   ],
+   "tris_total": 160,
+   "materials": [
+    "Kerb_Red",
+    "Pit_Trim",
+    "Pit_Wall"
+   ],
+   "examples": [
+    "Pit_TimingTower"
+   ]
+  },
+  "Pit_TireStacks": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Pit_TireStacks"
+   ],
+   "tris_total": 2496,
+   "materials": [
+    "Barrier_TireWall"
+   ],
+   "examples": [
+    "Pit_TireStacks"
    ]
   },
   "Rock": {

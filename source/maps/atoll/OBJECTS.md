@@ -6,13 +6,13 @@
 
 | 项 | 数值 |
 | --- | --- |
-| 对象总数 | **5138** = 网格 5125（可见 5121 + 碰撞 `COL_*` 4）+ 曲线 1（`Track_Centerline`）+ 灯 1（`Sun`）+ 相机 11（`Cam_*`）；GLB 里是 5121 个网格节点 / 200 个 mesh |
-| 共享 mesh 数 / 唯一三角 | **200** 个非碰撞 mesh / **738,516** tri |
-| 实例化三角（含重复摆放） | **2,577,119** tri（验收预算上限 3,000,000） |
+| 对象总数 | **5145** = 网格 5132（可见 5128 + 碰撞 `COL_*` 4）+ 曲线 1（`Track_Centerline`）+ 灯 1（`Sun`）+ 相机 11（`Cam_*`）；GLB 里是 5128 个网格节点 / 207 个 mesh |
+| 共享 mesh 数 / 唯一三角 | **207** 个非碰撞 mesh / **743,780** tri |
+| 实例化三角（含重复摆放） | **2,582,383** tri（验收预算上限 3,000,000） |
 | 碰撞三角（`COL_*`） | 62,256 tri |
 | 材质 | **68** 个，全部来自 `source/maps/lib/palette.py` |
-| 家族（`objects.json` 的 `families`） | 66 |
-| 顶层集合 | `Track` 19 · `Kerbs` 2 · `Barriers` 6 · `Signage` 92 · `Props` 766 · `Vegetation` 4240 · `Water` 1 · `Sky` 12 |
+| 家族（`objects.json` 的 `families`） | 72 |
+| 顶层集合 | `Track` 19 · `Kerbs` 2 · `Barriers` 6 · `Signage` 92 · `Props` 773 · `Vegetation` 4240 · `Water` 1 · `Sky` 12 |
 
 ## 1. 赛道与碰撞
 
@@ -58,6 +58,12 @@
 | `Pit_Building` | 1 | 3,456 | Props | `Pit_Wall/Roof/GarageDoor/Glass/Trim` + `Sign_Banner_Blue` | `lib/track_kit.py::build_pit_building` | 复用（80 m × 10 个卷帘门车位；几何细节全在里面） |
 | `Pit_Name_Text` | 1 | 118 | Props | `Sign_Text_White` | `build_pit_building` 内 `_text`（"PIT BUILDING"） | 复用，文案按地图改 |
 | `Pit_Door_Num` | 10 | 319 | Props | `Sign_Text_White` | 同上（"01".."10" 门号牌） | 复用 |
+| `Pit_TireStacks` | 1 | 2,496 | Props | `Barrier_TireWall` | `lib/track_kit.py::build_pit_details` | 复用（门口轮胎堆 10 垛：5 个中间桥墩两侧各一垛，每垛 3–5 条胎、上下锥台收边） |
+| `Pit_GarageClutter` | 1 | 1,440 | Props | `Pit_Trim` / `Kerb_Red` | `build_pit_details` | 复用（每门 1 个工具箱 + 2 个气瓶，放在门侧与轮胎堆相反一侧） |
+| `Pit_RoofUnits` | 1 | 792 | Props | `Pit_Trim` / `Pit_Roof` | `build_pit_details` | 复用（屋顶后侧 6 台空调机组：箱体 + 风扇罩 + 风叶 + 5 条百叶） |
+| `Pit_TimingTower` | 1 | 160 | Props | `Pit_Wall` / `Pit_Trim` / `Kerb_Red` | `build_pit_details` | 复用（屋顶前缘塔体 + 勒脚 + 压顶 + 两块屏幕边框 + 红色抬头带 + 天线 + 信标） |
+| `Pit_TimingScreen`（`Pit_TimingScreen_01..02`） | 2 | 24 | Props | `Pit_Glass` | `build_pit_details` | 复用（塔正面两块 1.36 × 0.10 × 0.92 m 玻璃屏，单材质 12 tri，以后由运行时 override 接圈数 / 最佳圈） |
+| `Pit_Flags` | 1 | 352 | Props | `Sign_Banner_Blue` / `Sign_Banner_White` / `Pit_Trim` | `build_pit_details` + `_banner_ribbon` | 复用（女儿墙 4 根旗杆 + 0.55 × 1.85 m 竖向蓝白旗面双面薄带 + 横臂；硬板，不挂 banner shader） |
 | `Villa`（`Villa_1..6`，共享 mesh `Villa_Overwater`） | 6 | 13,776 | Props | `Villa_Wall_Cladding/Thatch/Thatch_Dark/Glass/Door/Trim` + `Timber` / `Track_Deck_Planks` | `lib/villa_kit.py::villa_mesh` + `atoll/buildings.py::build_buildings` | 生成器复用；摆放与水深检查是 atoll 私有 |
 | `Boardwalk` | 1 | 21,994 | Props | 上述 8 个材质槽 | `villa_kit.jetty`（栈桥 + 别墅支栈桥）+ `buildings.py` | 生成器复用；路线 / 别墅位置是 atoll 私有 |
 

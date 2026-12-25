@@ -535,7 +535,8 @@ static func apply(model: Node, overrides: Dictionary = {}) -> int:
 ## 给门架横幅（`Sign_Gantry_*_Banner`）挂风吹摆动的 shader。
 ##
 ## 只给这些实例加 surface override —— `Sign_Banner_*` 材质是共享的，也用在维修区
-## 门牌（`Pit_Building`）和距离牌背板（`Sign_Board_Frames`）上，那些是硬板不能摆。
+## 门牌（`Pit_Building`）、旗面（`Pit_Flags`）和距离牌背板（`Sign_Board_Frames`）上，
+## 那些是硬板不能摆。
 ## 每块横幅按自己的 AABB 填半宽 / 中心高度 / 半高（不同路段门架宽度可能不同）。
 static func _apply_banner_sway(model: Node) -> void:
 	var shader := load(BANNER_SHADER) as Shader

@@ -1,5 +1,5 @@
 {
- "passed": 41,
+ "passed": 43,
  "failed": [],
  "checks": {
   "centerline_is_curve_object": {
@@ -46,7 +46,7 @@
      "Kerbs": 2,
      "Barriers": 6,
      "Signage": 92,
-     "Props": 766,
+     "Props": 773,
      "Vegetation": 4240,
      "Water": 1,
      "Sky": 12
@@ -514,6 +514,89 @@
     "tris": 7402
    }
   },
+  "pit_details": {
+   "ok": true,
+   "detail": {
+    "present": true,
+    "missing": [],
+    "tris": {
+     "Pit_TireStacks": 2496,
+     "Pit_GarageClutter": 1440,
+     "Pit_RoofUnits": 792,
+     "Pit_TimingTower": 160,
+     "Pit_TimingScreen_01": 12,
+     "Pit_TimingScreen_02": 12,
+     "Pit_Flags": 352
+    },
+    "clusters": {
+     "tyre_pairs": 5,
+     "roof_units": 6,
+     "flag_poles": 4
+    },
+    "clutter_span": 79.35,
+    "zmin": {
+     "Pit_TireStacks": 0.0,
+     "Pit_GarageClutter": 0.0,
+     "Pit_RoofUnits": 5.95,
+     "Pit_TimingTower": 5.95,
+     "Pit_TimingScreen_01": 8.14,
+     "Pit_TimingScreen_02": 8.14,
+     "Pit_Flags": 6.42
+    },
+    "zmax": {
+     "Pit_TireStacks": 1.18,
+     "Pit_GarageClutter": 1.09,
+     "Pit_RoofUnits": 6.79,
+     "Pit_TimingTower": 11.66,
+     "Pit_TimingScreen_01": 9.06,
+     "Pit_TimingScreen_02": 9.06,
+     "Pit_Flags": 9.68
+    },
+    "bad_materials": [],
+    "far_from_building": [],
+    "flags": {
+     "count": 56,
+     "height": 1.85,
+     "colors": [
+      "Sign_Banner_Blue",
+      "Sign_Banner_White"
+     ]
+    }
+   }
+  },
+  "pit_timing_screens": {
+   "ok": true,
+   "detail": {
+    "separation": 1.7,
+    "dz": 0.0,
+    "z_local": 8.6,
+    "panels": {
+     "Pit_TimingScreen_01": {
+      "width": 1.36,
+      "height": 0.92,
+      "thick": 0.1,
+      "tris": 12,
+      "mats": [
+       "Pit_Glass"
+      ]
+     },
+     "Pit_TimingScreen_02": {
+      "width": 1.36,
+      "height": 0.92,
+      "thick": 0.1,
+      "tris": 12,
+      "mats": [
+       "Pit_Glass"
+      ]
+     }
+    },
+    "tower": {
+     "lateral": -0.001,
+     "front": 0.79,
+     "top": 11.66
+    }
+   }
+  },
   "static_water_surface": {
    "ok": true,
    "detail": {
@@ -538,7 +621,7 @@
    "ok": true,
    "detail": {
     "path": "/Users/tm00013/reNFS/assets/maps/atoll/atoll.glb",
-    "size_mb": 28.54
+    "size_mb": 28.76
    }
   },
   "centerline_json_exported": {
@@ -567,10 +650,10 @@
   "instancing_and_budget": {
    "ok": true,
    "detail": {
-    "mesh_objects": 5121,
-    "unique_meshes": 200,
-    "unique_tris": 738516,
-    "instanced_tris": 2577119,
+    "mesh_objects": 5128,
+    "unique_meshes": 207,
+    "unique_tris": 743780,
+    "instanced_tris": 2582383,
     "collision_tris": 62256
    }
   }
