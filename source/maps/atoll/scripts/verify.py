@@ -322,6 +322,19 @@ wm = [m.name for m in w.data.materials] if w else []
 check("static_water_surface", w is not None and not w.modifiers and set(wm) == {"Water_Lagoon", "Water_Ocean"},
       dict(materials=wm, modifiers=[m.type for m in w.modifiers] if w else None,
            tris=tri_count(w.data) if w else 0))
+# 顶点波浪：顶点色 Wave 的 R 是波幅权重（浅水 0 / 水道 1 / 加密块边缘渐隐到 0）。
+# 缺这个属性的话 Godot 里 COLOR 是白的（权重 1），整张粗网格都会被位移 —— 静默出错。
+wa = w.data.color_attributes.get("Wave") if w else None
+wav = None
+if wa is not None:
+    wav = np.zeros(len(w.data.vertices) * 4, dtype=np.float32)
+    wa.data.foreach_get("color", wav)
+    wav = wav.reshape(-1, 4)[:, 0]
+check("water_wave_weight_attr", wa is not None and float(wav.min()) <= 0.02 and float(wav.max()) >= 0.9,
+      dict(attr=wa.name if wa else None,
+           wmin=round(float(wav.min()), 3) if wa else None,
+           wmax=round(float(wav.max()), 3) if wa else None,
+           nonzero=int((wav > 0.01).sum()) if wa else 0))
 
 # --------------------------------------------------------------------------
 # deliverables on disk

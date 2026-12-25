@@ -6,8 +6,8 @@
   "objects": 5065,
   "mesh_objects": 5048,
   "unique_meshes": 167,
-  "unique_tris": 705119,
-  "instanced_tris": 2537907,
+  "unique_tris": 734623,
+  "instanced_tris": 2567411,
   "collision_tris": 62256,
   "materials": 61,
   "families": 56
@@ -1331,7 +1331,7 @@
    "mesh_names": [
     "Water_Surface"
    ],
-   "tris_total": 53392,
+   "tris_total": 82896,
    "materials": [
     "Water_Lagoon",
     "Water_Ocean"

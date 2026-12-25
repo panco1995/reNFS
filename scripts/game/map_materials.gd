@@ -242,6 +242,7 @@ const WATER := {
 		"absorb": 0.85,                       # alpha = 1 - exp(-深度 × absorb)
 		"wave_tile": 9.0, "wave_tile_b": 31.0,
 		"wave_strength": 0.40, "wave_speed": 0.35, "wave_warp": 2.2,
+		"wave_amp": 0.16,
 		"foam_width": 1.0, "foam_tile": 3.5,
 		"foam_runup": 0.16, "foam_speed": 0.65, "crest_foam": 0.10,
 		"refract": 0.06,
@@ -257,6 +258,7 @@ const WATER := {
 		"absorb": 0.34,
 		"wave_tile": 16.0, "wave_tile_b": 58.0,
 		"wave_strength": 0.85, "wave_speed": 0.45, "wave_warp": 4.0,
+		"wave_amp": 0.12,
 		"foam_width": 1.4, "foam_tile": 5.5,
 		"foam_runup": 0.24, "foam_speed": 0.75, "crest_foam": 0.35,
 		"refract": 0.035,
@@ -669,6 +671,7 @@ static func _build_water_material(mat_name: String, noise: Dictionary) -> Shader
 	sm.set_shader_parameter("wave_strength", float(spec.get("wave_strength", 0.4)))
 	sm.set_shader_parameter("wave_speed", float(spec.get("wave_speed", 0.4)))
 	sm.set_shader_parameter("wave_warp", float(spec.get("wave_warp", 2.5)))
+	sm.set_shader_parameter("wave_amp", float(spec.get("wave_amp", 0.16)))
 	sm.set_shader_parameter("foam_width", float(spec.get("foam_width", 1.2)))
 	sm.set_shader_parameter("foam_tile", float(spec.get("foam_tile", 4.0)))
 	sm.set_shader_parameter("foam_runup", float(spec.get("foam_runup", 0.15)))

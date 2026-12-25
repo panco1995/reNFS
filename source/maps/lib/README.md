@@ -20,7 +20,7 @@
 | `flora_kit.py` | 六类植被网格生成器：椰树 `palm_mesh`、阔叶树 `tree_mesh`、芭蕉 `banana_mesh`、露兜 `pandanus_mesh`、灌木 `shrub_mesh`、草丛 `grass_mesh`（均带 `Wind` 顶点色权重）+ `plant_data`（打包共享 mesh + Wind 属性） | 无 |
 | `villa_kit.py` | 水上茅草屋 `villa_mesh`（含 `hip_roof` / `rail_run` 子件）与木栈桥 `jetty(mb, a, b, z, width, ..., terrain=)` | 无（`terrain` 高度回调传给 `jetty`） |
 | `scene_kit.py` | 预览用世界 / 太阳 / Cycles 渲染设置（导出到游戏时会被丢掉） | 无 |
-| `water_kit.py` | 静态海面 `build_water(fine_x, fine_y, extent, split)` → `Water_Surface`（z=0 平面网格，按 `split(X, Y) < 0` 分 `Water_Lagoon` / `Water_Ocean` 两种材质）；网格加密带 / 范围 / 分界函数由地图传入 | 无（分界回调由地图给） |
+| `water_kit.py` | 静态海面 `build_water(fine_x, fine_y, extent, split, detail=None, weight=None)` → `Water_Surface`（z=0 平面网格，按 `split(X, Y) < 0` 分 `Water_Lagoon` / `Water_Ocean` 两种材质）；`detail` 可给矩形列表加密成细格（粗格去掉替成细格），`weight(X, Y)` 回调写顶点色 `Wave` 的 R（波幅权重，kit 再乘边缘渐隐）；网格加密带 / 范围 / 分界函数由地图传入 | 无（分界 / 权重回调由地图给） |
 | `route_export.py` | 交付文件写出：`write_centerline_json(tr, path)`、`write_route_json(tr, map_id, path, spawn_back=None)`（Godot 轴换算；spawn_back > 0 时多写 `spawn` 发车位，缺省取 layout.SPAWN_BACK_M）、`export_glb(path)` | 地图 `layout` 模块 + `track_kit` |
 | `verify_kit.py` | 验收框架：`CheckRunner`（PASS/FAIL 打印 + `{passed,failed,checks}` 报告 JSON）、`world_verts` / `tri_count` / `nearest`、`check_start_lights`（起点倒计时灯契约，通用检查） | 无 |
 

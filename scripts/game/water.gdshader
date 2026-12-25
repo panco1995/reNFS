@@ -40,6 +40,7 @@ uniform float wave_tile = 11.0;      // 波浪法线一张图覆盖的米数（�
 uniform float wave_tile_b = 37.0;    // 小层（细浪）
 uniform float wave_speed = 0.35;     // 滚动速度
 uniform float wave_strength = 0.35;  // 法线扰动强度
+uniform float wave_amp = 0.16;       // 几何波高度系数：顶点位移 = geo_wave.x × wave_amp × 顶点色 R
 uniform float wave_warp = 2.5;       // 域扭曲幅度（米）
 uniform float foam_width = 1.2;      // 岸线泡沫带宽（米）
 uniform float foam_tile = 4.0;       // 泡沫噪声平铺米数
@@ -60,6 +61,31 @@ vec3 sky_reflection(vec3 r) {
 	vec3 sky = mix(sky_horizon, sky_zenith, smoothstep(0.0, 0.22, h));
 	vec3 below = deep_color * 0.75;
 	return mix(below, sky, smoothstep(-0.16, 0.10, r.y));
+}
+
+// 解析行进波：x = 高度，yz = 高度梯度（∂h/∂x, ∂h/∂z）。顶点位移与片元法线共用同一组
+// 波数 / 相位，起伏和明暗才对得上。k 波数（rad/m）：λ ≈ 11.5 / 9.9 / 6.1 m。
+vec3 geo_wave(vec2 p, float t) {
+	const vec2 k1 = vec2(0.50, 0.22);
+	const vec2 k2 = vec2(-0.36, 0.52);
+	const vec2 k3 = vec2(0.58, -0.86);
+	float ph1 = dot(p, k1) + t * 1.10;
+	float ph2 = dot(p, k2) + t * 0.80 + 1.7;
+	float ph3 = dot(p, k3) + t * 1.60 + 3.1;
+	float h = 0.90 * sin(ph1) + 0.60 * sin(ph2) + 0.35 * sin(ph3);
+	vec2 g = 0.90 * k1 * cos(ph1) + 0.60 * k2 * cos(ph2) + 0.35 * k3 * cos(ph3);
+	return vec3(h, g);
+}
+
+void vertex() {
+	// 顶点色 R = 波幅权重（Blender 侧按水深 + 加密块边缘渐隐算好，见 source/maps/lib/water_kit.py）：
+	// 只有加密块里的深水顶点才位移，粗网格 / 岸边 / 接缝处权重是 0。
+	float ww = COLOR.r;
+	if (ww > 0.001) {
+		// 地图根节点无旋转缩放：世界 xz 取 MODEL_MATRIX 变换后的位置，位移沿模型 y
+		vec3 wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		VERTEX.y += geo_wave(wpos.xz, TIME * 0.75).x * wave_amp * ww;
+	}
 }
 
 void fragment() {
@@ -101,15 +127,15 @@ void fragment() {
 	vec3 nb = texture(wave_normal_b, uv2).xyz * 2.0 - 1.0;
 	vec3 nc = texture(wave_normal_b, uv3).xyz * 2.0 - 1.0;
 	vec3 nd = texture(wave_normal_a, uv4).xyz * 2.0 - 1.0;
-	// 远处的法线贴图被 mip 抹平 → 补几道解析正弦波坡度（波长 5~12 m，不会被 mip 模糊），
+	// 远处的法线贴图被 mip 抹平 → 补几道解析行进波坡度（波长 6~12 m，不会被 mip 模糊），
 	// 让远海的面片仍有起伏：一部分反射蓝天、一部分反射深水，而不是整片贴地平线的白。
+	// 近处（加密块）几何已经按同一组波位移过，法线再补上它的梯度（顶点色 R = 位移权重）。
 	float far_mix = smoothstep(50.0, 240.0, cam_dist);
 	float at = TIME * 0.75;
-	vec2 analytic_slope = vec2(0.40, 0.26) * sin(dot(wp.xz, vec2(0.50, 0.22)) + at * 1.1)
-		+ vec2(-0.30, 0.28) * sin(dot(wp.xz, vec2(-0.36, 0.52)) + at * 0.8 + 1.7)
-		+ vec2(0.20, -0.22) * sin(dot(wp.xz, vec2(0.58, -0.86)) + at * 1.6 + 3.1);
+	vec3 gw = geo_wave(wp.xz, at);
+	vec2 geo_slope = -gw.yz * (wave_amp * COLOR.r / max(wave_strength, 0.05));
 	vec2 slope = na.xy + nb.xy * 0.75 + nc.xy * 0.42 * fade_c + nd.xy * 0.30 * fade_d
-		+ analytic_slope * far_mix;
+		+ gw.yz * far_mix + geo_slope;
 	// 法线图 UV=(x,z)：切线的 x 对应世界 X、y 对应世界 Z
 	vec3 n_world = normalize(vec3(slope.x * wave_strength, 1.0, slope.y * wave_strength));
 

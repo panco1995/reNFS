@@ -7,8 +7,8 @@
 | 项 | 数值 |
 | --- | --- |
 | 对象总数 | **5065** = 网格 5052（可见 5048 + 碰撞 `COL_*` 4）+ 曲线 1（`Track_Centerline`）+ 灯 1（`Sun`）+ 相机 11（`Cam_*`）；GLB 里是 5052 个网格节点 / 171 个 mesh |
-| 共享 mesh 数 / 唯一三角 | **167** 个非碰撞 mesh / **705,119** tri |
-| 实例化三角（含重复摆放） | **2,537,907** tri（验收预算上限 3,000,000） |
+| 共享 mesh 数 / 唯一三角 | **167** 个非碰撞 mesh / **734,623** tri |
+| 实例化三角（含重复摆放） | **2,567,411** tri（验收预算上限 3,000,000） |
 | 碰撞三角（`COL_*`） | 62,256 tri |
 | 材质 | **61** 个，全部来自 `source/maps/lib/palette.py` |
 | 家族（`objects.json` 的 `families`） | 56 |
@@ -88,7 +88,7 @@
 | 家族 | 对象 | 三角 | 集合 | 材质 | 生成 | 复用 |
 | --- | ---: | ---: | --- | --- | --- | --- |
 | `Terrain_Island_Seabed` | 1 | 349,440 | Props | `Terrain_Sand/Soil/ReefRock` + 顶点色 `masks`（R 礁石 / G 植被） | `atoll/terrain.py`（561×313 网格，近赛道 2.8 m，外圈几何增长） | 高度场 / 范围是 atoll 私有；`grid_mesh`、调色板、Godot `terrain_blend.gdshader` 可复用 |
-| `Water_Surface` | 1 | 53,392 | Water | `Water_Lagoon`（半透明）/ `Water_Ocean` | `lib/water_kit.py::build_water` + `atoll/water.py` 传参（加密带 ±960 / ±640 m、范围 ±4000 m、`ring_dist` 分面；189×143，z=0） | 生成器直接复用（只换范围与分界函数）；Godot `water.gdshader` 可复用 |
+| `Water_Surface` | 1 | 82,896 | Water | `Water_Lagoon`（半透明）/ `Water_Ocean` | `lib/water_kit.py::build_water` + `atoll/water.py` 传参（加密带 ±960 / ±640 m、范围 ±4000 m、`ring_dist` 分面；水道顶点波浪加密块 2.5 m 格 + 顶点色 `Wave` 波幅权重） | 生成器直接复用（只换范围 / 分界函数 / detail 矩形与浅水衰减）；Godot `water.gdshader` 可复用 |
 
 ## 7. 预览对象（不导出到游戏）
 

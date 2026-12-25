@@ -143,9 +143,11 @@
  "water": {
   "nx": 189,
   "ny": 143,
-  "quads": 26696,
-  "lagoon_faces": 8684,
-  "ocean_faces": 18012
+  "quads": 41448,
+  "lagoon_faces": 23436,
+  "ocean_faces": 18012,
+  "detail_rects": 1,
+  "detail_tris": 30464
  },
  "props": {
   "rocks": {
@@ -288,8 +290,8 @@
  "objects": 5065,
  "mesh_objects": 5048,
  "unique_meshes": 167,
- "unique_tris": 705119,
- "instanced_tris": 2537907,
+ "unique_tris": 734623,
+ "instanced_tris": 2567411,
  "col_tris": 62256,
  "collections": {
   "Track": 6,

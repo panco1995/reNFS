@@ -77,7 +77,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `Villa_Thatch` | `buildings.py`（茅草屋顶） | `MATERIALS` | 三平面 · `reed_roof_04` |
 | `Palm_Trunk` | `flora.py` | `FOLIAGE["Palm_Trunk"]`（`"mat"` 指向 `MATERIALS` 同名项） | 三平面 0.9 m · `palm_bark` + 风摆 |
 | `Palm_Frond` / `Palm_Coconut` / `Shrub_Leaf` / `Shrub_Stem` / `Tree_Leaf` / `Banana_Leaf` / `Banana_Stem` / `Pandanus_Leaf` / `Grass_Blade` | `flora.py` | `FOLIAGE`（纯色路径） | 无贴图：底色→叶尖色渐变 + 三平面噪声斑驳 + 风摆 + 逆光 |
-| `Water_Lagoon` / `Water_Ocean` | `water.py`（`Water_Surface` 两个材质槽，按面分配） | `WATER` → `water.gdshader` (+ `WaterReflection` 平面反射纹理) | 无贴图：深度 RGB 吸收水色 / 4 层噪声法线（域扭曲 + 距离淡出）+ 解析远波 / 平面反射 + Fresnel 天空 / 动态泡沫 + 浪尖白沫 / 运行时噪声 |
+| `Water_Lagoon` / `Water_Ocean` | `water.py`（`Water_Surface` 两个材质槽，按面分配） | `WATER` → `water.gdshader` (+ `WaterReflection` 平面反射纹理) | 无贴图：深度 RGB 吸收水色 / 4 层噪声法线（域扭曲 + 距离淡出）+ 解析远波 / 顶点位移波浪（`Wave` 权重）/ 平面反射 + Fresnel 天空 / 动态泡沫 + 浪尖白沫 / 运行时噪声 |
 | `Barrier_Concrete` | `track.py`（维修区墙 `Barrier_PitWall`） | `MATERIALS` | 三平面 2.4 m · `concrete_wall_009` |
 | `Kerb_Red` / `Kerb_White` | `track.py`（`Track_Kerbs`） | `MATERIALS`（同一张混凝土贴图乘红 / 白色） | 三平面 1.0 m · `concrete_wall_009` |
 | `Barrier_Steel` | `track.py`（护栏条带 + 立柱 + 门架桁架） | `NOISE`（噪声微变化，保留原色 / 金属度） | 三平面 0.8 m · 细颗粒 roughness 噪声 + 轻法线噪声 |
@@ -117,6 +117,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | --- | --- | --- | --- | --- |
 | `masks` | `Terrain_Island_Seabed` | R = 礁石（reef）权重、G = 植被（veg）权重、B = 0、A = 1 | `terrain.py::build_terrain()`（`layout.terrain_info` 的 `reef` / `veg`，路边 verge 切掉 veg） | `terrain_blend.gdshader`：按 R/G 用 `smoothstep`（`veg_range` 0.25–0.60、`reef_range` 0.30–0.65）混合三层 |
 | `Wind` | 全部植被共享 mesh（`Palm_*` / `Shrub_*` / `Tree_*` / `Banana_*` / `Pandanus_*` / `Grass_*`） | R = 摆动权重（叶尖 1、树干小）、G = 植株高度比例（顶点 z 归一化到 0–1）、B = 0、A = 1 | `flora_kit.plant_data()`（`col = [W, zf, 0, 1]`） | `foliage.gdshader`：位移 `COLOR.g * 0.12 + COLOR.r * (阵风 + 快抖)`；叶尖色混合用 `COLOR.r` |
+| `Wave` | `Water_Surface` | R = 波幅权重（浅水 0 / 水道 1 / 加密块边缘渐隐到 0，粗网格恒 0）、G = B = 0、A = 1 | `water_kit.build_water()`（`detail` 矩形 + 地图 `weight(X, Y)` 浅水衰减回调） | `water.gdshader` 顶点阶段：位移 `VERTEX.y += geo_wave.x * wave_amp * COLOR.r`；片元用同一波梯度补法线 |
 
 **Godot 端要注意**：
 
@@ -143,7 +144,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `COL_Road` | `session.gd` / `test_model_map.gd` / `verify.py` | 路面碰撞 trimesh → `RoadBody`（组 `Road` = 沥青抓地） |
 | `COL_Shoulder` / `COL_Barrier` / `COL_Terrain` | 同上 | 其余碰撞 → `MapGroundBody`（组 `Grass` = 草地抓地） |
 | `Terrain_Island_Seabed` | `terrain.py` | 唯一带 `masks` 顶点色、三个 `Terrain_*` 材质按面分配的网格 |
-| `Water_Surface` | `water.py` | y = 0 平面网格，两个 `Water_*` 材质按面分配；`apply()` 按材质名把水面所在 MeshInstance 的 `cast_shadow` 关掉（否则水下地形挡光发黑） |
+| `Water_Surface` | `water.py` | y = 0 平面网格，两个 `Water_*` 材质按面分配；带走道加密块（2.5 m 格）和顶点色 `Wave` 波幅权重（顶点波浪位移用）；`apply()` 按材质名把水面所在 MeshInstance 的 `cast_shadow` 关掉（否则水下地形挡光发黑） |
 | `Track_Road` | `track.py` | 路面网格，沥青 / 木桥面 / 边线按面分配 |
 | `Track_Markings` | `track.py::build_markings()` | 地面标线：12 个交错发车格（白色 `Track_Paint`）；起终点**不画**地面棋格带（棋格只在门架横幅上） |
 | `Sign_Gantry_START_FINISH` / `Sign_Gantry_CHECKPOINT_NN`（+ `_Banner` + `_Hang`） | `track.py::build_gantry()` | 门架（装饰，`Signage`）：桁架 `Barrier_Steel`；横幅无文字，满幅 0.55 m 方格 20×2（11.0 × 1.10 m，无边框，棋盘铺到边），起点与检查点统一蓝白棋（起点靠横梁上的倒计时灯区分），背面 `Sign_Banner_Back`；横幅网格 2×2 细分 + 背面同网格（给布面 shader 弯曲）；`_Hang` 是 9 条吊带（挂横梁，`Barrier_Steel`）；Godot 侧对 `*_Banner` 实例挂 `banner.gdshader`（布面风吹 / 褶皱 / 透光） |
@@ -202,7 +203,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | 现象 | 原因 | 防复发 / 排查 |
 | --- | --- | --- |
 | 新材质 / 改名材质在游戏里还是纯色 | Godot 按名查表查不到，静默保留 glb 原材质；`test_model_map` 只在材质存在时才查贴图，不会报缺失 | 对照 `MapMaterials` 各表 + `verify.py` 白名单；改名前搜一下是不是在表里 |
-| 地形变成一整块礁石色 / 植物整株连根狂摆、叶色全亮 | 顶点色属性名写错 / 不是 active / 没导出：Godot 里 `COLOR` 变白（全 1） | 属性名固定 `masks` / `Wind`；`mesh_data` 只建一个颜色属性；`verify.py` 的 `wind` 检查只看有没有 `Wind` 属性 |
+| 地形变成一整块礁石色 / 植物整株连根狂摆、叶色全亮 / 整张水面都在晃 | 顶点色属性名写错 / 不是 active / 没导出：Godot 里 `COLOR` 变白（全 1） | 属性名固定 `masks` / `Wind` / `Wave`；`mesh_data` 只建一个颜色属性；`verify.py` 的 `wind` / `water_wave_weight_attr` 检查 |
 | 贴图在某物体上糊成一片 / 密度不对 | 材质混用了米制 UV 和无 UV 网格（如 `Barrier_Steel`），或把 0..1 UV 的材质按米制 `tile` 配 | 没 UV 的统一 `triplanar`；或者给生成网格的代码补米制 UV |
 | 车掉进虚空 / 撞空气 | `COL_*` 改名或没 `hide_render` / `collision=True` | `make map-check` + `make test-map` |
 | 出生点在地底下、门不在路上 | `route.json` 轴写反 / 检查点不在中心线上 | `verify.py` 核对 + `test_model_map.gd` 的射线 / 中心线检查 |
@@ -223,7 +224,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `flora_kit.py` | 六类植被网格生成器（椰树 `palm_mesh` / 阔叶树 `tree_mesh` / 芭蕉 `banana_mesh` / 露兜 `pandanus_mesh` / 灌木 `shrub_mesh` / 草丛 `grass_mesh`，均含 `Wind` 顶点色）+ `plant_data` |
 | `villa_kit.py` | 水上茅草屋 `villa_mesh` + 木栈桥 `jetty(..., terrain=)` |
 | `scene_kit.py` | 预览用世界 / 太阳 / Cycles 渲染设置 |
-| `water_kit.py` | 静态海面 `build_water(fine_x, fine_y, extent, split)` → `Water_Surface`（z=0 平面，按 `split<0` 分 `Water_Lagoon` / `Water_Ocean`） |
+| `water_kit.py` | 静态海面 `build_water(fine_x, fine_y, extent, split, detail=None, weight=None)` → `Water_Surface`（z=0 平面，按 `split<0` 分 `Water_Lagoon` / `Water_Ocean`）；`detail` 矩形列表加密成细格 + 顶点色 `Wave`（`weight` 回调 × 边缘渐隐） |
 | `route_export.py` | `write_centerline_json` / `write_route_json`（Godot 轴换算）/ `export_glb` |
 | `verify_kit.py` | 验收框架 `CheckRunner`（PASS/FAIL + `verify_report.json`）+ `world_verts` / `tri_count` / `nearest` |
 
