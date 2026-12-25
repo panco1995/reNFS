@@ -50,8 +50,8 @@ uniform float wet_darken = 0.52;
 uniform float wet_rough = 0.26;
 // 水下焦散（世界 y < 0 的朝上表面）：两层移动等值线噪声
 uniform float caustic_tile = 4.5;
-uniform float caustic_strength = 0.9;
-uniform vec3 caustic_color = vec3(0.85, 0.97, 1.0);
+uniform float caustic_strength = 0.34;
+uniform vec3 caustic_color = vec3(0.58, 0.85, 0.92);
 
 // 三平面权重：法线越贴近某个轴，那个轴的投影权重越大
 vec3 tri_weights(vec3 n) {

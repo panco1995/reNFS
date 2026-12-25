@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ce6pt163gfmed"
-path.bptc="res://.godot/imported/sand_01_diff_1k.jpg-8f9fcfd1ce8e64527a17ed9a14159f4c.bptc.ctex"
+uid="uid://62pjpymyda3"
+path.bptc="res://.godot/imported/dense_sand_diff_1k.jpg-fad9a3f9d7962ce28200f27a77ce3713.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/textures/pbr/sand_01/sand_01_diff_1k.jpg"
-dest_files=["res://.godot/imported/sand_01_diff_1k.jpg-8f9fcfd1ce8e64527a17ed9a14159f4c.bptc.ctex"]
+source_file="res://assets/textures/pbr/dense_sand/dense_sand_diff_1k.jpg"
+dest_files=["res://.godot/imported/dense_sand_diff_1k.jpg-fad9a3f9d7962ce28200f27a77ce3713.bptc.ctex"]
 
 [params]
 

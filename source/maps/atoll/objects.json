@@ -6,8 +6,8 @@
   "objects": 5145,
   "mesh_objects": 5128,
   "unique_meshes": 207,
-  "unique_tris": 747504,
-  "instanced_tris": 2586107,
+  "unique_tris": 748004,
+  "instanced_tris": 2585781,
   "collision_tris": 62256,
   "materials": 68,
   "families": 72
@@ -652,7 +652,7 @@
    ]
   },
   "Coral_Brain": {
-   "count": 135,
+   "count": 136,
    "types": [
     "MESH"
    ],
@@ -665,7 +665,7 @@
     "Coral_Brain_2",
     "Coral_Brain_3"
    ],
-   "tris_total": 26460,
+   "tris_total": 26656,
    "materials": [
     "Coral_Brain"
    ],
@@ -676,7 +676,7 @@
    ]
   },
   "Coral_Fan": {
-   "count": 120,
+   "count": 128,
    "types": [
     "MESH"
    ],
@@ -688,7 +688,7 @@
     "Coral_Fan_1",
     "Coral_Fan_2"
    ],
-   "tris_total": 30480,
+   "tris_total": 32512,
    "materials": [
     "Coral_Fan_Purple",
     "Coral_Fan_Red"
@@ -700,7 +700,7 @@
    ]
   },
   "Coral_Staghorn": {
-   "count": 176,
+   "count": 167,
    "types": [
     "MESH"
    ],
@@ -713,7 +713,7 @@
     "Coral_Staghorn_2",
     "Coral_Staghorn_3"
    ],
-   "tris_total": 66328,
+   "tris_total": 63274,
    "materials": [
     "Coral_Staghorn_Blue",
     "Coral_Staghorn_Orange",
@@ -745,7 +745,7 @@
     "Fish_School_8",
     "Fish_School_9"
    ],
-   "tris_total": 22750,
+   "tris_total": 23250,
    "materials": [
     "Fish_Blue",
     "Fish_Orange",

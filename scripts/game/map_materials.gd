@@ -71,8 +71,8 @@ const MATERIALS := {
 	},
 	# --- 地形（无 UV，三平面投影）
 	"Terrain_Sand": {
-		"tex": "sand_01", "map": "triplanar", "tile": 7.0,
-		"tint": Color(0.92, 0.92, 0.92), "rough": 1.0, "normal": 0.7,
+		"tex": "dense_sand", "map": "triplanar", "tile": 6.0,
+		"tint": Color(1.03, 1.06, 1.03), "rough": 1.0, "normal": 0.55,
 	},
 	"Terrain_Soil": {
 		"tex": "park_dirt", "map": "triplanar", "tile": 6.0,
@@ -292,11 +292,11 @@ const CORAL := {
 ##   },
 const WATER := {
 	"Water_Lagoon": {
-		"shallow": Color(0.30, 0.78, 0.76),   # 浅处：看得见沙底，偏青绿
+		"shallow": Color(0.20, 0.60, 0.58),   # 浅处：看得见沙底，偏青绿（太亮会把水下珊瑚洗白）
 		"deep": Color(0.025, 0.28, 0.46),     # 深处：蒂芙尼蓝往深里走
 		"absorb_rgb": Vector3(0.55, 0.18, 0.12),
 		"depth_scale": 3.5,                   # shallow → deep 渐变的水深
-		"absorb": 0.85,                       # alpha = 1 - exp(-深度 × absorb)
+		"absorb": 0.50,                       # alpha = 1 - exp(-深度 × absorb)；太高 2 m 就看不见礁石了
 		"wave_tile": 9.0, "wave_tile_b": 31.0,
 		"wave_strength": 0.40, "wave_speed": 0.35, "wave_warp": 2.2,
 		"wave_amp": 0.16,
@@ -319,7 +319,7 @@ const WATER := {
 		"foam_width": 1.4, "foam_tile": 5.5,
 		"foam_runup": 0.24, "foam_speed": 0.75, "crest_foam": 0.35,
 		"refract": 0.035,
-		"rough_min": 0.03, "rough_max": 0.18,
+		"rough_min": 0.03, "rough_max": 0.24,
 		"sky_horizon": Color(0.62, 0.77, 0.87), "sky_zenith": Color(0.16, 0.36, 0.64),
 		"refl_strength": 0.85,
 	},

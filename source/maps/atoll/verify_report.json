@@ -472,7 +472,7 @@
    "ok": true,
    "detail": {
     "schools": 9,
-    "fish": 513,
+    "fish": 525,
     "swim": [
      {
       "side_len_min": 1.0,
@@ -614,14 +614,14 @@
     "attr": "Wave",
     "wmin": 0.0,
     "wmax": 1.0,
-    "nonzero": 7468
+    "nonzero": 7607
    }
   },
   "glb_exported": {
    "ok": true,
    "detail": {
     "path": "/Users/tm00013/reNFS/assets/maps/atoll/atoll.glb",
-    "size_mb": 28.9
+    "size_mb": 28.93
    }
   },
   "centerline_json_exported": {
@@ -652,8 +652,8 @@
    "detail": {
     "mesh_objects": 5128,
     "unique_meshes": 207,
-    "unique_tris": 747504,
-    "instanced_tris": 2586107,
+    "unique_tris": 748004,
+    "instanced_tris": 2585781,
     "collision_tris": 62256
    }
   }

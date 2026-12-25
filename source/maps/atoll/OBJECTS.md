@@ -7,8 +7,8 @@
 | 项 | 数值 |
 | --- | --- |
 | 对象总数 | **5145** = 网格 5132（可见 5128 + 碰撞 `COL_*` 4）+ 曲线 1（`Track_Centerline`）+ 灯 1（`Sun`）+ 相机 11（`Cam_*`）；GLB 里是 5128 个网格节点 / 207 个 mesh |
-| 共享 mesh 数 / 唯一三角 | **207** 个非碰撞 mesh / **747,504** tri |
-| 实例化三角（含重复摆放） | **2,586,107** tri（验收预算上限 3,000,000） |
+| 共享 mesh 数 / 唯一三角 | **207** 个非碰撞 mesh / **748,004** tri |
+| 实例化三角（含重复摆放） | **2,585,781** tri（验收预算上限 3,000,000） |
 | 碰撞三角（`COL_*`） | 62,256 tri |
 | 材质 | **68** 个，全部来自 `source/maps/lib/palette.py` |
 | 家族（`objects.json` 的 `families`） | 72 |
@@ -72,13 +72,15 @@
 | 家族 | 对象 | 三角 | 集合 | 材质 | 生成 | 复用 |
 | --- | ---: | ---: | --- | --- | --- | --- |
 | `Rock`（岸线 130 + 礁盘 90） | 220 | 30,800 | Props | `Reef_Rock` | `lib/reef_kit.py::rock_mesh`（5 个源 mesh）+ `props.py` 摆放 | 生成器复用 |
-| `Coral_Brain` | 135 | 26,460 | Props | `Coral_Brain` | `reef_kit.brain_mesh`（3） | 生成器复用 |
-| `Coral_Staghorn` | 176 | 66,328 | Props | `Coral_Staghorn_Orange/Purple/Blue` | `reef_kit.staghorn_mesh`（3） | 生成器复用 |
-| `Coral_Fan` | 120 | 30,480 | Props | `Coral_Fan_Red/Purple` | `reef_kit.fan_mesh`（2） | 生成器复用 |
-| `Fish_School` | 9 | 22,750 | Props | `Fish_Orange/Blue/Yellow` | `reef_kit.school_mesh`（9 个 mesh，共 **455** 条鱼；返回 `(V, F, uv, attrs)`：UV u = 尾部权重 0 鼻→1 尾尖、v = 每条鱼相位；顶点色 `Swim` RGB = 鱼的侧向轴编码 `axis*0.5+0.5`、A = 1） | 生成器复用（几何静态；Godot `reef_swim.gdshader` 做整群慢转 + 上下浮动 + 摆尾） |
+| `Coral_Brain` | 136 | 26,656 | Props | `Coral_Brain` | `reef_kit.brain_mesh`（3） | 生成器复用 |
+| `Coral_Staghorn` | 167 | 63,274 | Props | `Coral_Staghorn_Orange/Purple/Blue` | `reef_kit.staghorn_mesh`（3） | 生成器复用 |
+| `Coral_Fan` | 128 | 32,512 | Props | `Coral_Fan_Red/Purple` | `reef_kit.fan_mesh`（2） | 生成器复用 |
+| `Fish_School` | 9 | 23,250 | Props | `Fish_Orange/Blue/Yellow` | `reef_kit.school_mesh`（9 个 mesh，共 **525** 条鱼；返回 `(V, F, uv, attrs)`：UV u = 尾部权重 0 鼻→1 尾尖、v = 每条鱼相位；顶点色 `Swim` RGB = 鱼的侧向轴编码 `axis*0.5+0.5`、A = 1） | 生成器复用（几何静态；Godot `reef_swim.gdshader` 做整群慢转 + 上下浮动 + 摆尾） |
 | `Shell_Scallop` | 10 | 13,600 | Props | `Shell_Scallop` / `Shell_Nacre` | `reef_kit.scallop_data` | 生成器复用（5 簇贝壳之一） |
 | `Shell_Conch` | 7 | 11,690 | Props | `Shell_Conch` / `Shell_Nacre_Pink` | `reef_kit.conch_data` | 同上 |
 | `Shell_Cowrie` | 8 | 6,336 | Props | `Shell_Cowrie` / `Shell_Cowrie_Lip` | `reef_kit.cowrie_data` | 同上（共 25 枚） |
+
+> 珊瑚摆放（`props.py::place_coral`）按源 mesh 的实际高度 × 实例缩放把**每株珊瑚顶都压在水面下至少 1.2 m**（`CORAL_CLEAR`，岸线泡沫带 ~1 m，浅于 1.2 m 会被白沫盖住；放不下的浅点直接跳过）；花园礁墩（`layout.py::_bommie_list` 前 9 个）移到离堤道 56/60 设计单位的水道深水段、泻湖底最深加深到 2.3 m（原 1.9 m），避免礁墩顶被 floor 钳到 -0.8 m 贴着水面。
 
 ### 海边生活道具（`lib/beach_kit.py`，`props.py` 摆放）
 

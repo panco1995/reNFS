@@ -4,9 +4,9 @@
   "nx": 561,
   "ny": 313,
   "quads": 174720,
-  "sand": 100989,
+  "sand": 100788,
   "soil": 22681,
-  "reef": 51050,
+  "reef": 51251,
   "collision_quads": 18093
  },
  "track": {
@@ -156,12 +156,12 @@
    "reef": 90
   },
   "corals": {
-   "brain": 135,
-   "staghorn": 176,
-   "fan": 120
+   "brain": 136,
+   "staghorn": 167,
+   "fan": 128
   },
   "fish_schools": 9,
-  "fish": 455,
+  "fish": 465,
   "shells": {
    "counts": {
     "scallop": 10,
@@ -300,8 +300,8 @@
  "objects": 5145,
  "mesh_objects": 5128,
  "unique_meshes": 207,
- "unique_tris": 747504,
- "instanced_tris": 2586107,
+ "unique_tris": 748004,
+ "instanced_tris": 2585781,
  "col_tris": 62256,
  "collections": {
   "Track": 19,

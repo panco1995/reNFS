@@ -105,14 +105,21 @@ def build_props(tr, tmats):
     m_fan = [P.material("Coral_Fan_Red"),
              P.material("Coral_Fan_Purple")]
     coral_src = {"brain": [], "staghorn": [], "fan": []}
+    coral_h = {"brain": [], "staghorn": [], "fan": []}   # 源 mesh 顶点 z 的最大值（×实例缩放 = 露出高度）
     for v in range(3):
-        coral_src["brain"].append(C.mesh_data("Coral_Brain_%d" % (v + 1), *brain_mesh(rng, 1.0), mats=[m_brain]))
+        V, F = brain_mesh(rng, 1.0)
+        coral_src["brain"].append(C.mesh_data("Coral_Brain_%d" % (v + 1), V, F, mats=[m_brain]))
+        coral_h["brain"].append(max(float(p[2]) for p in V))
     for v in range(3):
         V, F, M = staghorn_mesh(rng, scale=1.0 + 0.2 * v)
         coral_src["staghorn"].append(C.mesh_data("Coral_Staghorn_%d" % (v + 1), V, F, mats=[m_stag[v]], face_mat=M))
+        coral_h["staghorn"].append(max(float(p[2]) for p in V))
     for v in range(2):
-        coral_src["fan"].append(C.mesh_data("Coral_Fan_%d" % (v + 1), *fan_mesh(rng, radius=1.0 + 0.2 * v), mats=[m_fan[v]]))
+        V, F = fan_mesh(rng, radius=1.0 + 0.2 * v)
+        coral_src["fan"].append(C.mesh_data("Coral_Fan_%d" % (v + 1), V, F, mats=[m_fan[v]]))
+        coral_h["fan"].append(max(float(p[2]) for p in V))
     counts = {"brain": 0, "staghorn": 0, "fan": 0}
+    CORAL_CLEAR = 1.2   # 珊瑚顶至少在水面下 1.2 m：岸线泡沫带 ~1 m，再浅就被白沫盖住
 
     def place_coral(kind, x, y):
         z = float(L.terrain(x, y))
@@ -120,8 +127,17 @@ def build_props(tr, tmats):
             return False
         lst = coral_src[kind]
         sc = {"brain": rng.uniform(0.5, 1.5), "staghorn": rng.uniform(0.9, 2.0), "fan": rng.uniform(0.7, 1.6)}[kind]
-        C.instance("Coral_%s_%03d" % (kind.capitalize(), counts[kind]), lst[int(rng.integers(0, len(lst)))],
-                   (x, y, z - 0.04), rng.uniform(0, 6.283), (sc, sc, sc * rng.uniform(0.85, 1.15)), "Props")
+        vi = int(rng.integers(0, len(lst)))
+        rot = rng.uniform(0, 6.283)
+        jz = rng.uniform(0.85, 1.15)
+        z0 = z - 0.04
+        # 按源 mesh 实际高度缩到「顶 >= CORAL_CLEAR 水深」以内；深度连最小株都放不下就跳过
+        room = (-CORAL_CLEAR - z0) / max(coral_h[kind][vi] * jz, 1e-4)
+        if room < 0.25:
+            return False
+        sc = min(sc, room)
+        C.instance("Coral_%s_%03d" % (kind.capitalize(), counts[kind]), lst[vi],
+                   (x, y, z0), rot, (sc, sc, sc * jz), "Props")
         counts[kind] += 1
         return True
 

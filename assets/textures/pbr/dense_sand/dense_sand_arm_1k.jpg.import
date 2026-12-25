@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://chkgcwys2hayq"
-path.s3tc="res://.godot/imported/sand_01_arm_1k.jpg-5afcfada6ed5a85e60d4ee6d47b2f0e2.s3tc.ctex"
+uid="uid://ck3jw1jikdtmu"
+path.s3tc="res://.godot/imported/dense_sand_arm_1k.jpg-f9f5c65ab2be3ef068c8f024b6b59cf9.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/textures/pbr/sand_01/sand_01_arm_1k.jpg"
-dest_files=["res://.godot/imported/sand_01_arm_1k.jpg-5afcfada6ed5a85e60d4ee6d47b2f0e2.s3tc.ctex"]
+source_file="res://assets/textures/pbr/dense_sand/dense_sand_arm_1k.jpg"
+dest_files=["res://.godot/imported/dense_sand_arm_1k.jpg-f9f5c65ab2be3ef068c8f024b6b59cf9.s3tc.ctex"]
 
 [params]
 

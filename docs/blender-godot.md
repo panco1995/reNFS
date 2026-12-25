@@ -71,7 +71,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | --- | --- | --- | --- |
 | `Track_Asphalt` | `track.py`（`Track_Road` 沥青段） | `MATERIALS` → 贴图 PBR | 米制 UV（u=横向 m，v=沿路里程 m）· `asphalt_04` |
 | `Track_Deck_Planks` | `track.py`（`Track_Road` 木桥段顶面） | `MATERIALS` | 米制 UV（tile 2.4×1.2 m）· `weathered_brown_planks`；只给顶面（侧面 lat 恒定、u 不变，用它会抽成竖条） |
-| `Terrain_Sand` / `Terrain_Soil` / `Terrain_ReefRock` | `terrain.py`（`Terrain_Island_Seabed` 三个材质槽，按面分配） | 三层合成一个 `Terrain_Blend` 材质 → `terrain_blend.gdshader` | 三平面 · `sand_01` / `park_dirt` / `coral_ground_02`，按 `masks` 顶点色 R/G 混合；另叠水位线湿沙带（压暗 + 降粗糙度）和水下焦散（两层移动等值线噪声，`caustic_noise` 运行时生成） |
+| `Terrain_Sand` / `Terrain_Soil` / `Terrain_ReefRock` | `terrain.py`（`Terrain_Island_Seabed` 三个材质槽，按面分配） | 三层合成一个 `Terrain_Blend` 材质 → `terrain_blend.gdshader` | 三平面 · `dense_sand` / `park_dirt` / `coral_ground_02`，按 `masks` 顶点色 R/G 混合；另叠水位线湿沙带（压暗 + 降粗糙度）和水下焦散（两层移动等值线噪声，`caustic_noise` 运行时生成） |
 | `Reef_Rock` | `props.py`（礁石） | `MATERIALS` | 三平面 1.6 m · `coral_ground_02` |
 | `Timber` / `Timber_Dark` | `track.py`（桥栏杆 / 纵梁 + 边梁 / 桥桩 + 横梁 / 甲板侧面与底面） | `MATERIALS` | 三平面 · `weathered_brown_planks` |
 | `Villa_Thatch` | `buildings.py`（茅草屋顶） | `MATERIALS` | 三平面 · `reed_roof_04` |
@@ -262,7 +262,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `terrain.py` | `Terrain_Island_Seabed`（3 材质 + `masks`）与 `COL_Terrain`（atoll 高度场模板） |
 | `water.py` ★ | 薄封装：`FINE_X` / `FINE_Y` / `EXTENT` + `L.ring_dist` 传给 `water_kit.build_water`（`Water_Surface` 网格生成在 `lib/water_kit.py`） |
 | `flora.py` ★ | 摆放（`grove_sections` / `build_flora`：道路行道树 / 路边绿篱草带 / 岛内网格行 / S 弯椰林行 / 海岸带）；网格生成器来自 `flora_kit` |
-| `props.py` ★ | 摆放（`_seg_dist` / `_water_spot` / `build_props`：礁石 / 珊瑚 / 鱼群 / 贝壳 + 海边生活道具 8 类，`info["beach"]` 计数）；生成器来自 `reef_kit` / `beach_kit` |
+| `props.py` ★ | 摆放（`_seg_dist` / `_water_spot` / `build_props`：礁石 / 珊瑚 / 鱼群 / 贝壳 + 海边生活道具 8 类，`info["beach"]` 计数；`place_coral` 按源 mesh 高度 × 缩放把珊瑚顶压在水面下 ≥1.2 m，`CORAL_CLEAR`）；生成器来自 `reef_kit` / `beach_kit` |
 | `buildings.py` ★ | 摆放（`build_buildings`）；几何来自 `villa_kit` |
 | `scene_setup.py` / `preview_map.py` | 预览用相机 / 灯光 / 渲染（相机与预设 atoll 私有，世界/太阳/渲染调 `scene_kit`；不进 glb） |
 | `common.py` ★ | 薄 shim：`from blender_kit import *`（+ atoll 场景名） |

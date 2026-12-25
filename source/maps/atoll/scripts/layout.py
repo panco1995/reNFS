@@ -238,9 +238,12 @@ def _bommie_list():
     mid = 0.5 * (cw["A"] + cw["B"])
     d = (cw["B"] - cw["A"]) / np.linalg.norm(cw["B"] - cw["A"])
     nrm = np.array([-d[1], d[0]])
-    # gardens along the boardwalk on the lagoon side of the causeway
+    # gardens along the boardwalk on the lagoon side of the causeway.
+    # 偏移控制在 56..60（水道半宽 85 -  lagoon 深度过渡带 30），礁墩整片落在 lg >= 25 的深水段：
+    # 早年 64/76 里偶数号只 lg = 9，floor 被抬到 -0.8 m，礁墩顶几乎贴到水面 —— 岸线泡沫
+    # (带宽 ~1 m) 会把整座花园盖成白色，珊瑚看起来像被漂白。
     for k, t in enumerate(np.linspace(-0.42, 0.42, 9)):
-        p = mid + d * (t * np.linalg.norm(cw["B"] - cw["A"])) + nrm * (64.0 + 12.0 * (k % 2))
+        p = mid + d * (t * np.linalg.norm(cw["B"] - cw["A"])) + nrm * (56.0 + 4.0 * (k % 2))
         out.append((float(p[0]), float(p[1]), 3.0, 12.0))
     tries = 0
     while len(out) < 46 and tries < 8000:
@@ -300,7 +303,9 @@ def _terrain_base_design(x, y):
     # lagoon channel round the causeway (boardwalk + overwater villas live in it)
     lg = _lagoon(x, y, tr.causeway["A"], tr.causeway["B"], tr._other)
     carve = smoothstep(-6.0, 4.0, lg) * (d_main > 0.0)
-    floor = -0.40 - 1.5 * smoothstep(0.0, 30.0, lg)
+    # 泻湖底最深 2.3 m（原 1.9 m）：给花园礁墩/珊瑚留出 1.2 m 的水下净空，
+    # 否则浅水上 1 m 的岸线泡沫 + 高不透明度水色会把珊瑚洗成白色
+    floor = -0.40 - 1.9 * smoothstep(0.0, 30.0, lg)
     h = h * (1.0 - carve) + np.minimum(h, floor) * carve
     # signed distance to the land (island minus the lagoon channel); + on land
     land = np.minimum(d_main, -lg)

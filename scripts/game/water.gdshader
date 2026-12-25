@@ -168,8 +168,9 @@ void fragment() {
 	float at = TIME * 0.75;
 	vec3 gw = geo_wave(wp.xz, at);
 	vec2 geo_slope = -gw.yz * (wave_amp * COLOR.r / max(wave_strength, 0.05));
+	// 远海解析坡度减半：满幅度时法线太陡，每像素在「映天 / 映深水」之间跳变，像雪花噪点
 	vec2 slope = na.xy + nb.xy * 0.75 + nc.xy * 0.42 * fade_c + nd.xy * 0.30 * fade_d
-		+ gw.yz * far_mix + geo_slope;
+		+ gw.yz * far_mix * 0.5 + geo_slope;
 	// 雨点涟漪：圆环斜率叠到波面（远处淡出防闪烁）
 	float rain_glow = 0.0;
 	if (rain_ripple > 0.001) {
@@ -215,7 +216,9 @@ void fragment() {
 	float fn1 = texture(foam_noise, fuv + vec2(0.06, 0.035) * TIME).r;
 	float fn2 = texture(foam_noise, fuv * 2.1 - vec2(0.030, 0.050) * TIME).r;
 	float fn = fn1 * 0.65 + fn2 * 0.35;
-	float crest = smoothstep(0.55, 0.80, fn2) * smoothstep(0.25, 0.85, length(slope)) * crest_foam;
+	// 浪尖白沫随距离淡出：百米外 fn2 逐像素欠采样（aliasing）会把白沫打成随机雪花点
+	float crest_fade = 1.0 - smoothstep(60.0, 300.0, cam_dist);
+	float crest = smoothstep(0.55, 0.80, fn2) * smoothstep(0.25, 0.85, length(slope)) * crest_foam * crest_fade;
 	float shore_f = shore * smoothstep(0.42, 0.78, fn);
 	float rim_f = rim * mix(0.45, 0.95, smoothstep(0.30, 0.70, fn));
 	float foam = clamp(max(rim_f, shore_f) + crest, 0.0, 1.0);
