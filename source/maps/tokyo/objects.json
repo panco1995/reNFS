@@ -6,10 +6,10 @@
   "objects": 6748,
   "mesh_objects": 6736,
   "unique_meshes": 135,
-  "unique_tris": 642678,
-  "instanced_tris": 2834374,
+  "unique_tris": 658696,
+  "instanced_tris": 3157584,
   "collision_tris": 143626,
-  "materials": 75,
+  "materials": 80,
   "families": 56
  },
  "collections": {
@@ -73,8 +73,13 @@
   "City_Tower_Steel",
   "City_Tower_White",
   "City_Window_Cool",
+  "City_Window_Cool_Dim",
+  "City_Window_Dark",
+  "City_Window_TV",
   "City_Window_Warm",
+  "City_Window_Warm_Dim",
   "City_Window_White",
+  "City_Window_White_Dim",
   "Grass_Blade",
   "Kerb_Red",
   "Kerb_White",
@@ -341,9 +346,10 @@
     "City_Bldg_Tower_4",
     "City_Bldg_Tower_5"
    ],
-   "tris_total": 834052,
+   "tris_total": 1095934,
    "materials": [
     "City_Beacon_Red",
+    "City_Concrete",
     "City_Concrete_Dark",
     "City_Concrete_Light",
     "City_Glass",
@@ -365,8 +371,13 @@
     "City_Tower_Cyan",
     "City_Tower_Orange",
     "City_Window_Cool",
+    "City_Window_Cool_Dim",
+    "City_Window_Dark",
+    "City_Window_TV",
     "City_Window_Warm",
-    "City_Window_White"
+    "City_Window_Warm_Dim",
+    "City_Window_White",
+    "City_Window_White_Dim"
    ],
    "examples": [
     "City_Bldg_000",
@@ -595,9 +606,10 @@
     "City_Bldg_Tower_4",
     "City_Bldg_Tower_5"
    ],
-   "tris_total": 191612,
+   "tris_total": 252940,
    "materials": [
     "City_Beacon_Red",
+    "City_Concrete",
     "City_Concrete_Dark",
     "City_Concrete_Light",
     "City_Glass",
@@ -619,8 +631,13 @@
     "City_Tower_Cyan",
     "City_Tower_Orange",
     "City_Window_Cool",
+    "City_Window_Cool_Dim",
+    "City_Window_Dark",
+    "City_Window_TV",
     "City_Window_Warm",
-    "City_Window_White"
+    "City_Window_Warm_Dim",
+    "City_Window_White",
+    "City_Window_White_Dim"
    ],
    "examples": [
     "City_OuterBldg_000",

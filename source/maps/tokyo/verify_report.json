@@ -85,7 +85,7 @@
   "flat_principled_materials": {
    "ok": true,
    "detail": {
-    "materials": 75,
+    "materials": 80,
     "with_extra_nodes": {}
    }
   },
@@ -143,8 +143,13 @@
      "City_Tower_Steel",
      "City_Tower_White",
      "City_Window_Cool",
+     "City_Window_Cool_Dim",
+     "City_Window_Dark",
+     "City_Window_TV",
      "City_Window_Warm",
+     "City_Window_Warm_Dim",
      "City_Window_White",
+     "City_Window_White_Dim",
      "Grass_Blade",
      "Kerb_Red",
      "Kerb_White",
@@ -194,8 +199,12 @@
      "City_Tower_Cyan": 2.6,
      "City_Tower_Orange": 3.0,
      "City_Window_Cool": 1.4,
+     "City_Window_Cool_Dim": 1.0,
+     "City_Window_TV": 1.0,
      "City_Window_Warm": 1.5,
-     "City_Window_White": 1.3
+     "City_Window_Warm_Dim": 1.0,
+     "City_Window_White": 1.3,
+     "City_Window_White_Dim": 1.0
     },
     "missing": []
    }
@@ -604,7 +613,7 @@
      "City_Bldg_Tower_4",
      "City_Bldg_Tower_5"
     ],
-    "tris_instanced": 834052,
+    "tris_instanced": 1095934,
     "min_dist_street_route_m": 11.77,
     "min_dist_elev_route_m": 14.81,
     "x_extent": [
@@ -810,7 +819,7 @@
    "ok": true,
    "detail": {
     "path": "/Users/tm00013/reNFS/assets/maps/tokyo/tokyo.glb",
-    "size_mb": 28.9
+    "size_mb": 32.19
    }
   },
   "centerline_json_exported": {
@@ -842,8 +851,8 @@
    "detail": {
     "mesh_objects": 6736,
     "unique_meshes": 135,
-    "unique_tris": 642678,
-    "instanced_tris": 2834374,
+    "unique_tris": 658696,
+    "instanced_tris": 3157584,
     "collision_tris": 143626
    }
   }

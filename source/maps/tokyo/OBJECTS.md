@@ -2,7 +2,7 @@
 
 数据来源：`make map-inventory MAP=tokyo`（`source/maps/tokyo/scripts/inventory.py` 读 `tokyo.blend` 生成同目录 `objects.json`）。下面是人读版，按「赛道与碰撞 / 标牌门架 / 高架首都高速 / 城市街区与地标 / 街景与街具 / 植被 / 地形与天空 / 预览」分组，并标出生成代码与复用情况。
 
-第四张地图：**东京城市夜景 · 闭环赛道**（街头路网 + 高架首都高速）。4.7 km 的环线沿 140 m 街网走一段街面，再由 R140 上匝道爬上 z = 11 m 的高架，沿高架南下绕大弯回到街面下匝道。**街面路线两侧有可见护栏**（`City_RaceBarrier`：混凝土基座 + 红白交替板条 + 钢顶盖，正好压在隐形碰撞条 `COL_Barrier` 的线上；高架段用 `City_Expressway_Parapet` 混凝土护墙，`bar_off` 在高架收窄到 6.2 m 藏在护墙内侧），没有维修区 / 发车格 / 轮胎墙 / 水面 / 珊瑚 / 鱼群 / 隧道。楼房和街道很多，夜景灯光多（21 个自发光材质做窗带 / 霓虹 / 路灯 / 信号灯 / 障碍灯 / 地标灯带 / 屋顶屏）。
+第四张地图：**东京城市 · 闭环赛道**（街头路网 + 高架首都高速）。4.7 km 的环线沿 140 m 街网走一段街面，再由 R140 上匝道爬上 z = 11 m 的高架，沿高架南下绕大弯回到街面下匝道。**街面路线两侧有可见护栏**（`City_RaceBarrier`：混凝土基座 + 红白交替板条 + 钢顶盖，正好压在隐形碰撞条 `COL_Barrier` 的线上；高架段用 `City_Expressway_Parapet` 混凝土护墙，`bar_off` 在高架收窄到 6.2 m 藏在护墙内侧），没有维修区 / 发车格 / 轮胎墙 / 水面 / 珊瑚 / 鱼群 / 隧道。楼房和街道很多，灯光多（25 个自发光材质做窗带亮 / 暗档 + 电视蓝光 / 霓虹 / 路灯 / 信号灯 / 障碍灯 / 地标灯带 / 屋顶屏）。**楼房窗格不再是实体发光盒**：每扇窗是贴在墙面上的一片 quad（UV 记窗格标记与窗高、顶点色记 `seed / 室内样式 / 上下渐变`），窗内的灯光图案由 Godot `building_window.gdshader` 程序化算出来；关灯的窗格放暗玻璃 `City_Window_Dark`，白天靠 `day` 天气档（`weather_over`）与玻璃反光看，不再是一面面亮斑或空洞。
 
 关键差异（相对 atoll / alpine / cliff）：
 
@@ -14,7 +14,7 @@
 | 护栏 | **街面可见红白护栏** | `barriers.py::build_race_barriers` → `City_RaceBarrier`（`Barriers` 集合），与 `COL_Barrier` 同线（`bar_off` 7.4 m + 街角 0.6 m）；高架段不铺，用 `City_Expressway_Parapet` |
 | 发车格 | 无 | `build_markings(grid=False)` 只出 `Track_StartLine`；城市标线另在 `City_Markings` |
 | 地形第三层 | `Terrain_City_Road` / `_Pave` / `_Park` | 复用 `terrain_alpine.gdshader`，Godot 材质族 `Terrain_City`（`MapMaterials.TERRAIN_CITY_LAYERS`） |
-| 天空 | 不挂 HDRI，默认 `night` | 程序化夜空（浅色地平线渐变） |
+| 天空 | 不挂 HDRI，默认 `night` | 程序化天空：夜 = 深蓝夜空 + 浅色地平线渐变；`day` = 地图级 `weather_over` 写的晴天渐变（见下） |
 | 街面以外 | **外圈环带** | 街网外 60 m 宽人行道垫板环带 `City_Outer_Pads` + 75 栋外圈建筑 `City_OuterBldg_*`（复用 16 套原型 mesh），网格外地形改为公园深绿带 |
 
 ## 总览
@@ -22,10 +22,10 @@
 | 项 | 数值 |
 | --- | --- |
 | 对象总数 | **6748** = 可见网格 6736 + 碰撞 `COL_*` 4 + 曲线 1（`Track_Centerline`）+ 灯 1（`Sun`）+ 相机 6（`Cam_*`） |
-| 共享 mesh 数 / 唯一三角 | **135** 个非碰撞 mesh / **642,678** tri |
-| 实例化三角（含重复摆放） | **2,834,374** tri（验收预算上限 5,000,000） |
+| 共享 mesh 数 / 唯一三角 | **135** 个非碰撞 mesh / **658,696** tri |
+| 实例化三角（含重复摆放） | **3,157,584** tri（验收预算上限 5,000,000） |
 | 碰撞三角（`COL_*`） | **143,626** tri |
-| 材质（物体上真正用到的） | **75** 个，全部来自 `source/maps/lib/palette.py` |
+| 材质（物体上真正用到的） | **80** 个，全部来自 `source/maps/lib/palette.py` |
 | 家族（`objects.json` 的 `families`） | 56 |
 | 顶层集合 | `Track` 10 · `Kerbs` 2 · `Barriers` 2 · `Signage` 59 · `Props` 5157 · `Vegetation` 1511 · `Water` 0 · `Sky` 7 |
 
@@ -96,15 +96,17 @@
 | `City_Blocks` | 1 | 1,392 | `City_Pave` | **76** 个街块垫板（8 × 10 = 80 个街区 − 4 个公园；128 × 128 m，顶面 z = 0.22）：中心 + 4 边条 + 4 角格九宫分解；**4 个 R22 街角块**（(0,0) (0,8) (2,9) (3,9) 各切 1 角）被切掉四分之一圆角（保留半径 **13.6 m**、12 段扇面 + 弧墙，圆心在垫板角内 16 m）让弯道人行道不侵入街道 |
 | `City_Park_Pads` | 1 | 48 | `City_Park_Ground` | 4 个公园街块（`PARK_BLOCKS`：(1,5) (5,1) (2,7) (6,8)）的草地垫板（比街块垫板低 0.02 m） |
 | `City_Markings` | 1 | 9,908 | `Track_Paint` | 街道中心虚线（跳过离路线 ≤ 10 m 的街段）+ 路口斑马线（跳过离路线 ≤ 26 m 的路口），z = 0.012；`Track` 集合 |
-| `City_Bldg` | **258** | 834,052 | `City_Concrete` / `_Dark` / `_Light`、`City_Glass` / `_Blue`、`City_Roof`、`City_Steel`、`City_Sign_Dark`、`City_Screen_Dark` + 自发光 15 种（见材质表） | **16 套原型**（5 塔楼 `Tower_1..5` / 5 中层 `Mid_1..5` / 6 低层 `Low_1..6`）从 292 个地块里摆出 258 栋：**73 tower / 115 mid / 70 low**；跳过 14 个离路线太近、20 个空地块 |
+| `City_Bldg` | **258** | 1,095,934 | `City_Concrete` / `_Dark` / `_Light`、`City_Glass` / `_Blue`、`City_Roof`、`City_Steel`、`City_Sign_Dark`、`City_Screen_Dark`、`City_Window_Dark` + 自发光 25 种（见材质表） | **16 套原型**（5 塔楼 `Tower_1..5` / 5 中层 `Mid_1..5` / 6 低层 `Low_1..6`）从 292 个地块里摆出 258 栋：**73 tower / 115 mid / 70 low**；跳过 14 个离路线太近、20 个空地块 |
 | `City_Outer_Pads` | 1 | 48 | `City_Pave` | **外圈环带**：4 条 60 m 宽人行道垫板（x ∈ [−626,−566] / [566,626] 与 y ∈ [−766,−706] / [706,766]，顶面 z = 0.22），把街网最外圈街道的外侧包成实心城市边缘（外圈路灯 / 树 / 停放车 / 公交站都站在这上面） |
-| `City_OuterBldg` | **75** | 191,612 | 同 `City_Bldg` | 外圈 94 个 52 × 52 m 地块里摆出 75 栋（13 tower / 30 mid / 32 low；4 个跳过路线、15 个空），**复用 `City_Bldg_*` 同 16 套原型 mesh**，全部在细地形矩形内、街网网格之外 |
+| `City_OuterBldg` | **75** | 252,940 | 同 `City_Bldg` | 外圈 94 个 52 × 52 m 地块里摆出 75 栋（13 tower / 30 mid / 32 low；4 个跳过路线、15 个空），**复用 `City_Bldg_*` 同 16 套原型 mesh**，全部在细地形矩形内、街网网格之外 |
 | `TokyoTower` | 1 | 1,968 | `City_Tower_Red` / `_White` / `_Steel`、`City_Tower_Orange`（灯带）、`City_Beacon_Red`、`City_Concrete_Dark`、`City_Window_Warm` | 地标 1：红白格构塔（街区 (2,4)，z_max **134.08 m**） |
 | `Skytree` | 1 | 716 | `City_Tower_Steel`、`City_Tower_Cyan`（灯带）、`City_Beacon_Red`、`City_Concrete_Dark`、`City_Window_Cool` | 地标 2：高塔（街区 (6,6)，z_max **173.28 m**） |
 | `City_Station` | 1 | 724 | `City_Concrete` / `_Light` / `_Dark`、`City_Glass_Blue`、`City_Roof`、`City_Neon_Cyan/Green/Pink/White/Yellow`、`City_Screen_Cyan`、`City_Screen_Dark`、`City_Window_Cool/Warm` | 地标 3：主车站（街区 (0,3)，z_max **18.58 m**，站房 + 5 色霓虹招牌 + 屋顶屏） |
 | `City_Skyline` | **157** | 25,412 | `City_Concrete_Dark`、`City_Glass` / `_Blue`、`City_Roof`、`City_Steel`、`City_Window_*`、`City_Beacon_Red` | 远景天际线剪影：3 套共享网格，160 m 间距撒在 1600 m 半径内、且**只在细网格之外**（`verify`: inside_grid 0、max_radius 1886 m），给夜景一条城市轮廓线 |
 
-建筑原型细节（`city.py`）：每套原型由 `_podium`（2 层裙楼 + 商铺发光带 + 雨棚 + 霓虹檐口）、`_banded_body`（四角角柱 1.5 m + 每层窗带随机家族 + 竖肋 `fins` + 每 4 层腰线 + 顶层光带）、`_punched_windows` / `_balconies`、`_sign_stack`（竖向霓虹招牌堆叠）、`_roof`（女儿墙 + 带百叶的设备间 + 楼梯间 + 空调机组 + 水塔）拼成；街面靠近路口的楼用电管 / 招牌打点，屋顶有障碍灯。
+建筑原型细节（`city.py`）：每套原型由 `_podium`（2 层裙楼 + **每面 5–6 个独立橱窗开间**（暗卷帘 / 暗档 / 亮档随机，开间之间留 1.1 m 暗墙垛）+ 30 % 概率的霓虹店招 + 雨棚 + 霓虹檐口）、`_banded_body`（四角角柱 1.5 m + **每层每面 12 / 18 个独立窗格**（`segs` 2→12、3→18），每格按本排 Markov 链取「暗 / 暗档 / 亮档 / 电视蓝光」；每层一道深色窗台阴影线 + 竖肋 `fins` + 每 4 层腰线 + 顶层光带）、`_punched_windows`（**凸窗带**：楼体箱体 + 四角角柱（早先只画窗不画楼体，白天会透出空洞，已补）+ 深色窗洞底板 + 窗格 + 每排窗台板，窗 1.6 × 1.45 m，pitch 3.5 m）、`_balconies`、`_sign_stack`（竖向霓虹招牌堆叠）、`_roof`（女儿墙 + 带百叶的设备间 + 楼梯间 + 空调机组 + 水塔）拼成。
+
+**窗格 = 贴墙 quad（不是实体发光盒）**：`_Geo.window()` 在墙面外 0.07 m（凸窗 0.11 m）放一片 2 三角 quad，UV.y > 0.5 标记「这是窗格 quad」并把 UV.x 当横向比例、UV.y 还原窗高，顶点色 `(seed, (style+0.5)/4, 上下渐变, 1)` 交给 Godot 的 `building_window.gdshader`（`_Geo.mesh()` 强制 `to_mesh(force_uv=True, force_color=True)`，门禁 `test_model_map` 严检 COLOR_UV 两个通道都在）。窗格材质按 Markov 链的 `kind` 取：亮档 `City_Window_Warm/Cool/White`、暗档 `_Dim`、`City_Window_TV`，**关灯的窗格也放 `City_Window_Dark` 暗玻璃 quad**（白天幕墙是窗不是洞，夜里是深色反光玻璃）；室内样式（`_win_style()`）按「住宅 / 办公 / 店面」三套权重在 0 百叶 / 1 窗帘 / 2 天花灯 / 3 店面货架间随机（TV 固定 2），店招 / 橱窗开间（`_shop_bays`）与阳台门（`_balconies`）也是 quad。窗内的百叶条纹、窗帘褶皱、天花灯热点、店面货架、窗框 / 竖梃 / 横档、污渍、每窗亮度抖动全在 shader 里算（0 贴图）；地标（`TokyoTower` / `Skytree` / `City_Station`）与远景天际线（`City_Skyline`）是没有窗格 UV 的盒体 / 圆柱，shader 用局部坐标 fallback 出一层虚拟窗格（每 2.38 m 一格、层高 3.6 m）。每层楼「在住率」随机（空楼层整层黑），亮窗按排聚集而不是均匀棋盘格 —— 远看是一栋栋有明暗节奏的楼而不是整墙平板灯。
 
 建筑避让（`city.py::build_buildings` / `build_outer`）：5 点足迹（中心 + 4 角，按 `sx + 2·bleed` 放宽，`bleed` = 2.6 塔楼 / 1.8 其它）批量距离校验 —— 街面路线 > **9.5 m**（`ROUTE_CLEAR`，实测最近 11.77 m）、高架路线 > **14.0 m**（`ELEV_CLEAR`，实测 14.81 m）；外圈建筑另有 11.22 m / 12.88 m；3 个地标街区先清空（`clear_r` 52 / 46 / 72 m）。
 
@@ -152,25 +154,32 @@
 
 夜景氛围：`scene_setup.py` 的 `Tokyo_World`（深蓝 `(0.030, 0.040, 0.080)`、strength 0.38）、`setup_render(exposure=0.7)`；6 台预览相机（`Sky` 集合，导出时丢掉）：`Cam_Start`（起点直道）/ `Cam_Express`（高架段）/ `Cam_Tower`（东京塔）/ `Cam_Street`（街景）/ `Cam_Aerial`（城市俯瞰）/ `Cam_Top`（正上正交 1900 m）。
 
-## 材质清单（glb 内真正用到的 75 个）
+## 材质清单（glb 内真正用到的 80 个）
 
 | 组 | 材质 |
 | --- | --- |
 | 赛道 / 标线 | `Track_Asphalt`、`Track_Paint`、`Kerb_Red`、`Kerb_White`、`Track_Deck_Planks`、`Timber_Dark` |
 | 地形 | `Terrain_City_Road`、`Terrain_City_Pave`、`Terrain_City_Park` |
-| 城市构件（非发光） | `City_Concrete`、`City_Concrete_Dark`、`City_Concrete_Light`、`City_Pave`、`City_Park_Ground`、`City_Glass`、`City_Glass_Blue`、`City_Roof`、`City_Steel`、`City_Bridge`、`City_Parapet`、`City_Pier`、`City_Tower_Red`、`City_Tower_White`、`City_Tower_Steel`、`City_Sign_Dark`、`City_Screen_Dark`、`City_Furniture_Light`（**本轮新增**：街道箱体 / 灯牌） |
+| 城市构件（非发光） | `City_Concrete`、`City_Concrete_Dark`、`City_Concrete_Light`、`City_Pave`、`City_Park_Ground`、`City_Glass`、`City_Glass_Blue`、`City_Roof`、`City_Steel`、`City_Bridge`、`City_Parapet`、`City_Pier`、`City_Tower_Red`、`City_Tower_White`、`City_Tower_Steel`、`City_Sign_Dark`、`City_Screen_Dark`、`City_Furniture_Light`（街道箱体 / 灯牌）、`City_Window_Dark`（**本轮新增**：关灯窗格的暗玻璃，不发光，白天幕墙 / 夜里深色反光玻璃，Godot 侧走窗户 shader 的 `energy = 0`） |
 | 街具扩件（**本轮新增**） | `City_Barrier_White` / `City_Barrier_Red`（赛道护栏板条）、`City_Car_White` / `_Black` / `_Silver` / `_Red` / `_Blue` / `_Green` / `_Taxi`（停放车 7 色）、`City_RoadSign_Blue` / `_Green` / `_Yellow`（路牌）；另 palette 里备了 `City_Barrier_Yellow`（本图未用） |
-| 夜景自发光（21） | 窗带 `City_Window_Warm` / `_Cool` / `_White`；霓虹 `City_Neon_Pink` / `_Cyan` / `_Yellow` / `_Red` / `_Green` / `_Purple` / `_Blue` / `_White`；路灯 `City_Lamp_Warm` / `_Cool`；信号灯 `City_Signal_Red` / `_Green`；障碍灯 `City_Beacon_Red`；地标灯带 `City_Tower_Orange` / `_Cyan`；屋顶屏 `City_Screen_Cyan` / `_Pink` / `_Amber`（glb 里 `emission_strength` 1.3–5.0） |
+| 夜景自发光（25） | 窗带亮档 `City_Window_Warm` / `_Cool` / `_White`、暗档 `City_Window_Warm_Dim` / `_Cool_Dim` / `_White_Dim`（窗帘 / 百叶 / 远处房间）、`City_Window_TV`（电视 / 显示器蓝光）；霓虹 `City_Neon_Pink` / `_Cyan` / `_Yellow` / `_Red` / `_Green` / `_Purple` / `_Blue` / `_White`；路灯 `City_Lamp_Warm` / `_Cool`；信号灯 `City_Signal_Red` / `_Green`；障碍灯 `City_Beacon_Red`；地标灯带 `City_Tower_Orange` / `_Cyan`；屋顶屏 `City_Screen_Cyan` / `_Pink` / `_Amber`（glb 里 `emission_strength` 1.3–5.0）。其中 7 个 `City_Window_*` 灯光窗 + `City_Window_Dark` 共 8 个在 Godot 侧走 `building_window.gdshader` 程序化窗户材质（不再用标准发光材质，见下） |
 | 车库 / 标牌 / 护栏件 | `Barrier_Steel`、`Sign_Banner_Blue`、`Sign_Banner_White`、`Sign_Banner_Back`、`Sign_Board_Black`、`Sign_Arrow_Yellow`、`Sign_Text_Black`、`Sign_StartLight` |
 | 植被 | `Palm_Trunk`、`Tree_Leaf`、`Pine_Trunk`、`Pine_Needle`、`Shrub_Stem`、`Shrub_Leaf`、`Grass_Blade` |
 
 > Godot 侧 `MapMaterials`（`scripts/game/map_materials.gd`）：
 > - 地形三层走 `terrain_alpine.gdshader`，`TERRAIN_CITY_LAYERS` / `TERRAIN_CITY_UNIFORMS`（`Terrain_City_Pave` → `grass_*`、`Terrain_City_Road` → `rock_*`、`Terrain_City_Park` → `snow_*`，对应 `masks` 的 G / R / B 通道），材质族名 `Terrain_City`；
 > - 9 个混凝土 / 沥青类走 `MATERIALS` 表三平面贴图（`Terrain_City_Road` `asphalt_04` 7 m、乘色 0.90 —— 比其它图路面 0.56 亮，夜景下才看得见沥青；其余 8 个 `concrete_wall_009` 2.6–6 m，`Terrain_City_Park` `aerial_grass_rock` 9 m）；
-> - **23** 个玻璃 / 屋顶 / 钢构 / 招牌底板 + 本轮新增的护栏漆面 / 车漆 / 路牌 / 街道家具走 `NOISE` 表（粗糙度 + 法线噪声，部分覆盖 metallic）；
-> - 21 个自发光件走 `LAMPS` 表，**能量在 Godot 侧压低**（窗带 1.0–1.2、霓虹 2.1–2.4、路灯 3.4–3.8、信号 2.4–2.8、障碍灯 4.2）—— 曝光 1.35 下 ACES 不会把窗带冲成纯白；
-> - `WET` 表 **8** 个：`City_Concrete` / `_Dark` / `City_Pave` / `City_Parapet` / `City_Bridge` / `City_Pier` + `City_Barrier_White` / `City_Barrier_Red`（雨天变湿 + 水膜高光）；
-> - glb 自带的 `emission` 不再生效（`LAMPS` 覆盖），改夜景亮度只改 `LAMPS` 表。
+> - **23** 个玻璃 / 屋顶 / 钢构 / 招牌底板 + 护栏漆面 / 车漆 / 路牌 / 街道家具走 `NOISE` 表（粗糙度 + 法线噪声，部分覆盖 metallic）；
+> - **8 个窗户材质**（7 个 `City_Window_*` 灯光窗 + `City_Window_Dark`）走 `WINDOW` 表 → `building_window.gdshader`（`WINDOW_SHADER`，程序化窗户：室内样式 0 百叶 / 1 窗帘 / 2 天花灯 / 3 店面货架、窗框 / 竖梃 / 横档、污渍、每窗亮度抖动 0.74–1.12、雨天 `wet`；发光色 / 能量取 `LAMPS`，`City_Window_Dark` 固定 `energy = 0`）；发光强度由 `apply()` 第 4 参 `window_glow` 线性收放（夜 1.0 / 日落 0.5 / 清晨 0.35 / 阴天 0.2 / 白天 0，来自 `CarSpecs` 环境键 `window_glow`）；白天 `window_glow = 0` 时只剩暗玻璃 + 百叶 / 窗帘 / 反光；
+> - 25 个自发光件走 `LAMPS` 表，**能量在 Godot 侧压低**（窗带亮档 1.0–1.2 / 暗档 0.34–0.42 / TV 0.60、霓虹 2.1–2.4、路灯 3.4–3.8、信号 2.4–2.8、障碍灯 4.2）—— 曝光 1.35 下 ACES 不会把窗带冲成纯白，亮 / 暗档之间也拉开了层次（窗户材质的 `lit_color / energy` 也取这张表）；
+> - **夜间外墙压暗** `NIGHT_DIM`：`City_Concrete` / `_Dark` / `City_Concrete_Light` / `City_Glass` / `City_Glass_Blue` / `City_Roof` 按 `window_glow` 线性乘暗（夜 0.34–0.55，白天 1.0 不压）—— 冷蓝环境光会把混凝土墙面染得比窗灯还亮，压暗后窗灯 / 霓虹才成为主体；路面 / 护栏 / 街具不受影响；
+> - `WET` 表 **8** 个：`City_Concrete` / `_Dark` / `City_Pave` / `City_Parapet` / `City_Bridge` / `City_Pier` + `City_Barrier_White` / `City_Barrier_Red`（雨天变湿 + 水膜高光）；窗户材质雨天另把 `wet` uniform 打开；
+> - glb 自带的 `emission` 不再生效（`LAMPS` / `WINDOW` 覆盖），改夜景亮度只改 `LAMPS` 表与天气的 `window_glow`；
+>
+> 天气与机位（`scripts/game/car_specs.gd` 的 `TRACKS["tokyo"]`）：
+> - `weathers = night / sunset / dawn / overcast / day`，默认 `night`；新增 **`day` 白天档**：通用 `day` 不给天空参数（沿用地图自己的默认 env，而 tokyo 默认是夜色），所以 tokyo 用地图级 `weather_over.day` 写一套城市晴天（`sky_top` (0.20,0.42,0.78)、`sky_horizon` (0.74,0.84,0.92)、`sun_rot` (-52,-128,0)、`sun_color` (1.0,0.94,0.84)、`sun_energy` 1.55、`ambient` 0.55、`fog_density` 0.00020、`exposure` 0.95、`glow` 1.1、`headlight` 0.7、`rain_chance` 0、`window_glow` 0、`vfog_density` 0.004）；
+> - `weather_over` 也压薄了 tokyo 各档的体积雾（通用档 0.012–0.016 是给海面 / 山地的，城市 100–300 m 内全是实心楼，会把楼群糊成蓝雾）：`night` 0.0016 / `sunset`·`dawn` 0.0022 / `overcast` 0.0020、`night` `fog_density` 0.00018；
+> - `art_views.corner.side` 20 → 7 m（街面建筑净空 9.5 m，侧向机位必须收进走廊，否则白天实心楼会拍成一整面墙）。
 
 ## 没有的东西（`no_sea_beach_or_alpine_props` / `city_visible_race_barriers` 验过）
 
@@ -185,7 +194,7 @@
 | `.../barriers.py` | `City_RaceBarrier`（街面双侧红白护栏，贴 `tr.bar_off`；高架不铺） |
 | `.../terrain.py` | `Terrain_City_Ground`（三层 mask，外圈环带之外是公园深绿带）+ `COL_Terrain` |
 | `.../expressway.py` | `City_Expressway_Deck` / `_Parapet` / `_Piers` / `_Markings`、`City_Gantry_Piers` |
-| `.../city.py` | `City_Blocks`（九宫 + 4 个街角 quarter-disc 切角）/ `City_Park_Pads` / `City_Markings` / `City_Bldg`（16 原型、5 点避让 + `bleed`）/ `City_Outer_Pads` + `City_OuterBldg`（外圈环带 75 栋）/ `TokyoTower` / `Skytree` / `City_Station` / `City_Skyline` |
+| `.../city.py` | `City_Blocks`（九宫 + 4 个街角 quarter-disc 切角）/ `City_Park_Pads` / `City_Markings` / `City_Bldg`（16 原型、5 点避让 + `bleed`；窗格是 `_Geo.window()` quad，UV + 顶点色交给 Godot 窗户 shader）/ `City_Outer_Pads` + `City_OuterBldg`（外圈环带 75 栋）/ `TokyoTower` / `Skytree` / `City_Station` / `City_Skyline` |
 | `.../props.py` | `City_Lamp`（934）/ `City_Signal`（138）/ `City_Vending`（90）/ `City_StreetTree`（647）/ `City_Pole`（523）+ `City_Wires`（495 跨）/ `City_ParkedCar`（934）/ `City_BusStop`（136）/ `City_Bench`（156）/ `City_Bin`（397）/ `City_UtilityBox`（341）/ `City_RoadSign`（362） |
 | `.../flora.py` | `Tree` / `Pine` / `Shrub` / `Grass`（4 个公园） |
 | `.../scene_setup.py` | 6 台 `Cam_*`、`Tokyo_World`、月光 `Sun`（energy 0.32）、`setup_render(exposure=0.7)` |
@@ -195,12 +204,14 @@
 
 ## 共享库 / Godot 侧改动
 
-- `source/maps/lib/palette.py`：新增 `Terrain_City_Road` / `_Pave` / `_Park`、`City_*` 非发光与 21 个自发光材质；本轮再补 `City_Barrier_White/Red/Yellow`、`City_Car_White/Black/Silver/Red/Blue/Green/Taxi`、`City_RoadSign_Blue/Green/Yellow`、`City_Furniture_Light`；`NAME_PREFIXES` 加 `City`（`Terrain_City_*` 走已有的 `Terrain` 前缀）。
+- `source/maps/lib/palette.py`：新增 `Terrain_City_Road` / `_Pave` / `_Park`、`City_*` 非发光与 25 个自发光材质（含窗暗档 3 个 + `City_Window_TV`）+ `City_Window_Dark`（非发光暗玻璃，`srgb=True`，Godot 侧走窗户 shader 的 `energy = 0`），另加 `City_Barrier_White/Red/Yellow`、`City_Car_White/Black/Silver/Red/Blue/Green/Taxi`、`City_RoadSign_Blue/Green/Yellow`、`City_Furniture_Light`；`NAME_PREFIXES` 加 `City`（`Terrain_City_*` 走已有的 `Terrain` 前缀）。
+- `source/maps/lib/blender_kit.py`：`MB.add(..., colors=None)` 写逐顶点 RGBA（`colors` 缺省 = 全 1，长度不符直接 raise）；`MB.to_mesh(..., force_uv=False, force_color=False)` 强制写 `UVMap` 与 `Col`（FLOAT_COLOR / POINT）颜色层并设成 active / render（glb 导出成 COLOR_0）；`mesh_data(attrs=...)` 支持自定义顶点属性。
 - `source/maps/tokyo/scripts/layout.py`：`route_fillets()`、`corner_cuts()`、`outer_pad_rects()` / `outer_plots()` / `in_outer_pad()` / `pad_on()`；`Track.bar_off` 的高架收窄改为 `smoothstep(0.04, ELEV_Z0, z)`（z ≥ 0.30 即高架 → 6.2 m）；`terrain_masks()` 的 `ing` margin 跟外圈环带走。
-- `scripts/game/car_specs.gd`：`TRACKS["tokyo"]`（`weathers` = `night` / `sunset` / `dawn` / `overcast`，默认 `night`；`glow` 2.4；`art_spot2 = "high"`、`art_views` 机位微调）、`TRACK_ORDER` 追加 `tokyo`；通用 `night` 档加冷蓝 `ambient_color` (0.32, 0.38, 0.54) × `ambient` 1.05、月光 0.65、曝光 1.32、`headlight` 6.0，`sunset` / `dawn` / `overcast` 加 `headlight` 2.0–2.2；`WEATHER_ENV_KEYS` 加 `ambient_color` / `headlight`。
-- `scripts/game/session.gd`：`_build_environment()` 支持 `ambient_color`（给了就切 `AMBIENT_SOURCE_COLOR`），建车灯时把 `headlight` 倍率传给 `CarLights.build`。
+- `scripts/game/building_window.gdshader`（**新文件**）：建筑窗户程序化 shader —— 窗格 quad 用 `v_uv.y > 0.5` 识别，无 UV 的盒体 / 圆柱用局部坐标 fallback 虚拟窗格（0.42 格/m、层高 3.6 m）；4 种室内样式（0 百叶 / 1 窗帘 / 2 天花灯 / 3 店面货架）、窗框 / 竖梃 / 横档、污渍噪声、每窗亮度抖动（`hash` 0.74–1.12）；`EMISSION = lit_color * energy * glow * bvar * light * dirt`；白天（`glow = 0`）走 `albedo` 暗玻璃 + 一点室内透光、`roughness` 0.12→0.42；`wet` 雨天提高玻璃反光；uniform：`glass_color` / `lit_color` / `energy` / `glow` / `style_lock` / `tv_mix` / `base_roughness` / `wet`。
+- `scripts/game/car_specs.gd`：`TRACKS["tokyo"]`（`weathers` = `night` / `sunset` / `dawn` / `overcast` / `day`，默认 `night`；`glow` 2.4；`window_glow` 1.0；`weather_over` 地图级按天气覆盖：`day` 晴天全套 + 各档压薄体积雾；`art_spot2 = "high"`、`art_views` 机位微调，`corner.side` 7 m）、`TRACK_ORDER` 追加 `tokyo`；通用 `WEATHERS` 每档加 `window_glow`（day 0 / dawn 0.35 / sunset 0.5 / overcast 0.2 / night 1.0），`night` 档加冷蓝 `ambient_color` (0.32, 0.38, 0.54) × `ambient` 1.05、月光 0.65、曝光 1.32、`headlight` 6.0，`sunset` / `dawn` / `overcast` 加 `headlight` 2.0–2.2；`WEATHER_ENV_KEYS` 加 `ambient_color` / `headlight` / `window_glow`；`weather_env()` 在「地图 ← 天气」之后再叠 `TRACKS[<id>]["weather_over"][<档>]`（同受 `WEATHER_ENV_KEYS` 过滤）。
+- `scripts/game/session.gd`：`_build_environment()` 支持 `ambient_color`（给了就切 `AMBIENT_SOURCE_COLOR`），建车灯时把 `headlight` 倍率传给 `CarLights.build`；`_build_map_from_model()` 把合并后的 `window_glow` 传给 `MapMaterials.apply(model, water_cfg, rain, window_glow)`。
 - `scripts/game/car_lights.gd`：`beam_scale`（`SPOT_ENERGY` × 天气倍率）；前照灯光锥改 range 60 / angle 32 / attenuation 0.65 / 俯角 3.5°（夜间照到 30–50 m 外路面）。
-- `scripts/game/map_materials.gd`：`TERRAIN_CITY_LAYERS` / `TERRAIN_CITY_UNIFORMS` + `apply()` 的 `Terrain_City` 分支；`MATERIALS` 加 11 条（3 地形 + 8 城市混凝土）；`NOISE` 加 23 条（9 城市玻璃 / 钢构 / 底板 + 14 平衡栏漆面 / 车漆 / 路牌 / 家具）；`LAMPS` 加 21 条；`WET` 加 8 条。
-- `tools/test_model_map.gd`：`terrain_families` 加 `Terrain_City`。
-- `tools/capture_map_art.gd`：`TRACKS[<id>]["art_spot2"]`（`"high"` 强制第 2 张拍最高段）与 `art_views`（按机位名覆盖 `side` / `height` 等）；闭环图的起终点机位改读 `route.json` 的 `start.s`（atoll / alpine 是 0，与旧行为一致；tokyo 是 70 m）。
+- `scripts/game/map_materials.gd`：`TERRAIN_CITY_LAYERS` / `TERRAIN_CITY_UNIFORMS` + `apply()` 的 `Terrain_City` 分支；`MATERIALS` 加 11 条（3 地形 + 8 城市混凝土）；`NOISE` 加 23 条（9 城市玻璃 / 钢构 / 底板 + 14 平衡栏漆面 / 车漆 / 路牌 / 家具）；`LAMPS` 加 25 条；`WET` 加 8 条；`WINDOW_SHADER` + `WINDOW` 表（8 个窗户材质）+ `_build_window_material()`；`NIGHT_DIM` 夜间外墙压暗；`apply()` 第 4 参 `window_glow`（雨天另给窗户材质设 `wet`）。
+- `tools/test_model_map.gd`：`terrain_families` 加 `Terrain_City`；新增 `weather_over` 校验（档名在 `weathers` 列表里、键在 `WEATHER_ENV_KEYS` 里）、`window_glow` 0..1 校验（各 `WEATHERS` 档 + 默认天气合并结果）、窗户 shader 门禁（用到 `MapMaterials.WINDOW` 的材质必须是 `ShaderMaterial` 且 `glass_color / lit_color / energy / glow` 非空、`glow` 与合并后的 `window_glow` 一致）、窗网格数据通道门禁（带窗户材质的 mesh surface 必须有 `ARRAY_FORMAT_COLOR` + `ARRAY_FORMAT_TEX_UV`）。
+- `tools/capture_map_art.gd`：`TRACKS[<id>]["art_spot2"]`（`"high"` 强制第 2 张拍最高段）与 `art_views`（按机位名覆盖 `side` / `height` 等）；闭环图的起终点机位改读 `route.json` 的 `start.s`（atoll / alpine 是 0，与旧行为一致；tokyo 是 70 m）；可选参数 `-- <map> [<weather> [<tag>]]`（指定天气 / 文件名后缀，如 `tokyo day _day` → `tokyo_shot_day_1..3.png`），拍摄前若本局下雨会重开最多 4 次保证干天可重现。
 - `locales/{zh_CN,en,ja}.json`：`map.tokyo.name`。
