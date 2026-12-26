@@ -284,16 +284,17 @@ const TRACKS := {
 	# 城市开放地图：**没有护栏**（Barriers 集合只有隐藏的 COL_Barrier 碰撞条）、没有维修区 /
 	# 发车格 / 水面，也不放海鸥。楼房 264 栋 + 157 栋天际线剪影、三座地标（TokyoTower /
 	# Skytree / City_Station）、街具（路灯 / 信号灯 / 自动售货机）与 4 个街块公园。
-	# 夜景：不挂 HDRI（`sky_hdri` 空 → 程序化夜空），默认档位是 city_night（城市夜景专档：
-	# 暖紫地平线 / 低曝光），可选 night / sunset / dawn / overcast（都是夜景基调，不含白天档）。
+	# 夜景：不挂 HDRI（`sky_hdri` 空 → 程序化夜空），默认档位是通用的 `night`（冷蓝夜空 +
+	# 冷蓝环境光补光 + 车灯倍率；路面可见性由 night 档的曝光 / 补光 + `Terrain_City_Road`
+	# 的亮乘色一起撑住），可选 sunset / dawn / overcast（都是弱光基调，不含白天档）。
 	# `glow` 比默认 1.5 高 —— 这是整张图灯光最多的一张，霓虹 / 窗带 / 路灯的辉光靠它撑起来。
 	# `art_spot2 = "high"` 是给 tools/capture_map_art.gd 的提示：第 2 张景色照拍高架段。
 	"tokyo": {
 		"id": "tokyo",
 		"display": "tokyo",
 		"surface": "沥青路面",
-		"weathers": ["city_night", "night", "sunset", "dawn", "overcast"],
-		"weather": "city_night",
+		"weathers": ["night", "sunset", "dawn", "overcast"],
+		"weather": "night",
 		"shots": [
 			"res://assets/maps/tokyo/tokyo_shot_1.png",
 			"res://assets/maps/tokyo/tokyo_shot_2.png",
@@ -378,6 +379,8 @@ const WEATHERS := {
 		"fog_color": Color(0.84, 0.78, 0.74),
 		"fog_density": 0.00028,
 		"exposure": 0.82,
+		# 前照灯倍率（弱光档：车灯要能照出路面）
+		"headlight": 2.2,
 		# 清晨阵雨概率 15%，雨强 0.45
 		"rain_chance": 0.15,
 		"rain": 0.45,
@@ -416,6 +419,8 @@ const WEATHERS := {
 		"fog_color": Color(0.86, 0.54, 0.36),
 		"fog_density": 0.00024,
 		"exposure": 0.85,
+		# 前照灯倍率（弱光档：车灯要能照出路面）
+		"headlight": 2.2,
 		# 日落阵雨概率 12%，雨强 0.45
 		"rain_chance": 0.12,
 		"rain": 0.45,
@@ -454,6 +459,8 @@ const WEATHERS := {
 		"fog_color": Color(0.54, 0.58, 0.62),
 		"fog_density": 0.00026,
 		"exposure": 0.72,
+		# 前照灯倍率（阴雨天车灯要能照出路面）
+		"headlight": 2.0,
 		"rain_chance": 0.75,
 		"rain": 0.85,
 		# 体积雾：阴雨灰冷、散射均匀（各向异性压低，别出现明显光柱）
@@ -475,7 +482,16 @@ const WEATHERS := {
 			},
 		},
 	},
-	# 夜晚：深蓝夜空 + 冷蓝月光（提高曝光 / 环境光保证能看清路面），水面映夜色
+	# 夜晚（全部地图共用，含 tokyo 的城市夜景）：深蓝夜空 + 冷蓝月光，水面映夜色。
+	# 路面可见性靠三件事一起撑（只压曝光会黑成一片，实测驾驶视角深色沥青路面
+	# sRGB 亮度只有 0.04）：
+	#   1) 环境光改 AMBIENT_SOURCE_COLOR 的冷蓝补光（ambient 1.05 × (0.32, 0.38, 0.54)）
+	#      —— 夜空本身在线性空间几乎为零（~0.005），靠 SKY 环境光在楼影 / 背光面照不出
+	#      任何东西；城市图楼高 30–130 m，月光 38–42° 仰角也照不进街谷。
+	#   2) 月光 0.65、曝光 1.32 —— 沥青纹理与标线看得清；LAMPS 的自发光能量按这个曝光
+	#      配好（窗带 1.0–1.2、霓虹 2.2–2.4），ACES 下仍是彩色。
+	#   3) 车灯 `headlight` 6.0（SpotLight 能量 4.0 → 24.0）：深色沥青 albedo 很低
+	#      (~0.07 线性)，原来的 4.0 只能把车头前照出 ~0.02 的亮度，等于没开灯。
 	"night": {
 		"display": "Night",
 		"icon": "res://assets/icons/weather/night.svg",
@@ -486,16 +502,18 @@ const WEATHERS := {
 		"ground_bottom": Color(0.02, 0.03, 0.05),
 		"sun_rot": Vector3(-38.0, -32.0, 0.0),
 		"sun_color": Color(0.66, 0.78, 1.0),
-		"sun_energy": 0.55,
-		"ambient": 1.3,
+		"sun_energy": 0.65,
+		"ambient": 1.05,
+		"ambient_color": Color(0.32, 0.38, 0.54),
 		"fog_color": Color(0.08, 0.11, 0.18),
-		"fog_density": 0.00022,
-		"exposure": 1.25,
+		"fog_density": 0.00030,
+		"exposure": 1.32,
+		"headlight": 6.0,
 		# 夜雨概率 15%，雨强 0.45
 		"rain_chance": 0.15,
 		"rain": 0.45,
 		# 体积雾：夜里偏冷蓝的薄雾，车灯 / 尾灯的光柱在雾里打出来
-		"vfog_density": 0.011,
+		"vfog_density": 0.012,
 		"vfog_albedo": Color(0.55, 0.62, 0.78),
 		"vfog_anisotropy": 0.55,
 		"vfog_length": 120.0,
@@ -515,48 +533,25 @@ const WEATHERS := {
 			},
 		},
 	},
-	# 城市夜景（tokyo 默认档）：天顶更暗 + 地平线一圈城市灯光染出的暖紫光晕（不像 night 那样
-	# 整片蓝），月光压到 0.42、环境光 1.2 —— 混凝土楼体不被蓝光刷满；曝光 1.06 让窗带 / 霓虹
-	# 这些自发光件在 ACES 下还看得出颜色（night 的 1.25 会把它们冲成一片白）。
-	# 城市小雨概率 12%。水面沿用 MapMaterials.WATER 默认（tokyo 本身没有水面）。
-	"city_night": {
-		"display": "City Night",
-		"icon": "res://assets/icons/weather/night.svg",
-		"sky_hdri": "",
-		"sky_top": Color(0.02, 0.026, 0.055),
-		"sky_horizon": Color(0.16, 0.13, 0.16),
-		"ground_horizon": Color(0.10, 0.08, 0.10),
-		"ground_bottom": Color(0.02, 0.02, 0.03),
-		"sun_rot": Vector3(-42.0, -32.0, 0.0),
-		"sun_color": Color(0.72, 0.78, 0.95),
-		"sun_energy": 0.42,
-		"ambient": 1.20,
-		"fog_color": Color(0.11, 0.10, 0.14),
-		"fog_density": 0.00034,
-		"exposure": 1.06,
-		"rain_chance": 0.12,
-		"rain": 0.40,
-		"vfog_density": 0.012,
-		"vfog_albedo": Color(0.75, 0.70, 0.76),
-		"vfog_anisotropy": 0.60,
-		"vfog_length": 130.0,
-		"vfog_ambient": 0.32,
-	},
 }
 
 ## 天气下拉顺序（选图页每个地图在自己 "weathers" 里的顺序为准，这里只是全局登记顺序）
-const WEATHER_ORDER := ["day", "dawn", "sunset", "overcast", "night", "city_night"]
+const WEATHER_ORDER := ["day", "dawn", "sunset", "overcast", "night"]
 
 ## 天气预设允许覆盖的环境字段（= session.gd::_build_environment 读的那组字段）。
 ## 写错键名（如 sky_top_color）会被 test_model_map 挡下 —— 否则静默不生效。
 ## `"rain"`（0..1，下雨时的雨强）/ `"rain_chance"`（0..1，下雨概率）不在 Environment 上：
 ## session 每局掷骰（roll_rain）决定本局雨强 → 雨丝遮罩 + 湿路面 + 水面涟漪 + 轮后水雾。
+## `"ambient_color"`（Color，可选）：给了就把环境光从 SKY 切成 AMBIENT_SOURCE_COLOR
+## （颜色 × `ambient`）—— 夜空在线性空间几乎为零，靠 SKY 环境光照不亮背光 / 楼影；
+## `"headlight"`（倍率，缺省 1.0）：前照灯 SpotLight 能量倍率（CarLights.SPOT_ENERGY ×
+## 该值），暗天 / 夜景把车灯能量放大到能照出深色沥青。
 const WEATHER_ENV_KEYS := [
 	"sky_hdri", "sky_rotation", "sky_energy",
 	"sky_top", "sky_horizon", "ground_horizon", "ground_bottom",
 	"sun_rot", "sun_color", "sun_energy",
-	"ambient", "fog_color", "fog_density", "exposure", "glow",
-	"rain", "rain_chance",
+	"ambient", "ambient_color", "fog_color", "fog_density", "exposure", "glow",
+	"headlight", "rain", "rain_chance",
 	# 体积雾（session._apply_quality 读；设置里关掉时整组不生效）
 	"vfog_density", "vfog_albedo", "vfog_anisotropy", "vfog_length", "vfog_ambient",
 ]

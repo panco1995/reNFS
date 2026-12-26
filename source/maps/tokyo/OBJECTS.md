@@ -14,7 +14,7 @@
 | 护栏 | **无** | `build_guardrails` 不调用；`COL_Barrier` 仍在（隐形碰撞墙，`BAR_OFF = 7.4` m + 路角 0.6 m） |
 | 发车格 | 无 | `build_markings(grid=False)` 只出 `Track_StartLine`；城市标线另在 `City_Markings` |
 | 地形第三层 | `Terrain_City_Road` / `_Pave` / `_Park` | 复用 `terrain_alpine.gdshader`，Godot 材质族 `Terrain_City`（`MapMaterials.TERRAIN_CITY_LAYERS`） |
-| 天空 | 不挂 HDRI，默认 `city_night` | 程序化夜空 + 城市地平线光晕 |
+| 天空 | 不挂 HDRI，默认 `night` | 程序化夜空（浅色地平线渐变） |
 
 ## 总览
 
@@ -145,9 +145,9 @@
 
 > Godot 侧 `MapMaterials`（`scripts/game/map_materials.gd`）：
 > - 地形三层走 `terrain_alpine.gdshader`，`TERRAIN_CITY_LAYERS` / `TERRAIN_CITY_UNIFORMS`（`Terrain_City_Pave` → `grass_*`、`Terrain_City_Road` → `rock_*`、`Terrain_City_Park` → `snow_*`，对应 `masks` 的 G / R / B 通道），材质族名 `Terrain_City`；
-> - 9 个混凝土 / 沥青类走 `MATERIALS` 表三平面贴图（`Terrain_City_Road` `asphalt_04` 7 m、其余 8 个 `concrete_wall_009` 2.6–6 m，`Terrain_City_Park` `aerial_grass_rock` 9 m）；
+> - 9 个混凝土 / 沥青类走 `MATERIALS` 表三平面贴图（`Terrain_City_Road` `asphalt_04` 7 m、乘色 0.90 —— 比其它图路面 0.56 亮，夜景下才看得见沥青；其余 8 个 `concrete_wall_009` 2.6–6 m，`Terrain_City_Park` `aerial_grass_rock` 9 m）；
 > - 9 个玻璃 / 屋顶 / 钢构 / 招牌底板走 `NOISE` 表（粗糙度 + 法线噪声，部分覆盖 metallic）；
-> - 21 个自发光件走 `LAMPS` 表，**能量在 Godot 侧压低**（窗带 1.0–1.2、霓虹 2.1–2.4、路灯 3.4–3.8、信号 2.4–2.8、障碍灯 4.2）—— 曝光 1.06 下 ACES 不会把窗带冲成纯白；
+> - 21 个自发光件走 `LAMPS` 表，**能量在 Godot 侧压低**（窗带 1.0–1.2、霓虹 2.1–2.4、路灯 3.4–3.8、信号 2.4–2.8、障碍灯 4.2）—— 曝光 1.35 下 ACES 不会把窗带冲成纯白；
 > - `City_Concrete` / `_Dark` / `City_Pave` / `City_Parapet` / `City_Bridge` / `City_Pier` 也进 `WET` 表，雨天变湿 + 水膜高光；
 > - glb 自带的 `emission` 不再生效（`LAMPS` 覆盖），改夜景亮度只改 `LAMPS` 表。
 
@@ -175,8 +175,10 @@
 
 - `source/maps/lib/palette.py`：新增 `Terrain_City_Road` / `_Pave` / `_Park`、`City_*` 非发光与 21 个自发光材质；`NAME_PREFIXES` 加 `City`（`Terrain_City_*` 走已有的 `Terrain` 前缀）。
 - `source/maps/tokyo/scripts/layout.py`：`route_fillets()`（返回路线圆角表，`_route_polyline` 改为调它）—— 城市图用它切街块圆角；其它地图不调用。
-- `scripts/game/car_specs.gd`：`TRACKS["tokyo"]`（`weathers` = `city_night` / `night` / `sunset` / `dawn` / `overcast`，默认 `city_night`；`glow` 2.4；`art_spot2 = "high"`、`art_views` 机位微调）、`TRACK_ORDER` 追加 `tokyo`；`WEATHERS["city_night"]`（城市夜景专档）与 `WEATHER_ORDER` 追加。
+- `scripts/game/car_specs.gd`：`TRACKS["tokyo"]`（`weathers` = `night` / `sunset` / `dawn` / `overcast`，默认 `night`；`glow` 2.4；`art_spot2 = "high"`、`art_views` 机位微调）、`TRACK_ORDER` 追加 `tokyo`；通用 `night` 档加冷蓝 `ambient_color` (0.32, 0.38, 0.54) × `ambient` 1.05、月光 0.65、曝光 1.32、`headlight` 6.0，`sunset` / `dawn` / `overcast` 加 `headlight` 2.0–2.2；`WEATHER_ENV_KEYS` 加 `ambient_color` / `headlight`。
+- `scripts/game/session.gd`：`_build_environment()` 支持 `ambient_color`（给了就切 `AMBIENT_SOURCE_COLOR`），建车灯时把 `headlight` 倍率传给 `CarLights.build`。
+- `scripts/game/car_lights.gd`：`beam_scale`（`SPOT_ENERGY` × 天气倍率）；前照灯光锥改 range 60 / angle 32 / attenuation 0.65 / 俯角 3.5°（夜间照到 30–50 m 外路面）。
 - `scripts/game/map_materials.gd`：`TERRAIN_CITY_LAYERS` / `TERRAIN_CITY_UNIFORMS` + `apply()` 的 `Terrain_City` 分支；`MATERIALS` 加 11 条（3 地形 + 8 城市混凝土）；`NOISE` 加 9 条；`LAMPS` 加 21 条；`WET` 加 6 条。
 - `tools/test_model_map.gd`：`terrain_families` 加 `Terrain_City`。
 - `tools/capture_map_art.gd`：`TRACKS[<id>]["art_spot2"]`（`"high"` 强制第 2 张拍最高段）与 `art_views`（按机位名覆盖 `side` / `height` 等）；闭环图的起终点机位改读 `route.json` 的 `start.s`（atoll / alpine 是 0，与旧行为一致；tokyo 是 70 m）。
-- `locales/{zh_CN,en,ja}.json`：`map.tokyo.name`、`weather.city_night.name`。
+- `locales/{zh_CN,en,ja}.json`：`map.tokyo.name`。

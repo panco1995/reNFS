@@ -47,12 +47,18 @@ const E_INDICATOR := 6.0
 
 ## 前照灯光源（SpotLight3D）参数。挂 2 盏（左右各一，不投阴影）：白昼下
 ## 车灯贴图靠 emission 就能看出来，光源是为了暗处 / 隧道里照路面。
+## `SPOT_ENERGY` 是白天的基准值，实际能量 = SPOT_ENERGY × beam_scale —— 倍率由
+## 天气档的 `headlight` 给（session.gd 建灯时传进来，缺省 1.0；night 6.0，
+## 深色沥青 albedo 很低，4.0 在夜景里几乎照不出东西）。
+## 光锥（range 60 / angle 32 / attenuation 0.65 / 俯角 3.5°）按「夜间照到
+## 30–50 m 外的路面」调：range 45 + attenuation 0.8 在 40 m 处只剩 ~4% 能量。
 const SPOT_ENERGY := 4.0
-const SPOT_RANGE := 45.0
-const SPOT_ANGLE := 27.0
+const SPOT_RANGE := 60.0
+const SPOT_ANGLE := 32.0
 const SPOT_COLOR := Color(0.95, 0.97, 1.0)
-const SPOT_TILT_DEG := -4.0
+const SPOT_TILT_DEG := -3.5
 const SPOT_YAW_DEG := 2.5
+const SPOT_ATTENUATION := 0.65
 
 ## car_id → 各通道的节点名通配列表。
 ## indicator 列表不区分左右：匹配到的节点按几何 x 分到 ind_left / ind_right。
@@ -105,6 +111,8 @@ const CAR_MAP := {
 ## 前照灯开关（L 键切换）。默认关：白天开车不开灯，车灯由 DRL / 刹车 / 转向
 ## 各自按状态点亮；开了大灯才会亮前照灯 + 示宽尾灯，并打开 SpotLight 光源。
 var headlights_on := false
+## 前照灯 SpotLight 能量倍率（天气档 `headlight`；1.0 = 白天基准）。
+var beam_scale := 1.0
 ## 当前打着的转向灯：-1 左 / 1 右 / 0 无。
 var indicator := 0
 ## 双闪。
@@ -119,8 +127,10 @@ var _spots: Array[SpotLight3D] = []
 ## 按车模建一套灯光控制。body 必须是 vehicle 的直接子节点（CarModel.build 的
 ## 车身根节点，带 Y 轴 180° 朝向）；灯位按节点 → body 的局部变换链换算，
 ## 不依赖全局变换传播时机。
-static func build(car_id: String, body: Node3D, vehicle: Node3D) -> CarLights:
+static func build(car_id: String, body: Node3D, vehicle: Node3D,
+		p_beam_scale: float = 1.0) -> CarLights:
 	var lights := CarLights.new()
+	lights.beam_scale = maxf(p_beam_scale, 0.0)
 	lights._setup(car_id, body, vehicle)
 	return lights
 
@@ -243,10 +253,10 @@ func _add_spots(vehicle: Node3D, head_pts: Array) -> void:
 		var yaw := SPOT_YAW_DEG if side == 0 else -SPOT_YAW_DEG
 		spot.rotation_degrees = Vector3(SPOT_TILT_DEG, yaw, 0.0)
 		spot.light_color = SPOT_COLOR
-		spot.light_energy = SPOT_ENERGY
+		spot.light_energy = SPOT_ENERGY * beam_scale
 		spot.spot_range = SPOT_RANGE
 		spot.spot_angle = SPOT_ANGLE
-		spot.spot_attenuation = 0.8
+		spot.spot_attenuation = SPOT_ATTENUATION
 		spot.shadow_enabled = false
 		spot.visible = headlights_on
 		vehicle.add_child(spot)

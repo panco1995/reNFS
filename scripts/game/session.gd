@@ -215,7 +215,14 @@ func _build_environment() -> void:
 	sky.radiance_size = Sky.RADIANCE_SIZE_256
 	env.sky = sky
 
+	# 环境光：默认取自天空辐射（白天 HDRI / 渐变天空都靠它）；天气档给了 `ambient_color`
+	# 就切到纯色补光（color × `ambient`）—— 夜空在线性空间几乎为零，靠 SKY 环境光
+	# 照不亮楼影 / 背光面（见 CarSpecs.WEATHERS 的 night）。
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	var amb_col = env_cfg.get("ambient_color", null)
+	if amb_col is Color:
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = amb_col
 	env.ambient_light_energy = float(env_cfg.get("ambient", 1.0))
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
@@ -755,7 +762,9 @@ func _build_vehicle() -> bool:
 
 	## 车灯要等车身挂在 vehicle 下、transform 生效之后再建：灯位 / 左右判定
 	## 都要用节点的全局变换换算到车辆局部坐标。
-	lights = CarLights.build(car_id, body_mi, vehicle)
+	## 最后一个参数是天气给的 SpotLight 能量倍率（CarSpecs.WEATHERS 的 `headlight`，
+	## 缺省 1.0）：夜景里深色沥青反照率低，不放大照不出来。
+	lights = CarLights.build(car_id, body_mi, vehicle, float(env_cfg.get("headlight", 1.0)))
 	## 车内动态件同理：方向盘要绕转向柱轴转、指针要绕表盘中心摆，
 	## 都要按车模的零件树算，所以也在车身挂好之后建。
 	## 最后一项是眼点的逐车微调（CarSpecs 的 cockpit_eye）。

@@ -169,9 +169,13 @@ const MATERIALS := {
 		"tint": Color(0.72, 0.69, 0.64), "rough": 1.0, "normal": 1.00,
 	},
 	# --- 东京城市（tokyo）：街道 / 人行道 / 公园三层地形 + 混凝土城市构件（无 UV，三平面投影）
+	# 街道沥青的乘色比其它图的路面（Track_Asphalt 0.56）亮得多：夜景里深色沥青
+	# 线性 albedo 只有 ~0.07，街道又被楼群挡住月光，画面里会黑成一片（驾驶视角路面
+	# sRGB 亮度 ~0.04）。乘色 0.90 → 线性 albedo ~0.19，路灯下读得出沥青纹理和标线，
+	# 配合 CarSpecs night 档的冷蓝环境光补光（AMBIENT_SOURCE_COLOR）。
 	"Terrain_City_Road": {
 		"tex": "asphalt_04", "map": "triplanar", "tile": 7.0,
-		"tint": Color(0.58, 0.59, 0.62), "rough": 1.0, "normal": 0.80,
+		"tint": Color(0.90, 0.91, 0.93), "rough": 1.0, "normal": 0.80,
 	},
 	"Terrain_City_Pave": {
 		"tex": "concrete_wall_009", "map": "triplanar", "tile": 3.4,
@@ -722,7 +726,7 @@ const LAMPS := {
 	},
 	# --- 东京城市夜景（tokyo）：21 个自发光件，albedo / emission 色沿用
 	#     source/maps/lib/palette.py 的 emission(r, g, b)，**能量在 Godot 侧压低**（窗带
-	#     1.0..1.2、霓虹 ~2.2、路灯 ~3.6、信号 ~2.5、障碍灯 4.2）：城市夜景档曝光 1.0 下
+	#     1.0..1.2、霓虹 ~2.2、路灯 ~3.6、信号 ~2.5、障碍灯 4.2）：night 档曝光 1.32 下
 	#     ACES 会把 >1.5 的发光冲成纯白，压到这个量级窗带还看得出暖 / 冷 / 白的区别。
 	#     改夜景亮度只动这张表（glb 自带的 emission 会被覆盖）。
 	#     楼宇窗带（暖 / 冷 / 白）
