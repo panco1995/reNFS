@@ -98,6 +98,11 @@ var _out_of_world := false
 
 # camera state
 var body_mi: Node3D
+## 驾驶员角色（挂在 body_mi 下，变换单位）。车内视角只藏它的头盔，见 _apply_body_visibility。
+var driver: Node3D
+## 手跟方向盘的两骨 IK（CarDriverHands）。方向盘一转，握着轮缘的手跟着走。
+## 必须在方向盘第一次转动之前建表（它要记下转角 0 的轮圈姿态当基准）。
+var driver_hands: CarDriverHands
 var wheel_meshes: Array[Node3D] = []
 var _shake_cd := 0.0
 
@@ -779,6 +784,21 @@ func _build_vehicle() -> bool:
 	impact_fx.name = "ImpactFx"
 	impact_fx.setup(env_cfg)
 	add_child(impact_fx)
+
+	## 驾驶员角色放在最后挂：车灯 / 内饰都是按零件名在车身子树里找节点的，
+	## 角色挂得再早也不会撞名（Driver_Rig / Driver_Body / Driver_Helmet），
+	## 但放最后最省心 —— 角色不参与任何按名查找。
+	##
+	## 挂 body_mi（BodyModel）而不是 vehicle：BodyModel 自带 Y 轴 180° 的朝向修正
+	## （车模是 −Y 车头 / +Z 上，Godot 车辆朝 +Z），角色与车模同一套坐标，
+	## 跟着转一次就对了，自身变换保持单位。
+	driver = CarDriver.build(str(spec.get("driver", "")))
+	if driver != null:
+		body_mi.add_child(driver)
+		## 手跟方向盘：基准是「转角 0 的轮圈姿态」。interior 是在 _process 里才第一次
+		## 转方向盘的，这里建表拿到的就是原始姿态。
+		if interior != null:
+			driver_hands = CarDriverHands.build(driver, interior.steering_rim())
 	return true
 
 # ---------------------------------------------------------------- camera
@@ -821,6 +841,12 @@ func _apply_body_visibility() -> void:
 		body_mi.visible = not hide
 	for wm in wheel_meshes:
 		wm.visible = not hide
+	if driver != null:
+		## 车内视角：机位就在驾驶位眼点上，头盔壳会把画面整个包住 —— 藏头盔、
+		## 留身体（握方向盘的手臂和腿照常可见）。拍照模式相机在车外，头要露着。
+		## 引擎盖视角不用管：它把整个 body_mi 藏了，角色跟着一起没。
+		var in_cockpit := camera != null and not photo_mode and camera.view_id() == "cockpit"
+		CarDriver.set_head_visible(driver, not in_cockpit)
 
 ## V 键：切到下一个视角（循环）。
 ##
@@ -1117,6 +1143,9 @@ func _process(delta: float) -> void:
 		if vehicle.front_left_wheel != null:
 			steer = vehicle.front_left_wheel.rotation.y
 		interior.update(steer, vehicle.speed * 3.6, vehicle.motor_rpm)
+		## 手跟着轮缘走：读的是轮圈节点**刚刚更新完**的变换，所以要放在 interior.update 之后。
+		if driver_hands != null:
+			driver_hands.update()
 	if lights != null:
 		## 刹车灯跟物理刹车踏板（倒挡时油门/刹车输入会互换，brake_input 仍是
 		## 真正踩刹车那一路）；倒车灯跟真实挡位。

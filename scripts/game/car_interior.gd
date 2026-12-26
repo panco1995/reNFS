@@ -181,6 +181,15 @@ func wheel_center() -> Vector3:
 	return _vehicle_point(_rim)
 
 
+## 方向盘轮圈节点（没有就返回 null）。
+##
+## 手跟方向盘的 IK（CarDriverHands）拿它当基准：手跟着轮圈节点的**实际变换**走，
+## 不去重新推转向柱轴和转角 —— 斜柱子、转角正负号、STEERING_RATIO 都已经在
+## _update_wheel 里了，两边各算各的反而容易错位。
+func steering_rim() -> Node3D:
+	return _rim
+
+
 # ---------------------------------------------------------------- 方向盘
 
 func _collect_wheel_parts(root: Node3D) -> void:

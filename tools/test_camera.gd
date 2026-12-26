@@ -46,7 +46,8 @@ func _initialize() -> void:
 	print("=== 相机门禁 ===")
 	print("  视角表: 每项参数齐全   鼠标模式标对了")
 	print("  鼠标面: 车外绕车身转   引擎盖钉死   纵向位移无效   切视角偏转清零")
-	print("  视角面: V 键轮得完   FOV 与速度无关   车身显隐跟得上")
+	print("  视角面: V 键轮得完   FOV 与速度无关   车身显隐跟得上   驾驶员头盔显隐跟得上")
+	print("  车内面: 机位在眼点   方向盘跟前轮转   手跟方向盘走")
 	print("  距离面: 任何车速下 镜头离车的距离都等于视角表写死的值")
 	print("  拍照面: P 键进出   相机脱离车   车不被驾驶输入驱动   能上下转   退出后回到车")
 	await _run()
@@ -489,6 +490,7 @@ func _run_scene() -> void:
 	# --- 视角面：FOV 与车身显隐 ---
 	var fov_bad := ""
 	var body_bad := ""
+	var head_bad := ""
 	for i in CameraRig.VIEWS.size():
 		cam.set_view(i)
 		await _frames(4)
@@ -502,6 +504,19 @@ func _run_scene() -> void:
 			body_bad += "%s 的车身%s，应为%s；" % [str(spec["id"]),
 				"被藏起来了" if hidden else "还露着",
 				"藏起来" if want_hidden else "露着"]
+		## 驾驶员头盔：车内视角的机位就在眼点上，头盔必须藏；其它视角要露。
+		## 引擎盖视角车身整个藏了，角色跟着一起没，头盔的 visible 标志仍应为「露」。
+		var want_head := str(spec["id"]) != "cockpit"
+		if session.driver == null:
+			head_bad += "%s 这局没有驾驶员；" % str(spec["id"])
+		else:
+			var head := CarDriver.head_node(session.driver)
+			if head == null:
+				head_bad += "%s 找不到头盔节点 %s；" % [str(spec["id"]), CarDriver.HEAD_NODE]
+			elif head.visible != want_head:
+				head_bad += "%s 的头盔%s，应为%s；" % [str(spec["id"]),
+					"露着" if head.visible else "被藏了",
+					"露着" if want_head else "藏起来"]
 	if fov_bad != "":
 		_fail("[视角] " + fov_bad)
 	else:
@@ -510,6 +525,10 @@ func _run_scene() -> void:
 		_fail("[视角] " + body_bad)
 	else:
 		_ok("[视角] 第一人称视角藏车身、其它视角露车身")
+	if head_bad != "":
+		_fail("[视角] " + head_bad)
+	else:
+		_ok("[视角] 车内视角藏头盔、其它视角露头盔")
 
 	# --- 车内视角：机位落在驾驶位，方向盘跟着前轮转 ---
 	cam.set_view(_index_of("cockpit"))
@@ -535,11 +554,38 @@ func _run_scene() -> void:
 		_fail("[车内] 车内视角不该把车身藏起来（看不到方向盘和仪表台）")
 	else:
 		_ok("[车内] 车内视角保留车身（内饰可见）")
+	# 驾驶员：挂在 BodyModel 下、变换单位、头盔藏了、身体留着（握方向盘的手臂和腿可见）
+	if session.driver == null:
+		_fail("[车内] 这局没有驾驶员（CarSpecs.driver 缺失或资源不存在）")
+	elif session.driver.get_parent() != session.body_mi:
+		_fail("[车内] 驾驶员没挂在 BodyModel 下（挂在 %s）" % str(session.driver.get_parent()))
+	elif not session.driver.transform.is_equal_approx(Transform3D.IDENTITY):
+		_fail("[车内] 驾驶员变换不是单位（%s）" % str(session.driver.transform))
+	else:
+		var dhead := CarDriver.head_node(session.driver)
+		var dbody := CarDriver.body_node(session.driver)
+		if dhead == null or dbody == null:
+			_fail("[车内] 驾驶员缺 %s / %s 节点" % [CarDriver.HEAD_NODE, CarDriver.BODY_NODE])
+		elif dhead.visible:
+			_fail("[车内] 车内视角没藏头盔（机位在眼点上，画面会被头盔壳包住）")
+		elif not dbody.visible:
+			_fail("[车内] 车内视角把驾驶员身体也藏了（看不到握方向盘的手臂）")
+		else:
+			_ok("[车内] 驾驶员在驾驶位，头盔已藏、身体保留")
 	# 方向盘转角 = 前轮转角 × 转向比
+	var hands: CarDriverHands = session.driver_hands
+	var hand_before := Transform3D.IDENTITY
+	if hands != null and hands.is_active():
+		hand_before = hands.hand_pose("L")
 	Input.action_press("steer_left")
 	await _frames(50)
 	var wheel_angle: float = interior.steering_angle()
 	var road_angle: float = car.front_left_wheel.rotation.y
+	var hand_after := Transform3D.IDENTITY
+	var hand_stretch := 0.0
+	if hands != null and hands.is_active():
+		hand_after = hands.hand_pose("L")
+		hand_stretch = maxf(hands.stretch("L"), hands.stretch("R"))
 	Input.action_release("steer_left")
 	if absf(wheel_angle) < 0.05:
 		_fail("[车内] 打左舵时方向盘没转（转角 %.3f rad）" % wheel_angle)
@@ -549,6 +595,19 @@ func _run_scene() -> void:
 	else:
 		_ok("[车内] 方向盘跟着前轮转（方向盘 %.1f°，前轮 %.1f°）" % [
 			rad_to_deg(wheel_angle), rad_to_deg(road_angle)])
+	# 手跟方向盘：握着轮缘的手必须跟着转，而且不能被拉离轮缘
+	if hands == null or not hands.is_active():
+		_fail("[车内] 手跟方向盘的 IK 没建起来（driver_hands=%s）" % str(hands))
+	else:
+		var hand_moved := hand_after.origin.distance_to(hand_before.origin)
+		if hand_moved < 0.05:
+			_fail("[车内] 方向盘转了 %.1f°，握方向盘的手却没动（位移 %.3f m）" % [
+				rad_to_deg(wheel_angle), hand_moved])
+		elif hand_stretch > 1e-3:
+			_fail("[车内] 手被拉离轮缘 %.1f mm" % (hand_stretch * 1000.0))
+		else:
+			_ok("[车内] 手跟着方向盘走（左手腕位移 %.3f m，离轮缘 %.2f mm）" % [
+				hand_moved, hand_stretch * 1000.0])
 
 	# --- 距离面：提速过程中距离恒定 ---
 	#
@@ -622,6 +681,29 @@ func _check_photo_mode(main: Node, session: RaceSession, cam: CameraRig, car: Ve
 	# 先把车停稳：拍照模式的机位断言要的是静止状态下的机位。
 	session.reset_car()
 	await _frames(40)
+
+	# --- 0) 驾驶员头盔：车内视角藏头，进拍照模式（相机在车外）要露出来 ---
+	if session.driver != null:
+		cam.set_view(_index_of("cockpit"))
+		await _frames(V_SETTLE)
+		var head := CarDriver.head_node(session.driver)
+		if head == null:
+			_fail("[拍照] 找不到驾驶员头盔节点 %s" % CarDriver.HEAD_NODE)
+		elif head.visible:
+			_fail("[拍照] 车内视角没藏头盔")
+		else:
+			await _tap_key(KEY_P)
+			await _frames(4)
+			var shown := head.visible
+			await _tap_key(KEY_P)
+			await _frames(4)
+			if not shown:
+				_fail("[拍照] 拍照模式里头盔还藏着（相机在车外，头要露着）")
+			elif head.visible:
+				_fail("[拍照] 退出拍照模式后头盔没藏回去")
+			else:
+				_ok("[拍照] 车内视角藏头盔 → 拍照模式露头盔 → 退出后藏回去")
+
 	cam.set_view(_index_of("close"))
 	await _frames(V_SETTLE)
 

@@ -1,0 +1,250 @@
+{
+  "bones": [
+    "hips",
+    "spine",
+    "chest",
+    "neck",
+    "head",
+    "shoulder.L",
+    "upperarm.L",
+    "forearm.L",
+    "hand.L",
+    "shoulder.R",
+    "upperarm.R",
+    "forearm.R",
+    "hand.R",
+    "thigh.L",
+    "shin.L",
+    "foot.L",
+    "thigh.R",
+    "shin.R",
+    "foot.R"
+  ],
+  "cars": {
+    "911_gt1": {
+      "seat_x": 0.3,
+      "cushion_top": 0.2701,
+      "recline_deg": 14.0,
+      "hip": [
+        0.3,
+        -0.2939,
+        0.3501
+      ],
+      "reach_L": 0.4564,
+      "reach_R": 0.4572,
+      "grip_err_L": 0.0,
+      "grip_err_R": 0.0,
+      "knee_L": [
+        0.39,
+        -0.711,
+        0.3998
+      ],
+      "ankle_L": [
+        0.39,
+        -1.0698,
+        0.212
+      ],
+      "ankle_R": [
+        0.21,
+        -1.0802,
+        0.2335
+      ],
+      "floor_L": 0.125,
+      "floor_R": 0.14,
+      "foot_pitch_L_deg": 20.0,
+      "foot_pitch_R_deg": 40.0,
+      "toe_L": [
+        0.39,
+        -1.2748,
+        0.2334
+      ],
+      "toe_R": [
+        0.21,
+        -1.2656,
+        0.3237
+      ],
+      "toe_over_L": 0.0,
+      "toe_over_R": 0.0
+    },
+    "996_turbo": {
+      "seat_x": 0.365,
+      "cushion_top": 0.3151,
+      "recline_deg": 13.0,
+      "hip": [
+        0.365,
+        0.0306,
+        0.3951
+      ],
+      "reach_L": 0.4786,
+      "reach_R": 0.4786,
+      "grip_err_L": 0.0,
+      "grip_err_R": 0.0,
+      "knee_L": [
+        0.455,
+        -0.3864,
+        0.4448
+      ],
+      "ankle_L": [
+        0.455,
+        -0.7513,
+        0.2691
+      ],
+      "ankle_R": [
+        0.275,
+        -0.7513,
+        0.2691
+      ],
+      "floor_L": 0.1775,
+      "floor_R": 0.1775,
+      "foot_pitch_L_deg": 30.0,
+      "foot_pitch_R_deg": 30.0,
+      "toe_L": [
+        0.455,
+        -0.9495,
+        0.3258
+      ],
+      "toe_R": [
+        0.275,
+        -0.9495,
+        0.3258
+      ],
+      "toe_over_L": 0.0,
+      "toe_over_R": 0.0
+    },
+    "f40": {
+      "seat_x": 0.33,
+      "cushion_top": 0.2787,
+      "recline_deg": 13.0,
+      "hip": [
+        0.33,
+        0.1304,
+        0.3587
+      ],
+      "reach_L": 0.4605,
+      "reach_R": 0.4605,
+      "grip_err_L": 0.0,
+      "grip_err_R": 0.0,
+      "knee_L": [
+        0.42,
+        -0.2866,
+        0.4085
+      ],
+      "ankle_L": [
+        0.42,
+        -0.6648,
+        0.2636
+      ],
+      "ankle_R": [
+        0.24,
+        -0.6648,
+        0.2636
+      ],
+      "floor_L": 0.172,
+      "floor_R": 0.172,
+      "foot_pitch_L_deg": 30.0,
+      "foot_pitch_R_deg": 30.0,
+      "toe_L": [
+        0.42,
+        -0.863,
+        0.3203
+      ],
+      "toe_R": [
+        0.24,
+        -0.863,
+        0.3203
+      ],
+      "toe_over_L": 0.0,
+      "toe_over_R": 0.0
+    },
+    "tesla_model_y": {
+      "seat_x": 0.37,
+      "cushion_top": 0.5423,
+      "recline_deg": 15.0,
+      "hip": [
+        0.37,
+        0.0143,
+        0.6223
+      ],
+      "reach_L": 0.4839,
+      "reach_R": 0.4839,
+      "grip_err_L": 0.0,
+      "grip_err_R": 0.0,
+      "knee_L": [
+        0.46,
+        -0.4028,
+        0.672
+      ],
+      "ankle_L": [
+        0.46,
+        -0.7246,
+        0.4261
+      ],
+      "ankle_R": [
+        0.28,
+        -0.7246,
+        0.4261
+      ],
+      "floor_L": 0.3345,
+      "floor_R": 0.3345,
+      "foot_pitch_L_deg": 30.0,
+      "foot_pitch_R_deg": 30.0,
+      "toe_L": [
+        0.46,
+        -0.9228,
+        0.4828
+      ],
+      "toe_R": [
+        0.28,
+        -0.9228,
+        0.4828
+      ],
+      "toe_over_L": 0.0,
+      "toe_over_R": 0.0
+    },
+    "santana_2003": {
+      "seat_x": 0.37,
+      "cushion_top": 0.4778,
+      "recline_deg": 14.0,
+      "hip": [
+        0.37,
+        0.0294,
+        0.5578
+      ],
+      "reach_L": 0.4477,
+      "reach_R": 0.4477,
+      "grip_err_L": 0.0,
+      "grip_err_R": 0.0,
+      "knee_L": [
+        0.46,
+        -0.3876,
+        0.6075
+      ],
+      "ankle_L": [
+        0.46,
+        -0.7303,
+        0.3916
+      ],
+      "ankle_R": [
+        0.28,
+        -0.7303,
+        0.3916
+      ],
+      "floor_L": 0.3,
+      "floor_R": 0.3,
+      "foot_pitch_L_deg": 30.0,
+      "foot_pitch_R_deg": 30.0,
+      "toe_L": [
+        0.46,
+        -0.9285,
+        0.4483
+      ],
+      "toe_R": [
+        0.28,
+        -0.9285,
+        0.4483
+      ],
+      "toe_over_L": 0.0,
+      "toe_over_R": 0.0
+    }
+  }
+}

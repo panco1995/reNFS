@@ -522,6 +522,10 @@ const PAINT_SCHEMES := {
 ##
 ## 车模来自 source/vehicles 建模导出的 GLB（`assets/vehicles/<资产>/exports/*.glb`），
 ## 用 CarModel.build 加载、CarModel.apply_paint 换漆；轮组枢轴、零件命名都保留。
+##
+## `driver` 是驾驶员角色的 GLB（`assets/characters/driver_casual/driver_<资产>.glb`）：
+## 该车坐姿已烘成 rest pose、坐标就是车辆坐标，用 CarDriver.build 加载后挂在
+## BodyModel 下（BodyModel 自带 Y 轴 180° 的朝向修正，角色不能再转一次）。
 const CARS := {
 	"gt1": {
 		"id": "gt1",
@@ -530,6 +534,7 @@ const CARS := {
 		"cn": "勒芒 GT1 街道版 · 四驱",
 		"tagline": "3.6 L 双涡轮水平对置六缸 · 1120 kg",
 		"glb": "res://assets/vehicles/911_gt1/exports/GT1_game.glb",
+		"driver": "res://assets/characters/driver_casual/driver_911_gt1.glb",
 		"thumb": "res://generated/ui/car_gt1.png",
 		"plate": "RNFS 911",
 		"mass": 1120.0,
@@ -598,6 +603,7 @@ const CARS := {
 		"cn": "996 世代双涡轮宽体 · 四驱",
 		"tagline": "3.6 L 双涡轮水平对置六缸 · 1540 kg",
 		"glb": "res://assets/vehicles/996_turbo/exports/996_game.glb",
+		"driver": "res://assets/characters/driver_casual/driver_996_turbo.glb",
 		"thumb": "res://generated/ui/car_996.png",
 		"plate": "RNFS 996",
 		"mass": 1540.0,
@@ -661,6 +667,7 @@ const CARS := {
 		"cn": "1987 中置 V8 双涡轮 · 后驱",
 		"tagline": "3.0 L 双涡轮 V8 · 1369 kg",
 		"glb": "res://assets/vehicles/f40/exports/F40_game.glb",
+		"driver": "res://assets/characters/driver_casual/driver_f40.glb",
 		"thumb": "res://generated/ui/car_f40.png",
 		"plate": "RNFS F40",
 		"mass": 1369.0,
@@ -727,6 +734,7 @@ const CARS := {
 		"cn": "2020 长续航双电机 · 纯电四驱",
 		"tagline": "双电机纯电 · 单速 · 2000 kg",
 		"glb": "res://assets/vehicles/tesla_model_y/exports/ModelY_game.glb",
+		"driver": "res://assets/characters/driver_casual/driver_tesla_model_y.glb",
 		"thumb": "res://generated/ui/car_model_y.png",
 		"plate": "RNFS MY1",
 		"mass": 2000.0,
@@ -790,6 +798,7 @@ const CARS := {
 		"cn": "2003 普桑 1.8L · 前驱",
 		"tagline": "1.8 L 自然吸气四缸 · 1040 kg",
 		"glb": "res://assets/vehicles/santana_2003/exports/Santana_game.glb",
+		"driver": "res://assets/characters/driver_casual/driver_santana_2003.glb",
 		"thumb": "res://generated/ui/car_santana.png",
 		"plate": "RNFS SAN",
 		"mass": 1040.0,

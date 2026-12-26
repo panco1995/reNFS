@@ -13,6 +13,12 @@ extends SceneTree
 ## 6) 车牌：前后两块 Plate_Front / Plate_Rear 都在、材质名 Plate_Base、带 0..1 平面 UV；
 ##    合并后车身里只剩 1 份车牌材质且就是 CarPlate.material_for(cid)（号码贴图来自
 ##    CarSpecs.CARS[cid].plate）—— 丢 UV / 号码串错 / 漏车都是静默故障。
+## 7) 驾驶员：CarSpecs 给了 driver 路径、资源在、节点名 / 19 根骨 / 蒙皮完整、
+##    挂上车身后变换是单位（坐姿已烘成 rest pose，不能再转 / 挪）、头盔能单独藏
+##    （车内视角要藏头留身）、整个人在车身包围盒里、并且坐在方向盘那一侧 ——
+##    挂错父节点 / 忘了朝向会让角色飞到车外或坐到副驾，全是静默故障。
+## 8) 手跟方向盘：满舵扫一遍，两只手始终钉在轮缘上（不被拉离）、骨长不变、
+##    回正后逐位回到原始坐姿（不累积误差）。
 ##
 ## 跑法：
 ## godot --headless --fixed-fps 60 --path . -s res://tools/test_carmodel.gd
@@ -79,6 +85,35 @@ func _collect_plate_nodes(node: Node, out: Array) -> void:
 		out.append(node)
 	for c in node.get_children():
 		_collect_plate_nodes(c, out)
+
+
+## node 子树里所有网格的包围盒，换算到 space_root 的局部坐标（不含 space_root 自身的变换）。
+func _aabb_in_space(space_root: Node3D, node: Node) -> AABB:
+	var xf := Transform3D.IDENTITY
+	var n: Node = node
+	while n != null and n != space_root:
+		if n is Node3D:
+			xf = (n as Node3D).transform * xf
+		n = n.get_parent()
+	var acc: Array = []
+	_collect_aabb(node, xf, acc)
+	if acc.is_empty():
+		return AABB()
+	var out: AABB = acc[0]
+	for i in range(1, acc.size()):
+		out = out.merge(acc[i])
+	return out
+
+
+## xf = node 的父空间 → space_root。node 自己的网格按 xf 计入，子节点逐层累乘。
+func _collect_aabb(node: Node, xf: Transform3D, acc: Array) -> void:
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		acc.append(xf * (node as MeshInstance3D).get_aabb())
+	for c in node.get_children():
+		var cx := xf
+		if c is Node3D:
+			cx = xf * (c as Node3D).transform
+		_collect_aabb(c, cx, acc)
 
 
 func _lamp_channels(cid: String, body: Node3D) -> Dictionary:
@@ -265,11 +300,146 @@ func _test_car(cid: String) -> void:
 	if plate_count != 1:
 		_fail("%s: expected 1 plate material after merge (front + rear share it), got %d" % [cid, plate_count])
 
+	# 7) 驾驶员：挂得上、节点 / 骨架 / 蒙皮完整、变换单位、头盔能单独藏、位置对
+	var driver_path := str(spec.get("driver", ""))
+	var drv: Node3D = null
+	var drv_bones := 0
+	var hands_summary := ""
+	if driver_path == "":
+		_fail("%s: CarSpecs 里没有 driver 字段" % cid)
+	elif not ResourceLoader.exists(driver_path):
+		_fail("%s: 驾驶员资源不存在（%s）" % [cid, driver_path])
+	else:
+		drv = CarDriver.build(driver_path)
+		if drv == null:
+			_fail("%s: 驾驶员加载失败（%s）" % [cid, driver_path])
+	if drv != null:
+		var body3d := merged["body"] as Node3D
+		body3d.add_child(drv)
+		if not drv.transform.is_equal_approx(Transform3D.IDENTITY):
+			_fail("%s: 驾驶员变换不是单位（%s）—— 坐姿已烘成 rest pose，不能再转 / 挪" % [cid, str(drv.transform)])
+		## 挂 BodyModel 与挂 scene_root 等价的前提：scene_root 自己的变换是单位。
+		var scene_root: Node3D = null
+		for c in body3d.get_children():
+			if (c as Node).find_child("Body_Shell", true, false) != null:
+				scene_root = c as Node3D
+				break
+		if scene_root == null:
+			_fail("%s: BodyModel 下找不到带 Body_Shell 的 scene_root" % cid)
+		elif not scene_root.transform.is_equal_approx(Transform3D.IDENTITY):
+			_fail("%s: scene_root 变换不是单位 —— 驾驶员挂 BodyModel 与挂 scene_root 不等价，session 的挂法要改" % cid)
+
+		var skel := CarDriver.skeleton(drv)
+		var dbody := CarDriver.body_node(drv)
+		var dhead := CarDriver.head_node(drv)
+		if skel == null:
+			_fail("%s: 驾驶员缺骨架节点 %s" % [cid, CarDriver.RIG_NODE])
+		else:
+			drv_bones = skel.get_bone_count()
+			if drv_bones != CarDriver.BONE_COUNT:
+				_fail("%s: 驾驶员骨架 %d 根骨，应为 %d" % [cid, drv_bones, CarDriver.BONE_COUNT])
+		for part: Node3D in [dbody, dhead]:
+			if part == null:
+				_fail("%s: 驾驶员缺网格节点（%s / %s 至少一个不在）" % [cid, CarDriver.BODY_NODE, CarDriver.HEAD_NODE])
+				continue
+			var mi := part as MeshInstance3D
+			if mi == null or mi.mesh == null:
+				_fail("%s: 驾驶员网格 %s 没有网格数据" % [cid, str(part.name)])
+			elif mi.skin == null:
+				_fail("%s: 驾驶员网格 %s 没有蒙皮" % [cid, str(part.name)])
+			elif skel != null and mi.get_node_or_null(mi.skeleton) != skel:
+				_fail("%s: 驾驶员网格 %s 没绑在 %s 上" % [cid, str(part.name), CarDriver.RIG_NODE])
+
+		## 头盔能单独藏（车内视角藏头留身）
+		CarDriver.set_head_visible(drv, false)
+		if dhead != null and dhead.visible:
+			_fail("%s: 藏头盔没生效" % cid)
+		if dbody != null and not dbody.visible:
+			_fail("%s: 藏头盔把身体也藏了" % cid)
+		CarDriver.set_head_visible(drv, true)
+		if dhead != null and not dhead.visible:
+			_fail("%s: 露头盔没生效" % cid)
+
+		## 位置：整个人在车身包围盒里，且在方向盘那一侧（两边都在资产坐标里比）
+		var dbox := _aabb_in_space(drv, drv)
+		var cbox: AABB = merged["bounds"]
+		if not cbox.grow(0.02).encloses(dbox):
+			_fail("%s: 驾驶员不在车身包围盒里（角色 %s，车身 %s）" % [cid, str(dbox), str(cbox)])
+		var car_scene := (load(glb) as PackedScene).instantiate() as Node3D
+		var rim := car_scene.find_child("Interior_SteeringWheel_Rim", true, false) as Node3D
+		if rim == null:
+			_fail("%s: 原始零件树里找不到 Interior_SteeringWheel_Rim" % cid)
+		else:
+			var rim_x := _aabb_in_space(car_scene, rim).get_center().x
+			var drv_x := dbox.get_center().x
+			if absf(rim_x) < 0.05:
+				_fail("%s: 方向盘轮心在车辆中轴上（x=%.3f），左右没法判" % [cid, rim_x])
+			elif signf(drv_x) != signf(rim_x):
+				_fail("%s: 驾驶员和方向盘不在同一侧（角色 x=%.3f，方向盘 x=%.3f）" % [cid, drv_x, rim_x])
+			elif absf(drv_x - rim_x) > 0.25:
+				_fail("%s: 驾驶员离方向盘太远（%.3f m）" % [cid, absf(drv_x - rim_x)])
+		car_scene.free()
+
+	# 8) 手跟方向盘：满舵扫一遍，手不离轮缘、骨长不变、回正后逐位复位
+	if drv != null:
+		var fit_in := CarInterior.build(merged["body"] as Node3D,
+			float(spec.get("max_rpm", 8000.0)), float(spec.get("gauge_speed_full", 320.0)))
+		## §4 的摘要把方向盘转过（steer 0.5），建表前先回正 —— 基准必须是转角 0。
+		fit_in.update(0.0, 0.0, 0.0)
+		var hands := CarDriverHands.build(drv, fit_in.steering_rim())
+		if not hands.is_active() or hands.arm_count() != 2:
+			_fail("%s: 手跟方向盘没建起来（active=%s arms=%d）" % [cid, str(hands.is_active()), hands.arm_count()])
+		else:
+			var rest_l := hands.hand_pose("L")
+			var rest_r := hands.hand_pose("R")
+			var rest_el := hands.elbow_position("L")
+			var rest_sh := hands.shoulder_position("L")
+			var len1 := rest_sh.distance_to(rest_el)
+			var len2 := rest_el.distance_to(rest_l.origin)
+			var max_deg := float(spec.get("max_steer_deg", 35.0))
+			var worst_stretch := 0.0
+			var worst_len := 0.0
+			var worst_prot := 0.0
+			var moved := 0.0
+			for i in range(-10, 11):
+				var deg := max_deg * float(i) / 10.0
+				fit_in.update(deg_to_rad(deg), 0.0, 1000.0)
+				hands.update()
+				for s: String in ["L", "R"]:
+					worst_stretch = maxf(worst_stretch, hands.stretch(s))
+					worst_prot = maxf(worst_prot, hands.protraction(s))
+					var sh := hands.shoulder_position(s)
+					var el := hands.elbow_position(s)
+					var wr := hands.hand_pose(s).origin
+					worst_len = maxf(worst_len, absf(sh.distance_to(el) - len1))
+					worst_len = maxf(worst_len, absf(el.distance_to(wr) - len2))
+				moved = maxf(moved, hands.hand_pose("L").origin.distance_to(rest_l.origin))
+			## 回正：姿态必须逐位回到建表时的坐姿（锁骨前伸过也要退回去）
+			fit_in.update(0.0, 0.0, 0.0)
+			hands.update()
+			var back := maxf(
+				hands.hand_pose("L").origin.distance_to(rest_l.origin),
+				hands.hand_pose("R").origin.distance_to(rest_r.origin))
+			back = maxf(back, hands.elbow_position("L").distance_to(rest_el))
+			back = maxf(back, hands.shoulder_position("L").distance_to(rest_sh))
+			if worst_stretch > 1e-4:
+				_fail("%s: 手被拉离轮缘 %.1f mm（满舵扫 %d°）" % [cid, worst_stretch * 1000.0, int(max_deg)])
+			if worst_len > 1e-4:
+				_fail("%s: 手臂骨长变了 %.2f mm" % [cid, worst_len * 1000.0])
+			if moved < 0.10:
+				_fail("%s: 方向盘转到底手却没动（位移 %.3f m）" % [cid, moved])
+			if back > 1e-5:
+				_fail("%s: 回正后手臂没回到原始坐姿（偏差 %.3f mm）" % [cid, back * 1000.0])
+			if worst_prot > CarDriverHands.MAX_PROTRACT + 1e-6:
+				_fail("%s: 锁骨前伸 %.1f mm 超过上限 %.1f mm" % [
+					cid, worst_prot * 1000.0, CarDriverHands.MAX_PROTRACT * 1000.0])
+			hands_summary = "hands ok (前伸≤%.0fmm)" % (worst_prot * 1000.0)
+
 	if _fails == 0:
-		_ok("%s: %d -> %d nodes, spots=%d, lamps %d -> %d, needles=%d, steer=%.2f, glass=%d, lens=%d, carbon=%d" % [
+		_ok("%s: %d -> %d nodes, spots=%d, lamps %d -> %d, needles=%d, steer=%.2f, glass=%d, lens=%d, carbon=%d, driver bones=%d, %s" % [
 			cid, raw_nodes, merged_nodes, int(ch["spot_count"]),
 			int(raw_ch["lamp_count"]), int(ch["lamp_count"]),
-			int(in_["needles"]), float(in_["steer"]), glass_count, lens_count, carbon_count])
+			int(in_["needles"]), float(in_["steer"]), glass_count, lens_count, carbon_count, drv_bones, hands_summary])
 
 	_free_model(merged)
 	_free_model(raw)
