@@ -23,4 +23,4 @@
 
 - **`auto_test` 不在 CI 跑**：要窗口（合成鼠标事件过不了无头命中测试），只在本地 `make test-auto`；CI 只跑无头门禁。
 - **资产重建没有一致性校验**：`make maps` / `make vehicles` 重建后要自己跑对应门禁（`make test-map` / `make test-suspension` + `make gaps`）。
-- **地图 2 张**：`atoll`（4.6 km 环岛）与 `alpine`（4.4 km 山地），见 [`assets/maps/README.md`](../assets/maps/README.md)。
+- **地图 4 张**：`atoll`（4.6 km 环岛）、`alpine`（4.4 km 山地）、`cliff`（4.83 km 海岸悬崖，开放路线）、`tokyo`（4.73 km 城市夜景），见 [`assets/maps/README.md`](../assets/maps/README.md)。

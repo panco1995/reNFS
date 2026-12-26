@@ -8,6 +8,7 @@
 | **地图源码** | 模型地图的 Blender 工作区（脚本 / `.blend`） | `source/maps/<id>/`（`.gdignore`） | `make maps` 重新构建 |
 | **车模 GLB** | 五辆程序化 PBR 车辆的 GLB（保留完整零件树） | `assets/vehicles/<id>/exports/`（入库） | 见 [`assets/vehicles/README.md`](../assets/vehicles/README.md) |
 | **车模源码** | 五辆车的 Blender 工作区（`.blend` + 建模脚本 + 零件清单 + 验证渲染）与工具脚本 | `source/vehicles/<id>/`、`source/vehicles/tools/`（`.gdignore`） | `make vehicles` 重新导出；工具见 [`source/vehicles/tools/README.md`](../source/vehicles/tools/README.md) |
+| **驾驶员角色** | 五车各一份坐姿烘死的角色 GLB（`driver_<资产>.glb`，身体 + 头盔两个蒙皮网格） | `assets/characters/driver_casual/`（入库）、`source/characters/driver/`（`.gdignore`） | 游戏侧 `scripts/core/car_driver.gd`（`CarDriver`）；车内视角藏头盔、手跟方向盘由 `car_driver_hands.gd` 两骨 IK；资产说明见 [`source/characters/driver/README.md`](../source/characters/driver/README.md) |
 | **第三方库** | 车辆物理 GEVP（MIT） | `addons/gevp/`（入库） | 含多处 reNFS 补丁，见[车辆物理与配色](vehicle-physics.md) |
 | **地图 PBR 贴图** | CC0 贴图（albedo / 法线 / ORM，1k JPG） | `assets/textures/pbr/`（入库） | Poly Haven CC0，见 [`assets/textures/README.md`](../assets/textures/README.md)；映射表在 `scripts/game/map_materials.gd` |
 | **天空 HDRI** | CC0 全景 HDRI（4k equirect HDR） | `assets/textures/sky/`（入库） | Poly Haven CC0，见 [`assets/textures/README.md`](../assets/textures/README.md)；按地图配在 `CarSpecs.TRACKS` 的 `sky_hdri` / `sky_rotation` / `sky_energy` |
@@ -17,15 +18,15 @@
 
 ## 模型地图
 
-`assets/maps/<id>/`：`<id>.glb` + `<id>.route.json` + `<id>_shot_1..3.png`（选图页四宫格里的 3 张实机景色照；第 4 格是选图页用中心线现画的路线图）。约定、`COL_*` 碰撞命名、做新图的步骤都写在 [`assets/maps/README.md`](../assets/maps/README.md)。
+`assets/maps/<id>/`：`<id>.glb` + `<id>.route.json` + `<id>_shot_1..3.png`（选图页四宫格里的 3 张实机景色照；第 4 格是选图页用中心线现画的路线图；tokyo 另有白天档景照 `<id>_shot_day_1..3.png`，不入四宫格）。约定、`COL_*` 碰撞命名、做新图的步骤都写在 [`assets/maps/README.md`](../assets/maps/README.md)。
 
-glb 本身只有纯色材质；写实材质在 Godot 侧按**材质名**补：`scripts/game/map_materials.gd`（`MATERIALS` 表：贴图集 / 平铺米数 / 投影方式 / 色调 / 粗糙度倍率 / 法线强度；`NOISE` 表：无贴图材质叠粗糙度 / 法线噪声，可选条纹板条与金属度）+ `scripts/game/terrain_blend.gdshader`（atoll 地形沙 / 土 / 礁石三层按顶点色 masks 混合、三平面投影）与 `scripts/game/terrain_alpine.gdshader`（alpine 地形草甸 / 裸岩 / 积雪三层，同按 masks 归一化混合，双尺度采样压平铺重复）。Blender 与 Godot 两端在材质名 / 顶点色 / UV / 节点名上的约定见 [`docs/blender-godot.md`](blender-godot.md)。
+glb 本身只有纯色材质；写实材质在 Godot 侧按**材质名**补：`scripts/game/map_materials.gd` 的分表（`MATERIALS` 贴图集 / 平铺米数 / 投影方式 / 色调 / 粗糙度倍率 / 法线强度；`NOISE` 无贴图材质叠粗糙度 / 法线噪声；`FOLIAGE` / `WATER` / `SWIM` / `CORAL` / `WINDOW` / `WALL` / `LAMPS` / `NIGHT_DIM` / `WET` 按材质名换 shader / 自发光能量 / 夜间压暗 / 雨湿），再加上地形 shader：`scripts/game/terrain_blend.gdshader`（atoll 地形沙 / 土 / 礁石三层按顶点色 masks 混合、三平面投影）与 `scripts/game/terrain_alpine.gdshader`（alpine 草甸 / 裸岩 / 积雪，cliff 草甸 / 裸岩 / 干草与 tokyo 街道 / 人行道 / 公园复用它，同样三层按 masks 归一化混合、双尺度采样压平铺重复），建筑走 `building_window.gdshader`（程序化窗户，随天气 `window_glow` 收放）与 `city_wall.gdshader`（混凝土外墙）。各表含义与 Blender 与 Godot 两端在材质名 / 顶点色 / UV / 节点名上的约定见 [`docs/blender-godot.md`](blender-godot.md)。
 
 ```bash
-make maps MAP=atoll      # Blender 侧重新构建 → assets/maps/atoll/（MAP=alpine 构山地）
-make map-check MAP=atoll # Blender 侧验收（轴向 / 碰撞网格 / 面数预算 / 场景内容）
-make map-shot MAP=atoll  # 选图页的 3 张实机景色照（自由机位、不拍车，要开窗口）
-make test-map            # Godot 侧模型地图门禁（MAP=atoll|alpine；test-map-all 逐张跑）
+make maps MAP=tokyo      # Blender 侧重新构建 → assets/maps/<id>/（MAP=atoll|alpine|cliff|tokyo，缺省 atoll）
+make map-check MAP=tokyo # Blender 侧验收（轴向 / 碰撞网格 / 面数预算 / 场景内容）
+make map-shot MAP=tokyo  # 选图页的 3 张实机景色照（自由机位、不拍车，要开窗口）
+make test-map            # Godot 侧模型地图门禁（MAP=atoll|alpine|cliff|tokyo；test-map-all 逐张跑）
 ```
 
 ## 车辆

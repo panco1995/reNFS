@@ -77,7 +77,7 @@ assets/maps/<id>/
 - 街景（`props.py`，全部先过 `layout.pad_on()` + 路线净空 + `Spacing(2.5)`，没有一件悬空）：路灯 **934**（3 盏/街块边，暖 595 / 冷 339）、信号灯 138、售货机 90、**行道树 647**（2 套共享 mesh）、**电线杆 523 + 电线 495 跨**、**停放车 934**（7 色，贴路缘停在赛道不走的街边）、**公交站 136**（3 套原型，带顶棚 + 长椅 + 广告灯箱）、街道小品 156 长椅 + 397 垃圾桶 + 341 配电箱 + 362 路牌（3 套路牌色）。`verify` 的 `city_props_on_sidewalk_pads` 验 3724 个街面道具 `off_pad = 0`、z 偏差 ≤ 0.03 m。
 - 植被：4 个公园街块里的阔叶树 128 + 针叶树 53 + 灌木 330 + 草 1000（`flora_kit`，Godot 走 foliage shader）。
 - 地形：`Terrain_City_Ground`（5 m 细格 ±640 × ±780 m，外圈几何增长到 ±2.2 km；z −0.25..0 m，只在街面路段向下挖 0.25 m 让路面齐平）；顶点色 `masks` R 街道沥青 / G 人行道 / B 公园，材质 `Terrain_City_Road` / `_Pave` / `_Park`；Godot 侧复用 `terrain_alpine.gdshader`（`MapMaterials.TERRAIN_CITY_LAYERS` / `TERRAIN_CITY_UNIFORMS`，材质族名 `Terrain_City`：`Pave` 接 `grass_*`、`Road` 接 `rock_*`、`Park` 接 `snow_*`）。`COL_Terrain` 是 8 m 步长地面碰撞片。
-- 夜景灯光：**25 个自发光材质**（窗带暖 / 冷 / 白三档 × 亮 / 暗档 + `City_Window_TV` 电视蓝光、8 色霓虹、暖 / 冷路灯、红 / 绿信号灯、楼顶障碍灯、地标塔身灯带、屋顶广告屏），glb 里带 `emission_strength` 1.3–5.0，Godot 侧由 `MapMaterials.LAMPS` 显式接管并把能量压低（亮窗档 1.25–1.45 / 暗窗档 0.34–0.42 / TV 0.75、霓虹 2.0–2.4、路灯 2.8–3.0、信号 2.4–2.8、障碍灯 4.2、大面积白灯条 1.0），避免夜景曝光下 ACES 把窗带冲成纯白；亮窗芯 / 霓虹刚好过夜色档辉光阈值 1.10 起小光晕，白灯条压在阈值下不起团状雾。**8 个窗户材质**（7 个 `City_Window_*` + `City_Window_Dark`）走 `MapMaterials.WINDOW` 表 → `building_window.gdshader`（程序化窗户：4 种室内样式、窗框 / 竖梃 / 横档、污渍、每窗亮度抖动；夜间写实结构：窗洞进深暗环 + 檐影、室内视差、按墙面世界坐标的片区亮暗分组、玻璃 Fresnel 反光、店面纵深；发光强度随天气 `window_glow` 线性收放，白天 = 0 只剩玻璃 + 百叶 / 窗帘 + 反光，新加的夜间项都乘 `glow` 白天观感不变）；**3 个混凝土外墙**（`City_Concrete/_Dark/_Light`）走 `MapMaterials.WALL` 表 → `city_wall.gdshader`（三平面贴图 + 夜间压暗 `night_dim`（= `NIGHT_DIM` 0.34/0.34/0.38）+ 街道暖光自下而上渗出 12 m + 竖向水渍 + 每 3.7 m 层间暗带 + 雨天 `wet`），夜间项同样乘 `glow`；玻璃幕墙 / 屋顶（`City_Glass/_Blue`、`City_Roof`）仍由 `NIGHT_DIM` 按 `window_glow` 乘 albedo（夜 0.55 / 0.40）。8 个混凝土件走 `MATERIALS` 三平面贴图（加 3 层地形共 11 条）、**23 个**玻璃 / 屋构 / 招牌底板 / 护栏漆面 / 车漆 / 路牌 / 街道家具走 `NOISE` 噪声、**8 个**湿面件进 `WET` 表（含护栏红白漆面；窗户材质与混凝土墙的雨天湿化走各自 shader 的 `wet`）。街道沥青 `Terrain_City_Road` 的乘色是 0.90（`MATERIALS`，比其它图路面 0.56 亮）：夜景里深色沥青线性 albedo 只有 ~0.07、街道又被楼群挡住月光，不提亮会在驾驶视角黑成一片。
+- 夜景灯光：**25 个自发光材质**（窗带暖 / 冷 / 白三档 × 亮 / 暗档 + `City_Window_TV` 电视蓝光、8 色霓虹、暖 / 冷路灯、红 / 绿信号灯、楼顶障碍灯、地标塔身灯带、屋顶广告屏），glb 里带 `emission_strength` 1.3–5.0，Godot 侧由 `MapMaterials.LAMPS` 显式接管并把能量压低（亮窗档 1.25–1.45 / 暗窗档 0.34–0.42 / TV 0.75、霓虹 2.0–2.4、路灯 2.8–3.0、信号 2.4–2.8、障碍灯 4.2、大面积白灯条 1.0），避免夜景曝光下 ACES 把窗带冲成纯白；亮窗芯 / 霓虹刚好过夜色档辉光阈值 1.10 起小光晕，白灯条压在阈值下不起团状雾。**8 个窗户材质**（7 个 `City_Window_*` + `City_Window_Dark`）走 `MapMaterials.WINDOW` 表 → `building_window.gdshader`（程序化窗户：4 种室内样式、窗框 / 竖梃 / 横档、污渍、每窗亮度抖动；夜间写实结构：窗洞进深暗环 + 檐影、室内视差、按墙面世界坐标的片区亮暗分组、玻璃 Fresnel 反光、店面纵深；发光强度随天气 `window_glow` 线性收放，白天 = 0 只剩玻璃 + 百叶 / 窗帘 + 反光，新加的夜间项都乘 `glow` 白天观感不变）；**3 个混凝土外墙**（`City_Concrete/_Dark/_Light`）走 `MapMaterials.WALL` 表 → `city_wall.gdshader`（三平面贴图 + 夜间压暗 `night_dim`（= `NIGHT_DIM` 0.34/0.34/0.38）+ 街道暖光自下而上渗出 12 m + 竖向水渍 + 每 3.7 m 层间暗带 + 雨天 `wet`），夜间项同样乘 `glow`；玻璃幕墙 / 屋顶（`City_Glass/_Blue`、`City_Roof`）仍由 `NIGHT_DIM` 按 `window_glow` 乘 albedo（夜 0.55 / 0.40）。7 个混凝土件走 `MATERIALS` 三平面贴图（加 3 层地形共 10 条）、**23 个**玻璃 / 屋构 / 招牌底板 / 护栏漆面 / 车漆 / 路牌 / 街道家具走 `NOISE` 噪声、**8 个**湿面件进 `WET` 表（含护栏红白漆面；窗户材质与混凝土墙的雨天湿化走各自 shader 的 `wet`）。街道沥青 `Terrain_City_Road` 的乘色是 0.90（`MATERIALS`，比其它图路面 0.56 亮）：夜景里深色沥青线性 albedo 只有 ~0.07、街道又被楼群挡住月光，不提亮会在驾驶视角黑成一片。
 - 环境参数（`CarSpecs.TRACKS["tokyo"]`）：**不挂 HDRI**（`sky_hdri` 空 → 程序化天空），默认天气 **`night`**（通用夜晚档：深蓝夜空、月光 0.65、冷蓝环境光补光 `ambient_color` (0.32, 0.38, 0.54) × `ambient` 1.05 走 `AMBIENT_SOURCE_COLOR`、曝光 1.32、前照灯倍率 `headlight` 6.0；夜空渐变在线性空间几乎为零，靠 SKY 环境光照不亮楼影里的街道，路面可见性另靠上面提亮的街道沥青），可选 `sunset` / `dawn` / `overcast`（弱光档车灯 2.0–2.2）与 **`day` 白天档**（通用 `day` 不带天空参数，tokyo 用地图级 `weather_over.day` 写一套城市晴天：`sky_top` (0.20, 0.42, 0.78)、`sky_horizon` (0.74, 0.84, 0.92)、`sun_rot` (-52, -128, 0)、`sun_energy` 1.55、`ambient` 0.55、`exposure` 0.95、`glow` 1.1、`headlight` 0.7、`window_glow` 0、`rain_chance` 0）；`weather_over` 同时把 tokyo 各档体积雾压薄（`night` 0.0020 / `sunset`·`dawn` 0.0022 / `overcast` 0.0020，通用档 0.012–0.016 是给海面 / 山地的，城市 100–300 m 内全是实心楼会糊成蓝雾），并给 `night` 档补夜景写实参数：`glow_threshold` 1.10 / `glow` 1.0（打开辉光时亮窗 / 霓虹起小光晕，辉光开关仍只听设置里的辉光项，默认关）、`ssao_radius` 2.4 / `ssao_intensity` 2.4（遮蔽半径从默认 1.2 放大到楼体尺度）、`fog_density` 0.00026；`art_spot2 = "high"` + `art_views` 把 3 张景色照的机位收进路面走廊（楼房离路线只有 9.5 m，`corner.side = 7 m`）。
 - 白天景色照：`tokyo_shot_day_1..3.png`（`capture_map_art.gd -- tokyo day _day`，与夜照同机位，只改天气档；不入 `shots` 选图四宫格，用来验白天观感：楼体实心、窗格玻璃 / 百叶、晴天渐变与阴影）。
 - 物体与生成代码：见 [`source/maps/tokyo/OBJECTS.md`](../../source/maps/tokyo/OBJECTS.md)（数据版 `objects.json`）。
@@ -102,7 +102,7 @@ make map-shot MAP=alpine
 
 ```
 source/maps/
-├─ lib/                 公共库（blender_kit / math_kit / palette / track_kit / reef_kit / beach_kit / flora_kit / villa_kit / city_kit / street_kit / expressway_kit / inventory_kit / scene_kit / route_export / verify_kit）+ README.md
+├─ lib/                 公共库（blender_kit / math_kit / palette / track_kit / route_export / water_kit / reef_kit / beach_kit / flora_kit / villa_kit / city_kit / street_kit / expressway_kit / scene_kit / verify_kit / inventory_kit）+ README.md
 ├─ atoll/               模板 + 海岛图（track / common / water 是 lib 的薄 shim）
 ├─ alpine/              山地图（track.py 直接调 track_kit 子函数跳过维修区 / 桥段）
 ├─ cliff/               悬崖海岸图（开放式盘山：`tr.closed = False`，无维修区 / 桥段 / 发车格）
@@ -116,8 +116,8 @@ source/maps/
 ├─ scripts/          build.py 入口；layout / terrain / props / flora / verify / inventory 等地图私有脚本
 ├─ OBJECTS.md        物体清单（人读：总览 / 分类表 / 生成代码 / 复用速查）
 ├─ objects.json      物体清单（机器可读：objects / families / materials / collections）
-├─ <id>.blend       可编辑源文件（中心线是 cyclic 曲线对象 Track_Centerline）
-├─ route_reference.png  用户提供的参考路线图；route_trace.json 是从它提取的中心线（trace_route.py）
+├─ <id>.blend       可编辑源文件（中心线是曲线对象 Track_Centerline：闭环图 cyclic，开放路线非 cyclic）
+├─ route_reference.png / route_trace.json  参考路线图与提取的中心线（只有 atoll / alpine 有；cliff / tokyo 的路线由 layout.py 直接构造）
 ├─ track_centerline.json 中心线采样（Blender 坐标，+Z 上；给 Path3D / AI 线用）
 ├─ renders/           各机位的预览渲染
 ├─ build_manifest.json  构建清单（面数 / 集合 / 材质 / 地形统计）
@@ -131,7 +131,7 @@ source/maps/
 | `COL_Road` | 路面 12 m 宽（含 3–5° 内倾） | `RoadBody` → 组 `Road` | 沥青 |
 | `COL_Shoulder` | 路肩到护栏之间的沙地缓冲区 | `MapGroundBody` → 组 `Grass` | 草地 |
 | `COL_Barrier` | 护栏 / 轮胎墙的竖直面（墙） | `MapGroundBody` → 组 `Grass` | 草地 |
-| `COL_Terrain` | 地形粗网格（14 m 步长） | `MapGroundBody` → 组 `Grass` | 草地 |
+| `COL_Terrain` | 地形粗网格（步长按图：atoll 14 m / cliff 6 m / tokyo 8 m） | `MapGroundBody` → 组 `Grass` | 草地 |
 
 - 每个 `COL_*` 在 Blender 里是 `hide_render=True` + 自定义属性 `collision=true`（glTF 的 `extras`）；游戏里 `session.gd` 还会把它设成不可见，并用 `Mesh.create_trimesh_shape()` 建碰撞体。
 - 轮胎按碰撞体的**第一个 group** 查抓地力（`addons/gevp/scripts/wheel.gd` 的 `get_groups()[0]`）——`RoadBody` 的第一组必须是 `Road`。
@@ -142,12 +142,12 @@ source/maps/
 
 ## 做一张新地图
 
-0. 先看 [`source/maps/lib/README.md`](../../source/maps/lib/README.md)（可复用模块 + 地图私有 `layout` 协议 + 最低契约）和 [`source/maps/atoll/OBJECTS.md`](../../source/maps/atoll/OBJECTS.md)（素材清单 + 复用速查）。`track_kit` / `reef_kit` / `beach_kit` / `flora_kit` / `villa_kit` / `city_kit` / `street_kit` / `expressway_kit` / `inventory_kit` / `palette` / `route_export` / `verify_kit` 直接可用，`layout`（路线 / 地形 / 海陆形状）和摆放逻辑要按新图写。
+0. 先看 [`source/maps/lib/README.md`](../../source/maps/lib/README.md)（可复用模块 + 地图私有 `layout` 协议 + 最低契约）和 [`source/maps/atoll/OBJECTS.md`](../../source/maps/atoll/OBJECTS.md)（素材清单 + 复用速查）。`lib/` 的 16 个模块（模块表见 [`source/maps/lib/README.md`](../../source/maps/lib/README.md)）直接可用，`layout`（路线 / 地形 / 海陆形状）和摆放逻辑要按新图写。
 1. 在 `source/maps/<id>/` 建 Blender 工作区：照 `source/maps/atoll/scripts/` 的薄适配层改 `build.py` 的 `MAP_ID` 和输出路径（顶部把 `../../lib` 加进 `sys.path`，照 atoll 的 `common.py` / `track.py` 的 shim 写法）；含 `.gdignore` 由 `source/maps/.gdignore` 覆盖。
-2. `make maps`（实际是 `Blender -b --factory-startup --python source/maps/atoll/scripts/build.py -- --save`；新地图换成自己的 build.py）→ `<id>.glb` + `<id>.route.json` 写进 `assets/maps/<id>/`；`route.json` 必须含 `start`（起终点通用标记门）与 `checkpoints`。
+2. `make maps MAP=<id>`（实际是 `Blender -b --factory-startup --python source/maps/<id>/scripts/build.py -- --save`）→ `<id>.glb` + `<id>.route.json` 写进 `assets/maps/<id>/`；`route.json` 必须含 `start`（起终点通用标记门）、`checkpoints` 与 `closed`。
 3. 实机景色照：`make map-shot MAP=<id>`（隐藏车辆、自由风景机位，自动截 3 个路段：终点线前直道 / 路面最低的一段 / 最急弯外侧）→ `<id>_shot_1..3.png`。
-4. `scripts/game/car_specs.gd`：`TRACKS` 加一条（显示名、`shots`、环境参数与天空；天空和 atoll 不同时用 `"water": {"Water_Lagoon": {...}, "Water_Ocean": {...}}` 按材质覆盖水色 / 反射天空色，见 `MapMaterials.WATER` 注释），`TRACK_ORDER` 加 id；
-   `locales/{en,zh_CN,ja}.json` 加 `map.<id>.name` / `map.<id>.tagline`。
+4. `scripts/game/car_specs.gd`：`TRACKS` 加一条（显示名、`shots`、环境参数与天空、可选天气档 `weathers` / 默认档 `weather`；天空和 atoll 不同时用 `"water": {"Water_Ocean": {...}}` 按材质覆盖水色 / 反射天空色，见 `MapMaterials.WATER` 注释），`TRACK_ORDER` 加 id；
+   `locales/{en,zh_CN,ja}.json` 加 `map.<id>.name`（选图页只显示地图名，没有介绍文案）。
 5. `make import`（导入 glb / png）→ `make test-map`（模型加载 / `COL_*` 碰撞 / 出生点 / 检查点 / 小地图）。
 
 ## 已知取舍
