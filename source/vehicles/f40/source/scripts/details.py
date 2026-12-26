@@ -202,11 +202,20 @@ def build_front(M, bvh):
     col_l = COL["lights"]
 
     # wide centre radiator intake
-    front_patch(bvh, "Front_Intake_Center_Frame", 0.0, 0.282, 0.340, 0.084, 0.005,
+    #
+    # The nose ridge (where the front face turns up into the bonnet) sits at
+    # z = 0.351 on the centreline and rises with |x| (0.361 at x = 0.15). The
+    # frame used to reach z = 0.366: its top rows climbed over the ridge where
+    # a ray cast from -Y lands back on the (nearly horizontal) bonnet instead of
+    # the nose face, so the 5 mm Y-offset collapsed to ~2.4 mm normal clearance
+    # and the patch cut through the body - 36 intersecting face pairs showed up
+    # as ragged black z-fighting just above the plate. Keep the whole opening
+    # (0.228 .. 0.344) under the ridge with 7 mm to spare.
+    front_patch(bvh, "Front_Intake_Center_Frame", 0.0, 0.286, 0.340, 0.058, 0.005,
                 M["Trim_Black"], col, nu=22, nv=8)["assembly"] = "front"
-    front_patch(bvh, "Front_Intake_Center_Mesh", 0.0, 0.282, 0.318, 0.066, 0.009,
+    front_patch(bvh, "Front_Intake_Center_Mesh", 0.0, 0.286, 0.318, 0.044, 0.009,
                 M["Intake_Dark"], col, nu=22, nv=7)["assembly"] = "front"
-    for k, zz in enumerate((0.250, 0.282, 0.314)):
+    for k, zz in enumerate((0.252, 0.286, 0.320)):
         front_slat(bvh, f"Front_Intake_Center_Slat_{k + 1}", 0.0, zz, 0.298, 0.0085,
                    M["Intake_Slat"], col, nu=20)["assembly"] = "front"
 

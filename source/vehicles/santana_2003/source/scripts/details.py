@@ -168,11 +168,17 @@ def build_front(M, bvh):
         return o
 
     # black grille between the headlamps (plain slats, no emblem)
-    asm(front_patch(bvh, "Front_Grille_Frame", 0.0, 0.628, 0.345, 0.054, 0.005,
+    #
+    # The bonnet leading edge rolls over at z = 0.660 on the centreline (0.678
+    # at x = 0.20, 0.700 at x = 0.345). The frame used to reach z = 0.682, so
+    # its top chords straddled the roll and cut into the body (28 intersecting
+    # face pairs at x = +/-0.19, z = 0.67-0.68). Keep the whole grille
+    # (0.574 .. 0.652) under the roll with 8 mm to spare.
+    asm(front_patch(bvh, "Front_Grille_Frame", 0.0, 0.613, 0.345, 0.039, 0.005,
                     M["Trim_Black"], col, nu=24, nv=8))
-    asm(front_patch(bvh, "Front_Grille_Back", 0.0, 0.628, 0.328, 0.044, 0.009,
+    asm(front_patch(bvh, "Front_Grille_Back", 0.0, 0.613, 0.328, 0.030, 0.009,
                     M["Intake_Dark"], col, nu=24, nv=8))
-    for k, gz in enumerate((0.598, 0.628, 0.658)):
+    for k, gz in enumerate((0.594, 0.613, 0.632)):
         asm(front_slat(bvh, f"Front_Grille_Slat_{k + 1}", 0.0, gz, 0.322, 0.0055,
                        M["Intake_Slat"], col, nu=24))
 

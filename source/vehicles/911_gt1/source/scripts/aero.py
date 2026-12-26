@@ -154,11 +154,18 @@ def build_splitter(M, bvh):
         v["assembly"] = "front_aero"
 
     # lower front intakes on the nose
-    front_patch(bvh, "Front_Intake_Center_Frame", 0.0, 0.262, 0.360, 0.078, 0.006,
+    #
+    # The nose face turns up into the bonnet at z = 0.300 on the centreline and
+    # rises with |x| (0.314 at x = 0.15, 0.346 at x = 0.36). The centre frame
+    # used to reach z = 0.340: its top rows straddled that ridge, where the
+    # Y-offset patch chords cut behind the body bulge (19 intersecting face
+    # pairs at x = +/-0.22, z = 0.32-0.33). Keep the whole opening
+    # (0.184 .. 0.292) under the ridge with 8 mm to spare.
+    front_patch(bvh, "Front_Intake_Center_Frame", 0.0, 0.238, 0.360, 0.054, 0.006,
                 M["Carbon_Weave"], col, nu=20, nv=8)
-    front_patch(bvh, "Front_Intake_Center_Mesh", 0.0, 0.262, 0.338, 0.060, 0.011,
+    front_patch(bvh, "Front_Intake_Center_Mesh", 0.0, 0.238, 0.338, 0.045, 0.011,
                 M["Intake_Dark"], col, nu=20, nv=7)
-    for k, zz in enumerate((0.228, 0.262, 0.296)):
+    for k, zz in enumerate((0.211, 0.238, 0.265)):
         front_slat(bvh, f"Front_Intake_Center_Slat_{k + 1}", 0.0, zz, 0.316, 0.0090,
                    M["Intake_Slat"], col, nu=20)
     for sx, side in ((1, "L"), (-1, "R")):
