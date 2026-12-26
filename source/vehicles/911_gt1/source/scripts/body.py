@@ -97,7 +97,7 @@ def body_half_section(y):
 
 def build_body_shell(M):
     col = COL["body"]
-    nst = 61
+    nst = 97
     half_n = None
     rings = []
     for i in range(nst):
@@ -233,32 +233,59 @@ def canopy_normal(y, t):
     return n
 
 
+SIDE_BOTTOM_S = 0.992
+SIDE_TOP_S = 0.775
+
+# --- windscreen opening ----------------------------------------------------
+# Canopy-parameter `t` trapezoid: wide at the cowl, narrow at the roof header.
+# The old rectangle (|t| < 0.822 for every station) ran the screen edge right
+# up to the side glass, leaving a ~1 cm A-pillar that the overlapping glass
+# panes hid completely. Solving the widest header half-width that still leaves
+# a 60 mm visible pillar between the screen edge and the side glass gives 0.635.
+WS_Y0, WS_Y1 = -1.348, -0.462
+WS_T_BASE = 0.900
+WS_T_TOP = 0.635
+
+
+def ws_half_t(y):
+    """Half-width of the windscreen opening in canopy parameter t."""
+    return lerp(WS_T_BASE, WS_T_TOP, clamp((y - WS_Y0) / (WS_Y1 - WS_Y0)))
+
+
+def side_front(s):
+    """Front (y) of the side glass at canopy side parameter s."""
+    v = (SIDE_BOTTOM_S - s) / (SIDE_BOTTOM_S - SIDE_TOP_S)
+    return lerp(-0.706, -0.502, v)
+
+
+def side_rear(s):
+    """Rear (y) of the side glass at canopy side parameter s."""
+    v = (SIDE_BOTTOM_S - s) / (SIDE_BOTTOM_S - SIDE_TOP_S)
+    return lerp(0.307, 0.102, v)
+
+
 def canopy_hole(y, t):
     s = abs(t)
-    # windscreen
-    if -1.318 < y < -0.486 and s < 0.822:
+    # Skin holes are cut per grid cell, so their boundary can land up to half a
+    # cell (5-10 mm) either side of the ideal edge. Keep the hole edge right at
+    # the trim line (HOLE_IN) so that jitter stays under the rubber tube instead
+    # of showing as a stair-stepped skin fringe through the glass.
+    if WS_Y0 + 0.008 < y < WS_Y1 - 0.008 and s < ws_half_t(y) - 0.004:
         return True
     # side windows
-    if 0.806 < s < 0.972:
-        v = clamp((0.978 - s) / (0.978 - 0.812))
-        front = lerp(-0.700, -0.500, v)
-        rear = lerp(0.305, 0.100, v)
-        if front + 0.020 < y < rear - 0.020:
+    if 0.781 < s < 0.986:
+        if side_front(s) + 0.006 < y < side_rear(s) - 0.006:
             return True
-    # rear louver / engine cover panel
+    # rear louver / engine cover panel (opaque panel hides the hole edge)
     if 0.556 < y < 1.044 and s < 0.706:
         return True
     return False
 
 
-SIDE_BOTTOM_S = 0.992
-SIDE_TOP_S = 0.775
-
-
 def side_win_point(sx, u, v, offset=0.0):
     """u: 0 front -> 1 rear, v: 0 bottom -> 1 top."""
     s = lerp(SIDE_BOTTOM_S, SIDE_TOP_S, v)
-    yf = lerp(-0.706, -0.502, v)
+    yf = side_front(s)
     yr = lerp(0.307, 0.102, v)
     y = lerp(yf, yr, u)
     return canopy_point(y, sx * s, offset)
@@ -270,7 +297,7 @@ def build_canopy(M):
     col_trim = COL["trim"]
 
     # --- white roof / pillar skeleton with window holes --------------------
-    ny, nt = 62, 58
+    ny, nt = 124, 116
     ys = [lerp(-1.44, 1.20, j / ny) for j in range(ny + 1)]
     ts = [lerp(-1.0, 1.0, i / nt) for i in range(nt + 1)]
     verts, vidx = [], {}
@@ -294,9 +321,9 @@ def build_canopy(M):
 
     # --- windscreen ---------------------------------------------------------
     def ws_fn(u, v):
-        t = lerp(-0.856, 0.856, u)
-        y = lerp(-1.348, -0.462, v)
-        return canopy_point(y, t, 0.004)
+        y = lerp(WS_Y0, WS_Y1, v)
+        half = min(0.985, ws_half_t(y) + 0.010)
+        return canopy_point(y, lerp(-half, half, u), 0.004)
 
     ws = grid_mesh("Windshield_Glass", ws_fn, 30, 30, col_glass, M["Glass_Windscreen"],
                    outward_hint=lambda c: Vector((c.x, -0.2, 0.9)))
@@ -346,11 +373,11 @@ def build_canopy(M):
 
     # windscreen perimeter
     wpts = []
-    wpts += edge_line(lambda u: canopy_point(-1.348, lerp(-0.856, 0.856, u), 0.009))
-    wpts += edge_line(lambda u: canopy_point(lerp(-1.348, -0.462, u), 0.856, 0.009))
-    wpts += edge_line(lambda u: canopy_point(-0.462, lerp(0.856, -0.856, u), 0.009))
-    wpts += edge_line(lambda u: canopy_point(lerp(-0.462, -1.348, u), -0.856, 0.009))
-    polyline_curve("Windshield_Trim", wpts, 0.012, col_trim, M["Rubber_Trim"], cyclic=True)
+    wpts += edge_line(lambda u: canopy_point(WS_Y0, lerp(-ws_half_t(WS_Y0), ws_half_t(WS_Y0), u), 0.009))
+    wpts += edge_line(lambda u: canopy_point(lerp(WS_Y0, WS_Y1, u), ws_half_t(lerp(WS_Y0, WS_Y1, u)), 0.009))
+    wpts += edge_line(lambda u: canopy_point(WS_Y1, lerp(ws_half_t(WS_Y1), -ws_half_t(WS_Y1), u), 0.009))
+    wpts += edge_line(lambda u: canopy_point(lerp(WS_Y1, WS_Y0, u), -ws_half_t(lerp(WS_Y1, WS_Y0, u)), 0.009))
+    polyline_curve("Windshield_Trim", wpts, 0.015, col_trim, M["Rubber_Trim"], cyclic=True)
     # rear panel perimeter
     rpts = []
     rpts += edge_line(lambda u: canopy_point(0.518, lerp(-0.745, 0.745, u), 0.008))
@@ -364,14 +391,14 @@ def build_canopy(M):
         spts += edge_line(lambda u: side_win_point(sx, 1.0, u, 0.010))
         spts += edge_line(lambda u: side_win_point(sx, 1.0 - u, 1.0, 0.010))
         spts += edge_line(lambda u: side_win_point(sx, 0.0, 1.0 - u, 0.010))
-        polyline_curve(f"SideWindow_{side}_Trim", spts, 0.011, col_trim, M["Rubber_Trim"],
+        polyline_curve(f"SideWindow_{side}_Trim", spts, 0.013, col_trim, M["Rubber_Trim"],
                        cyclic=True)
 
     # --- black sunstrip banner (blank, no brand lettering) ------------------
     def banner_fn(u, v):
-        t = lerp(-0.856, 0.856, u)
-        y = lerp(-0.662, -0.462, v)
-        return canopy_point(y, t, 0.010)
+        y = lerp(-0.662, WS_Y1, v)
+        half = min(0.985, ws_half_t(y) + 0.004)
+        return canopy_point(y, lerp(-half, half, u), 0.010)
 
     grid_mesh("Windshield_Sunstrip", banner_fn, 24, 4, col_glass, M["Banner_Black"],
               outward_hint=lambda c: Vector((0, -0.3, 0.9)))
