@@ -678,6 +678,8 @@ const PAINT_SCHEMES := {
 ## `driver` 是驾驶员角色的 GLB（`assets/characters/driver_casual/driver_<资产>.glb`）：
 ## 该车坐姿已烘成 rest pose、坐标就是车辆坐标，用 CarDriver.build 加载后挂在
 ## BodyModel 下（BodyModel 自带 Y 轴 180° 的朝向修正，角色不能再转一次）。
+## 路径为空 = 该车不挂驾驶员（CarDriver.build 返回 null，session 照常运行）：
+## F40 驾驶员兼容 2026-12-26 起暂缓，驾驶位人体工学后期重做后再填回路径。
 const CARS := {
 	"gt1": {
 		"id": "gt1",
@@ -819,7 +821,11 @@ const CARS := {
 		"cn": "1987 中置 V8 双涡轮 · 后驱",
 		"tagline": "3.0 L 双涡轮 V8 · 1369 kg",
 		"glb": "res://assets/vehicles/f40/exports/F40_game.glb",
-		"driver": "res://assets/characters/driver_casual/driver_f40.glb",
+		# 驾驶员角色**暂缓**（2026-12-26）：F40 按六视图参考重构后内饰改成静态座舱，
+		# 不再给参考驾驶者 Dr_170 让位（座舱压低 / 座椅后移 / 脚坑前移全部撤掉），
+		# `driver_f40.glb` 已删除、姿态表移出 F40；驾驶位人体工学后期重做后再接回。
+		# 空路径 = 这辆车这局不挂驾驶员（CarDriver.build 返回 null，session 跳过）。
+		"driver": "",
 		"thumb": "res://generated/ui/car_f40.png",
 		"plate": "RNFS F40",
 		"mass": 1369.0,
@@ -868,13 +874,13 @@ const CARS := {
 		"long_ratio": {"Road": 1.0, "Dirt": 1.0, "Grass": 1.0},
 		"collision_size": Vector3(1.72, 0.58, 4.2),
 		"ride_height": 0.040,
-		# 眼点**基本沿用座椅推算基准**（只抬 1 cm，2026-12-22 随新模型重调）：
-		# 资产侧把 F40 的温室顶棚抬高了 0.105 m，座椅 / 地板托盘跟着抬起来
-		# （坐垫顶 14 → 28 cm），座椅推算的眼点比老模型高 11 cm。老的「抬高
-		# 12 cm」是按压到底的旧座舱调的；对新座舱来说，驾驶者真实眼位在基准
-		# 上方 9 cm，照真实眼位摆会让挡风玻璃上沿切掉画面上半屏、路面只剩
-		# 一条缝。停在基准上：路居中、仪表齐、方向盘上沿在画面下沿。
-		"cockpit_eye": Vector3(0.0, 0.01, 0.0),
+		# 眼点**抬高 10 cm**（2026-12-26 随 F40 去驾驶员妥协的静态座舱重调）：
+		# 座椅推算基准仍来自靠背顶（0.903 + 0.05 = 0.953 m），但座舱不再为
+		# Dr_170 压低——坐垫抬回 0.238 m、方向盘轮心抬回 0.610 m（轮缘顶 0.787 m，
+		# 略高于仪表台顶 0.7725 m）。留在基准高度（0.953）时视线会被抬高的
+		# 轮缘挡住仪表盘下沿；抬到 1.053 m 后双大表完整露在轮缘上方，机位仍在
+		# 顶棚内衬（内表面约 1.10 m）以下 4~5 cm。
+		"cockpit_eye": Vector3(0.0, 0.10, 0.0),
 		"paint": ["white", "silver", "gray", "black", "red", "orange", "yellow", "green", "blue", "purple", "champagne", "brown"],
 		"collision_pos": Vector3(0.0, 0.52, 0.03),
 		"stats": [0.94, 0.82, 0.96],

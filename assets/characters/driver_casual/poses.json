@@ -111,51 +111,6 @@
       "toe_over_L": 0.0,
       "toe_over_R": 0.0
     },
-    "f40": {
-      "seat_x": 0.33,
-      "cushion_top": 0.1974,
-      "recline_deg": 13.0,
-      "hip": [
-        0.33,
-        0.1283,
-        0.2774
-      ],
-      "reach_L": 0.4586,
-      "reach_R": 0.4586,
-      "grip_err_L": 0.0,
-      "grip_err_R": 0.0,
-      "knee_L": [
-        0.42,
-        -0.2887,
-        0.3272
-      ],
-      "ankle_L": [
-        0.42,
-        -0.6685,
-        0.1865
-      ],
-      "ankle_R": [
-        0.24,
-        -0.6678,
-        0.1846
-      ],
-      "floor_L": 0.093,
-      "floor_R": 0.093,
-      "foot_pitch_L_deg": 40.0,
-      "foot_pitch_R_deg": 30.0,
-      "toe_L": [
-        0.42,
-        -0.8538,
-        0.2767
-      ],
-      "toe_R": [
-        0.24,
-        -0.866,
-        0.2413
-      ],
-      "toe_over_L": 0.0,
-      "toe_over_R": 0.0
-    },
     "tesla_model_y": {
       "seat_x": 0.37,
       "cushion_top": 0.5423,

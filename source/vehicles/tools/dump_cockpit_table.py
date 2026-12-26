@@ -21,7 +21,7 @@ import ergonomics as ERG
 CARS = [
     ("911 GT1", "911_gt1", "Porsche_911_GT1"),
     ("996 Turbo", "996_turbo", "Porsche_996_Turbo"),
-    ("F40", "f40", "Ferrari_F40"),
+    # F40: driver compatibility deferred 2026-12-26 (static cockpit, not fitted to Dr_170)
     ("Model Y", "tesla_model_y", "Tesla_Model_Y"),
     ("桑塔纳 2003", "santana_2003", "Volkswagen_Santana_2003"),
 ]

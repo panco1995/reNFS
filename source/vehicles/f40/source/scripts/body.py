@@ -80,8 +80,9 @@ _BZB = [r[5] for r in BODY_TABLE]
 # (y, half-width, base z, roof/top z)
 #
 # Greenhouse per the reference side profile: windscreen base at y = -0.90 on the
-# centreline (the cowl sweeps back to -0.60 at the A-pillar feet, handled by
-# WS_BASE_SWEEP), flat roof at 1.120 from y = 0.15 to 0.30, then one continuous
+# centreline (the cowl only sweeps back to -0.73 at the A-pillar feet, handled by
+# WS_BASE_SWEEP, so the front view keeps a near-flat screen base right into the
+# lower corners), flat roof at 1.120 from y = 0.15 to 0.30, then one continuous
 # fastback: the backlight and its painted surround slide down to 0.86 at y = 1.57
 # and dive steeply under the flat engine deck (0.84) so the junction is a crisp
 # lip instead of two nearly coincident surfaces.
@@ -192,20 +193,13 @@ def build_body_shell(M):
                     sharp_angle=None, recalc=True)
 
     # cockpit opening under the greenhouse so the interior is real.  The pocket
-    # floor sits at z = 0.085 (13 mm above the floor pan) - the reference roof is
-    # 107 mm lower than the old raised one, so the whole cabin sits down there.
-    cockpit_cutter = make_box("_cutter_cockpit", (1.28, 1.535, 1.30), (0.0, -0.0925, 0.735),
+    # floor sits at z = 0.085 (15 mm above the floor pan), the carpet goes on
+    # top of it at 0.093.  No pedal-box recess ahead of the tub: the 0.14 m
+    # footwell cutter was only there to stretch the reference driver's legs
+    # and the F40 driver fit is deferred (see interior.py).
+    cockpit_cutter = make_box("_cutter_cockpit", (1.28, 1.450, 1.30), (0.0, -0.050, 0.735),
                               col, None, bevel=0.0)
     apply_boolean_diff(body, cockpit_cutter)
-
-    # pedal-box recess ahead of the cockpit tub: the reference driver's legs are
-    # almost straight in this low seat and need 0.14 m more footwell than the
-    # original panel position allowed.  The recess keeps the full tub width and
-    # stops at the top of the footwell panel, so the cowl and the hood stay
-    # untouched (see interior.py FOOTWELL_DY).
-    footwell_cutter = make_box("_cutter_footwell", (1.28, 0.14, 0.530), (0.0, -0.845, 0.350),
-                               col, None, bevel=0.0)
-    apply_boolean_diff(body, footwell_cutter)
 
     # wheel arches
     for axle, col_name in ((FRONT_AXLE, "front"), (REAR_AXLE, "rear")):
@@ -343,12 +337,17 @@ SIDE_FRONT_PTS = [(0.998, -0.600), (0.940, -0.520), (0.880, -0.440),
                   (0.700, -0.105)]
 SIDE_REAR = (0.800, 0.480)      # (bottom y, top y) rear edge of side glass
 # windscreen opening: a trapezoid in canopy parameter t whose base follows the
-# swept-back cowl (y = -0.90 on the centreline, -0.60 at the A-pillar feet) and
-# whose header sits at y = -0.06.  0.610 at the header keeps a 60 mm pillar.
+# cowl (y = -0.90 on the centreline, -0.73 at the A-pillar feet) and whose
+# header sits at y = -0.06.  The reference front view shows the screen bottom
+# running almost level all the way into the lower corners (z 0.78 at the
+# centre, ~0.81 at the corner), so the sweep is short (0.17) and shallow
+# (power 2.4) while the base is wide (t = 0.95): the corners reach out to
+# x = 0.615 and the glass fills the corners instead of leaving a red wedge.
 WS_Y0, WS_Y1 = -0.900, -0.060
-WS_T_BASE = 0.820               # windscreen half-width in canopy t at the cowl
+WS_T_BASE = 0.950               # windscreen half-width in canopy t at the cowl
 WS_T_TOP = 0.580                # windscreen half-width in canopy t at the header
-WS_BASE_SWEEP = 0.300           # cowl sweep-back at the pillar feet
+WS_BASE_SWEEP = 0.170           # cowl sweep-back at the pillar feet
+WS_BASE_POW = 2.4               # plan curvature of the cowl line
 
 
 def side_front(s):
@@ -370,7 +369,7 @@ def side_rear(s):
 
 def ws_base_y(t):
     """y of the windscreen base curve at lateral canopy parameter t."""
-    return WS_Y0 + WS_BASE_SWEEP * (min(1.0, abs(t) / WS_T_BASE)) ** 3.2
+    return WS_Y0 + WS_BASE_SWEEP * (min(1.0, abs(t) / WS_T_BASE)) ** WS_BASE_POW
 
 
 def ws_half_t(y):
@@ -414,15 +413,76 @@ def canopy_hole(y, t):
     return False
 
 
-def canopy_hole_pad(y, t, pad_y=0.030, pad_t=0.030):
-    """canopy_hole() widened for the inner headliner.
+def _canopy_opening_loops():
+    """Ideal window boundaries in canopy (y, t) parameter space.
 
-    The lining's opening is made bigger than the skin's so its edge tucks behind
-    the skin/trim instead of showing through the glass as a stair-stepped
-    silhouette.
+    One closed polyline per opening (windscreen, both side windows, rear
+    screen), sampled densely; the margins match canopy_hole() exactly.  The
+    canopy grid is cut cell by cell, so any opening edge that crosses the grid
+    diagonally (windscreen A-pillar sides, swept cowl corners, side-glass front
+    edge) comes out as a ~1.5 cm staircase unless the boundary vertices are
+    snapped onto these loops.
     """
-    return (canopy_hole(y, t) or canopy_hole(y + pad_y, t) or canopy_hole(y - pad_y, t)
-            or canopy_hole(y, t + pad_t) or canopy_hole(y, t - pad_t))
+    loops = []
+
+    # windscreen: header -> -t side -> swept cowl -> +t side -> header
+    top = WS_Y1 - 0.008
+    yb = WS_Y0 + WS_BASE_SWEEP
+    s_corner = WS_T_BASE - 0.004
+    n, m = 24, 96
+    loop = []
+    for i in range(n + 1):
+        y = lerp(top, yb, i / n)
+        loop.append((y, -min(s_corner, ws_half_t(y) - 0.004)))
+    for i in range(1, m):
+        s = lerp(-s_corner, s_corner, i / m)
+        loop.append((ws_base_y(abs(s) + 0.004), s))
+    for i in range(n + 1):
+        y = lerp(yb, top, i / n)
+        loop.append((y, min(s_corner, ws_half_t(y) - 0.004)))
+    s_top = min(s_corner, ws_half_t(top) - 0.004)
+    for i in range(1, n):
+        loop.append((top, lerp(s_top, -s_top, i / n)))
+    loops.append(loop)
+
+    # side windows: bottom edge -> rear edge -> top edge -> A-pillar edge
+    for sx in (1, -1):
+        s_bot = SIDE_BOTTOM_S - 0.004
+        s_top = SIDE_TOP_S + 0.004
+        n, m = 20, 40
+        loop = []
+        y0, y1 = side_front(s_bot) + 0.006, side_rear(s_bot) - 0.006
+        for i in range(n + 1):
+            loop.append((lerp(y0, y1, i / n), sx * s_bot))
+        for i in range(1, m + 1):
+            s = lerp(s_bot, s_top, i / m)
+            loop.append((side_rear(s) - 0.006, sx * s))
+        y0, y1 = side_rear(s_top) - 0.006, side_front(s_top) + 0.006
+        for i in range(1, n + 1):
+            loop.append((lerp(y0, y1, i / n), sx * s_top))
+        for i in range(1, m):
+            s = lerp(s_top, s_bot, i / m)
+            loop.append((side_front(s) + 0.006, sx * s))
+        loops.append(loop)
+
+    # rear screen: lower edge -> +t edge -> upper edge -> -t edge
+    S = REAR_GLASS_T - 0.006
+    n, m = 40, 32
+    loop = []
+    for i in range(n + 1):
+        t = lerp(-S, S, i / n)
+        loop.append((rear_glass_y0(t) + 0.008, t))
+    lo, hi = rear_glass_y0(S) + 0.008, rear_glass_y1(S) - 0.008
+    for i in range(1, m + 1):
+        loop.append((lerp(lo, hi, i / m), S))
+    for i in range(1, n + 1):
+        t = lerp(S, -S, i / n)
+        loop.append((rear_glass_y1(t) - 0.008, t))
+    lo, hi = rear_glass_y0(-S) + 0.008, rear_glass_y1(-S) - 0.008
+    for i in range(1, m):
+        loop.append((lerp(hi, lo, i / m), -S))
+    loops.append(loop)
+    return loops
 
 
 def side_win_point(sx, u, v, offset=0.0):
@@ -443,38 +503,69 @@ def build_canopy(M):
     ny, nt = 172, 116
     ys = [lerp(-0.920, 1.650, j / ny) for j in range(ny + 1)]
     ts = [lerp(-1.0, 1.0, i / nt) for i in range(nt + 1)]
-    verts, vidx = [], {}
-    for j, y in enumerate(ys):
-        for i, t in enumerate(ts):
-            vidx[(j, i)] = len(verts)
-            verts.append(canopy_point(y, t))
-    faces = []
+    hole = [[False] * nt for _ in range(ny)]
+    for j in range(ny):
+        yc = 0.5 * (ys[j] + ys[j + 1])
+        for i in range(nt):
+            tc = 0.5 * (ts[i] + ts[i + 1])
+            hole[j][i] = canopy_hole(yc, tc)
+
+    # Snap grid vertices that touch both cut and kept cells onto the ideal
+    # opening loops: the per-cell cut alone leaves a ~15 mm staircase wherever
+    # an opening edge crosses the grid diagonally (windscreen A-pillar sides,
+    # swept cowl corners, side-glass front edge), showing as red saw-teeth
+    # through the glass and as a dark saw-toothed fringe from the cabin.
+    # Shared boundary vertices move together, so kept cells stay watertight and
+    # their edge follows the opening line exactly.
+    samples = [pt for lp in _canopy_opening_loops() for pt in lp]
+    snapped = {}
+    for j in range(ny + 1):
+        y = ys[j]
+        w = canopy_params(y)[0]
+        for i in range(nt + 1):
+            states = [hole[cj][ci] for cj, ci in ((j - 1, i - 1), (j - 1, i), (j, i - 1), (j, i))
+                      if 0 <= cj < ny and 0 <= ci < nt]
+            if not states or all(states) or not any(states):
+                continue
+            t = ts[i]
+            best, best_d = None, 1e9
+            for ly, lt in samples:
+                d = (y - ly) ** 2 + ((t - lt) * w) ** 2
+                if d < best_d:
+                    best_d, best = d, (ly, lt)
+            snapped[(j, i)] = best
+
+    def _grid_point(j, i, offset=0.0):
+        py, pt = snapped.get((j, i), (ys[j], ts[i]))
+        return canopy_point(py, pt, offset)
+
+    # both the skin and the inner lining use the same opening and the same
+    # snapped boundary, so the lining edge hides right behind the skin edge
+    # under the trim tube instead of leaving a ring of bare red skin or a
+    # stair-stepped lining silhouette inside the cabin
+    verts = [_grid_point(j, i) for j in range(ny + 1) for i in range(nt + 1)]
+    hverts = [_grid_point(j, i, -0.012) for j in range(ny + 1) for i in range(nt + 1)]
+    faces, hfaces = [], []
     for j in range(ny):
         for i in range(nt):
-            yc = 0.5 * (ys[j] + ys[j + 1])
-            tc = 0.5 * (ts[i] + ts[i + 1])
-            if canopy_hole(yc, tc):
+            if hole[j][i]:
                 continue
-            a, b = vidx[(j, i)], vidx[(j, i + 1)]
-            c, d = vidx[(j + 1, i + 1)], vidx[(j + 1, i)]
-            faces.append((a, b, c, d))
+            a, b = j * (nt + 1) + i, j * (nt + 1) + i + 1
+            c, d = (j + 1) * (nt + 1) + i + 1, (j + 1) * (nt + 1) + i
+            out = []
+            for k in (a, b, c, d):
+                if not out or (verts[k] - verts[out[-1]]).length > 1e-7:
+                    out.append(k)
+            if len(out) > 1 and (verts[out[0]] - verts[out[-1]]).length <= 1e-7:
+                out.pop()
+            if len(out) < 3:
+                continue
+            faces.append(tuple(out))
+            hfaces.append(tuple(reversed(out)))
     frame = new_mesh("Canopy_RoofAndPillars", verts, faces, col_body, M["Paint_Red"],
                      smooth=True, outward_hint=lambda c: Vector((c.x, 0.0, c.z - 0.70)))
 
     # dark headliner just inside the painted roof / pillars
-    hverts, hfaces = [], []
-    for j, y in enumerate(ys):
-        for i, t in enumerate(ts):
-            hverts.append(canopy_point(y, t, -0.012))
-    for j in range(ny):
-        for i in range(nt):
-            yc = 0.5 * (ys[j] + ys[j + 1])
-            tc = 0.5 * (ts[i] + ts[i + 1])
-            if canopy_hole_pad(yc, tc):
-                continue
-            a, b = vidx[(j, i)], vidx[(j, i + 1)]
-            c, d = vidx[(j + 1, i + 1)], vidx[(j + 1, i)]
-            hfaces.append((a, d, c, b))
     headliner = new_mesh("Canopy_Headliner", hverts, hfaces, COL["interior"],
                          M["Alcantara_Charcoal"], smooth=True)
     headliner["assembly"] = "interior"
@@ -516,13 +607,33 @@ def build_canopy(M):
     def edge_line(fn, per=18):
         return [fn(i / per) for i in range(per + 1)]
 
+    # Closed perimeter loop: base (swept cowl) -> +t side (A-pillar foot to
+    # header) -> header -> -t side (header back to A-pillar foot).  The hole is
+    # cut per grid cell, so the boundary staircase sits up to ~10 mm off the
+    # ideal line; every trim edge must sit on that line (tube r 13 mm at +6 mm
+    # covers +-11.5 mm on the skin) or the red skin fringe shows through the
+    # glass.  The side edges were previously missing (the base line was
+    # appended twice) which left both A-pillar staircases bare and made the
+    # cyclic closure draw a diagonal chord across the windscreen.
+    WS_TRIM_OFFSET = 0.006
+    WS_TRIM_R = 0.013
+    wper = 18
+    yb = ws_base_y(WS_T_BASE)       # cowl at the A-pillar feet (y = -0.73)
+    yh = WS_Y1 + 0.008              # header line, 8 mm past the glass edge
     wpts = []
-    wpts += edge_line(lambda u: canopy_point(ws_base_y(lerp(-WS_T_BASE, WS_T_BASE, u)),
-                                             lerp(-WS_T_BASE, WS_T_BASE, u), 0.005))
-    wpts += edge_line(lambda u: canopy_point(WS_Y1 + 0.008, lerp(WS_T_TOP, -WS_T_TOP, u), -0.006))
-    wpts += edge_line(lambda u: canopy_point(ws_base_y(lerp(WS_T_BASE, -WS_T_BASE, u)),
-                                             lerp(WS_T_BASE, -WS_T_BASE, u), 0.005))
-    polyline_curve("Windshield_Trim", wpts, 0.012, col_trim, M["Rubber_Trim"], cyclic=True)
+    for i in range(wper + 1):       # base: t from -WS_T_BASE to +WS_T_BASE
+        t = lerp(-WS_T_BASE, WS_T_BASE, i / wper)
+        wpts.append(canopy_point(ws_base_y(t), t, WS_TRIM_OFFSET))
+    for i in range(1, wper + 1):    # +t side: cowl corner -> header corner
+        f = i / wper
+        wpts.append(canopy_point(lerp(yb, yh, f), lerp(WS_T_BASE, WS_T_TOP, f), WS_TRIM_OFFSET))
+    for i in range(1, wper + 1):    # header: t from +WS_T_TOP to -WS_T_TOP
+        t = lerp(WS_T_TOP, -WS_T_TOP, i / wper)
+        wpts.append(canopy_point(yh, t, WS_TRIM_OFFSET))
+    for i in range(1, wper):        # -t side: header corner -> cowl corner (closed by cyclic)
+        f = i / wper
+        wpts.append(canopy_point(lerp(yh, yb, f), lerp(-WS_T_TOP, -WS_T_BASE, f), WS_TRIM_OFFSET))
+    polyline_curve("Windshield_Trim", wpts, WS_TRIM_R, col_trim, M["Rubber_Trim"], cyclic=True)
 
     rpts = []
     for i in range(19):

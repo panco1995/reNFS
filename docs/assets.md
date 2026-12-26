@@ -8,7 +8,7 @@
 | **地图源码** | 模型地图的 Blender 工作区（脚本 / `.blend`） | `source/maps/<id>/`（`.gdignore`） | `make maps` 重新构建 |
 | **车模 GLB** | 五辆程序化 PBR 车辆的 GLB（保留完整零件树） | `assets/vehicles/<id>/exports/`（入库） | 见 [`assets/vehicles/README.md`](../assets/vehicles/README.md) |
 | **车模源码** | 五辆车的 Blender 工作区（`.blend` + 建模脚本 + 零件清单 + 验证渲染）与工具脚本 | `source/vehicles/<id>/`、`source/vehicles/tools/`（`.gdignore`） | `make vehicles` 重新导出；工具见 [`source/vehicles/tools/README.md`](../source/vehicles/tools/README.md) |
-| **驾驶员角色** | 五车各一份坐姿烘死的角色 GLB（`driver_<资产>.glb`，身体 + 头盔两个蒙皮网格） | `assets/characters/driver_casual/`（入库）、`source/characters/driver/`（`.gdignore`） | 游戏侧 `scripts/core/car_driver.gd`（`CarDriver`）；车内视角藏头盔、手跟方向盘由 `car_driver_hands.gd` 两骨 IK；资产说明见 [`source/characters/driver/README.md`](../source/characters/driver/README.md) |
+| **驾驶员角色** | 四车各一份坐姿烘死的角色 GLB（`driver_<资产>.glb`，身体 + 头盔两个蒙皮网格；F40 暂缓，后期重做，`car_specs.gd` `driver` 为空不挂角色） | `assets/characters/driver_casual/`（入库）、`source/characters/driver/`（`.gdignore`） | 游戏侧 `scripts/core/car_driver.gd`（`CarDriver`）；车内视角藏头盔、手跟方向盘由 `car_driver_hands.gd` 两骨 IK；资产说明见 [`source/characters/driver/README.md`](../source/characters/driver/README.md) |
 | **第三方库** | 车辆物理 GEVP（MIT） | `addons/gevp/`（入库） | 含多处 reNFS 补丁，见[车辆物理与配色](vehicle-physics.md) |
 | **地图 PBR 贴图** | CC0 贴图（albedo / 法线 / ORM，1k JPG） | `assets/textures/pbr/`（入库） | Poly Haven CC0，见 [`assets/textures/README.md`](../assets/textures/README.md)；映射表在 `scripts/game/map_materials.gd` |
 | **天空 HDRI** | CC0 全景 HDRI（4k equirect HDR） | `assets/textures/sky/`（入库） | Poly Haven CC0，见 [`assets/textures/README.md`](../assets/textures/README.md)；按地图配在 `CarSpecs.TRACKS` 的 `sky_hdri` / `sky_rotation` / `sky_energy` |
@@ -48,7 +48,7 @@ make test-map            # Godot 侧模型地图门禁（MAP=atoll|alpine|cliff|
 | Model Y | `model_y` | 2020 长续航双电机纯电（2000 kg、单速、640 N·m） | 5.07 s / 217.0 km/h |
 | 桑塔纳 2003 | `santana` | 2003 普桑 1.8L 前驱（1040 kg、152 N·m、5 速） | 12.60 s / 168.9 km/h |
 
-估算项：悬挂行程 / 阻尼 / 防倾杆 / 配重 / 重心高度 / 轮胎宽度与摩擦 / 碰撞盒；`ride_height` 按悬挂门禁实测取值（gt1 0.07、996 0.04、f40 0.035、model_y 与桑塔纳 0）。相机机位全局共享（`camera_rig.gd` 的 `VIEWS`）。
+估算项：悬挂行程 / 阻尼 / 防倾杆 / 配重 / 重心高度 / 轮胎宽度与摩擦 / 碰撞盒；`ride_height` 按悬挂门禁实测取值（gt1 0.07、996 0.04、f40 0.040、model_y 与桑塔纳 0）。相机机位全局共享（`camera_rig.gd` 的 `VIEWS`）。
 
 ## 轮拱余量实测
 

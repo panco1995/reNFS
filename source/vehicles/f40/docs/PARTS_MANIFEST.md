@@ -7,26 +7,26 @@ Built from scratch in Blender from procedural meshes and procedural PBR material
 - Overall bounding box (model only, including mirrors and wing): **1.978 m (W) × 4.430 m (L) × 1.121 m (H)** (reference sheet 1.985 × 4.374 × 1.120 m; published F40 1.972 × 4.358 × 1.124 m)
 - X range: -0.9890 … 0.9890 m; Y range: -2.2123 … 2.2180 m (front = −Y); Z range: 0.0000 … 1.1208 m (tyres on Z = 0)
 - Wheelbase: 2.450 m (front axle Y = −1.143 m, rear axle Y = +1.307 m, per the sheet); tyre R = 0.322 m front / 0.333 m rear; front 235 mm / rear 335 mm wide; wheel centres X = ±0.7955 m (front, track 1.591 m) and ±0.8030 m (rear, track 1.606 m).
-- Object totals in `Ferrari_F40`: **318 parts** (27 CURVE, 4 EMPTY, 291 MESH), **183,644 triangles** after modifiers.
+- Object totals in `Ferrari_F40`: **318 parts** (27 CURVE, 4 EMPTY, 291 MESH), **182,912 triangles** after modifiers.
 
 ## Collections
 
 | Collection | Objects (incl. empties) | Mesh | Curve | Font | Empty | Triangles |
 |---|---:|---:|---:|---:|---:|---:|
-| 01_Body_Shell | 2 | 2 | 0 | 0 | 0 | 43,708 |
+| 01_Body_Shell | 2 | 2 | 0 | 0 | 0 | 41,828 |
 | 02_Glazing | 4 | 4 | 0 | 0 | 0 | 4,992 |
 | 03_Trim_And_Seals | 25 | 9 | 16 | 0 | 0 | 1,280 |
 | 04_Aero_And_Vents | 41 | 41 | 0 | 0 | 0 | 8,332 |
 | 05_Lighting | 40 | 34 | 6 | 0 | 0 | 12,912 |
 | 06_Mirrors | 10 | 10 | 0 | 0 | 0 | 1,032 |
 | 07_Wheels | 60 | 56 | 0 | 0 | 4 | 76,688 |
-| 08_Interior | 93 | 88 | 5 | 0 | 0 | 26,512 |
+| 08_Interior | 93 | 88 | 5 | 0 | 0 | 27,660 |
 | 09_Chassis_And_Undertray | 11 | 11 | 0 | 0 | 0 | 1,924 |
 | 10_Exhaust | 12 | 12 | 0 | 0 | 0 | 2,064 |
 | 11_Rear_Wing | 3 | 3 | 0 | 0 | 0 | 716 |
 | 12_Front_Bumper_And_Lip | 14 | 14 | 0 | 0 | 0 | 2,868 |
 | 13_Rear_Diffuser | 7 | 7 | 0 | 0 | 0 | 616 |
-| **Total** | **322** | **291** | **27** | **0** | **4** | **183,644** |
+| **Total** | **322** | **291** | **27** | **0** | **4** | **182,912** |
 
 ### Wheel assemblies (independent, parented to `Wheel_xx_Root` empties)
 
@@ -38,8 +38,8 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 
 | Object | Type | Parent | Material(s) | Polys | Size X×Y×Z (m) |
 |---|---|---|---|---:|---|
-| `Body_Shell` | Mesh | — | Paint_RossoCorsa | 13640 | 1.972×4.374×0.834 |
-| `Canopy_RoofAndPillars` | Mesh | — | Paint_RossoCorsa | 7516 | 1.424×2.570×0.360 |
+| `Body_Shell` | Mesh | — | Paint_RossoCorsa | 13418 | 1.972×4.374×0.834 |
+| `Canopy_RoofAndPillars` | Mesh | — | Paint_RossoCorsa | 7022 | 1.424×2.570×0.360 |
 
 ### 02_Glazing
 
@@ -48,7 +48,7 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 | `RearWindow_Glass` | Mesh | — | Glass_Tinted_Auto | 1040 | 1.088×0.909×0.213 |
 | `SideWindow_L_Glass` | Mesh | — | Glass_Tinted_Auto | 312 | 0.247×1.403×0.305 |
 | `SideWindow_R_Glass` | Mesh | — | Glass_Tinted_Auto | 312 | 0.247×1.403×0.305 |
-| `Windshield_Glass` | Mesh | — | Glass_Windscreen | 832 | 1.122×0.839×0.324 |
+| `Windshield_Glass` | Mesh | — | Glass_Windscreen | 832 | 1.233×0.839×0.324 |
 
 ### 03_Trim_And_Seals
 
@@ -255,7 +255,7 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 
 | Object | Type | Parent | Material(s) | Polys | Size X×Y×Z (m) |
 |---|---|---|---|---:|---|
-| `Canopy_Headliner` | Mesh | — | Interior_Alcantara_Charcoal | 6266 | 1.400×2.570×0.360 |
+| `Canopy_Headliner` | Mesh | — | Interior_Alcantara_Charcoal | 7022 | 1.400×2.570×0.360 |
 | `Interior_AuxGauge_Boost_Bezel` | Curve | — | Chrome_Polished | — | — |
 | `Interior_AuxGauge_Boost_Face` | Mesh | — | Interior_GaugeFace | 202 | 0.060×0.060×0.008 |
 | `Interior_AuxGauge_Boost_Hub` | Mesh | — | Chrome_Polished | 18 | 0.013×0.013×0.010 |
@@ -288,7 +288,7 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 | `Interior_DoorCard_R` | Mesh | — | Interior_Plastic_Dark | 54 | 0.028×0.900×0.687 |
 | `Interior_DoorPull_L` | Mesh | — | Interior_Trim_Silver | 26 | 0.020×0.110×0.022 |
 | `Interior_DoorPull_R` | Mesh | — | Interior_Trim_Silver | 26 | 0.020×0.110×0.022 |
-| `Interior_Floor_Carpet` | Mesh | — | Interior_Carpet | 26 | 1.240×1.565×0.008 |
+| `Interior_Floor_Carpet` | Mesh | — | Interior_Carpet | 26 | 1.240×1.500×0.008 |
 | `Interior_Footwell_Panel` | Mesh | — | Interior_Plastic_Dark | 26 | 1.260×0.030×0.530 |
 | `Interior_Gauge_Speedo_Bezel` | Curve | — | Chrome_Polished | — | — |
 | `Interior_Gauge_Speedo_Face` | Mesh | — | Interior_GaugeFace | 202 | 0.100×0.100×0.008 |
@@ -298,7 +298,7 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 | `Interior_Gauge_Tach_Bezel` | Curve | — | Chrome_Polished | — | — |
 | `Interior_Gauge_Tach_Face` | Mesh | — | Interior_GaugeFace | 202 | 0.100×0.100×0.008 |
 | `Interior_Gauge_Tach_Hub` | Mesh | — | Chrome_Polished | 18 | 0.013×0.013×0.010 |
-| `Interior_Gauge_Tach_Needle` | Mesh | — | Interior_GaugeNeedle | 6 | 0.003×0.042×0.002 |
+| `Interior_Gauge_Tach_Needle` | Mesh | — | Interior_GaugeNeedle | 6 | 0.004×0.042×0.002 |
 | `Interior_Gauge_Tach_Ticks` | Mesh | — | Interior_Trim_Silver | 10 | 0.093×0.080×0.000 |
 | `Interior_GearBoot` | Mesh | — | Interior_Leather_Black | 30 | 0.100×0.100×0.070 |
 | `Interior_GearGate_Plate` | Mesh | — | Aluminum_Satin | 26 | 0.110×0.130×0.006 |
@@ -312,23 +312,23 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 | `Interior_Seat_L_Backrest` | Mesh | — | Interior_Leather_Black | 98 | 0.420×0.105×0.741 |
 | `Interior_Seat_L_Bolster_Back_L` | Mesh | — | Interior_Leather_Black | 54 | 0.065×0.130×0.642 |
 | `Interior_Seat_L_Bolster_Back_R` | Mesh | — | Interior_Leather_Black | 54 | 0.065×0.130×0.642 |
-| `Interior_Seat_L_Bolster_Cushion_L` | Mesh | — | Interior_Leather_Black | 54 | 0.065×0.430×0.115 |
-| `Interior_Seat_L_Bolster_Cushion_R` | Mesh | — | Interior_Leather_Black | 54 | 0.065×0.430×0.115 |
-| `Interior_Seat_L_Cushion` | Mesh | — | Interior_Leather_Black | 98 | 0.420×0.480×0.072 |
+| `Interior_Seat_L_Bolster_Cushion_L` | Mesh | — | Interior_Leather_Black | 54 | 0.065×0.430×0.120 |
+| `Interior_Seat_L_Bolster_Cushion_R` | Mesh | — | Interior_Leather_Black | 54 | 0.065×0.430×0.120 |
+| `Interior_Seat_L_Cushion` | Mesh | — | Interior_Leather_Black | 98 | 0.420×0.480×0.096 |
 | `Interior_Seat_L_Headrest` | Mesh | — | Interior_Leather_Black | 98 | 0.250×0.110×0.130 |
 | `Interior_Seat_L_Insert_Back` | Mesh | — | Interior_Alcantara_Charcoal | 54 | 0.190×0.110×0.544 |
-| `Interior_Seat_L_Insert_Cushion` | Mesh | — | Interior_Alcantara_Charcoal | 54 | 0.190×0.400×0.076 |
-| `Interior_Seat_L_Rail` | Mesh | — | Underbody_Plastic_Dark | 54 | 0.380×0.480×0.022 |
+| `Interior_Seat_L_Insert_Cushion` | Mesh | — | Interior_Alcantara_Charcoal | 54 | 0.190×0.400×0.100 |
+| `Interior_Seat_L_Rail` | Mesh | — | Underbody_Plastic_Dark | 54 | 0.380×0.480×0.032 |
 | `Interior_Seat_R_Backrest` | Mesh | — | Interior_Leather_Black | 98 | 0.420×0.105×0.741 |
 | `Interior_Seat_R_Bolster_Back_L` | Mesh | — | Interior_Leather_Black | 54 | 0.065×0.130×0.642 |
 | `Interior_Seat_R_Bolster_Back_R` | Mesh | — | Interior_Leather_Black | 54 | 0.065×0.130×0.642 |
-| `Interior_Seat_R_Bolster_Cushion_L` | Mesh | — | Interior_Leather_Black | 54 | 0.065×0.430×0.115 |
-| `Interior_Seat_R_Bolster_Cushion_R` | Mesh | — | Interior_Leather_Black | 54 | 0.065×0.430×0.115 |
-| `Interior_Seat_R_Cushion` | Mesh | — | Interior_Leather_Black | 98 | 0.420×0.480×0.072 |
+| `Interior_Seat_R_Bolster_Cushion_L` | Mesh | — | Interior_Leather_Black | 54 | 0.065×0.430×0.120 |
+| `Interior_Seat_R_Bolster_Cushion_R` | Mesh | — | Interior_Leather_Black | 54 | 0.065×0.430×0.120 |
+| `Interior_Seat_R_Cushion` | Mesh | — | Interior_Leather_Black | 98 | 0.420×0.480×0.096 |
 | `Interior_Seat_R_Headrest` | Mesh | — | Interior_Leather_Black | 98 | 0.250×0.110×0.130 |
 | `Interior_Seat_R_Insert_Back` | Mesh | — | Interior_Alcantara_Charcoal | 54 | 0.190×0.110×0.544 |
-| `Interior_Seat_R_Insert_Cushion` | Mesh | — | Interior_Alcantara_Charcoal | 54 | 0.190×0.400×0.076 |
-| `Interior_Seat_R_Rail` | Mesh | — | Underbody_Plastic_Dark | 54 | 0.380×0.480×0.022 |
+| `Interior_Seat_R_Insert_Cushion` | Mesh | — | Interior_Alcantara_Charcoal | 54 | 0.190×0.400×0.100 |
+| `Interior_Seat_R_Rail` | Mesh | — | Underbody_Plastic_Dark | 54 | 0.380×0.480×0.032 |
 | `Interior_SideVent_L` | Mesh | — | Trim_Black_Plastic | 26 | 0.075×0.028×0.050 |
 | `Interior_SideVent_R` | Mesh | — | Trim_Black_Plastic | 26 | 0.075×0.028×0.050 |
 | `Interior_SteeringWheel_Hub` | Mesh | — | Interior_Leather_Black | 98 | 0.135×0.115×0.050 |

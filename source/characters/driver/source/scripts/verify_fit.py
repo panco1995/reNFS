@@ -34,7 +34,9 @@ import poses
 SOURCE_DIR = os.path.dirname(HERE)
 DRIVER_BLEND = os.path.join(SOURCE_DIR, "Driver.blend")
 
-HEADROOM_MIN = {"f40": 0.015}
+# F40 had a relaxed 0.015 headroom limit; its driver compatibility is deferred
+# since 2026-12-26 (see poses.py DEFERRED), so it is no longer checked here.
+HEADROOM_MIN = {}
 DEFAULT_HEADROOM_MIN = 0.030
 SOFT_PREFIXES = ("Interior_Seat",)          # seat foam may swallow the driver
 MAX_REACH = lib.ANTHRO["upper_arm"] + lib.ANTHRO["forearm"]

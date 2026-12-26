@@ -36,8 +36,8 @@
 | 轮心坐标（世界系） | `Wheel_FL_Root (+0.7955, −1.143, 0.322)`、`Wheel_FR_Root (−0.7955, −1.143, 0.322)`、`Wheel_RL_Root (+0.8030, +1.307, 0.333)`、`Wheel_RR_Root (−0.8030, +1.307, 0.333)` |
 | 轮胎 | 前 R 0.322 m / 后 R 0.333 m；前宽 0.235 m、后宽 0.335 m（公路胎，带 4 条纵向沟槽与胎壁环）；轮辋 R 前 0.216 / 后 0.220 m |
 | 轮距 | 轮心距 前 1.591 / 后 1.606 m；胎壁外缘 前 1.826 / 后 1.941 m |
-| 网格对象 | 291 个 MESH（121,802 顶点 / 89,325 面 / **183,644 三角面**） |
-| 曲线对象 | 27 个 CURVE（门缝、油箱盖缝、机盖缝、大灯胶条/镀铬圈、窗框饰条、雨刷臂/片、仪表圈），转网格后 16,932 三角面，全车 **200,576 三角面** |
+| 网格对象 | 291 个 MESH（121,542 顶点 / 89,365 面 / **182,912 三角面**） |
+| 曲线对象 | 27 个 CURVE（门缝、油箱盖缝、机盖缝、大灯胶条/镀铬圈、窗框饰条、雨刷臂/片、仪表圈），转网格后 17,188 三角面，全车 **200,100 三角面** |
 | 空物体 | 4 个（`Wheel_xx_Root`，轮组枢轴） |
 | 材质 | 34 个模型材质（全部被模型使用，全部 Principled BSDF，无外部贴图/无图片依赖；另 1 个 `Studio_Cyclorama` 属于影棚） |
 | 修改器 | 0（布尔/倒角均已应用，导出无需再应用修改器） |
@@ -126,7 +126,7 @@ RearWindow_Trim, SideWindow_L_Trim, SideWindow_R_Trim, Windshield_Trim,
 Wiper_L_Arm, Wiper_L_Blade, Wiper_R_Arm, Wiper_R_Blade
 ```
 
-转换后全车 **200,576 三角面**（已实测：318 个网格——291 MESH 183,644 + 27 CURVE 16,932，与 GLB 三角化后一致）。
+转换后全车 **200,100 三角面**（已实测：318 个网格——291 MESH 182,912 + 27 CURVE 17,188，与 GLB 三角化后一致）。
 
 ### 5.3 应用旋转与缩放
 模型有 **60 个对象**带非单位旋转或缩放（大灯灯泡组、后视镜、座椅、方向盘、中控表、排气、雨刷等），导出前对全部对象执行 `Apply ▸ Rotation & Scale`（**不要 Apply Location**，轮组 Root 的位置就是轮心）。附录脚本已处理，实测后无残留。
@@ -202,9 +202,9 @@ Blender 的 Base Color 为**线性 RGB**。34 个模型材质全部为 Principle
 
 ## 7. 导出步骤（已实测）
 
-环境：Blender 5.3.1 / macOS Apple M4。**GLB 5.95 MB（`make vehicles` 实测，约 2 s）**；FBX 由资产侧导出脚本输出（用 `FBX_SCALE_ALL`，入引擎后若尺寸差 100 倍改用 `FBX_SCALE_UNITS`；本轮未重测体积）。
+环境：Blender 5.3.1 / macOS Apple M4。**GLB 5.94 MB（`make vehicles` 实测，约 2 s）**；FBX 由资产侧导出脚本输出（用 `FBX_SCALE_ALL`，入引擎后若尺寸差 100 倍改用 `FBX_SCALE_UNITS`；本轮未重测体积）。
 
-导出后实测统计：318 个网格、**200,576 三角面**（Blender 侧与 GLB 三角化后一致）、34 个材质、322 个 GLB 节点、4 个 `Wheel_xx_Root` 层级保留、4 个 BLEND 透明材质（`Headlight_ClearLens`、`Glass_Tinted_Auto`、`Indicator_Amber`、`Glass_Windscreen`），glTF 导出 0 警告。
+导出后实测统计：318 个网格、**200,100 三角面**（Blender 侧与 GLB 三角化后一致）、34 个材质、322 个 GLB 节点、4 个 `Wheel_xx_Root` 层级保留、4 个 BLEND 透明材质（`Headlight_ClearLens`、`Glass_Tinted_Auto`、`Indicator_Amber`、`Glass_Windscreen`），glTF 导出 0 警告。
 
 > 轮舱背板 `WheelWell_Back_*` 为单面三角扇（材质默认双面渲染 `use_backface_culling = False`），不再生成反向重复三角形——重复面曾导致 glTF 导出报 "Mesh WheelWell_Back_* is not valid"（每轮多 44 个三角面，四轮共 176 个）。
 
@@ -360,21 +360,19 @@ F40_STAGE=full F40_RENDER=1 F40_SAMPLES=96 \
 
 参考使用边界：造型只按参考六视图（4.374 × 1.985 × 1.120 m、轴距 2.450、轮距 1.591 / 1.606）与公开尺寸校准，未导入任何参考 OBJ/MTL/贴图。`.blend` 无外部链接依赖，可直接拷贝到其他机器打开。
 
-## 12. 驾驶位（车内驾驶员）几何基准（2026-12-26 六视图重构后更新）
+## 12. 座舱静态基准（驾驶员兼容暂缓 · 2026-12-26 更新）
 
-驾驶位按参考驾驶者（`source/vehicles/tools/ergonomics.py` 的 Dr_170 + 低矮车用短盔）解算后调整，装车放角色时以此为准：
+F40 的驾驶员兼容**暂时放弃（后期重做）**：不再按参考驾驶者（`source/vehicles/tools/ergonomics.py` 的 Dr_170 + 低矮车用短盔）解算，游戏侧也不挂驾驶员（`assets/characters/driver_casual/driver_f40.glb` 已删除，`car_specs.gd` F40 `driver` 为空）。座舱按 1.120 m 温室下的静态内饰比例布置，车内相机基准如下：
 
 | 项 | 值 |
 |---|---|
-| 座椅偏移 | `SEAT_DY = −0.093` / `SEAT_DZ = 0.000`（`source/scripts/interior.py`） |
 | 温室顶棚 | 按六视图参考压回 **1.120 m**（`body.py` `CANOPY_TABLE`；旧版曾抬高 0.105 m 到 1.227 m，已取消） |
-| 座舱下移 | 地毯顶 0.172 → **0.093**（壳体脚坑面 0.085 + 6 mm 地毯），座椅导轨 / 坐垫 / 靠背、传动隧道、中控台、挡杆同步下移；方向盘轮心 (0.330, −0.235, **0.568**)；仪表台保留原位（上沿在风挡根部 0.78） |
-| 脚坑 | `FOOTWELL_DY = −0.140`；车身 `_cutter_footwell` 1.28 × 0.14 × 0.530 @ (0, −0.845, 0.350) |
-| 肩→腕（轮缘 9:30 / 2:30 握点） | 0.546 m（上限 0.60，目标 ≤ 0.58） |
-| 头盔顶→顶棚净空 | 0.019 m（`verify_cockpit_fit.py`；角色资产 `verify_fit.py` 实测 0.021 m；F40 门槛 0.015） |
-| 座椅框架 | 靠背高 0.741 m（`SEAT_BACK_H`），靠背顶 0.903 m = 肩线上 0.099 m，头枕中心 (0.442, 1.023) vs 头心 (0.250, 1.044) |
-| 地板 / 角色脚位 | 角色脚坑地板 z = 0.093；`verify_fit.py` 姿态：H 点 (0.330, 0.128, 0.277)、膝 L (0.420, −0.289, 0.327)、踝 L (0.420, −0.669, 0.187) / R (0.240, −0.668, 0.185)、肩→腕 0.459、脚掌俯仰 40° / 30° |
-| 座舱相机（驾驶者眼位） | `source/vehicles/tools/render_cockpit.py`：俯角 12°、水平 FOV 90°、1600×1000；按解算眼位定位，`renders/05_interior_driver_view.png` 已重渲 |
-| 游戏侧离地 | `scripts/game/car_specs.gd` F40 `ride_height = 0.040`（最低点为底盘护板底 0.063，落地余量 +9.0 mm，静止离地 103 mm） |
+| 已撤销的驾驶者妥协 | `SEAT_DY` / `SEAT_DZ` / `SEAT_BACK_DY` / `SEAT_BOLSTER_DX` / `FOOTWELL_DY` 常量与车身 `_cutter_footwell` 凹槽已删除；座舱不再整体下移，座椅不再后移 / 外移 / 变薄 |
+| 座舱槽 / 地板 | `_cutter_cockpit` 1.28 × 1.450 × 1.30 m @ (0, −0.050, 0.735)（壳体槽底 0.085）；`CARPET_TOP = 0.093`（8 mm 地毯）；座舱前壁为脚坑盖板 1.26 × 0.030 × 0.530 m @ (0, −0.757, 0.350) |
+| 座椅 | x = ±0.330；导轨 (0.38 × 0.48 × 0.032) @ z 0.109；坐垫 (0.42 × 0.48 × 0.096) @ (x, 0.020, 0.173) 绕 X −4°，**坐垫顶 0.238 m**；靠背高 0.741 m（`SEAT_BACK_H`）、倾角 13°、中心 z 0.530 → **靠背顶 0.903 m**；头枕顶 **1.099 m**（顶棚内衬约 1.108 m） |
+| 方向盘 | 轮心 (0.330, −0.235, **0.610**)，轮圈外缘 z 0.433–0.787；仪表台保持原位（上沿 0.772，双大表 + 三小表） |
+| 中控 / 挡杆 / 手刹 | 传动隧道 z 0.158、中控台 0.188、挡板 0.286、挡杆套 0.306、杆 0.373、球头 0.450、手刹 0.288 / 按钮 0.310；门板扶手 z 0.470、拉手 0.545、顶条 0.752 |
+| 座舱相机（车内视角参考） | `source/vehicles/tools/render_cockpit.py`：俯角 12°、水平 FOV 90°、1600×1000；F40 不参与驾驶者解算，`--roof-clearance 0.065` 把参考眼位 z 1.084 钳到 1.052，相机 (0.330, 0.206, 1.052)，`renders/05_interior_driver_view.png` 已重渲 |
+| 游戏侧 | `scripts/game/car_specs.gd` F40：`driver = ""`（`CarDriver.build` 返回 null，`test_carmodel` 跳过驾驶员检查）；`cockpit_eye = (0, 0.10, 0)`（座椅基准 0.953 → 眼点 1.053，低于内衬 ~1.10）；`ride_height = 0.040`（最低点为底盘护板底 0.063，落地余量 +9.0 mm，静止离地 103 mm） |
 
-除车高按六视图压回外，轮距 / 轴距 / 三角面数与导出规格见第 2、3 节。
+后期重做驾驶员兼容时：把 F40 加回 `source/characters/driver/source/scripts/poses.py` 的 `CARS`（删除 `DEFERRED` 条目）与 `source/vehicles/tools/verify_cockpit_fit.py` / `solve_cockpit_fit.py` / `solve_seat_frame.py` / `dump_cockpit_table.py`，按解算结果调整 `interior.py`，重跑 `export_driver.py` 后再在 `car_specs.gd` 填回 `driver` 路径。轮距 / 轴距 / 三角面数与导出规格见第 2、3 节。

@@ -34,10 +34,14 @@ if os.path.join(VEHICLES, "tools") not in sys.path:
     sys.path.insert(0, os.path.join(VEHICLES, "tools"))
 import ergonomics as ERG  # noqa: E402
 
+# F40 is DEFERRED (2026-12-26): its interior was rebuilt to the six-view
+# reference as a plain static cockpit without the Dr_170 fit, so this asset no
+# longer has an F40 pose / driver_f40.glb.  Add ("f40", "Ferrari_F40") back
+# here when the driver compatibility pass is redone.
+DEFERRED = {"f40": "driver compatibility deferred (2026-12-26)"}
 CARS = [
     ("911_gt1", "Porsche_911_GT1"),
     ("996_turbo", "Porsche_996_Turbo"),
-    ("f40", "Ferrari_F40"),
     ("tesla_model_y", "Tesla_Model_Y"),
     ("santana_2003", "Volkswagen_Santana_2003"),
 ]

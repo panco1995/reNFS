@@ -40,6 +40,8 @@ def parse_args():
     ap.add_argument("--fov", type=float, default=90.0, help="horizontal FOV in degrees")
     ap.add_argument("--pitch", type=float, default=12.0,
                     help="downward pitch of the camera in degrees")
+    ap.add_argument("--roof-clearance", type=float, default=0.065,
+                    help="keep the camera at least this far below the roof skin")
     return ap.parse_args(argv)
 
 
@@ -82,6 +84,18 @@ def main():
     cp = ERG.Cockpit(seat_x, rear, 0.50, top, recline, (0, 0, 0), (0, 1, 0), 0.17,
                      hip_y=hip_y)
     eye = cp.eye_point()
+    # Sanity clamp: the reference-driver eye point normally sits well below
+    # the roof (every fitted car keeps 3 cm of helmet clearance).  A cockpit
+    # that is temporarily NOT fitted to the reference driver (F40, driver
+    # compatibility deferred 2026-12-26) can put the anthropometric eye right
+    # under the headliner, where the frame would be all roof — keep a fixed
+    # clearance from the roof skin instead.
+    dg = bpy.context.evaluated_depsgraph_get()
+    ok, loc, _n, _i, _obj, _m = bpy.context.scene.ray_cast(
+        dg, Vector((eye[0], eye[1], 3.0)), Vector((0, 0, -1)))
+    if ok and eye[2] > loc.z - args.roof_clearance:
+        print(f"[cockpit] {key}: eye z {eye[2]:.3f} clamped to roof {loc.z:.3f} - {args.roof_clearance:.3f}")
+        eye = (eye[0], eye[1], loc.z - args.roof_clearance)
     print(f"[cockpit] {key}: eye = ({eye[0]:.3f}, {eye[1]:.3f}, {eye[2]:.3f})")
 
     cam_data = bpy.data.cameras.new("CAM_05_Cockpit")

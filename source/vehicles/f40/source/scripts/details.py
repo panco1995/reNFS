@@ -365,9 +365,10 @@ def build_side_details(M, bvh):
         arm = polyline_curve(f"Wiper_{side}_Arm", [piv, mid, tip], 0.0060, col_trim,
                              M["Trim_Black"], bevel_res=2)
         arm["assembly"] = "trim"
-        b0 = body_mod.canopy_point(-0.864, sx * 0.50, 0.019)
-        b1 = body_mod.canopy_point(-0.850, sx * 0.34, 0.019)
-        b2 = body_mod.canopy_point(-0.836, sx * 0.12, 0.019)
+        # blades rest on the glass just above the cowl trim (follow the base line)
+        b0 = body_mod.canopy_point(body_mod.ws_base_y(0.50) + 0.036, sx * 0.50, 0.019)
+        b1 = body_mod.canopy_point(body_mod.ws_base_y(0.34) + 0.034, sx * 0.34, 0.019)
+        b2 = body_mod.canopy_point(body_mod.ws_base_y(0.12) + 0.030, sx * 0.12, 0.019)
         blade = polyline_curve(f"Wiper_{side}_Blade", [b0, b1, b2], 0.0075, col_trim,
                                M["Trim_Black"], bevel_res=2)
         blade["assembly"] = "trim"

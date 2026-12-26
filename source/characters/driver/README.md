@@ -1,10 +1,10 @@
 # driver_casual — 驾驶员角色资产
 
-适配 `source/vehicles/` 下五台车（911 GT1、996 Turbo、F40、Model Y、桑塔纳 2003）的驾驶员角色。
+适配 `source/vehicles/` 下四台车（911 GT1、996 Turbo、Model Y、桑塔纳 2003）的驾驶员角色。**F40 驾驶员兼容暂缓（2026-12-26，后期重做）**：F40 按六视图重构后座舱恢复静态比例，不再解算 / 导出角色，`driver_f40.glb` 已删除，`poses.py` 把它记在 `DEFERRED`，游戏侧 `car_specs.gd` F40 的 `driver` 为空。
 人体基准与车辆侧共用同一套数值：`source/vehicles/tools/ergonomics.py` 的 `DRIVER`（Dr_170，170 cm 瘦型 + 低矮车用短盔）。
 
 - 设定卡（造型 / 配色 / 尺寸）：[`docs/DESIGN_CARD.md`](docs/DESIGN_CARD.md)
-- 五车坐姿与验收数据：[`docs/POSES.md`](docs/POSES.md)
+- 四车坐姿与验收数据：[`docs/POSES.md`](docs/POSES.md)
 - 三视图：`renders/driver_turnaround.png`、`renders/driver_turnaround_grid.png`（带网格与标尺）
 - 座舱验证图：`renders/cockpit_<car>_side.png`、`renders/cockpit_<car>_quarter.png`
 
@@ -24,7 +24,7 @@
 ```
 source/characters/driver/
   docs/DESIGN_CARD.md        设定卡
-  docs/POSES.md              五车坐姿表 + 验收 + GLB 回读校验
+  docs/POSES.md              四车坐姿表 + 验收 + GLB 回读校验（F40 暂缓）
   renders/                   三视图与座舱验证图
   source/Driver.blend        建模工程（rest = A 姿）
   source/scripts/
@@ -33,23 +33,23 @@ source/characters/driver/
     materials.py             程序化材质
     build_driver.py          入口：网格 + 骨架 -> Driver.blend
     render_turnaround.py     三视图
-    poses.py                 读车辆 .blend 解算该车坐姿（解析 IK）
-    verify_fit.py            五车适配验收
-    export_driver.py         导出 GLB + poses.json
+    poses.py                 读车辆 .blend 解算该车坐姿（解析 IK；F40 在 DEFERRED）
+    verify_fit.py            四车适配验收
+    export_driver.py         导出 GLB + poses.json（四车）
     verify_glb.py            GLB 回读校验
     render_cockpit_fit.py    座舱验证图
 assets/characters/driver_casual/
   driver.glb                 绑定静止 A 姿
-  driver_<car>.glb           该车坐姿（已烘成 rest pose，车辆坐标）
-  poses.json                 姿态数值
+  driver_<car>.glb           该车坐姿（已烘成 rest pose，车辆坐标；四车，无 F40）
+  poses.json                 姿态数值（四车）
 ```
 
 ## 3. 与车辆的接口
 
-1. `ergonomics.py::DRIVER` 是**唯一事实源**：改了它，五车驾驶位验收与角色坐姿同步变化。
+1. `ergonomics.py::DRIVER` 是**唯一事实源**：改了它，四车驾驶位验收与角色坐姿同步变化（F40 暂缓，不参与）。
 2. `poses.py::read_cockpit(key)` 直接打开车辆 `.blend`，从场景里量出座椅（坐垫面、靠背倾角）、方向盘（轮心、轴向、半径）与脚坑地板，再解算坐姿——不依赖任何手填数值。
 3. `verify_fit.py` 把摆好姿态的角色放回该车场景做验收：头盔净空、肩→腕可达、握点误差、脚踝离地、以及与车辆部件的穿入深度。
-4. 为让角色能坐进去而做的**车内修正**（座椅深度、脚坑长度、桑塔纳仪表台深度）记录在 [`source/vehicles/README.md`](../../vehicles/README.md) §2。
+4. 为让角色能坐进去而做的**车内修正**（座椅深度、脚坑长度、桑塔纳仪表台深度）记录在 [`source/vehicles/README.md`](../../vehicles/README.md) §2（F40 的修正已随驾驶员兼容暂缓撤销，见 §3.4）。
 
 ## 4. Godot 接入（已接好）
 
@@ -57,9 +57,9 @@ assets/characters/driver_casual/
 | --- | --- |
 | `scripts/core/car_driver.gd` | `CarDriver`：加载 GLB、找骨架 / 身体 / 头盔节点、`set_head_visible()` |
 | `scripts/core/car_driver_hands.gd` | `CarDriverHands`：手跟方向盘的两骨 IK（见 §4.1） |
-| `scripts/game/car_specs.gd` | 每辆车的 `driver` 字段 → `res://assets/characters/driver_casual/driver_<资产>.glb` |
+| `scripts/game/car_specs.gd` | 每辆车的 `driver` 字段 → `res://assets/characters/driver_casual/driver_<资产>.glb`；**F40 暂缓，字段为空**（`CarDriver.build("")` 返回 null，不挂角色） |
 | `scripts/game/session.gd` | `_build_vehicle()` 末尾把角色挂到 `body_mi`（BodyModel）下、变换单位，并建 `driver_hands`；`_process()` 里 `interior.update()` 之后调 `driver_hands.update()`；`_apply_body_visibility()` 按视角决定头盔显隐 |
-| `tools/test_carmodel.gd` §7 / §8 | 资产级门禁：§7 路径 / 节点名 / 19 根骨 / 蒙皮 / 单位变换 / 头盔能单独藏 / 人在车身包围盒内 / 与方向盘同侧；§8 满舵扫一遍手不离轮缘、骨长不变、回正逐位复位 |
+| `tools/test_carmodel.gd` §7 / §8 | 资产级门禁：§7 路径 / 节点名 / 19 根骨 / 蒙皮 / 单位变换 / 头盔能单独藏 / 人在车身包围盒内 / 与方向盘同侧；§8 满舵扫一遍手不离轮缘、骨长不变、回正逐位复位；`driver` 为空的车跳过 §7 / §8 并打印 `driver skipped (deferred)` |
 | `tools/test_camera.gd` | 会话级门禁：车内视角藏头盔、其它视角露、拍照模式露、角色挂在 BodyModel 下且变换单位、打舵时手跟着方向盘走 |
 
 规则：
@@ -85,7 +85,7 @@ assets/characters/driver_casual/
 - 锁骨每帧从**建表时的局部姿态**起算并写回，否则前伸过一次就退不回去。
 - 只动上肢四根骨（shoulder / upperarm / forearm / hand），躯干、头、腿不碰。
 - 方向盘回正时 `D` 是单位阵，姿态逐位回到烘死的坐姿（门禁核对：偏差 < 1e-5 m）。
-- 实测（`max_steer_deg` 满舵扫 21 档）：五车手离轮缘均为 0.00 mm，锁骨前伸 10~49 mm。
+- 实测（`max_steer_deg` 满舵扫 21 档）：四车手离轮缘均为 0.00 mm，锁骨前伸 10~49 mm（F40 暂缓，不参与该门禁）。
 
 ## 5. 复现
 

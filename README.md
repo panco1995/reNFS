@@ -153,7 +153,7 @@ Video 默认值：**辉光关**（白天护栏金属反光会过曝发白，夜�
 - 四轮射线悬挂 + 简化 Pacejka 轮胎（峰值-回落、载荷敏感、摩擦圆）+ 自动变速箱（含自动倒挡）+ 手刹；车身碰撞盒 + 地图三角网碰撞。
 - 起步倒计时：起点门架的 5 盏灯（`Sign_StartLight_01..05`）每 0.8 s 亮一盏红灯，全亮后灭灯闪绿 GO；结束前驾驶输入被锁（手刹 + 离合锁车，转向保留），HUD 居中大字同步显示 5..1 / GO。
 - 跟随相机：追尾机位独立于车身；鼠标横向绕车转，纵向位移丢弃，停手自动回中。车内视角：真内饰、方向盘随前轮转、指针按车速 / 转速摆；眼点按车模算，五车各坐各的。
-- 驾驶员：五车各一份坐姿烘死的角色模型（`assets/characters/driver_casual/driver_<资产>.glb`，`CarDriver`）；车内视角藏头盔、手随方向盘（`CarDriverHands` 两骨 IK）。
+- 驾驶员：四车各一份坐姿烘死的角色模型（`assets/characters/driver_casual/driver_<资产>.glb`，`CarDriver`；F40 驾驶员兼容暂缓、后期重做，游戏内暂不挂角色）；车内视角藏头盔、手随方向盘（`CarDriverHands` 两骨 IK）。
 - 掉出世界不自动复位，只提示按 `R`。
 - 拍照模式见上面「操作」。物理细节见[车辆物理与配色](docs/vehicle-physics.md)。
 
@@ -200,7 +200,7 @@ Video 默认值：**辉光关**（白天护栏金属反光会过曝发白，夜�
 | [已解决的问题](docs/solved.md) | 踩坑记录（现象 → 根因 → 做法 → 防复发） |
 | [遗留问题](docs/known-issues.md) | 已知限制与工程待办 |
 | [source/vehicles/README.md](source/vehicles/README.md) | 五车建模统一规范与审计对照（Blender 侧） |
-| [source/characters/driver/README.md](source/characters/driver/README.md) | 驾驶员角色资产：规格 / 五车坐姿与验收 / 三视图（Blender 侧） |
+| [source/characters/driver/README.md](source/characters/driver/README.md) | 驾驶员角色资产：规格 / 四车坐姿与验收（F40 暂缓）/ 三视图（Blender 侧） |
 
 ## 许可与致谢
 

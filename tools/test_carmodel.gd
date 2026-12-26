@@ -19,6 +19,7 @@ extends SceneTree
 ##    挂上车身后变换是单位（坐姿已烘成 rest pose，不能再转 / 挪）、头盔能单独藏
 ##    （车内视角要藏头留身）、整个人在车身包围盒里、并且坐在方向盘那一侧 ——
 ##    挂错父节点 / 忘了朝向会让角色飞到车外或坐到副驾，全是静默故障。
+##    `driver` 路径为空的车（F40 驾驶员兼容暂缓）跳过 §7 / §8，不算失败。
 ## 8) 手跟方向盘：满舵扫一遍，两只手始终钉在轮缘上（不被拉离）、骨长不变、
 ##    回正后逐位回到原始坐姿（不累积误差）。
 ##
@@ -340,7 +341,8 @@ func _test_car(cid: String) -> void:
 	var drv_bones := 0
 	var hands_summary := ""
 	if driver_path == "":
-		_fail("%s: CarSpecs 里没有 driver 字段" % cid)
+		## 暂缓驾驶员兼容的车（F40）：没有角色资产可验，跳过 §7 / §8。
+		hands_summary = "driver skipped (deferred)"
 	elif not ResourceLoader.exists(driver_path):
 		_fail("%s: 驾驶员资源不存在（%s）" % [cid, driver_path])
 	else:
