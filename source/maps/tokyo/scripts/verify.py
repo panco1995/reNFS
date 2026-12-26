@@ -35,8 +35,8 @@ _LIB = os.path.abspath(os.path.join(HERE, "..", "..", "lib"))
 for p in (HERE, _LIB):
     if p not in sys.path:
         sys.path.insert(0, p)
-from verify_kit import CheckRunner, world_verts, tri_count, nearest, check_start_lights  # noqa: E402
-from palette import NAME_PREFIXES as MATERIAL_PREFIXES  # noqa: E402
+from verify_kit import (CheckRunner, world_verts, tri_count, nearest, check_start_lights,  # noqa: E402
+                        check_build_contract, check_collision_meshes, check_city_windows)
 from math_kit import runs, smooth_periodic  # noqa: E402
 import layout as L  # noqa: E402
 
@@ -125,52 +125,10 @@ check("elevation_city_streets_plus_expressway",
            descent_drop_m=round(max(descent_drop), 2) if descent_drop else 0.0))
 
 # --------------------------------------------------------------------------
-# collections
+# export contract: eight collections / no silent drops / flat materials / prefixes
+# (lib/verify_kit.py; the COL_* collision check follows the night lights block below)
 # --------------------------------------------------------------------------
-need = ["Track", "Kerbs", "Barriers", "Signage", "Props", "Vegetation", "Water", "Sky"]
-have = [c.name for c in bpy.context.scene.collection.children]
-check("eight_top_level_collections", all(n in have for n in need) and not [h for h in have if h not in need],
-      dict(present={n: len(bpy.data.collections[n].all_objects) for n in need if n in bpy.data.collections},
-           extra=[h for h in have if h not in need]))
-
-# --------------------------------------------------------------------------
-# nothing that Godot would silently drop: drivers, modifiers, actions, textures
-# --------------------------------------------------------------------------
-ids = []
-for coll in (bpy.data.objects, bpy.data.materials, bpy.data.worlds, bpy.data.node_groups, bpy.data.lights,
-             bpy.data.scenes, bpy.data.curves, bpy.data.textures, bpy.data.meshes):
-    ids.extend(list(coll))
-drivers = []
-animated = []
-for idb in ids:
-    for label, ad in ((idb.name, getattr(idb, "animation_data", None)),
-                      (idb.name + ".node_tree", getattr(getattr(idb, "node_tree", None), "animation_data", None))):
-        if ad:
-            drivers.extend([(label, fc.data_path) for fc in ad.drivers])
-            animated.append(label)
-check("no_drivers_no_animation", not drivers and not animated,
-      dict(drivers=drivers[:6], animated=animated[:6], actions=len(bpy.data.actions)))
-mods = [(o.name, m.type) for o in bpy.data.objects for m in o.modifiers]
-check("no_modifiers", not mods, dict(modifiers=mods[:8], objects_with_modifiers=len({m[0] for m in mods})))
-check("no_textures_or_node_groups", not bpy.data.textures and not bpy.data.node_groups and not bpy.data.images,
-      dict(textures=len(bpy.data.textures), node_groups=len(bpy.data.node_groups), images=len(bpy.data.images)))
-
-# --------------------------------------------------------------------------
-# materials: flat Principled only
-# --------------------------------------------------------------------------
-allowed = {"ShaderNodeOutputMaterial", "ShaderNodeBsdfPrincipled"}
-bad_mats = {}
-for m in bpy.data.materials:
-    if not m.use_nodes:
-        continue
-    extra = sorted({n.bl_idname for n in m.node_tree.nodes} - allowed)
-    if extra:
-        bad_mats[m.name] = extra
-check("flat_principled_materials", not bad_mats,
-      dict(materials=len(bpy.data.materials), with_extra_nodes=bad_mats))
-named = sorted(m.name for m in bpy.data.materials)
-check("material_names_prefixed", all(n.split("_")[0] in MATERIAL_PREFIXES for n in named),
-      dict(materials=named))
+check_build_contract(V)
 
 # --------------------------------------------------------------------------
 # night lights: the emissive palette entries are actually in the delivered map
@@ -196,14 +154,15 @@ check("city_night_lights_emissive",
       dict(emissive=emissive, missing=missing_lights))
 
 # --------------------------------------------------------------------------
+# procedural window data contract: every City_Window_* pane quad carries the UV (pane
+# height / 2) + Col (seed, style, v01, 1) channels building_window.gdshader reads
+# --------------------------------------------------------------------------
+check_city_windows(V)
+
+# --------------------------------------------------------------------------
 # collision meshes (the invisible barrier stays: no guardrail mesh on this map)
 # --------------------------------------------------------------------------
-cols = {}
-for n in ("COL_Road", "COL_Shoulder", "COL_Barrier", "COL_Terrain"):
-    ob = bpy.data.objects.get(n)
-    cols[n] = None if ob is None else dict(tris=tri_count(ob.data), hide_render=ob.hide_render,
-                                           collision_prop=bool(ob.get("collision")))
-check("collision_meshes", all(v and v["hide_render"] and v["collision_prop"] for v in cols.values()), cols)
+check_collision_meshes(V)
 
 # --------------------------------------------------------------------------
 # road surface: planar cross-sections, no steps, banking, grade follows the profile

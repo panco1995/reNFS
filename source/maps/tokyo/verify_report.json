@@ -1,5 +1,5 @@
 {
- "passed": 44,
+ "passed": 45,
  "failed": [],
  "checks": {
   "centerline_is_curve_object": {
@@ -207,6 +207,23 @@
      "City_Window_White_Dim": 1.0
     },
     "missing": []
+   }
+  },
+  "city_windows_uv_colour_contract": {
+   "ok": true,
+   "detail": {
+    "meshes": 22,
+    "window_quads": 8185,
+    "fallback_faces": 204,
+    "styles": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "bad": 0,
+    "bad_meshes": [],
+    "bad_samples": []
    }
   },
   "collision_meshes": {
