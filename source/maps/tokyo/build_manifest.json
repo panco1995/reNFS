@@ -4,9 +4,9 @@
   "nx": 397,
   "ny": 465,
   "quads": 183744,
-  "road": 88592,
-  "pave": 91308,
-  "park": 3844,
+  "road": 13820,
+  "pave": 104308,
+  "park": 65616,
   "z_min": -0.25,
   "z_max": -0.0,
   "collision_quads": 59998
@@ -83,6 +83,14 @@
   "gantry_piers": 6,
   "deck_z_max": 11.0
  },
+ "race_barrier": {
+  "runs": 2,
+  "length_m": 5148.2,
+  "height_m": 1.04,
+  "plinth_w": 0.6,
+  "top_dz_min": -0.65,
+  "top_dz_max": 1.04
+ },
  "city": {
   "ground": {
    "pads": 76,
@@ -96,14 +104,14 @@
    }
   },
   "buildings": {
-   "buildings": 264,
+   "buildings": 258,
    "plots": 292,
-   "skipped_route": 8,
+   "skipped_route": 14,
    "skipped_empty": 20,
    "by_kind": {
     "low": 70,
-    "mid": 117,
-    "tower": 77
+    "mid": 115,
+    "tower": 73
    },
    "landmarks": [
     "TokyoTower",
@@ -112,17 +120,38 @@
    ],
    "clear_zones": 3
   },
+  "outer": {
+   "pad_rects": 4,
+   "plots": 94,
+   "buildings": 75,
+   "skipped_route": 4,
+   "skipped_empty": 15,
+   "by_kind": {
+    "mid": 30,
+    "low": 32,
+    "tower": 13
+   }
+  },
   "skyline": {
    "skyline": 157,
    "archetypes": 3
   }
  },
  "props": {
-  "lamps": 712,
-  "lamps_warm": 465,
-  "lamps_cool": 247,
+  "lamps": 934,
+  "lamps_warm": 595,
+  "lamps_cool": 339,
   "signals": 138,
-  "vending": 58,
+  "vending": 90,
+  "trees": 647,
+  "poles": 523,
+  "wire_spans": 495,
+  "parked": 934,
+  "bus_stops": 136,
+  "benches": 156,
+  "bins": 397,
+  "boxes": 341,
+  "road_signs": 362,
   "lamp_height": 8.2,
   "sidewalk_lat": 8.2
  },
@@ -135,18 +164,18 @@
  },
  "drivers": 0,
  "bad_drivers": [],
- "objects": 2926,
- "mesh_objects": 2914,
- "unique_meshes": 110,
- "unique_tris": 547002,
- "instanced_tris": 1300866,
+ "objects": 6748,
+ "mesh_objects": 6736,
+ "unique_meshes": 135,
+ "unique_tris": 642678,
+ "instanced_tris": 2834374,
  "col_tris": 143626,
  "collections": {
   "Track": 10,
   "Kerbs": 2,
-  "Barriers": 1,
+  "Barriers": 2,
   "Signage": 59,
-  "Props": 1336,
+  "Props": 5157,
   "Vegetation": 1511,
   "Water": 0,
   "Sky": 7
@@ -156,11 +185,21 @@
   "Barrier_Steel",
   "Barrier_TireWall",
   "Barrier_TireWall_Band",
+  "City_Barrier_Red",
+  "City_Barrier_White",
   "City_Beacon_Red",
   "City_Bridge",
+  "City_Car_Black",
+  "City_Car_Blue",
+  "City_Car_Green",
+  "City_Car_Red",
+  "City_Car_Silver",
+  "City_Car_Taxi",
+  "City_Car_White",
   "City_Concrete",
   "City_Concrete_Dark",
   "City_Concrete_Light",
+  "City_Furniture_Light",
   "City_Glass",
   "City_Glass_Blue",
   "City_Lamp_Cool",
@@ -170,12 +209,16 @@
   "City_Neon_Green",
   "City_Neon_Pink",
   "City_Neon_Purple",
+  "City_Neon_Red",
   "City_Neon_White",
   "City_Neon_Yellow",
   "City_Parapet",
   "City_Park_Ground",
   "City_Pave",
   "City_Pier",
+  "City_RoadSign_Blue",
+  "City_RoadSign_Green",
+  "City_RoadSign_Yellow",
   "City_Roof",
   "City_Screen_Amber",
   "City_Screen_Cyan",

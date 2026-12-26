@@ -1,5 +1,5 @@
 {
- "passed": 41,
+ "passed": 44,
  "failed": [],
  "checks": {
   "centerline_is_curve_object": {
@@ -49,9 +49,9 @@
     "present": {
      "Track": 10,
      "Kerbs": 2,
-     "Barriers": 1,
+     "Barriers": 2,
      "Signage": 59,
-     "Props": 1336,
+     "Props": 5157,
      "Vegetation": 1511,
      "Water": 0,
      "Sky": 7
@@ -85,7 +85,7 @@
   "flat_principled_materials": {
    "ok": true,
    "detail": {
-    "materials": 61,
+    "materials": 75,
     "with_extra_nodes": {}
    }
   },
@@ -94,11 +94,21 @@
    "detail": {
     "materials": [
      "Barrier_Steel",
+     "City_Barrier_Red",
+     "City_Barrier_White",
      "City_Beacon_Red",
      "City_Bridge",
+     "City_Car_Black",
+     "City_Car_Blue",
+     "City_Car_Green",
+     "City_Car_Red",
+     "City_Car_Silver",
+     "City_Car_Taxi",
+     "City_Car_White",
      "City_Concrete",
      "City_Concrete_Dark",
      "City_Concrete_Light",
+     "City_Furniture_Light",
      "City_Glass",
      "City_Glass_Blue",
      "City_Lamp_Cool",
@@ -108,12 +118,16 @@
      "City_Neon_Green",
      "City_Neon_Pink",
      "City_Neon_Purple",
+     "City_Neon_Red",
      "City_Neon_White",
      "City_Neon_Yellow",
      "City_Parapet",
      "City_Park_Ground",
      "City_Pave",
      "City_Pier",
+     "City_RoadSign_Blue",
+     "City_RoadSign_Green",
+     "City_RoadSign_Yellow",
      "City_Roof",
      "City_Screen_Amber",
      "City_Screen_Cyan",
@@ -169,6 +183,7 @@
      "City_Neon_Green": 2.8,
      "City_Neon_Pink": 3.2,
      "City_Neon_Purple": 3.0,
+     "City_Neon_Red": 3.2,
      "City_Neon_White": 2.6,
      "City_Neon_Yellow": 3.0,
      "City_Screen_Amber": 2.4,
@@ -243,13 +258,37 @@
     ]
    }
   },
-  "open_city_no_guardrails": {
+  "city_visible_race_barriers": {
    "ok": true,
    "detail": {
+    "present": true,
     "barriers": [
-     "COL_Barrier"
+     "COL_Barrier",
+     "City_RaceBarrier"
     ],
-    "guardrail_like": []
+    "guardrail_like": [],
+    "materials": [
+     "City_Barrier_Red",
+     "City_Barrier_White",
+     "City_Parapet",
+     "City_Steel"
+    ],
+    "collections": [
+     "Barriers"
+    ],
+    "tris": 46296,
+    "lat_abs": [
+     5.9,
+     8.3
+    ],
+    "z_rel": [
+     -1.03,
+     1.41
+    ],
+    "cover_street_l": 1.0,
+    "cover_street_r": 1.0,
+    "cover_high": 0.0,
+    "max_line_error_m": 0.302
    }
   },
   "loop_meshes_join_at_seam": {
@@ -399,14 +438,14 @@
     "park_max": 1.0,
     "alpha_min": 1.0,
     "mask_means": [
-     0.518,
-     0.46,
-     0.022
+     0.108,
+     0.527,
+     0.365
     ],
     "face_counts": [
-     88592,
-     91308,
-     3844
+     13820,
+     104308,
+     65616
     ],
     "z_min": -0.25,
     "z_max": -0.0,
@@ -545,29 +584,32 @@
   "city_buildings_instanced_clear": {
    "ok": true,
    "detail": {
-    "buildings": 264,
-    "unique_meshes": 13,
+    "buildings": 258,
+    "unique_meshes": 16,
     "mesh_names": [
      "City_Bldg_Low_1",
      "City_Bldg_Low_2",
      "City_Bldg_Low_3",
      "City_Bldg_Low_4",
+     "City_Bldg_Low_5",
+     "City_Bldg_Low_6",
      "City_Bldg_Mid_1",
      "City_Bldg_Mid_2",
      "City_Bldg_Mid_3",
      "City_Bldg_Mid_4",
+     "City_Bldg_Mid_5",
      "City_Bldg_Tower_1",
      "City_Bldg_Tower_2",
      "City_Bldg_Tower_3",
      "City_Bldg_Tower_4",
      "City_Bldg_Tower_5"
     ],
-    "tris_instanced": 403616,
-    "min_dist_street_route_m": 12.62,
-    "min_dist_elev_route_m": 13.65,
+    "tris_instanced": 834052,
+    "min_dist_street_route_m": 11.77,
+    "min_dist_elev_route_m": 14.81,
     "x_extent": [
      -547.0,
-     542.0
+     543.0
     ],
     "y_extent": [
      -685.0,
@@ -575,6 +617,36 @@
     ],
     "in_grid": true,
     "has_window_mats": true
+   }
+  },
+  "city_outer_ring": {
+   "ok": true,
+   "detail": {
+    "pad_present": true,
+    "buildings": 75,
+    "pad_materials": [
+     "City_Pave"
+    ],
+    "pad_tris": 48,
+    "pad_z": [
+     -0.8,
+     0.22
+    ],
+    "pad_x": [
+     -626.0,
+     626.0
+    ],
+    "pad_y": [
+     -766.0,
+     766.0
+    ],
+    "pad_min_dist_street": 17.63,
+    "min_dist_street_route_m": 11.22,
+    "min_dist_elev_route_m": 12.88,
+    "all_outside_grid": true,
+    "inside_fine_terrain": true,
+    "reuse_archetype_meshes": true,
+    "unique_meshes": 16
    }
   },
   "city_landmarks": {
@@ -673,14 +745,14 @@
   "city_street_props": {
    "ok": true,
    "detail": {
-    "lamps": 712,
+    "lamps": 934,
     "signals": 138,
-    "vending": 58,
+    "vending": 90,
     "z_range": [
      0.22,
      0.22
     ],
-    "min_dist_route_m": 8.2,
+    "min_dist_route_m": 8.58,
     "street_clear_m": 7.6,
     "lamp_mats": [
      "City_Lamp_Cool",
@@ -692,6 +764,37 @@
      "City_Signal_Green",
      "City_Signal_Red",
      "City_Steel"
+    ]
+   }
+  },
+  "city_props_on_sidewalk_pads": {
+   "ok": true,
+   "detail": {
+    "props": 3724,
+    "off_pad": 0,
+    "off_pad_examples": [],
+    "max_z_dev": 0.03,
+    "min_dist_street_route_m": 8.58
+   }
+  },
+  "city_street_life": {
+   "ok": true,
+   "detail": {
+    "street_trees": 647,
+    "poles": 523,
+    "parked_cars": 934,
+    "bus_stops": 136,
+    "clutter": 1256,
+    "wires": true,
+    "wire_z": [
+     8.96,
+     9.0
+    ],
+    "wire_tris": 17820,
+    "min_dist_street_route_m": 9.01,
+    "car_z_range": [
+     -0.12,
+     0.0
     ]
    }
   },
@@ -707,7 +810,7 @@
    "ok": true,
    "detail": {
     "path": "/Users/tm00013/reNFS/assets/maps/tokyo/tokyo.glb",
-    "size_mb": 23.71
+    "size_mb": 28.9
    }
   },
   "centerline_json_exported": {
@@ -737,10 +840,10 @@
   "instancing_and_budget": {
    "ok": true,
    "detail": {
-    "mesh_objects": 2914,
-    "unique_meshes": 110,
-    "unique_tris": 547002,
-    "instanced_tris": 1300866,
+    "mesh_objects": 6736,
+    "unique_meshes": 135,
+    "unique_tris": 642678,
+    "instanced_tris": 2834374,
     "collision_tris": 143626
    }
   }

@@ -3,32 +3,42 @@
  "generated_by": "source/maps/tokyo/scripts/inventory.py",
  "blend": "source/maps/tokyo/tokyo.blend",
  "totals": {
-  "objects": 2926,
-  "mesh_objects": 2914,
-  "unique_meshes": 110,
-  "unique_tris": 547002,
-  "instanced_tris": 1300866,
+  "objects": 6748,
+  "mesh_objects": 6736,
+  "unique_meshes": 135,
+  "unique_tris": 642678,
+  "instanced_tris": 2834374,
   "collision_tris": 143626,
-  "materials": 61,
-  "families": 44
+  "materials": 75,
+  "families": 56
  },
  "collections": {
   "Track": 10,
   "Kerbs": 2,
-  "Barriers": 1,
+  "Barriers": 2,
   "Signage": 59,
-  "Props": 1336,
+  "Props": 5157,
   "Vegetation": 1511,
   "Water": 0,
   "Sky": 7
  },
  "materials": [
   "Barrier_Steel",
+  "City_Barrier_Red",
+  "City_Barrier_White",
   "City_Beacon_Red",
   "City_Bridge",
+  "City_Car_Black",
+  "City_Car_Blue",
+  "City_Car_Green",
+  "City_Car_Red",
+  "City_Car_Silver",
+  "City_Car_Taxi",
+  "City_Car_White",
   "City_Concrete",
   "City_Concrete_Dark",
   "City_Concrete_Light",
+  "City_Furniture_Light",
   "City_Glass",
   "City_Glass_Blue",
   "City_Lamp_Cool",
@@ -38,12 +48,16 @@
   "City_Neon_Green",
   "City_Neon_Pink",
   "City_Neon_Purple",
+  "City_Neon_Red",
   "City_Neon_White",
   "City_Neon_Yellow",
   "City_Parapet",
   "City_Park_Ground",
   "City_Pave",
   "City_Pier",
+  "City_RoadSign_Blue",
+  "City_RoadSign_Green",
+  "City_RoadSign_Yellow",
   "City_Roof",
   "City_Screen_Amber",
   "City_Screen_Cyan",
@@ -254,34 +268,82 @@
     "Cam_Tower"
    ]
   },
-  "City_Bldg": {
-   "count": 264,
+  "City_Bench": {
+   "count": 156,
    "types": [
     "MESH"
    ],
    "collections": [
     "Props"
    ],
-   "unique_meshes": 13,
+   "unique_meshes": 1,
+   "mesh_names": [
+    "City_Bench_Mesh"
+   ],
+   "tris_total": 7488,
+   "materials": [
+    "City_Concrete_Light",
+    "City_Steel"
+   ],
+   "examples": [
+    "City_Bench_000",
+    "City_Bench_001",
+    "City_Bench_002"
+   ]
+  },
+  "City_Bin": {
+   "count": 397,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "City_Bin_Mesh"
+   ],
+   "tris_total": 14292,
+   "materials": [
+    "City_Sign_Dark",
+    "City_Steel"
+   ],
+   "examples": [
+    "City_Bin_000",
+    "City_Bin_001",
+    "City_Bin_002"
+   ]
+  },
+  "City_Bldg": {
+   "count": 258,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 16,
    "mesh_names": [
     "City_Bldg_Low_1",
     "City_Bldg_Low_2",
     "City_Bldg_Low_3",
     "City_Bldg_Low_4",
+    "City_Bldg_Low_5",
+    "City_Bldg_Low_6",
     "City_Bldg_Mid_1",
     "City_Bldg_Mid_2",
     "City_Bldg_Mid_3",
     "City_Bldg_Mid_4",
+    "City_Bldg_Mid_5",
     "City_Bldg_Tower_1",
     "City_Bldg_Tower_2",
     "City_Bldg_Tower_3",
     "City_Bldg_Tower_4",
     "City_Bldg_Tower_5"
    ],
-   "tris_total": 403616,
+   "tris_total": 834052,
    "materials": [
     "City_Beacon_Red",
-    "City_Concrete",
     "City_Concrete_Dark",
     "City_Concrete_Light",
     "City_Glass",
@@ -291,14 +353,17 @@
     "City_Neon_Green",
     "City_Neon_Pink",
     "City_Neon_Purple",
+    "City_Neon_Red",
     "City_Neon_White",
     "City_Neon_Yellow",
     "City_Roof",
     "City_Screen_Amber",
+    "City_Screen_Cyan",
     "City_Screen_Pink",
     "City_Sign_Dark",
     "City_Steel",
     "City_Tower_Cyan",
+    "City_Tower_Orange",
     "City_Window_Cool",
     "City_Window_Warm",
     "City_Window_White"
@@ -327,6 +392,35 @@
    ],
    "examples": [
     "City_Blocks"
+   ]
+  },
+  "City_BusStop": {
+   "count": 136,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 3,
+   "mesh_names": [
+    "City_BusStop_Mesh_1",
+    "City_BusStop_Mesh_2",
+    "City_BusStop_Mesh_3"
+   ],
+   "tris_total": 23936,
+   "materials": [
+    "City_Concrete_Light",
+    "City_Neon_White",
+    "City_Screen_Cyan",
+    "City_Screen_Pink",
+    "City_Sign_Dark",
+    "City_Steel"
+   ],
+   "examples": [
+    "City_BusStop_000",
+    "City_BusStop_001",
+    "City_BusStop_002"
    ]
   },
   "City_Expressway_Deck": {
@@ -430,7 +524,7 @@
    ]
   },
   "City_Lamp": {
-   "count": 712,
+   "count": 934,
    "types": [
     "MESH"
    ],
@@ -442,7 +536,7 @@
     "City_Lamp_Mesh_Cool",
     "City_Lamp_Mesh_Warm"
    ],
-   "tris_total": 54112,
+   "tris_total": 78456,
    "materials": [
     "City_Lamp_Cool",
     "City_Lamp_Warm",
@@ -474,6 +568,86 @@
     "City_Markings"
    ]
   },
+  "City_OuterBldg": {
+   "count": 75,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 16,
+   "mesh_names": [
+    "City_Bldg_Low_1",
+    "City_Bldg_Low_2",
+    "City_Bldg_Low_3",
+    "City_Bldg_Low_4",
+    "City_Bldg_Low_5",
+    "City_Bldg_Low_6",
+    "City_Bldg_Mid_1",
+    "City_Bldg_Mid_2",
+    "City_Bldg_Mid_3",
+    "City_Bldg_Mid_4",
+    "City_Bldg_Mid_5",
+    "City_Bldg_Tower_1",
+    "City_Bldg_Tower_2",
+    "City_Bldg_Tower_3",
+    "City_Bldg_Tower_4",
+    "City_Bldg_Tower_5"
+   ],
+   "tris_total": 191612,
+   "materials": [
+    "City_Beacon_Red",
+    "City_Concrete_Dark",
+    "City_Concrete_Light",
+    "City_Glass",
+    "City_Glass_Blue",
+    "City_Neon_Blue",
+    "City_Neon_Cyan",
+    "City_Neon_Green",
+    "City_Neon_Pink",
+    "City_Neon_Purple",
+    "City_Neon_Red",
+    "City_Neon_White",
+    "City_Neon_Yellow",
+    "City_Roof",
+    "City_Screen_Amber",
+    "City_Screen_Cyan",
+    "City_Screen_Pink",
+    "City_Sign_Dark",
+    "City_Steel",
+    "City_Tower_Cyan",
+    "City_Tower_Orange",
+    "City_Window_Cool",
+    "City_Window_Warm",
+    "City_Window_White"
+   ],
+   "examples": [
+    "City_OuterBldg_000",
+    "City_OuterBldg_001",
+    "City_OuterBldg_002"
+   ]
+  },
+  "City_Outer_Pads": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "City_Outer_Pads"
+   ],
+   "tris_total": 48,
+   "materials": [
+    "City_Pave"
+   ],
+   "examples": [
+    "City_Outer_Pads"
+   ]
+  },
   "City_Park_Pads": {
    "count": 1,
    "types": [
@@ -492,6 +666,118 @@
    ],
    "examples": [
     "City_Park_Pads"
+   ]
+  },
+  "City_ParkedCar": {
+   "count": 934,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 7,
+   "mesh_names": [
+    "City_ParkedCar_Mesh_1",
+    "City_ParkedCar_Mesh_2",
+    "City_ParkedCar_Mesh_3",
+    "City_ParkedCar_Mesh_4",
+    "City_ParkedCar_Mesh_5",
+    "City_ParkedCar_Mesh_6",
+    "City_ParkedCar_Mesh_7"
+   ],
+   "tris_total": 123288,
+   "materials": [
+    "City_Barrier_Red",
+    "City_Car_Black",
+    "City_Car_Blue",
+    "City_Car_Green",
+    "City_Car_Red",
+    "City_Car_Silver",
+    "City_Car_Taxi",
+    "City_Car_White",
+    "City_Glass",
+    "City_Sign_Dark"
+   ],
+   "examples": [
+    "City_ParkedCar_000",
+    "City_ParkedCar_001",
+    "City_ParkedCar_002"
+   ]
+  },
+  "City_Pole": {
+   "count": 523,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "City_Pole_Mesh"
+   ],
+   "tris_total": 81588,
+   "materials": [
+    "City_Concrete",
+    "City_Sign_Dark",
+    "City_Steel"
+   ],
+   "examples": [
+    "City_Pole_000",
+    "City_Pole_001",
+    "City_Pole_002"
+   ]
+  },
+  "City_RaceBarrier": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Barriers"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "City_RaceBarrier"
+   ],
+   "tris_total": 46296,
+   "materials": [
+    "City_Barrier_Red",
+    "City_Barrier_White",
+    "City_Parapet",
+    "City_Steel"
+   ],
+   "examples": [
+    "City_RaceBarrier"
+   ]
+  },
+  "City_RoadSign": {
+   "count": 362,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 3,
+   "mesh_names": [
+    "City_RoadSign_Mesh_1",
+    "City_RoadSign_Mesh_2",
+    "City_RoadSign_Mesh_3"
+   ],
+   "tris_total": 17236,
+   "materials": [
+    "City_Barrier_White",
+    "City_RoadSign_Blue",
+    "City_RoadSign_Green",
+    "City_RoadSign_Yellow",
+    "City_Steel"
+   ],
+   "examples": [
+    "City_RoadSign_000",
+    "City_RoadSign_001",
+    "City_RoadSign_002"
    ]
   },
   "City_Signal": {
@@ -587,8 +873,56 @@
     "City_Station"
    ]
   },
+  "City_StreetTree": {
+   "count": 647,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 2,
+   "mesh_names": [
+    "City_StreetTree_Mesh_1",
+    "City_StreetTree_Mesh_2"
+   ],
+   "tris_total": 533128,
+   "materials": [
+    "Palm_Trunk",
+    "Tree_Leaf"
+   ],
+   "examples": [
+    "City_StreetTree_000",
+    "City_StreetTree_001",
+    "City_StreetTree_002"
+   ]
+  },
+  "City_UtilityBox": {
+   "count": 341,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "City_UtilityBox_Mesh"
+   ],
+   "tris_total": 20460,
+   "materials": [
+    "City_Concrete_Dark",
+    "City_Furniture_Light",
+    "City_Sign_Dark"
+   ],
+   "examples": [
+    "City_UtilityBox_000",
+    "City_UtilityBox_001",
+    "City_UtilityBox_002"
+   ]
+  },
   "City_Vending": {
-   "count": 58,
+   "count": 90,
    "types": [
     "MESH"
    ],
@@ -601,7 +935,7 @@
     "City_Vending_Mesh_2",
     "City_Vending_Mesh_3"
    ],
-   "tris_total": 2784,
+   "tris_total": 4320,
    "materials": [
     "City_Concrete_Light",
     "City_Neon_Cyan",
@@ -612,6 +946,26 @@
     "City_Vending_000",
     "City_Vending_001",
     "City_Vending_002"
+   ]
+  },
+  "City_Wires": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "City_Wires"
+   ],
+   "tris_total": 17820,
+   "materials": [
+    "City_Sign_Dark"
+   ],
+   "examples": [
+    "City_Wires"
    ]
   },
   "Grass": {

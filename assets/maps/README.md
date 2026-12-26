@@ -69,13 +69,14 @@ assets/maps/<id>/
 ## `tokyo`
 
 - **东京城市夜景 · 闭环赛道**（街头路网 + 高架首都高速）：4.73 km / 2363 采样 / ds 2 m，路宽 12 m，内倾 ≤ 2.64°，最小弯半径 **22.0 m**（4 个 R22 街角圆角 + 4 个大圆角 R140 / R280 / R140 / R100）；路线沿 140 m 正交街网走一段街面，再由 R140 上匝道爬上 **z = 11 m** 的高架（2152 m / 37 %），沿高架南下绕大弯回到街面下匝道。路线全程顺时针，坡度 −5.5 % – +5.0 %。
-- **城市开放地图，没有护栏**：`Barriers` 集合里只有隐藏的 `COL_Barrier` 碰撞条（`BAR_OFF = 7.4` m + 街角 0.6 m），`build_guardrails` 不调用、没有任何护栏网格；没有维修区 / 发车格 / 轮胎墙 / 水面 / 海鸥 / 隧道。
+- **街面可见护栏**：`City_RaceBarrier`（`Barriers` 集合，`barriers.py`）沿街面双侧扫出 —— 1.4 m 宽混凝土基座（下部下沉 1.07 m 不悬空）+ 0.6 m 红白交替板条（每 4 m 换色）+ 钢顶盖，路面以上总高 1.04 m，线位正好压在 `COL_Barrier`（`BAR_OFF = 7.4` m + 街角 0.6 m）上，玩家不会再撞空气墙（2 run、5148.2 m、46,296 tri）；高架段不铺，用桥上的混凝土护墙，`bar_off` 在 `z ≥ 0.30` 收窄到 6.2 m 藏进护墙内侧面 6.35 m。没有维修区 / 发车格 / 轮胎墙 / 水面 / 海鸥 / 隧道。
 - 起点线在 **s = 70 m**（`START_LINE_S = 70`，`i_start = 35`；接缝在 s = 0 那段直道的中点），`spawn` 在 s = 62 m（线后 8 m）；起跑线是纯白 0.45 m 横带（`Track_StartLine`），不画发车格框；13 座门架（`START_FINISH` + `CHECKPOINT_01..12`，其中 6 座立在高架段，用 `City_Gantry_Piers` 的混凝土基柱），起跑灯 5 盏同其它图。
-- 高架（`expressway.py`）：`City_Expressway_Deck`（半宽 6.95 m、厚 1.8 m 箱梁）、`_Parapet`（两道 0.85 m 混凝土护墙，lat 6.35–6.85 m，**不是护栏**）、`_Piers`（58 根桥墩，36 m 一根）、`_Markings`（中心虚线 4 m / 12 m 周期 + 匝道导流线）。
-- 城市（`city.py`）：街网 80 个街区（128 × 128 m 垫板 `City_Blocks` 76 个 + 4 个公园 `City_Park_Pads`，4 个 R22 街角块切四分之一圆角）、`City_Markings`（中心虚线 1918 段 + 斑马线 3036 quad，都避开路线）、**264 栋楼房**（13 套原型：77 塔楼 / 117 中层 / 70 低层，5 点足迹避让街面 9.5 m / 高架 14 m）、三座地标（`TokyoTower` z_max 134.1 m、`Skytree` 173.3 m、`City_Station` 18.6 m）、**157 栋远景天际线**（细网格外、半径 ≤ 1.9 km）、街具 712 灯 + 138 信号灯 + 58 自动售货机（全站在人行道 z = 0.22、侧向 8.2 m）。
+- 高架（`expressway.py`）：`City_Expressway_Deck`（半宽 6.95 m、厚 1.8 m 箱梁）、`_Parapet`（两道 0.85 m 混凝土护墙，lat 6.35–6.85 m —— 高架段的可见边界）、`_Piers`（58 根桥墩，36 m 一根）、`_Markings`（中心虚线 4 m / 12 m 周期 + 匝道导流线）。
+- 城市（`city.py`）：街网 80 个街区（128 × 128 m 垫板 `City_Blocks` 76 个 + 4 个公园 `City_Park_Pads`，4 个 R22 街角块切四分之一圆角，保留半径 13.6 m）、`City_Markings`（中心虚线 1918 段 + 斑马线 3036 quad，都避开路线）、**258 栋楼房**（**16 套原型** 5 塔 / 5 中 / 6 低，带裙楼商铺带、竖肋、腰线、阳台、百叶设备间、水塔、竖向霓虹招牌堆叠；73 塔楼 / 115 中层 / 70 低层，5 点足迹 + bleed 避让街面 9.5 m / 高架 14 m）、**外圈环带** `City_Outer_Pads`（4 条 60 m 宽人行道垫板，x ±566–626 / y ±706–766）+ `City_OuterBldg` **75 栋**（复用同 16 套原型，13 塔 / 30 中 / 32 低，都在街网网格外、细地形内）、三座地标（`TokyoTower` z_max 134.1 m、`Skytree` 173.3 m、`City_Station` 18.6 m）、**157 栋远景天际线**（细网格外、半径 ≤ 1.9 km）。
+- 街景（`props.py`，全部先过 `layout.pad_on()` + 路线净空 + `Spacing(2.5)`，没有一件悬空）：路灯 **934**（3 盏/街块边，暖 595 / 冷 339）、信号灯 138、售货机 90、**行道树 647**（2 套共享 mesh）、**电线杆 523 + 电线 495 跨**、**停放车 934**（7 色，贴路缘停在赛道不走的街边）、**公交站 136**（3 套原型，带顶棚 + 长椅 + 广告灯箱）、街道小品 156 长椅 + 397 垃圾桶 + 341 配电箱 + 362 路牌（3 套路牌色）。`verify` 的 `city_props_on_sidewalk_pads` 验 3724 个街面道具 `off_pad = 0`、z 偏差 ≤ 0.03 m。
 - 植被：4 个公园街块里的阔叶树 128 + 针叶树 53 + 灌木 330 + 草 1000（`flora_kit`，Godot 走 foliage shader）。
 - 地形：`Terrain_City_Ground`（5 m 细格 ±640 × ±780 m，外圈几何增长到 ±2.2 km；z −0.25..0 m，只在街面路段向下挖 0.25 m 让路面齐平）；顶点色 `masks` R 街道沥青 / G 人行道 / B 公园，材质 `Terrain_City_Road` / `_Pave` / `_Park`；Godot 侧复用 `terrain_alpine.gdshader`（`MapMaterials.TERRAIN_CITY_LAYERS` / `TERRAIN_CITY_UNIFORMS`，材质族名 `Terrain_City`：`Pave` 接 `grass_*`、`Road` 接 `rock_*`、`Park` 接 `snow_*`）。`COL_Terrain` 是 8 m 步长地面碰撞片。
-- 夜景灯光：**21 个自发光材质**（窗带暖 / 冷 / 白、8 色霓虹、暖 / 冷路灯、红 / 绿信号灯、楼顶障碍灯、地标塔身灯带、屋顶广告屏），glb 里带 `emission_strength` 1.3–5.0，Godot 侧由 `MapMaterials.LAMPS` 显式接管并把能量压低（窗带 1.0–1.2、霓虹 2.1–2.4、路灯 3.4–3.8、信号 2.4–2.8、障碍灯 4.2），避免夜景曝光下 ACES 把窗带冲成纯白；8 个混凝土件走 `MATERIALS` 三平面贴图（加 3 层地形共 11 条）、9 个玻璃 / 屋构 / 招牌底板走 `NOISE` 噪声、6 个湿面件进 `WET` 表。街道沥青 `Terrain_City_Road` 的乘色是 0.90（`MATERIALS`，比其它图路面 0.56 亮）：夜景里深色沥青线性 albedo 只有 ~0.07、街道又被楼群挡住月光，不提亮会在驾驶视角黑成一片。
+- 夜景灯光：**21 个自发光材质**（窗带暖 / 冷 / 白、8 色霓虹、暖 / 冷路灯、红 / 绿信号灯、楼顶障碍灯、地标塔身灯带、屋顶广告屏），glb 里带 `emission_strength` 1.3–5.0，Godot 侧由 `MapMaterials.LAMPS` 显式接管并把能量压低（窗带 1.0–1.2、霓虹 2.1–2.4、路灯 3.4–3.8、信号 2.4–2.8、障碍灯 4.2），避免夜景曝光下 ACES 把窗带冲成纯白；8 个混凝土件走 `MATERIALS` 三平面贴图（加 3 层地形共 11 条）、**23 个**玻璃 / 屋构 / 招牌底板 / 护栏漆面 / 车漆 / 路牌 / 街道家具走 `NOISE` 噪声、**8 个**湿面件进 `WET` 表（含护栏红白漆面）。街道沥青 `Terrain_City_Road` 的乘色是 0.90（`MATERIALS`，比其它图路面 0.56 亮）：夜景里深色沥青线性 albedo 只有 ~0.07、街道又被楼群挡住月光，不提亮会在驾驶视角黑成一片。
 - 环境参数（`CarSpecs.TRACKS["tokyo"]`）：**不挂 HDRI**（`sky_hdri` 空 → 程序化夜空），默认天气 **`night`**（通用夜晚档：深蓝夜空、月光 0.65、冷蓝环境光补光 `ambient_color` (0.32, 0.38, 0.54) × `ambient` 1.05 走 `AMBIENT_SOURCE_COLOR`、曝光 1.32、前照灯倍率 `headlight` 6.0；夜空渐变在线性空间几乎为零，靠 SKY 环境光照不亮楼影里的街道，路面可见性另靠上面提亮的街道沥青），可选 `sunset` / `dawn` / `overcast`（弱光档车灯 2.0–2.2，不含白天档）；`glow` 2.4（默认 1.5）；`art_spot2 = "high"` + `art_views` 把 3 张景色照的机位收进路面走廊（楼房离路线只有 9.5 m）。
 - 物体与生成代码：见 [`source/maps/tokyo/OBJECTS.md`](../../source/maps/tokyo/OBJECTS.md)（数据版 `objects.json`）。
 
@@ -103,7 +104,7 @@ source/maps/
 ├─ atoll/               模板 + 海岛图（track / common / water 是 lib 的薄 shim）
 ├─ alpine/              山地图（track.py 直接调 track_kit 子函数跳过维修区 / 桥段）
 ├─ cliff/               悬崖海岸图（开放式盘山：`tr.closed = False`，无维修区 / 桥段 / 发车格）
-└─ tokyo/               东京城市夜景图（街网 + 高架首都高速，无护栏，楼房 / 夜景灯光多）
+└─ tokyo/               东京城市夜景图（街网 + 高架首都高速，街面红白护栏 + 外圈环带，楼房 / 街景 / 夜景灯光多）
 ```
 
 四张图同构的目录内容（以 `<id>` 表示）：
