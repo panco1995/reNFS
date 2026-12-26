@@ -26,12 +26,14 @@
   "weather.sunset.name": "夕焼け",
   "weather.overcast.name": "曇り",
   "weather.night.name": "夜",
+  "weather.city_night.name": "都市夜景",
   "map.rain_chance": "降水確率",
 
   "map.route": "コース",
   "map.atoll.name": "atoll",
   "map.alpine.name": "alpine",
   "map.cliff.name": "cliff",
+  "map.tokyo.name": "tokyo",
 
   "car.title": "マシン選択",
   "car.speed": "最高速",

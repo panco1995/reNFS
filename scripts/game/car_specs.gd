@@ -280,6 +280,53 @@ const TRACKS := {
 			"altitude": [24.0, 30.0, 22.0, 28.0, 26.0],
 		},
 	},
+	# 东京城市夜景地图 tokyo：4.7 km 闭环（街头路网 + 高架首都高速，高架面 z = 11 m）。
+	# 城市开放地图：**没有护栏**（Barriers 集合只有隐藏的 COL_Barrier 碰撞条）、没有维修区 /
+	# 发车格 / 水面，也不放海鸥。楼房 264 栋 + 157 栋天际线剪影、三座地标（TokyoTower /
+	# Skytree / City_Station）、街具（路灯 / 信号灯 / 自动售货机）与 4 个街块公园。
+	# 夜景：不挂 HDRI（`sky_hdri` 空 → 程序化夜空），默认档位是 city_night（城市夜景专档：
+	# 暖紫地平线 / 低曝光），可选 night / sunset / dawn / overcast（都是夜景基调，不含白天档）。
+	# `glow` 比默认 1.5 高 —— 这是整张图灯光最多的一张，霓虹 / 窗带 / 路灯的辉光靠它撑起来。
+	# `art_spot2 = "high"` 是给 tools/capture_map_art.gd 的提示：第 2 张景色照拍高架段。
+	"tokyo": {
+		"id": "tokyo",
+		"display": "tokyo",
+		"surface": "沥青路面",
+		"weathers": ["city_night", "night", "sunset", "dawn", "overcast"],
+		"weather": "city_night",
+		"shots": [
+			"res://assets/maps/tokyo/tokyo_shot_1.png",
+			"res://assets/maps/tokyo/tokyo_shot_2.png",
+			"res://assets/maps/tokyo/tokyo_shot_3.png",
+		],
+		"game_spawn": Vector3(-560.0, 0.0, 217.998),
+		"game_yaw": 0.0,
+		"sky_hdri": "",
+		"sky_rotation": Vector3(0.0, 0.0, 0.0),
+		"sky_energy": 1.0,
+		"sky_top": Color(0.03, 0.05, 0.11),
+		"sky_horizon": Color(0.10, 0.15, 0.26),
+		"ground_horizon": Color(0.07, 0.11, 0.18),
+		"ground_bottom": Color(0.02, 0.03, 0.05),
+		"sun_rot": Vector3(-38.0, -32.0, 0.0),
+		"sun_color": Color(0.66, 0.78, 1.0),
+		"sun_energy": 0.55,
+		"ambient": 1.3,
+		"fog_color": Color(0.08, 0.11, 0.18),
+		"fog_density": 0.00022,
+		"exposure": 1.25,
+		"glow": 2.4,
+		"water": {},
+		"art_spot2": "high",
+		# 景色照机位微调（tools/capture_map_art.gd 读）：城市图楼房离中心线只有 9.5 m，
+		# 默认 13 / 26..30 / 23 m 的侧向机位会钻进楼里，三个机位都收回到路面走廊内
+		# （街面 ≤ 7 m、高架 ≤ 12 m，都在建筑避让距离之内）。
+		"art_views": {
+			"start_finish": {"side": 3.0, "height": 5.5},
+			"causeway": {"side": 12.0, "height": 7.0},
+			"corner": {"side": 20.0, "height": 8.5},
+		},
+	},
 }
 
 ## 天气预设表：选图页可选（图标 + 名字），session.gd 按「地图基础环境 ← 天气覆盖」建场景。
@@ -468,10 +515,37 @@ const WEATHERS := {
 			},
 		},
 	},
+	# 城市夜景（tokyo 默认档）：天顶更暗 + 地平线一圈城市灯光染出的暖紫光晕（不像 night 那样
+	# 整片蓝），月光压到 0.42、环境光 1.2 —— 混凝土楼体不被蓝光刷满；曝光 1.06 让窗带 / 霓虹
+	# 这些自发光件在 ACES 下还看得出颜色（night 的 1.25 会把它们冲成一片白）。
+	# 城市小雨概率 12%。水面沿用 MapMaterials.WATER 默认（tokyo 本身没有水面）。
+	"city_night": {
+		"display": "City Night",
+		"icon": "res://assets/icons/weather/night.svg",
+		"sky_hdri": "",
+		"sky_top": Color(0.02, 0.026, 0.055),
+		"sky_horizon": Color(0.16, 0.13, 0.16),
+		"ground_horizon": Color(0.10, 0.08, 0.10),
+		"ground_bottom": Color(0.02, 0.02, 0.03),
+		"sun_rot": Vector3(-42.0, -32.0, 0.0),
+		"sun_color": Color(0.72, 0.78, 0.95),
+		"sun_energy": 0.42,
+		"ambient": 1.20,
+		"fog_color": Color(0.11, 0.10, 0.14),
+		"fog_density": 0.00034,
+		"exposure": 1.06,
+		"rain_chance": 0.12,
+		"rain": 0.40,
+		"vfog_density": 0.012,
+		"vfog_albedo": Color(0.75, 0.70, 0.76),
+		"vfog_anisotropy": 0.60,
+		"vfog_length": 130.0,
+		"vfog_ambient": 0.32,
+	},
 }
 
 ## 天气下拉顺序（选图页每个地图在自己 "weathers" 里的顺序为准，这里只是全局登记顺序）
-const WEATHER_ORDER := ["day", "dawn", "sunset", "overcast", "night"]
+const WEATHER_ORDER := ["day", "dawn", "sunset", "overcast", "night", "city_night"]
 
 ## 天气预设允许覆盖的环境字段（= session.gd::_build_environment 读的那组字段）。
 ## 写错键名（如 sky_top_color）会被 test_model_map 挡下 —— 否则静默不生效。
@@ -863,6 +937,7 @@ const TRACK_ORDER := [
 	"atoll",
 	"alpine",
 	"cliff",
+	"tokyo",
 ]
 
 const STAT_NAMES := ["动力", "操控", "极速"]

@@ -49,6 +49,15 @@ const TERRAIN_CLIFF_UNIFORMS := {
 	"Terrain_Grass": "grass", "Terrain_Rock": "rock", "Terrain_DryGrass": "snow",
 }
 
+## 东京城市地形三层（tokyo）：街道沥青 / 人行道 / 公园 —— 共用同一套 terrain_alpine.gdshader。
+## 顶点色 masks 是 R = 街道沥青、G = 人行道、B = 公园（见 source/maps/tokyo/scripts/terrain.py），
+## shader 里固定按 G→grass_*、R→rock_*、B→snow_* 取权重，所以「人行道」接 grass 槽、
+## 「街道沥青」接 rock 槽、「公园」接 snow 槽。
+const TERRAIN_CITY_LAYERS := ["Terrain_City_Road", "Terrain_City_Pave", "Terrain_City_Park"]
+const TERRAIN_CITY_UNIFORMS := {
+	"Terrain_City_Road": "rock", "Terrain_City_Pave": "grass", "Terrain_City_Park": "snow",
+}
+
 ## 水面 shader（见 water.gdshader）：glb 里的水面是一张 y=0 的平面网格 + 纯色材质
 const WATER_SHADER := "res://scripts/game/water.gdshader"
 
@@ -158,6 +167,47 @@ const MATERIALS := {
 	"Prop_Lighthouse_Stone": {
 		"tex": "rock_08", "map": "triplanar", "tile": 2.2,
 		"tint": Color(0.72, 0.69, 0.64), "rough": 1.0, "normal": 1.00,
+	},
+	# --- 东京城市（tokyo）：街道 / 人行道 / 公园三层地形 + 混凝土城市构件（无 UV，三平面投影）
+	"Terrain_City_Road": {
+		"tex": "asphalt_04", "map": "triplanar", "tile": 7.0,
+		"tint": Color(0.58, 0.59, 0.62), "rough": 1.0, "normal": 0.80,
+	},
+	"Terrain_City_Pave": {
+		"tex": "concrete_wall_009", "map": "triplanar", "tile": 3.4,
+		"tint": Color(0.74, 0.75, 0.78), "rough": 1.0, "normal": 1.00,
+	},
+	"Terrain_City_Park": {
+		"tex": "aerial_grass_rock", "map": "triplanar", "tile": 9.0,
+		"tint": Color(0.46, 0.66, 0.52), "rough": 1.0, "normal": 0.60,
+	},
+	"City_Concrete": {
+		"tex": "concrete_wall_009", "map": "triplanar", "tile": 4.2,
+		"tint": Color(0.66, 0.67, 0.70), "rough": 1.0, "normal": 1.10,
+	},
+	"City_Concrete_Dark": {
+		"tex": "concrete_wall_009", "map": "triplanar", "tile": 4.2,
+		"tint": Color(0.28, 0.29, 0.33), "rough": 1.0, "normal": 1.15,
+	},
+	"City_Concrete_Light": {
+		"tex": "concrete_wall_009", "map": "triplanar", "tile": 4.2,
+		"tint": Color(0.86, 0.86, 0.84), "rough": 1.0, "normal": 0.90,
+	},
+	"City_Pave": {
+		"tex": "concrete_wall_009", "map": "triplanar", "tile": 2.6,
+		"tint": Color(0.58, 0.59, 0.62), "rough": 1.0, "normal": 1.20,
+	},
+	"City_Parapet": {
+		"tex": "concrete_wall_009", "map": "triplanar", "tile": 3.0,
+		"tint": Color(0.70, 0.71, 0.73), "rough": 1.0, "normal": 1.10,
+	},
+	"City_Pier": {
+		"tex": "concrete_wall_009", "map": "triplanar", "tile": 5.0,
+		"tint": Color(0.50, 0.51, 0.54), "rough": 1.0, "normal": 1.10,
+	},
+	"City_Bridge": {
+		"tex": "concrete_wall_009", "map": "triplanar", "tile": 6.0,
+		"tint": Color(0.60, 0.61, 0.64), "rough": 1.0, "normal": 0.90,
 	},
 	# --- 山地隧道（alpine）：混凝土内衬 / 洞门：同一张混凝土贴图三平面，深色带做洞口修饰
 	"Tunnel_Concrete": {
@@ -362,6 +412,35 @@ const NOISE := {
 		"kind": "soft", "tile": 1.2, "rough": 1.5, "normal": 0.04,
 		"metallic": 0.5, "tint": Color(0.20, 0.27, 0.34),
 	},
+	# --- 东京城市（tokyo）：玻璃幕墙 / 屋顶 / 钢构 / 塔身 / 招牌底板（都是无贴图的纯色件，
+	#     只叠噪声与法线与金属度；不写 tint 的保留 palette 里的原色）
+	"City_Glass": {
+		"kind": "soft", "tile": 2.5, "rough": 1.4, "normal": 0.05, "metallic": 0.55,
+	},
+	"City_Glass_Blue": {
+		"kind": "soft", "tile": 2.5, "rough": 1.4, "normal": 0.05, "metallic": 0.60,
+	},
+	"City_Roof": {
+		"kind": "soft", "tile": 2.5, "rough": 1.4, "normal": 0.30, "metallic": 0.30,
+	},
+	"City_Steel": {
+		"kind": "steel", "tile": 0.9, "rough": 1.35, "normal": 0.12,
+	},
+	"City_Tower_Steel": {
+		"kind": "steel", "tile": 1.1, "rough": 1.35, "normal": 0.12,
+	},
+	"City_Tower_White": {
+		"kind": "soft", "tile": 1.6, "rough": 1.35, "normal": 0.18,
+	},
+	"City_Tower_Red": {
+		"kind": "soft", "tile": 1.6, "rough": 1.35, "normal": 0.18,
+	},
+	"City_Sign_Dark": {
+		"kind": "soft", "tile": 1.4, "rough": 1.4, "normal": 0.10,
+	},
+	"City_Screen_Dark": {
+		"kind": "soft", "tile": 2.0, "rough": 1.5, "normal": 0.06,
+	},
 }
 
 ## 鱼群游动材质（按 glb 材质名，见 reef_swim.gdshader）。
@@ -515,6 +594,13 @@ const WET := {
 	"Kerb_White": {"rough": 0.55, "dark": 0.14, "clear": 0.40, "clear_rough": 0.18},
 	"Barrier_Concrete": {"rough": 0.68, "dark": 0.24, "clear": 0.30, "clear_rough": 0.22},
 	"Pit_Wall": {"rough": 0.72, "dark": 0.20, "clear": 0.28, "clear_rough": 0.22},
+	# 东京城市（tokyo）：湿混凝土楼体 / 人行道 / 高架护墙 / 桥面 / 桥墩
+	"City_Concrete": {"rough": 0.66, "dark": 0.22, "clear": 0.32, "clear_rough": 0.20},
+	"City_Concrete_Dark": {"rough": 0.66, "dark": 0.22, "clear": 0.34, "clear_rough": 0.20},
+	"City_Pave": {"rough": 0.62, "dark": 0.20, "clear": 0.40, "clear_rough": 0.18},
+	"City_Parapet": {"rough": 0.68, "dark": 0.20, "clear": 0.28, "clear_rough": 0.22},
+	"City_Bridge": {"rough": 0.66, "dark": 0.24, "clear": 0.32, "clear_rough": 0.20},
+	"City_Pier": {"rough": 0.72, "dark": 0.20, "clear": 0.26, "clear_rough": 0.22},
 }
 
 
@@ -634,6 +720,103 @@ const LAMPS := {
 		"albedo": Color(1.0, 0.95, 0.80), "emission": Color(1.0, 0.86, 0.58),
 		"energy": 6.0, "rough": 0.30,
 	},
+	# --- 东京城市夜景（tokyo）：21 个自发光件，albedo / emission 色沿用
+	#     source/maps/lib/palette.py 的 emission(r, g, b)，**能量在 Godot 侧压低**（窗带
+	#     1.0..1.2、霓虹 ~2.2、路灯 ~3.6、信号 ~2.5、障碍灯 4.2）：城市夜景档曝光 1.0 下
+	#     ACES 会把 >1.5 的发光冲成纯白，压到这个量级窗带还看得出暖 / 冷 / 白的区别。
+	#     改夜景亮度只动这张表（glb 自带的 emission 会被覆盖）。
+	#     楼宇窗带（暖 / 冷 / 白）
+	"City_Window_Warm": {
+		"albedo": Color(1.0, 0.86, 0.62), "emission": Color(1.0, 0.74, 0.38),
+		"energy": 1.20, "rough": 0.30,
+	},
+	"City_Window_Cool": {
+		"albedo": Color(0.82, 0.90, 1.0), "emission": Color(0.72, 0.84, 1.0),
+		"energy": 1.10, "rough": 0.30,
+	},
+	"City_Window_White": {
+		"albedo": Color(1.0, 0.96, 0.90), "emission": Color(1.0, 0.92, 0.78),
+		"energy": 1.00, "rough": 0.30,
+	},
+	#     霓虹招牌（侧招 / 店招）
+	"City_Neon_Pink": {
+		"albedo": Color(1.0, 0.30, 0.68), "emission": Color(1.0, 0.20, 0.62),
+		"energy": 2.40, "rough": 0.35,
+	},
+	"City_Neon_Cyan": {
+		"albedo": Color(0.25, 0.92, 1.0), "emission": Color(0.10, 0.88, 1.0),
+		"energy": 2.40, "rough": 0.35,
+	},
+	"City_Neon_Yellow": {
+		"albedo": Color(1.0, 0.86, 0.25), "emission": Color(1.0, 0.82, 0.15),
+		"energy": 2.20, "rough": 0.35,
+	},
+	"City_Neon_Red": {
+		"albedo": Color(1.0, 0.25, 0.20), "emission": Color(1.0, 0.14, 0.10),
+		"energy": 2.40, "rough": 0.35,
+	},
+	"City_Neon_Green": {
+		"albedo": Color(0.35, 1.0, 0.52), "emission": Color(0.22, 1.0, 0.42),
+		"energy": 2.10, "rough": 0.35,
+	},
+	"City_Neon_Purple": {
+		"albedo": Color(0.78, 0.45, 1.0), "emission": Color(0.72, 0.32, 1.0),
+		"energy": 2.20, "rough": 0.35,
+	},
+	"City_Neon_Blue": {
+		"albedo": Color(0.32, 0.52, 1.0), "emission": Color(0.20, 0.42, 1.0),
+		"energy": 2.40, "rough": 0.35,
+	},
+	"City_Neon_White": {
+		"albedo": Color(1.0, 0.95, 0.88), "emission": Color(1.0, 0.95, 0.88),
+		"energy": 2.00, "rough": 0.35,
+	},
+	#     路灯（暖钠灯 / 冷白 LED）
+	"City_Lamp_Warm": {
+		"albedo": Color(1.0, 0.86, 0.60), "emission": Color(1.0, 0.80, 0.50),
+		"energy": 3.80, "rough": 0.30,
+	},
+	"City_Lamp_Cool": {
+		"albedo": Color(0.90, 0.95, 1.0), "emission": Color(0.86, 0.92, 1.0),
+		"energy": 3.40, "rough": 0.30,
+	},
+	#     路口信号灯 / 楼顶航空障碍灯 / 地标塔身灯带 / 屋顶广告屏
+	"City_Signal_Red": {
+		"albedo": Color(1.0, 0.20, 0.14), "emission": Color(1.0, 0.12, 0.08),
+		"energy": 2.80, "rough": 0.30,
+	},
+	"City_Signal_Green": {
+		"albedo": Color(0.25, 1.0, 0.55), "emission": Color(0.12, 1.0, 0.45),
+		"energy": 2.40, "rough": 0.30,
+	},
+	"City_Signal_Amber": {
+		"albedo": Color(1.0, 0.72, 0.20), "emission": Color(1.0, 0.65, 0.10),
+		"energy": 2.40, "rough": 0.30,
+	},
+	"City_Beacon_Red": {
+		"albedo": Color(1.0, 0.16, 0.10), "emission": Color(1.0, 0.08, 0.05),
+		"energy": 4.20, "rough": 0.30,
+	},
+	"City_Tower_Orange": {
+		"albedo": Color(1.0, 0.55, 0.22), "emission": Color(1.0, 0.45, 0.12),
+		"energy": 2.60, "rough": 0.35,
+	},
+	"City_Tower_Cyan": {
+		"albedo": Color(0.50, 0.86, 1.0), "emission": Color(0.35, 0.80, 1.0),
+		"energy": 2.30, "rough": 0.35,
+	},
+	"City_Screen_Cyan": {
+		"albedo": Color(0.45, 0.88, 1.0), "emission": Color(0.35, 0.85, 1.0),
+		"energy": 2.00, "rough": 0.35,
+	},
+	"City_Screen_Pink": {
+		"albedo": Color(1.0, 0.45, 0.72), "emission": Color(1.0, 0.34, 0.62),
+		"energy": 2.00, "rough": 0.35,
+	},
+	"City_Screen_Amber": {
+		"albedo": Color(1.0, 0.78, 0.35), "emission": Color(1.0, 0.66, 0.28),
+		"energy": 2.00, "rough": 0.35,
+	},
 }
 
 
@@ -674,6 +857,10 @@ static func apply(model: Node, overrides: Dictionary = {}, rain: float = 0.0) ->
 		terrain = _build_terrain_alpine_material(sources, TERRAIN_CLIFF_LAYERS,
 			TERRAIN_CLIFF_UNIFORMS, "Terrain_Cliff")
 		terrain_layers = TERRAIN_CLIFF_LAYERS
+	elif _has_all(sources, TERRAIN_CITY_LAYERS):
+		terrain = _build_terrain_alpine_material(sources, TERRAIN_CITY_LAYERS,
+			TERRAIN_CITY_UNIFORMS, "Terrain_City")
+		terrain_layers = TERRAIN_CITY_LAYERS
 	# 水面：波浪法线 / 泡沫噪声是运行时生成的（NoiseTexture2D），两张水面材质共用
 	var water_noise := {}  ## 懒加载：只有模型里真的有水面材质才生成
 	# 植被：叶片用的世界空间斑驳噪声，也是运行时生成

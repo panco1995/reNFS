@@ -26,12 +26,14 @@
   "weather.sunset.name": "Sunset",
   "weather.overcast.name": "Overcast",
   "weather.night.name": "Night",
+  "weather.city_night.name": "City Night",
   "map.rain_chance": "rain chance",
 
   "map.route": "ROUTE",
   "map.atoll.name": "atoll",
   "map.alpine.name": "alpine",
   "map.cliff.name": "cliff",
+  "map.tokyo.name": "tokyo",
 
   "car.title": "CAR SELECT",
   "car.speed": "Top Speed",

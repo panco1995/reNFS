@@ -147,8 +147,12 @@ func _scenic_views(map_id: String) -> Array:
 	var n := pts.size()
 	var closed := bool(data["closed"])
 
-	# 1) 起终点：终点线前的直道
-	var s_start := _wrap_s(data, total - 45.0)
+	# 1) 起终点：终点线前的直道。闭环图以 route.json 的 `start.s`（起终点线的真实里程）
+	#    为准 —— atoll / alpine 是 0（等于原来的 total - 45），tokyo 的线在 s = 70 m。
+	var line_s := 0.0
+	if closed:
+		line_s = float(MapAsset.start_spec(map_id).get("s", 0.0))
+	var s_start := _wrap_s(data, line_s - 45.0)
 
 	# 2) 低段：路面最低的一带的中点（没有明显低段就用 40% 处）。
 	#    开放赛道（悬崖图）没有「跨海低段」，第二个机位改拍最高的那段垭口 —— 崖顶俯瞰海面
@@ -203,39 +207,57 @@ func _scenic_views(map_id: String) -> Array:
 	# cross > 0 = 右转（朝右侧拐），外侧在左边；反之亦然
 	var outside := -1.0 if corner_cross > 0.0 else 1.0
 
-	# 视角参数（s 都是相对机位 / 观看点；数值按上面 3 个路段的风景调）
+	# 视角参数（s 都是相对机位 / 观看点；数值按上面 3 个路段的风景调）。
+	# `side_sign`：机位落在行进方向的哪一侧（+1 右手边 / −1 左手边）—— 最急弯的机位
+	# 放在弯外侧，地图级覆盖（art_views）里的 `side` 是「离中心线多少米」，方向仍跟它走。
 	var second := {
 		"name": SPOT_NAMES[1],
-		"eye_s": s_low - 92.0, "side": 26.0, "height": 13.0,
+		"eye_s": s_low - 92.0, "side": 26.0, "side_sign": 1.0, "height": 13.0,
 		"look_s": s_low + 52.0, "look_height": 1.6, "fov": 46.0,
 	}
-	if not closed:
-		# 开放赛道：第二个机位是最高那段（垭口），机位在弯道外侧/海侧抬高
+	# 地图可以在 `TRACKS[<id>]["art_spot2"]` 里指定第二个机位拍哪一段：
+	#   ""（缺省）      闭环图拍路面最低段，开放赛道拍最高段（垭口）
+	#   "high"          强制拍最高段（tokyo：第 2 张要拍高架首都高速，不是街面低段）
+	var spot2 := str(CarSpecs.TRACKS.get(map_id, {}).get("art_spot2", ""))
+	if not closed or spot2 == "high":
+		# 最高那段（开放赛道 = 垭口 / tokyo = 高架）：机位在弯道外侧抬高
 		second = {
 			"name": SPOT_NAMES[1],
-			"eye_s": s_high - 84.0, "side": 30.0, "height": 15.0,
+			"eye_s": s_high - 84.0, "side": 30.0, "side_sign": 1.0, "height": 15.0,
 			"look_s": s_high + 44.0, "look_height": 2.0, "fov": 46.0,
 		}
 	var specs := [
 		{
 			"name": SPOT_NAMES[0],
-			"eye_s": s_start - 58.0, "side": 13.0, "height": 7.2,
+			"eye_s": s_start - 58.0, "side": 13.0, "side_sign": 1.0, "height": 7.2,
 			"look_s": s_start + 34.0, "look_height": 2.6, "fov": 48.0,
 		},
 		second,
 		{
 			"name": SPOT_NAMES[2],
-			"eye_s": s_corner - 18.0, "side": outside * 23.0, "height": 9.0,
+			"eye_s": s_corner - 18.0, "side": 23.0, "side_sign": outside, "height": 9.0,
 			"look_s": s_corner + 6.0, "look_height": 1.7, "fov": 50.0,
 		},
 	]
+	# 地图级机位微调：`TRACKS[<id>]["art_views"]` = { 机位名: { side / height / look_height /
+	# eye_s / look_s / fov }} —— 按机位名覆盖上面的默认值。城市图（tokyo）楼房贴着赛道
+	# （离中心线 9.5 m），默认 13..30 m 的侧向机位会钻进楼里，只能收回路面走廊内。
+	var art_views: Variant = CarSpecs.TRACKS.get(map_id, {}).get("art_views", {})
+	if art_views is Dictionary:
+		for sp in specs:
+			var ov: Variant = (art_views as Dictionary).get(str(sp["name"]), {})
+			if ov is Dictionary:
+				for key in (ov as Dictionary):
+					if sp.has(key):
+						sp[key] = (ov as Dictionary)[key]
 	var views: Array = []
 	for sp in specs:
 		var eye_s := _wrap_s(data, float(sp["eye_s"]))
 		var look_s := _wrap_s(data, float(sp["look_s"]))
 		var fwd := _dir_at(data, eye_s)
 		var right := Vector3(-fwd.z, 0.0, fwd.x)
-		var eye := _point_at(data, eye_s) + right * float(sp["side"]) + Vector3.UP * float(sp["height"])
+		var side := float(sp["side"]) * float(sp.get("side_sign", 1.0))
+		var eye := _point_at(data, eye_s) + right * side + Vector3.UP * float(sp["height"])
 		var target := _point_at(data, look_s) + Vector3.UP * float(sp["look_height"])
 		views.append({
 			"name": sp["name"],

@@ -209,6 +209,9 @@ func _run() -> void:
 		{"mat": "Terrain_Alpine", "prefixes": ["grass", "rock", "snow"], "extra": []},
 		# 悬崖海岸图（cliff）：第三层干草接在 terrain_alpine 的 snow_* 槽上
 		{"mat": "Terrain_Cliff", "prefixes": ["grass", "rock", "snow"], "extra": []},
+		# 东京城市图（tokyo）：三层同样接在 terrain_alpine 的槽上
+		# （grass = 人行道 / rock = 街道沥青 / snow = 公园）
+		{"mat": "Terrain_City", "prefixes": ["grass", "rock", "snow"], "extra": []},
 	]
 	var terrain_ok := false
 	var terrain_bad: Array = []
