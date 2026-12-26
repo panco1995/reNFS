@@ -167,8 +167,8 @@
  "objects": 6748,
  "mesh_objects": 6736,
  "unique_meshes": 135,
- "unique_tris": 658696,
- "instanced_tris": 3157584,
+ "unique_tris": 689976,
+ "instanced_tris": 3790140,
  "col_tris": 143626,
  "collections": {
   "Track": 10,

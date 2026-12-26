@@ -213,7 +213,7 @@
    "ok": true,
    "detail": {
     "meshes": 22,
-    "window_quads": 8185,
+    "window_quads": 8205,
     "fallback_faces": 204,
     "styles": [
      0,
@@ -630,7 +630,7 @@
      "City_Bldg_Tower_4",
      "City_Bldg_Tower_5"
     ],
-    "tris_instanced": 1095934,
+    "tris_instanced": 1615266,
     "min_dist_street_route_m": 11.77,
     "min_dist_elev_route_m": 14.81,
     "x_extent": [
@@ -836,7 +836,7 @@
    "ok": true,
    "detail": {
     "path": "/Users/tm00013/reNFS/assets/maps/tokyo/tokyo.glb",
-    "size_mb": 32.19
+    "size_mb": 34.89
    }
   },
   "centerline_json_exported": {
@@ -868,8 +868,8 @@
    "detail": {
     "mesh_objects": 6736,
     "unique_meshes": 135,
-    "unique_tris": 658696,
-    "instanced_tris": 3157584,
+    "unique_tris": 689976,
+    "instanced_tris": 3790140,
     "collision_tris": 143626
    }
   }

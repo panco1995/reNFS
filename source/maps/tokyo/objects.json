@@ -6,8 +6,8 @@
   "objects": 6748,
   "mesh_objects": 6736,
   "unique_meshes": 135,
-  "unique_tris": 658696,
-  "instanced_tris": 3157584,
+  "unique_tris": 689976,
+  "instanced_tris": 3790140,
   "collision_tris": 143626,
   "materials": 80,
   "families": 56
@@ -346,7 +346,7 @@
     "City_Bldg_Tower_4",
     "City_Bldg_Tower_5"
    ],
-   "tris_total": 1095934,
+   "tris_total": 1615266,
    "materials": [
     "City_Beacon_Red",
     "City_Concrete",
@@ -364,7 +364,6 @@
     "City_Neon_Yellow",
     "City_Roof",
     "City_Screen_Amber",
-    "City_Screen_Cyan",
     "City_Screen_Pink",
     "City_Sign_Dark",
     "City_Steel",
@@ -606,7 +605,7 @@
     "City_Bldg_Tower_4",
     "City_Bldg_Tower_5"
    ],
-   "tris_total": 252940,
+   "tris_total": 366164,
    "materials": [
     "City_Beacon_Red",
     "City_Concrete",
@@ -624,7 +623,6 @@
     "City_Neon_Yellow",
     "City_Roof",
     "City_Screen_Amber",
-    "City_Screen_Cyan",
     "City_Screen_Pink",
     "City_Sign_Dark",
     "City_Steel",
