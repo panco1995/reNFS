@@ -226,6 +226,23 @@ if rail is not None:
                        lat_abs_min=round(float(np.abs(glat).min()), 2), lat_abs_max=round(float(np.abs(glat).max()), 2),
                        in_rail_band=round(float(near_rail.mean()), 4))
 check("guardrails_both_sides_full_lap", rail_ok, rail_detail)
+# seam closure: on this loop the road / guardrail masks cover every sample, so the
+# swept ribbon has to have a face row joining the last sample back to sample 0 (= the
+# start line).  An open sweep over arange(n) drops that row: a one-sample gap you can
+# see through to the terrain at the start line (the collision sheet stays closed, so
+# the car still drives over it).
+def _seam_closed(ob):
+    vi = nearest(world_verts(ob), C)
+    last = len(C) - 1
+    for p in ob.data.polygons:
+        s = {int(vi[v]) for v in p.vertices}
+        if last in s and 0 in s:
+            return True
+    return False
+
+
+seam = dict(road=_seam_closed(road), guardrail=rail is not None and _seam_closed(rail))
+check("loop_meshes_join_at_seam", all(seam.values()), seam)
 posts = bpy.data.objects.get("Barrier_Guardrail_Posts")
 check("guardrail_posts", posts is not None and tri_count(posts.data) >= 2000,
       dict(tris=tri_count(posts.data) if posts else 0))

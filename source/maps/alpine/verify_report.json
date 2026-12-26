@@ -1,5 +1,5 @@
 {
- "passed": 44,
+ "passed": 45,
  "failed": [],
  "checks": {
   "centerline_is_curve_object": {
@@ -240,6 +240,13 @@
     "lat_abs_min": 7.29,
     "lat_abs_max": 8.44,
     "in_rail_band": 1.0
+   }
+  },
+  "loop_meshes_join_at_seam": {
+   "ok": true,
+   "detail": {
+    "road": true,
+    "guardrail": true
    }
   },
   "guardrail_posts": {
@@ -704,8 +711,8 @@
    "detail": {
     "mesh_objects": 10374,
     "unique_meshes": 135,
-    "unique_tris": 677516,
-    "instanced_tris": 2031680,
+    "unique_tris": 677558,
+    "instanced_tris": 2031722,
     "collision_tris": 183498
    }
   }

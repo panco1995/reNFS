@@ -74,6 +74,7 @@ def terrain(x, y)         # 高度场（已按路面整平），真实米
 - **只能扁平 Principled**：无贴图、无节点组、无 modifier、无 driver、无曲线（文字要转 mesh）——`verify.py` 逐项检查。
 - **GLB 导出**不带灯光 / 相机 / 动画；只带几何 + 扁平材质 + 顶点色（`masks` / `Wind` / `Wave` / `Swim`）。
 - **`route.json` 用 Godot 轴**（`x, y=Blender z, z=-Blender y`），`start`（起终点线 / 第 0 道门）+ 可选 `spawn`（起点线后方 `SPAWN_BACK_M` 米的发车位，Godot `MapAsset.start()` 读它；没有就退回 `start`）+ `checkpoints` + `centerline`；`source/maps/atoll/scripts/verify.py` 的 `route_json_in_godot_axes` 是防静默错的范例（含 spawn 在中心线上 / 在起点线后方 / 朝向切线）。
+- **整环 mask 的 ribbon 要自己在接缝闭合**：闭环上 `runs(mask, closed=True)` 在 mask 全 True 时只返回 `arange(n)`（不重复索引 0；只有多段绕回的 run 才会把 n−1→0 显式接上），`ribbon(...)` 缺省 `closed=False` 就会在接缝（= 起点线）少一行四边形 —— `alpine` 的路面 / 护栏曾因此露出一条 2 m 宽的草地缝（`COL_Road` 传了 `closed=not is_open(tr)` 所以车不掉）。`track_kit._loop_closed(tr, mask)` 只在这种整环 run 上返回 True，`build_road` / `build_guardrails` 经它传 `closed=`；`alpine/scripts/verify.py` 的 `loop_meshes_join_at_seam` 验交付网格。
 
 ## 开放路线（`closed = False`，cliff 是样例）
 

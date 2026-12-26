@@ -9,8 +9,8 @@
 | 项 | 数值 |
 | --- | --- |
 | 对象总数 | **10386** = 网格 10378（可见 10374 + 碰撞 `COL_*` 4）+ 曲线 1（`Track_Centerline`）+ 灯 1（`Sun`）+ 相机 6（`Cam_*`） |
-| 共享 mesh 数 / 唯一三角 | **135** 个非碰撞 mesh / **677,516** tri |
-| 实例化三角（含重复摆放） | **2,031,680** tri（验收预算上限 5,000,000） |
+| 共享 mesh 数 / 唯一三角 | **135** 个非碰撞 mesh / **677,558** tri |
+| 实例化三角（含重复摆放） | **2,031,722** tri（验收预算上限 5,000,000） |
 | 碰撞三角（`COL_*`） | 183,498 tri |
 | 材质（物体上真正用到的） | **43** 个，全部来自 `source/maps/lib/palette.py`（含 `Tunnel_*` 隧道混凝土 / 顶灯与 `Prop_*` 布景材质） |
 | 家族（`objects.json` 的 `families`） | 42 |
@@ -20,11 +20,11 @@
 
 | 家族 | 对象 | 三角 | 集合 | 材质 | 生成 | 复用 |
 | --- | ---: | ---: | --- | --- | --- | --- |
-| `Track_Road` | 1 | 30,534 | Track | `Track_Asphalt` / `Track_Paint` | `lib/track_kit.py::build_road` | 直接复用（无桥段：`tr.deck` 全 False，路宽 12 m、2182 样本、ds 2.5 m） |
+| `Track_Road` | 1 | 30,548 | Track | `Track_Asphalt` / `Track_Paint` | `lib/track_kit.py::build_road` | 直接复用（无桥段：`tr.deck` 全 False，路宽 12 m、2182 样本、ds 2.5 m；全环一整条 run，接缝由 `closed=_loop_closed()` 闭合） |
 | `Track_Kerbs` | 1 | 9,588 | Kerbs | `Kerb_Red` / `Kerb_White` | `track_kit.build_kerbs` | 直接复用（`ak = R(125)`，弯道内外的红白路缘，总长 1641 m） |
 | `Track_StartLine` | 1 | 2 | Track | `Track_Paint` | `track_kit.build_markings(grid=False)` | 复用；纯白 0.45 m 横带、全路宽 12 m、居中于 `tr.i_start`；**无发车格框 / 格号**（山路无维修区） |
 | `Track_Centerline` | 1 | 曲线 | Track | — | `track_kit.build_centerline` | 复用；cyclic 曲线带 `length_m` / `road_width_m`，验收按它算路线 |
-| `Barrier_Guardrail` | 1 | 61,068 | Barriers | `Barrier_Steel` | `track_kit.build_guardrails` | 直接复用（双侧连续 W 型护栏 ribbon，`bar_off = 7.4 + 1.0*corner`；护栏直接穿过隧道） |
+| `Barrier_Guardrail` | 1 | 61,096 | Barriers | `Barrier_Steel` | `track_kit.build_guardrails` | 直接复用（双侧连续 W 型护栏 ribbon，`bar_off = 7.4 + 1.0*corner`；护栏直接穿过隧道；接缝同样 `closed=_loop_closed()` 闭合） |
 | `Barrier_Guardrail_Posts` | 1 | 26,184 | Barriers | `Barrier_Steel` | `track_kit.build_guardrails` | 直接复用（**2182** 根立柱，每 2 个采样一根） |
 | `COL_Road` | 1 | 4,364 | Track | — | `track_kit.build_collision` | 复用；碰撞组 `Road`（轮胎抓地查它） |
 | `COL_Shoulder` | 1 | 8,728 | Kerbs | — | `track_kit.build_collision` | 复用（路肩到护栏之间） |

@@ -46,6 +46,18 @@ def idx(tr, f):
     return i
 
 
+def _loop_closed(tr, mask):
+    """`closed` flag for a ribbon swept over one `run` from `runs(mask, closed=True)`.
+
+    On a closed loop `runs` returns a bare arange(n) (no repeated index 0) when the mask
+    covers the whole loop, so an open sweep drops the row that joins the last sample
+    back to sample 0 — a one-sample gap at the seam (alpine's road / guardrails missed
+    the start line).  Multi-run loops already list n-1 -> 0 explicitly and must stay
+    open: closing them would chord across the gap between the runs.
+    """
+    return bool(mask.all()) and not is_open(tr)
+
+
 def frame(tr, f):
     """Interpolated centreline frame at fractional sample index f (real units)."""
     f = np.asarray(f, dtype=np.float64)
@@ -209,7 +221,8 @@ def build_road(tr, mats):
     deck = tr.deck
     # land runs (open section with skirts) and deck runs (closed section)
     for is_deck in (False, True):
-        for run in runs(deck == is_deck, closed=not is_open(tr)):
+        mask = deck == is_deck
+        for run in runs(mask, closed=not is_open(tr)):
             if len(run) < 2:
                 continue
             d = 0.5 if is_deck else 0.8
@@ -223,7 +236,7 @@ def build_road(tr, mats):
             # 在侧面（lat 恒为 +-ROAD_HALF）不变，用桥面贴图会被抽成竖条；换成三平面的深色木作
             # 与横梁 / 桥桩同料，侧面读作连续木裙边。陆地段的裙边埋在地下，保持原样。
             seg = [3, base, 1, base, 1, base, 3, 3] if is_deck else [base, base, 1, base, 1, base, base]
-            rib.add(ribbon(tr, run, lat, dz), seg)
+            rib.add(ribbon(tr, run, lat, dz, closed=_loop_closed(tr, mask)), seg)
     return rib.build("Track_Road", "Track",
                      [mats["asphalt"], mats["paint"], mats["deck"], mats["timber_dark"]], sharp_angle=35)
 
@@ -264,7 +277,7 @@ def build_guardrails(tr, mats, side_masks=None):
             lat = base[:, None] + prof_lat[None, :]
             dz = np.broadcast_to(prof_dz, lat.shape)
             lat2, dz2 = mirror(lat, dz, side)
-            rib.add(ribbon(tr, run, lat2, dz2), 0)
+            rib.add(ribbon(tr, run, lat2, dz2, closed=_loop_closed(tr, mask)), 0)
             for f in run[::2]:
                 M = matrix_at(tr, f, side * (float(tr.bar_off[f]) + 0.10), -0.05)
                 mb.box((0, 0, 0), (0.10, 0.07, 1.75), mat=0, matrix=M)
