@@ -7,26 +7,26 @@ Built from scratch in Blender from procedural meshes and procedural PBR material
 - Overall bounding box (model only, including mirrors and wing): **1.952 m (W) × 4.483 m (L) × 1.275 m (H)** (reference Turbo bbox 1.951 × 4.436 × 1.276 m)
 - X range: -0.9760 … 0.9760 m; Y range: -2.2560 … 2.2270 m (front = −Y); Z range: 0.0000 … 1.2750 m (tyres on Z = 0)
 - Wheelbase: 2.360 m (front axle Y = −1.187 m, rear axle Y = +1.173 m); tyre R = 0.315 m; front 235 mm / rear 305 mm wide; wheel centres X = ±0.7420 m (front, track 1.484 m) and ±0.7500 m (rear, track 1.500 m).
-- Object totals in `Porsche_996_Turbo`: **296 parts** (21 CURVE, 4 EMPTY, 275 MESH), **150,662 triangles** after modifiers.
+- Object totals in `Porsche_996_Turbo`: **297 parts** (21 CURVE, 4 EMPTY, 276 MESH), **173,360 triangles** after modifiers.
 
 ## Collections
 
 | Collection | Objects (incl. empties) | Mesh | Curve | Font | Empty | Triangles |
 |---|---:|---:|---:|---:|---:|---:|
-| 01_Body_Shell | 2 | 2 | 0 | 0 | 0 | 21,730 |
+| 01_Body_Shell | 2 | 2 | 0 | 0 | 0 | 36,248 |
 | 02_Glazing | 4 | 4 | 0 | 0 | 0 | 4,056 |
 | 03_Trim_And_Seals | 23 | 7 | 16 | 0 | 0 | 816 |
 | 04_Aero_And_Vents | 19 | 19 | 0 | 0 | 0 | 3,528 |
 | 05_Lighting | 36 | 36 | 0 | 0 | 0 | 8,904 |
 | 06_Mirrors | 10 | 10 | 0 | 0 | 0 | 5,264 |
 | 07_Wheels | 60 | 56 | 0 | 0 | 4 | 80,768 |
-| 08_Interior | 98 | 93 | 5 | 0 | 0 | 17,956 |
+| 08_Interior | 98 | 93 | 5 | 0 | 0 | 25,880 |
 | 09_Chassis_And_Undertray | 11 | 11 | 0 | 0 | 0 | 1,924 |
 | 10_Exhaust | 8 | 8 | 0 | 0 | 0 | 1,376 |
 | 11_Rear_Wing | 7 | 7 | 0 | 0 | 0 | 788 |
-| 12_Front_Bumper_And_Lip | 13 | 13 | 0 | 0 | 0 | 2,648 |
+| 12_Front_Bumper_And_Lip | 14 | 14 | 0 | 0 | 0 | 2,904 |
 | 13_Rear_Diffuser | 9 | 9 | 0 | 0 | 0 | 904 |
-| **Total** | **300** | **275** | **21** | **0** | **4** | **150,662** |
+| **Total** | **301** | **276** | **21** | **0** | **4** | **173,360** |
 
 ### Wheel assemblies (independent, parented to `Wheel_xx_Root` empties)
 
@@ -38,8 +38,8 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 
 | Object | Type | Parent | Material(s) | Polys | Size X×Y×Z (m) |
 |---|---|---|---|---:|---|
-| `Body_Shell` | Mesh | — | Paint_LapisBlue_Metallic | 8735 | 1.868×4.436×0.766 |
-| `Canopy_RoofAndPillars` | Mesh | — | Paint_LapisBlue_Metallic | 1566 | 1.580×1.950×0.485 |
+| `Body_Shell` | Mesh | — | Paint_LapisBlue_Metallic | 10825 | 1.868×4.436×0.766 |
+| `Canopy_RoofAndPillars` | Mesh | — | Paint_LapisBlue_Metallic | 6698 | 1.580×1.950×0.485 |
 
 ### 02_Glazing
 
@@ -48,7 +48,7 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 | `RearWindow_Glass` | Mesh | — | Glass_Tinted_Auto | 572 | 1.330×0.389×0.318 |
 | `SideWindow_L_Glass` | Mesh | — | Glass_Tinted_Auto | 312 | 0.192×1.031×0.314 |
 | `SideWindow_R_Glass` | Mesh | — | Glass_Tinted_Auto | 312 | 0.192×1.031×0.314 |
-| `Windshield_Glass` | Mesh | — | Glass_Windscreen | 832 | 1.351×0.821×0.418 |
+| `Windshield_Glass` | Mesh | — | Glass_Windscreen | 832 | 1.223×0.821×0.411 |
 
 ### 03_Trim_And_Seals
 
@@ -84,13 +84,13 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 |---|---|---|---|---:|---|
 | `EngineLid_Grille_Frame` | Mesh | — | Trim_Black_Plastic | 220 | 0.860×0.510×0.013 |
 | `EngineLid_Grille_Mesh` | Mesh | — | Intake_Dark | 220 | 0.784×0.444×0.011 |
-| `EngineLid_Grille_Slat_1` | Mesh | — | Trim_Black_Plastic | 60 | 0.729×0.026×0.004 |
-| `EngineLid_Grille_Slat_2` | Mesh | — | Trim_Black_Plastic | 60 | 0.729×0.026×0.004 |
-| `EngineLid_Grille_Slat_3` | Mesh | — | Trim_Black_Plastic | 60 | 0.729×0.026×0.004 |
-| `EngineLid_Grille_Slat_4` | Mesh | — | Trim_Black_Plastic | 60 | 0.729×0.026×0.004 |
-| `EngineLid_Grille_Slat_5` | Mesh | — | Trim_Black_Plastic | 60 | 0.729×0.026×0.004 |
-| `EngineLid_Grille_Slat_6` | Mesh | — | Trim_Black_Plastic | 60 | 0.729×0.026×0.004 |
-| `EngineLid_Grille_Slat_7` | Mesh | — | Trim_Black_Plastic | 60 | 0.729×0.026×0.004 |
+| `EngineLid_Grille_Slat_1` | Mesh | — | Intake_Slat | 60 | 0.729×0.026×0.004 |
+| `EngineLid_Grille_Slat_2` | Mesh | — | Intake_Slat | 60 | 0.729×0.026×0.004 |
+| `EngineLid_Grille_Slat_3` | Mesh | — | Intake_Slat | 60 | 0.729×0.026×0.004 |
+| `EngineLid_Grille_Slat_4` | Mesh | — | Intake_Slat | 60 | 0.729×0.026×0.004 |
+| `EngineLid_Grille_Slat_5` | Mesh | — | Intake_Slat | 60 | 0.729×0.026×0.004 |
+| `EngineLid_Grille_Slat_6` | Mesh | — | Intake_Slat | 60 | 0.729×0.026×0.004 |
+| `EngineLid_Grille_Slat_7` | Mesh | — | Intake_Slat | 60 | 0.729×0.026×0.004 |
 | `SideIntake_L_Frame` | Mesh | — | Trim_Black_Plastic | 112 | 0.018×0.230×0.190 |
 | `SideIntake_L_Mesh` | Mesh | — | Intake_Dark | 112 | 0.014×0.190×0.150 |
 | `SideIntake_L_Vane_1` | Mesh | — | Paint_LapisBlue_Metallic | 36 | 0.007×0.180×0.020 |
@@ -106,40 +106,40 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 
 | Object | Type | Parent | Material(s) | Polys | Size X×Y×Z (m) |
 |---|---|---|---|---:|---|
-| `Headlight_L_Gasket` | Mesh | — | Rubber_Trim | 14 | 0.372×0.400×0.182 |
-| `Headlight_L_High_Bezel` | Mesh | — | Headlight_Reflector_Chrome | 144 | 0.100×0.100×0.033 |
+| `Headlight_L_Gasket` | Mesh | — | Rubber_Trim | 14 | 0.372×0.400×0.183 |
+| `Headlight_L_High_Bezel` | Mesh | — | Headlight_Reflector_Chrome | 144 | 0.100×0.099×0.037 |
 | `Headlight_L_High_Emitter` | Mesh | — | Headlight_Projector | 288 | 0.030×0.030×0.022 |
 | `Headlight_L_High_Reflector` | Mesh | — | Headlight_Reflector_Chrome | 392 | 0.062×0.062×0.032 |
 | `Headlight_L_Housing` | Mesh | — | Headlight_Housing_Dark | 14 | 0.320×0.344×0.157 |
-| `Headlight_L_Indicator` | Mesh | — | Indicator_Amber | 56 | 0.144×0.052×0.049 |
+| `Headlight_L_Indicator` | Mesh | — | Indicator_Amber | 56 | 0.144×0.052×0.048 |
 | `Headlight_L_Lens` | Mesh | — | Headlight_ClearLens | 42 | 0.340×0.366×0.170 |
-| `Headlight_L_Low_Bezel` | Mesh | — | Headlight_Reflector_Chrome | 144 | 0.131×0.122×0.071 |
+| `Headlight_L_Low_Bezel` | Mesh | — | Headlight_Reflector_Chrome | 144 | 0.131×0.124×0.066 |
 | `Headlight_L_Low_Emitter` | Mesh | — | Headlight_Projector | 288 | 0.040×0.040×0.029 |
 | `Headlight_L_Low_Reflector` | Mesh | — | Headlight_Reflector_Chrome | 392 | 0.082×0.082×0.042 |
-| `Headlight_R_Gasket` | Mesh | — | Rubber_Trim | 14 | 0.372×0.400×0.182 |
-| `Headlight_R_High_Bezel` | Mesh | — | Headlight_Reflector_Chrome | 144 | 0.100×0.100×0.033 |
+| `Headlight_R_Gasket` | Mesh | — | Rubber_Trim | 14 | 0.372×0.400×0.184 |
+| `Headlight_R_High_Bezel` | Mesh | — | Headlight_Reflector_Chrome | 144 | 0.100×0.099×0.037 |
 | `Headlight_R_High_Emitter` | Mesh | — | Headlight_Projector | 288 | 0.030×0.030×0.022 |
 | `Headlight_R_High_Reflector` | Mesh | — | Headlight_Reflector_Chrome | 392 | 0.062×0.062×0.032 |
 | `Headlight_R_Housing` | Mesh | — | Headlight_Housing_Dark | 14 | 0.320×0.344×0.157 |
 | `Headlight_R_Indicator` | Mesh | — | Indicator_Amber | 56 | 0.144×0.052×0.049 |
 | `Headlight_R_Lens` | Mesh | — | Headlight_ClearLens | 42 | 0.340×0.366×0.170 |
-| `Headlight_R_Low_Bezel` | Mesh | — | Headlight_Reflector_Chrome | 144 | 0.131×0.121×0.073 |
+| `Headlight_R_Low_Bezel` | Mesh | — | Headlight_Reflector_Chrome | 144 | 0.131×0.124×0.066 |
 | `Headlight_R_Low_Emitter` | Mesh | — | Headlight_Projector | 288 | 0.040×0.040×0.029 |
 | `Headlight_R_Low_Reflector` | Mesh | — | Headlight_Reflector_Chrome | 392 | 0.082×0.082×0.042 |
 | `SideMarker_L_Frame` | Mesh | — | Trim_Black_Plastic | 48 | 0.008×0.160×0.052 |
 | `SideMarker_L_Lens` | Mesh | — | Indicator_Amber | 48 | 0.007×0.140×0.038 |
 | `SideMarker_R_Frame` | Mesh | — | Trim_Black_Plastic | 48 | 0.008×0.160×0.052 |
 | `SideMarker_R_Lens` | Mesh | — | Indicator_Amber | 48 | 0.007×0.140×0.038 |
-| `TailLight_L_Amber` | Mesh | — | TailLight_Amber | 60 | 0.076×0.019×0.112 |
+| `TailLight_L_Amber` | Mesh | — | TailLight_Amber | 60 | 0.076×0.017×0.112 |
 | `TailLight_L_Frame` | Mesh | — | Trim_Black_Plastic | 126 | 0.450×0.188×0.164 |
-| `TailLight_L_Red` | Mesh | — | TailLight_Red | 84 | 0.230×0.103×0.120 |
-| `TailLight_L_Reverse` | Mesh | — | TailLight_Clear | 60 | 0.060×0.004×0.108 |
+| `TailLight_L_Red` | Mesh | — | TailLight_Red | 84 | 0.230×0.100×0.120 |
+| `TailLight_L_Reverse` | Mesh | — | TailLight_Clear | 60 | 0.060×0.003×0.108 |
 | `TailLight_L_SideFrame` | Mesh | — | Trim_Black_Plastic | 72 | 0.064×0.270×0.148 |
 | `TailLight_L_SideLens` | Mesh | — | TailLight_Red | 72 | 0.054×0.236×0.112 |
-| `TailLight_R_Amber` | Mesh | — | TailLight_Amber | 60 | 0.076×0.019×0.112 |
+| `TailLight_R_Amber` | Mesh | — | TailLight_Amber | 60 | 0.076×0.016×0.112 |
 | `TailLight_R_Frame` | Mesh | — | Trim_Black_Plastic | 126 | 0.450×0.188×0.164 |
-| `TailLight_R_Red` | Mesh | — | TailLight_Red | 84 | 0.230×0.103×0.120 |
-| `TailLight_R_Reverse` | Mesh | — | TailLight_Clear | 60 | 0.060×0.004×0.108 |
+| `TailLight_R_Red` | Mesh | — | TailLight_Red | 84 | 0.230×0.100×0.120 |
+| `TailLight_R_Reverse` | Mesh | — | TailLight_Clear | 60 | 0.060×0.003×0.108 |
 | `TailLight_R_SideFrame` | Mesh | — | Trim_Black_Plastic | 72 | 0.064×0.270×0.148 |
 | `TailLight_R_SideLens` | Mesh | — | TailLight_Red | 72 | 0.054×0.236×0.112 |
 
@@ -227,7 +227,7 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 
 | Object | Type | Parent | Material(s) | Polys | Size X×Y×Z (m) |
 |---|---|---|---|---:|---|
-| `Canopy_Headliner` | Mesh | — | Interior_Alcantara_Charcoal | 1566 | 1.556×1.950×0.485 |
+| `Canopy_Headliner` | Mesh | — | Interior_Alcantara_Charcoal | 5528 | 1.556×1.950×0.485 |
 | `Interior_CenterConsole` | Mesh | — | Interior_Plastic_Dark | 54 | 0.190×0.740×0.200 |
 | `Interior_CenterStack` | Mesh | — | Interior_Plastic_Dark | 54 | 0.320×0.080×0.340 |
 | `Interior_Climate_Knob_1` | Mesh | — | Interior_Trim_Silver | 122 | 0.034×0.020×0.034 |
@@ -373,16 +373,17 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 |---|---|---|---|---:|---|
 | `Front_Intake_Center_Frame` | Mesh | — | Trim_Black_Plastic | 160 | 0.670×0.000×0.180 |
 | `Front_Intake_Center_Mesh` | Mesh | — | Intake_Dark | 140 | 0.620×0.000×0.140 |
-| `Front_Intake_Center_Slat_1` | Mesh | — | Trim_Black_Plastic | 72 | 0.570×0.000×0.018 |
-| `Front_Intake_Center_Slat_2` | Mesh | — | Trim_Black_Plastic | 72 | 0.570×0.000×0.018 |
-| `Front_Intake_L_Frame` | Mesh | — | Trim_Black_Plastic | 128 | 0.260×0.048×0.160 |
-| `Front_Intake_L_Mesh` | Mesh | — | Intake_Dark | 112 | 0.224×0.038×0.124 |
-| `Front_Intake_L_Slat_1` | Mesh | — | Trim_Black_Plastic | 56 | 0.190×0.030×0.016 |
-| `Front_Intake_L_Slat_2` | Mesh | — | Trim_Black_Plastic | 56 | 0.190×0.026×0.016 |
-| `Front_Intake_R_Frame` | Mesh | — | Trim_Black_Plastic | 128 | 0.260×0.048×0.160 |
-| `Front_Intake_R_Mesh` | Mesh | — | Intake_Dark | 112 | 0.224×0.039×0.124 |
-| `Front_Intake_R_Slat_1` | Mesh | — | Trim_Black_Plastic | 56 | 0.190×0.030×0.016 |
-| `Front_Intake_R_Slat_2` | Mesh | — | Trim_Black_Plastic | 56 | 0.190×0.026×0.016 |
+| `Front_Intake_Center_Slat_1` | Mesh | — | Intake_Slat | 80 | 0.584×0.013×0.017 |
+| `Front_Intake_Center_Slat_2` | Mesh | — | Intake_Slat | 80 | 0.584×0.013×0.017 |
+| `Front_Intake_Center_Slat_3` | Mesh | — | Intake_Slat | 80 | 0.584×0.013×0.017 |
+| `Front_Intake_L_Frame` | Mesh | — | Trim_Black_Plastic | 128 | 0.260×0.042×0.160 |
+| `Front_Intake_L_Mesh` | Mesh | — | Intake_Dark | 112 | 0.224×0.034×0.124 |
+| `Front_Intake_L_Slat_1` | Mesh | — | Intake_Slat | 64 | 0.196×0.041×0.015 |
+| `Front_Intake_L_Slat_2` | Mesh | — | Intake_Slat | 64 | 0.196×0.038×0.015 |
+| `Front_Intake_R_Frame` | Mesh | — | Trim_Black_Plastic | 128 | 0.260×0.042×0.160 |
+| `Front_Intake_R_Mesh` | Mesh | — | Intake_Dark | 112 | 0.224×0.034×0.124 |
+| `Front_Intake_R_Slat_1` | Mesh | — | Intake_Slat | 64 | 0.196×0.041×0.015 |
+| `Front_Intake_R_Slat_2` | Mesh | — | Intake_Slat | 64 | 0.196×0.038×0.015 |
 | `Front_Lip_Spoiler` | Mesh | — | Trim_Black_Plastic | 161 | 1.668×0.307×0.024 |
 
 ### 13_Rear_Diffuser
@@ -395,9 +396,9 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 | `Rear_Diffuser_Fin_4` | Mesh | — | Underbody_Plastic_Dark | 26 | 0.016×0.190×0.085 |
 | `Rear_Diffuser_Fin_5` | Mesh | — | Underbody_Plastic_Dark | 26 | 0.016×0.190×0.085 |
 | `Rear_Diffuser_Lip` | Mesh | — | Underbody_Plastic_Dark | 54 | 0.245×0.064×1.440 |
-| `Rear_Reflector_L` | Mesh | — | TailLight_Red | 40 | 0.160×0.021×0.036 |
-| `Rear_Reflector_R` | Mesh | — | TailLight_Red | 40 | 0.160×0.021×0.036 |
-| `Rear_Valance_Panel` | Mesh | — | Trim_Black_Plastic | 208 | 1.420×0.098×0.140 |
+| `Rear_Reflector_L` | Mesh | — | TailLight_Red | 40 | 0.160×0.019×0.036 |
+| `Rear_Reflector_R` | Mesh | — | TailLight_Red | 40 | 0.160×0.019×0.036 |
+| `Rear_Valance_Panel` | Mesh | — | Trim_Black_Plastic | 208 | 1.420×0.095×0.140 |
 
 ## Studio (not part of the car, collection `STUDIO`)
 

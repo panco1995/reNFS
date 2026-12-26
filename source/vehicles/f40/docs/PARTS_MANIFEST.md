@@ -7,26 +7,26 @@ Built from scratch in Blender from procedural meshes and procedural PBR material
 - Overall bounding box (model only, including mirrors and wing): **1.978 m (W) × 4.440 m (L) × 1.227 m (H)** (published F40 1.972 × 4.358 × 1.124 m)
 - X range: -0.9892 … 0.9892 m; Y range: -2.2200 … 2.2200 m (front = −Y); Z range: 0.0000 … 1.2270 m (tyres on Z = 0)
 - Wheelbase: 2.450 m (front axle Y = −1.230 m, rear axle Y = +1.220 m); tyre R = 0.322 m front / 0.333 m rear; front 235 mm / rear 335 mm wide; wheel centres X = ±0.7955 m (front, track 1.591 m) and ±0.8030 m (rear, track 1.606 m).
-- Object totals in `Ferrari_F40`: **299 parts** (29 CURVE, 4 EMPTY, 270 MESH), **146,290 triangles** after modifiers.
+- Object totals in `Ferrari_F40`: **300 parts** (29 CURVE, 4 EMPTY, 271 MESH), **167,994 triangles** after modifiers.
 
 ## Collections
 
 | Collection | Objects (incl. empties) | Mesh | Curve | Font | Empty | Triangles |
 |---|---:|---:|---:|---:|---:|---:|
-| 01_Body_Shell | 2 | 2 | 0 | 0 | 0 | 21,398 |
+| 01_Body_Shell | 2 | 2 | 0 | 0 | 0 | 35,726 |
 | 02_Glazing | 4 | 4 | 0 | 0 | 0 | 4,056 |
 | 03_Trim_And_Seals | 23 | 7 | 16 | 0 | 0 | 920 |
 | 04_Aero_And_Vents | 23 | 23 | 0 | 0 | 0 | 4,828 |
 | 05_Lighting | 42 | 34 | 8 | 0 | 0 | 12,720 |
 | 06_Mirrors | 10 | 10 | 0 | 0 | 0 | 1,032 |
 | 07_Wheels | 60 | 56 | 0 | 0 | 4 | 76,688 |
-| 08_Interior | 93 | 88 | 5 | 0 | 0 | 16,996 |
+| 08_Interior | 93 | 88 | 5 | 0 | 0 | 24,212 |
 | 09_Chassis_And_Undertray | 11 | 11 | 0 | 0 | 0 | 1,924 |
 | 10_Exhaust | 8 | 8 | 0 | 0 | 0 | 1,376 |
 | 11_Rear_Wing | 7 | 7 | 0 | 0 | 0 | 900 |
-| 12_Front_Bumper_And_Lip | 13 | 13 | 0 | 0 | 0 | 2,708 |
+| 12_Front_Bumper_And_Lip | 14 | 14 | 0 | 0 | 0 | 2,868 |
 | 13_Rear_Diffuser | 7 | 7 | 0 | 0 | 0 | 744 |
-| **Total** | **303** | **270** | **29** | **0** | **4** | **146,290** |
+| **Total** | **304** | **271** | **29** | **0** | **4** | **167,994** |
 
 ### Wheel assemblies (independent, parented to `Wheel_xx_Root` empties)
 
@@ -38,8 +38,8 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 
 | Object | Type | Parent | Material(s) | Polys | Size X×Y×Z (m) |
 |---|---|---|---|---:|---|
-| `Body_Shell` | Mesh | — | Paint_RossoCorsa | 8634 | 1.972×4.358×0.777 |
-| `Canopy_RoofAndPillars` | Mesh | — | Paint_RossoCorsa | 1508 | 1.428×1.750×0.449 |
+| `Body_Shell` | Mesh | — | Paint_RossoCorsa | 10785 | 1.972×4.358×0.777 |
+| `Canopy_RoofAndPillars` | Mesh | — | Paint_RossoCorsa | 6490 | 1.428×1.750×0.449 |
 
 ### 02_Glazing
 
@@ -48,7 +48,7 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 | `RearWindow_Glass` | Mesh | — | Glass_Tinted_Auto | 572 | 1.163×0.406×0.245 |
 | `SideWindow_L_Glass` | Mesh | — | Glass_Tinted_Auto | 312 | 0.226×1.083×0.348 |
 | `SideWindow_R_Glass` | Mesh | — | Glass_Tinted_Auto | 312 | 0.226×1.083×0.348 |
-| `Windshield_Glass` | Mesh | — | Glass_Windscreen | 832 | 1.148×0.652×0.352 |
+| `Windshield_Glass` | Mesh | — | Glass_Windscreen | 832 | 1.055×0.652×0.350 |
 
 ### 03_Trim_And_Seals
 
@@ -83,18 +83,18 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 | Object | Type | Parent | Material(s) | Polys | Size X×Y×Z (m) |
 |---|---|---|---|---:|---|
 | `EngineLid_Grille_Frame` | Mesh | — | Trim_Black_Plastic | 336 | 1.020×0.700×0.021 |
-| `EngineLid_Grille_Mesh` | Mesh | — | Intake_Dark | 336 | 0.936×0.624×0.017 |
-| `EngineLid_Grille_Slat_1` | Mesh | — | Trim_Black_Plastic | 66 | 0.891×0.026×0.009 |
-| `EngineLid_Grille_Slat_10` | Mesh | — | Trim_Black_Plastic | 66 | 0.891×0.026×0.008 |
-| `EngineLid_Grille_Slat_11` | Mesh | — | Trim_Black_Plastic | 66 | 0.891×0.026×0.009 |
-| `EngineLid_Grille_Slat_2` | Mesh | — | Trim_Black_Plastic | 66 | 0.891×0.026×0.009 |
-| `EngineLid_Grille_Slat_3` | Mesh | — | Trim_Black_Plastic | 66 | 0.891×0.026×0.009 |
-| `EngineLid_Grille_Slat_4` | Mesh | — | Trim_Black_Plastic | 66 | 0.891×0.026×0.008 |
-| `EngineLid_Grille_Slat_5` | Mesh | — | Trim_Black_Plastic | 66 | 0.891×0.026×0.008 |
-| `EngineLid_Grille_Slat_6` | Mesh | — | Trim_Black_Plastic | 66 | 0.891×0.026×0.008 |
-| `EngineLid_Grille_Slat_7` | Mesh | — | Trim_Black_Plastic | 66 | 0.891×0.026×0.008 |
-| `EngineLid_Grille_Slat_8` | Mesh | — | Trim_Black_Plastic | 66 | 0.891×0.026×0.008 |
-| `EngineLid_Grille_Slat_9` | Mesh | — | Trim_Black_Plastic | 66 | 0.891×0.026×0.008 |
+| `EngineLid_Grille_Mesh` | Mesh | — | Intake_Dark | 336 | 0.936×0.624×0.018 |
+| `EngineLid_Grille_Slat_1` | Mesh | — | Intake_Slat | 66 | 0.891×0.026×0.009 |
+| `EngineLid_Grille_Slat_10` | Mesh | — | Intake_Slat | 66 | 0.891×0.026×0.008 |
+| `EngineLid_Grille_Slat_11` | Mesh | — | Intake_Slat | 66 | 0.891×0.026×0.009 |
+| `EngineLid_Grille_Slat_2` | Mesh | — | Intake_Slat | 66 | 0.891×0.026×0.009 |
+| `EngineLid_Grille_Slat_3` | Mesh | — | Intake_Slat | 66 | 0.891×0.026×0.008 |
+| `EngineLid_Grille_Slat_4` | Mesh | — | Intake_Slat | 66 | 0.891×0.026×0.008 |
+| `EngineLid_Grille_Slat_5` | Mesh | — | Intake_Slat | 66 | 0.891×0.026×0.008 |
+| `EngineLid_Grille_Slat_6` | Mesh | — | Intake_Slat | 66 | 0.891×0.026×0.008 |
+| `EngineLid_Grille_Slat_7` | Mesh | — | Intake_Slat | 66 | 0.891×0.026×0.008 |
+| `EngineLid_Grille_Slat_8` | Mesh | — | Intake_Slat | 66 | 0.891×0.026×0.008 |
+| `EngineLid_Grille_Slat_9` | Mesh | — | Intake_Slat | 66 | 0.891×0.026×0.008 |
 | `SideIntake_L_Frame` | Mesh | — | Trim_Black_Plastic | 128 | 0.013×0.304×0.192 |
 | `SideIntake_L_Mesh` | Mesh | — | Intake_Dark | 128 | 0.011×0.260×0.152 |
 | `SideIntake_L_Vane_1` | Mesh | — | Interior_Trim_Silver | 42 | 0.006×0.248×0.022 |
@@ -132,9 +132,9 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 | `Headlight_R_Low_Ring` | Curve | — | Chrome_Polished | — | — |
 | `Rear_TailPanel_Mesh` | Mesh | — | Intake_Dark | 144 | 0.600×0.000×0.120 |
 | `Rear_TailPanel_Upper` | Mesh | — | Trim_Black_Plastic | 280 | 1.540×0.000×0.184 |
-| `SideMarker_L_Frame` | Mesh | — | Trim_Black_Plastic | 48 | 0.060×0.156×0.052 |
+| `SideMarker_L_Frame` | Mesh | — | Trim_Black_Plastic | 48 | 0.059×0.156×0.052 |
 | `SideMarker_L_Lens` | Mesh | — | Indicator_Amber | 48 | 0.050×0.132×0.036 |
-| `SideMarker_R_Frame` | Mesh | — | Trim_Black_Plastic | 48 | 0.060×0.156×0.052 |
+| `SideMarker_R_Frame` | Mesh | — | Trim_Black_Plastic | 48 | 0.059×0.156×0.052 |
 | `SideMarker_R_Lens` | Mesh | — | Indicator_Amber | 48 | 0.050×0.132×0.036 |
 | `TailLight_L_Inner_Bezel` | Mesh | — | Chrome_Polished | 202 | 0.138×0.022×0.138 |
 | `TailLight_L_Inner_Frame` | Mesh | — | Trim_Black_Plastic | 42 | 0.152×0.020×0.152 |
@@ -237,7 +237,7 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 
 | Object | Type | Parent | Material(s) | Polys | Size X×Y×Z (m) |
 |---|---|---|---|---:|---|
-| `Canopy_Headliner` | Mesh | — | Interior_Alcantara_Charcoal | 1508 | 1.404×1.750×0.449 |
+| `Canopy_Headliner` | Mesh | — | Interior_Alcantara_Charcoal | 5116 | 1.404×1.750×0.449 |
 | `Interior_AuxGauge_Boost_Bezel` | Curve | — | Chrome_Polished | — | — |
 | `Interior_AuxGauge_Boost_Face` | Mesh | — | Interior_GaugeFace | 202 | 0.060×0.060×0.008 |
 | `Interior_AuxGauge_Boost_Hub` | Mesh | — | Chrome_Polished | 18 | 0.013×0.013×0.010 |
@@ -376,18 +376,19 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 
 | Object | Type | Parent | Material(s) | Polys | Size X×Y×Z (m) |
 |---|---|---|---|---:|---|
-| `Front_Intake_Center_Frame` | Mesh | — | Trim_Black_Plastic | 176 | 0.680×0.030×0.168 |
+| `Front_Intake_Center_Frame` | Mesh | — | Trim_Black_Plastic | 176 | 0.680×0.028×0.168 |
 | `Front_Intake_Center_Mesh` | Mesh | — | Intake_Dark | 154 | 0.636×0.000×0.132 |
-| `Front_Intake_Center_Slat_1` | Mesh | — | Trim_Black_Plastic | 80 | 0.584×0.000×0.018 |
-| `Front_Intake_Center_Slat_2` | Mesh | — | Trim_Black_Plastic | 80 | 0.584×0.000×0.018 |
+| `Front_Intake_Center_Slat_1` | Mesh | — | Intake_Slat | 80 | 0.596×0.013×0.017 |
+| `Front_Intake_Center_Slat_2` | Mesh | — | Intake_Slat | 80 | 0.596×0.013×0.017 |
+| `Front_Intake_Center_Slat_3` | Mesh | — | Intake_Slat | 80 | 0.596×0.013×0.017 |
 | `Front_Intake_L_Frame` | Mesh | — | Trim_Black_Plastic | 128 | 0.172×0.000×0.140 |
 | `Front_Intake_L_Mesh` | Mesh | — | Intake_Dark | 112 | 0.140×0.000×0.108 |
-| `Front_Intake_L_Slat_1` | Mesh | — | Trim_Black_Plastic | 56 | 0.116×0.000×0.016 |
-| `Front_Intake_L_Slat_2` | Mesh | — | Trim_Black_Plastic | 56 | 0.116×0.000×0.016 |
+| `Front_Intake_L_Slat_1` | Mesh | — | Intake_Slat | 56 | 0.120×0.013×0.015 |
+| `Front_Intake_L_Slat_2` | Mesh | — | Intake_Slat | 56 | 0.120×0.013×0.015 |
 | `Front_Intake_R_Frame` | Mesh | — | Trim_Black_Plastic | 128 | 0.172×0.000×0.140 |
 | `Front_Intake_R_Mesh` | Mesh | — | Intake_Dark | 112 | 0.140×0.000×0.108 |
-| `Front_Intake_R_Slat_1` | Mesh | — | Trim_Black_Plastic | 56 | 0.116×0.000×0.016 |
-| `Front_Intake_R_Slat_2` | Mesh | — | Trim_Black_Plastic | 56 | 0.116×0.000×0.016 |
+| `Front_Intake_R_Slat_1` | Mesh | — | Intake_Slat | 56 | 0.120×0.013×0.015 |
+| `Front_Intake_R_Slat_2` | Mesh | — | Intake_Slat | 56 | 0.120×0.013×0.015 |
 | `Front_Lip_Spoiler` | Mesh | — | Trim_Black_Plastic | 145 | 1.700×0.261×0.028 |
 
 ### 13_Rear_Diffuser

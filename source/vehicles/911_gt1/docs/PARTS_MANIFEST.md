@@ -7,13 +7,13 @@ Built from scratch in Blender from procedural meshes and procedural PBR material
 - Overall bounding box (model only, including mirrors and antenna): **2.071 m (W) × 4.899 m (L) × 1.271 m (H)** (target 2.07 × 4.86 × 1.07 m)
 - X range: -1.0355 … 1.0355 m; Y range: -2.4570 … 2.4415 m (front = −Y); Z range: 0.0000 … 1.2714 m (tyres on Z = 0)
 - Wheelbase: 2.625 m (front axle Y = −1.280 m, rear axle Y = +1.345 m); front tyre R = 0.331 m / 275 mm wide, rear tyre R = 0.340 m / 315 mm wide; outer sidewall track: front 1.965 m, rear 2.011 m.
-- Object totals in `GT1_Porsche_911`: **288 parts** (16 CURVE, 4 EMPTY, 272 MESH), **136,976 triangles** after modifiers.
+- Object totals in `GT1_Porsche_911`: **291 parts** (16 CURVE, 4 EMPTY, 275 MESH), **154,326 triangles** after modifiers.
 
 ## Collections
 
 | Collection | Objects (incl. empties) | Mesh | Curve | Font | Empty | Triangles |
 |---|---:|---:|---:|---:|---:|---:|
-| 01_Body_Shell | 2 | 2 | 0 | 0 | 0 | 20,864 |
+| 01_Body_Shell | 2 | 2 | 0 | 0 | 0 | 37,686 |
 | 02_Glazing | 4 | 4 | 0 | 0 | 0 | 3,240 |
 | 03_Trim_And_Seals | 16 | 10 | 6 | 0 | 0 | 1,248 |
 | 04_Aero_And_Vents | 44 | 44 | 0 | 0 | 0 | 7,084 |
@@ -24,9 +24,9 @@ Built from scratch in Blender from procedural meshes and procedural PBR material
 | 09_Chassis_And_Undertray | 11 | 11 | 0 | 0 | 0 | 1,924 |
 | 10_Exhaust | 10 | 10 | 0 | 0 | 0 | 2,816 |
 | 11_Rear_Wing | 15 | 15 | 0 | 0 | 0 | 2,196 |
-| 12_Front_Splitter_And_Intakes | 19 | 19 | 0 | 0 | 0 | 2,960 |
+| 12_Front_Splitter_And_Intakes | 22 | 22 | 0 | 0 | 0 | 3,488 |
 | 13_Rear_Diffuser | 13 | 13 | 0 | 0 | 0 | 1,208 |
-| **Total** | **292** | **272** | **16** | **0** | **4** | **136,976** |
+| **Total** | **295** | **275** | **16** | **0** | **4** | **154,326** |
 
 ### Wheel assemblies (independent, parented to `Wheel_xx_Root` empties)
 
@@ -38,8 +38,8 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 
 | Object | Type | Parent | Material(s) | Polys | Size X×Y×Z (m) |
 |---|---|---|---|---:|---|
-| `Body_Shell` | Mesh | — | Paint_SpeedYellow | 7814 | 2.064×4.850×0.756 |
-| `Canopy_RoofAndPillars` | Mesh | — | Paint_SpeedYellow | 2074 | 1.268×2.640×0.614 |
+| `Body_Shell` | Mesh | — | Paint_SpeedYellow | 10275 | 2.064×4.850×0.756 |
+| `Canopy_RoofAndPillars` | Mesh | — | Paint_SpeedYellow | 7990 | 1.268×2.640×0.614 |
 
 ### 02_Glazing
 
@@ -47,8 +47,8 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 |---|---|---|---|---:|---|
 | `SideWindow_L_Glass` | Mesh | — | Glass_Tinted_Auto | 312 | 0.145×1.014×0.369 |
 | `SideWindow_R_Glass` | Mesh | — | Glass_Tinted_Auto | 312 | 0.145×1.014×0.369 |
-| `Windshield_Glass` | Mesh | — | Glass_Windscreen | 900 | 1.082×0.888×0.550 |
-| `Windshield_Sunstrip` | Mesh | — | Banner_Black_Vinyl | 96 | 1.092×0.206×0.294 |
+| `Windshield_Glass` | Mesh | — | Glass_Windscreen | 900 | 1.044×0.888×0.559 |
+| `Windshield_Sunstrip` | Mesh | — | Banner_Black_Vinyl | 96 | 0.879×0.206×0.187 |
 
 ### 03_Trim_And_Seals
 
@@ -83,40 +83,40 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 | `EngineCover_Louver_05` | Mesh | — | Carbon_Matte | 32 | 0.676×0.048×0.055 |
 | `EngineCover_Louver_06` | Mesh | — | Carbon_Matte | 32 | 0.641×0.048×0.046 |
 | `EngineCover_Louver_07` | Mesh | — | Carbon_Matte | 32 | 0.604×0.047×0.038 |
-| `Fender_Louver_L_1` | Mesh | — | Carbon_Matte | 30 | 0.166×0.027×0.030 |
-| `Fender_Louver_L_2` | Mesh | — | Carbon_Matte | 30 | 0.166×0.027×0.027 |
-| `Fender_Louver_L_3` | Mesh | — | Carbon_Matte | 30 | 0.166×0.027×0.023 |
-| `Fender_Louver_L_4` | Mesh | — | Carbon_Matte | 30 | 0.166×0.027×0.021 |
-| `Fender_Louver_R_1` | Mesh | — | Carbon_Matte | 30 | 0.166×0.027×0.030 |
-| `Fender_Louver_R_2` | Mesh | — | Carbon_Matte | 30 | 0.166×0.027×0.027 |
-| `Fender_Louver_R_3` | Mesh | — | Carbon_Matte | 30 | 0.166×0.027×0.023 |
-| `Fender_Louver_R_4` | Mesh | — | Carbon_Matte | 30 | 0.166×0.027×0.021 |
-| `Hood_Vent_Panel` | Mesh | — | Carbon_Weave | 216 | 0.460×0.284×0.078 |
-| `Hood_Vent_Slat_1` | Mesh | — | Carbon_Matte | 48 | 0.376×0.021×0.021 |
-| `Hood_Vent_Slat_2` | Mesh | — | Carbon_Matte | 48 | 0.376×0.021×0.022 |
-| `Hood_Vent_Slat_3` | Mesh | — | Carbon_Matte | 48 | 0.376×0.021×0.022 |
-| `Hood_Vent_Slat_4` | Mesh | — | Carbon_Matte | 48 | 0.376×0.021×0.022 |
-| `Hood_Vent_Slat_5` | Mesh | — | Carbon_Matte | 48 | 0.376×0.021×0.022 |
+| `Fender_Louver_L_1` | Mesh | — | Intake_Slat | 30 | 0.166×0.027×0.030 |
+| `Fender_Louver_L_2` | Mesh | — | Intake_Slat | 30 | 0.166×0.027×0.027 |
+| `Fender_Louver_L_3` | Mesh | — | Intake_Slat | 30 | 0.166×0.027×0.023 |
+| `Fender_Louver_L_4` | Mesh | — | Intake_Slat | 30 | 0.166×0.027×0.020 |
+| `Fender_Louver_R_1` | Mesh | — | Intake_Slat | 30 | 0.166×0.027×0.030 |
+| `Fender_Louver_R_2` | Mesh | — | Intake_Slat | 30 | 0.166×0.027×0.027 |
+| `Fender_Louver_R_3` | Mesh | — | Intake_Slat | 30 | 0.166×0.027×0.023 |
+| `Fender_Louver_R_4` | Mesh | — | Intake_Slat | 30 | 0.166×0.027×0.021 |
+| `Hood_Vent_Panel` | Mesh | — | Carbon_Weave | 216 | 0.460×0.284×0.077 |
+| `Hood_Vent_Slat_1` | Mesh | — | Intake_Slat | 48 | 0.376×0.021×0.021 |
+| `Hood_Vent_Slat_2` | Mesh | — | Intake_Slat | 48 | 0.376×0.021×0.022 |
+| `Hood_Vent_Slat_3` | Mesh | — | Intake_Slat | 48 | 0.376×0.021×0.022 |
+| `Hood_Vent_Slat_4` | Mesh | — | Intake_Slat | 48 | 0.376×0.021×0.022 |
+| `Hood_Vent_Slat_5` | Mesh | — | Intake_Slat | 48 | 0.376×0.021×0.022 |
 | `RoofScoop_Carbon` | Mesh | — | Carbon_Weave | 256 | 0.323×0.830×0.106 |
 | `RoofScoop_IntakeMouth` | Mesh | — | Intake_Dark | 42 | 0.210×0.030×0.006 |
 | `RoofScoop_Vane_1` | Mesh | — | Carbon_Matte | 6 | 0.016×0.027×0.008 |
 | `RoofScoop_Vane_2` | Mesh | — | Carbon_Matte | 6 | 0.016×0.027×0.008 |
 | `SideIntake_Front_L_Duct` | Mesh | — | Intake_Dark | 140 | 0.041×0.280×0.224 |
 | `SideIntake_Front_L_Frame` | Mesh | — | Carbon_Weave | 168 | 0.047×0.316×0.260 |
-| `SideIntake_Front_L_Vane_1` | Mesh | — | Carbon_Matte | 40 | 0.022×0.026×0.204 |
-| `SideIntake_Front_L_Vane_2` | Mesh | — | Carbon_Matte | 40 | 0.022×0.026×0.204 |
+| `SideIntake_Front_L_Vane_1` | Mesh | — | Intake_Slat | 40 | 0.022×0.026×0.204 |
+| `SideIntake_Front_L_Vane_2` | Mesh | — | Intake_Slat | 40 | 0.022×0.026×0.204 |
 | `SideIntake_Front_R_Duct` | Mesh | — | Intake_Dark | 140 | 0.041×0.280×0.224 |
 | `SideIntake_Front_R_Frame` | Mesh | — | Carbon_Weave | 168 | 0.047×0.316×0.260 |
-| `SideIntake_Front_R_Vane_1` | Mesh | — | Carbon_Matte | 40 | 0.022×0.026×0.204 |
-| `SideIntake_Front_R_Vane_2` | Mesh | — | Carbon_Matte | 40 | 0.022×0.026×0.204 |
+| `SideIntake_Front_R_Vane_1` | Mesh | — | Intake_Slat | 40 | 0.022×0.026×0.204 |
+| `SideIntake_Front_R_Vane_2` | Mesh | — | Intake_Slat | 40 | 0.022×0.026×0.204 |
 | `SideIntake_Rear_L_Duct` | Mesh | — | Intake_Dark | 140 | 0.031×0.280×0.200 |
 | `SideIntake_Rear_L_Frame` | Mesh | — | Carbon_Weave | 168 | 0.036×0.316×0.236 |
-| `SideIntake_Rear_L_Vane_1` | Mesh | — | Carbon_Matte | 40 | 0.016×0.024×0.180 |
-| `SideIntake_Rear_L_Vane_2` | Mesh | — | Carbon_Matte | 40 | 0.016×0.024×0.180 |
+| `SideIntake_Rear_L_Vane_1` | Mesh | — | Intake_Slat | 40 | 0.016×0.024×0.180 |
+| `SideIntake_Rear_L_Vane_2` | Mesh | — | Intake_Slat | 40 | 0.016×0.024×0.180 |
 | `SideIntake_Rear_R_Duct` | Mesh | — | Intake_Dark | 140 | 0.031×0.280×0.200 |
 | `SideIntake_Rear_R_Frame` | Mesh | — | Carbon_Weave | 168 | 0.036×0.316×0.236 |
-| `SideIntake_Rear_R_Vane_1` | Mesh | — | Carbon_Matte | 40 | 0.016×0.024×0.180 |
-| `SideIntake_Rear_R_Vane_2` | Mesh | — | Carbon_Matte | 40 | 0.016×0.024×0.180 |
+| `SideIntake_Rear_R_Vane_1` | Mesh | — | Intake_Slat | 40 | 0.016×0.024×0.180 |
+| `SideIntake_Rear_R_Vane_2` | Mesh | — | Intake_Slat | 40 | 0.016×0.024×0.180 |
 | `SideSkirt_L_Blade` | Mesh | — | Carbon_Weave | 90 | 0.500×1.838×0.056 |
 | `SideSkirt_R_Blade` | Mesh | — | Carbon_Weave | 90 | 0.500×1.838×0.056 |
 
@@ -353,16 +353,19 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 
 | Object | Type | Parent | Material(s) | Polys | Size X×Y×Z (m) |
 |---|---|---|---|---:|---|
-| `Front_Intake_Center_Frame` | Mesh | — | Carbon_Weave | 160 | 0.720×0.037×0.156 |
-| `Front_Intake_Center_Mesh` | Mesh | — | Intake_Dark | 140 | 0.676×0.021×0.120 |
-| `Front_Intake_Center_Vane_1` | Mesh | — | Carbon_Matte | 72 | 0.600×0.000×0.020 |
-| `Front_Intake_Center_Vane_2` | Mesh | — | Carbon_Matte | 72 | 0.600×0.000×0.020 |
-| `Front_Intake_L_Frame` | Mesh | — | Carbon_Weave | 98 | 0.300×0.125×0.132 |
-| `Front_Intake_L_Mesh` | Mesh | — | Intake_Dark | 84 | 0.264×0.105×0.100 |
-| `Front_Intake_L_Vane` | Mesh | — | Carbon_Matte | 28 | 0.020×0.012×0.094 |
-| `Front_Intake_R_Frame` | Mesh | — | Carbon_Weave | 98 | 0.300×0.125×0.132 |
-| `Front_Intake_R_Mesh` | Mesh | — | Intake_Dark | 84 | 0.264×0.106×0.100 |
-| `Front_Intake_R_Vane` | Mesh | — | Carbon_Matte | 28 | 0.020×0.012×0.094 |
+| `Front_Intake_Center_Frame` | Mesh | — | Carbon_Weave | 160 | 0.720×0.033×0.156 |
+| `Front_Intake_Center_Mesh` | Mesh | — | Intake_Dark | 140 | 0.676×0.018×0.120 |
+| `Front_Intake_Center_Slat_1` | Mesh | — | Intake_Slat | 80 | 0.632×0.013×0.018 |
+| `Front_Intake_Center_Slat_2` | Mesh | — | Intake_Slat | 80 | 0.632×0.013×0.018 |
+| `Front_Intake_Center_Slat_3` | Mesh | — | Intake_Slat | 80 | 0.632×0.017×0.018 |
+| `Front_Intake_L_Frame` | Mesh | — | Carbon_Weave | 98 | 0.300×0.123×0.132 |
+| `Front_Intake_L_Mesh` | Mesh | — | Intake_Dark | 84 | 0.264×0.103×0.100 |
+| `Front_Intake_L_Slat_1` | Mesh | — | Intake_Slat | 56 | 0.236×0.104×0.015 |
+| `Front_Intake_L_Slat_2` | Mesh | — | Intake_Slat | 56 | 0.236×0.096×0.015 |
+| `Front_Intake_R_Frame` | Mesh | — | Carbon_Weave | 98 | 0.300×0.123×0.132 |
+| `Front_Intake_R_Mesh` | Mesh | — | Intake_Dark | 84 | 0.264×0.103×0.100 |
+| `Front_Intake_R_Slat_1` | Mesh | — | Intake_Slat | 56 | 0.236×0.105×0.015 |
+| `Front_Intake_R_Slat_2` | Mesh | — | Intake_Slat | 56 | 0.236×0.097×0.015 |
 | `Front_Splitter_Canard_L` | Mesh | — | Carbon_Matte | 26 | 0.257×0.037×0.012 |
 | `Front_Splitter_Canard_R` | Mesh | — | Carbon_Matte | 26 | 0.257×0.037×0.012 |
 | `Front_Splitter_Endplate_L` | Mesh | — | Carbon_Weave | 64 | 0.389×0.146×0.014 |
@@ -389,7 +392,7 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 | `Rear_RainLight_Lens` | Mesh | — | TailLight_Red | 40 | 0.090×0.000×0.024 |
 | `Rear_TieDown_L` | Mesh | — | Aluminum_Satin | 16 | 0.020×0.019×0.097 |
 | `Rear_TieDown_R` | Mesh | — | Aluminum_Satin | 16 | 0.020×0.019×0.097 |
-| `Rear_Valance` | Mesh | — | Carbon_Weave | 208 | 1.690×0.052×0.164 |
+| `Rear_Valance` | Mesh | — | Carbon_Weave | 208 | 1.690×0.043×0.164 |
 
 ## Studio (not part of the car, collection `STUDIO`)
 
