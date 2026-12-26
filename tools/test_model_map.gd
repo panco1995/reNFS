@@ -197,6 +197,8 @@ func _run() -> void:
 			continue  # 地形三层合成 ShaderMaterial，不在这里查
 		if MapMaterials.FOLIAGE.has(mat_name):
 			continue  # 植被材质走 foliage shader（Palm_Trunk 用树干贴图，见下）
+		if MapMaterials.WALL.has(mat_name):
+			continue  # 混凝土外墙走 city_wall shader（贴图见下门禁）
 		var m := mats[mat_name] as StandardMaterial3D
 		if m == null or m.albedo_texture == null or m.normal_texture == null or m.roughness_texture == null:
 			missing_tex.append(mat_name)
@@ -543,6 +545,30 @@ func _run() -> void:
 	_check(win_bad.is_empty(),
 		"%s: every window material runs the window shader with the weather glow (%s)" % [
 			map_id, str(win_bad)])
+	# 混凝土外墙夜间 shader（city_wall.gdshader）：贴图三件套得挂上、`glow` 要等于默认
+	# 天气的 window_glow、`night_dim` 要落在 NIGHT_DIM 表里（漏了就是白天被压暗 / 夜里没压）
+	var wall_bad: Array = []
+	for mat_name in MapMaterials.WALL:
+		if not mats.has(mat_name):
+			continue
+		var wsm := mats.get(mat_name) as ShaderMaterial
+		if wsm == null or wsm.shader == null \
+				or wsm.get_shader_parameter("wall_albedo") == null \
+				or wsm.get_shader_parameter("wall_normal") == null \
+				or wsm.get_shader_parameter("wall_orm") == null \
+				or wsm.get_shader_parameter("night_dim") == null \
+				or wsm.get_shader_parameter("glow") == null:
+			wall_bad.append(mat_name)
+			continue
+		if absf(float(wsm.get_shader_parameter("glow")) - float(wg_def)) > 0.001:
+			wall_bad.append("%s:glow=%s (want %s)" % [
+				mat_name, str(wsm.get_shader_parameter("glow")), str(wg_def)])
+		if absf(float(wsm.get_shader_parameter("night_dim"))
+				- float(MapMaterials.NIGHT_DIM.get(mat_name, -1.0))) > 0.001:
+			wall_bad.append("%s:night_dim" % mat_name)
+	_check(wall_bad.is_empty(),
+		"%s: every concrete wall runs the night wall shader with the weather glow (%s)" % [
+			map_id, str(wall_bad)])
 	var win_no_data: Array = []
 	for n in meshes:
 		var wmi := n as MeshInstance3D
@@ -729,6 +755,16 @@ func _run() -> void:
 			var fd := float(cfg.get("fog_density", 0.0))
 			if fd > 0.0 and (not penv.fog_enabled or absf(penv.fog_density - fd) > 0.00001):
 				wx_env_bad.append("%s:fog" % wid)
+			# 辉光阈值与遮蔽尺度（`glow_threshold` / `ssao_*`）：键名写错或漏读都是静默无效
+			# （夜里窗灯不起 bloom、遮蔽半径还是车体尺度）；辉光开关只听设置项
+			if absf(penv.glow_hdr_threshold - float(cfg.get("glow_threshold", 0.95))) > 0.001:
+				wx_env_bad.append("%s:glow-threshold" % wid)
+			if penv.glow_enabled != RenderSettings.glow_enabled():
+				wx_env_bad.append("%s:glow-toggle" % wid)
+			if penv.ssao_enabled and (
+					absf(penv.ssao_radius - float(cfg.get("ssao_radius", 1.2))) > 0.001
+					or absf(penv.ssao_intensity - float(cfg.get("ssao_intensity", 2.0))) > 0.001):
+				wx_env_bad.append("%s:ssao" % wid)
 			# 体积雾：开关跟设置走；开着时密度 / 颜色 / 各向异性必须来自这档天气
 			var vf_on := RenderSettings.volumetric_fog_enabled()
 			if penv.volumetric_fog_enabled != vf_on:

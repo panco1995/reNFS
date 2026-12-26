@@ -294,7 +294,9 @@ const TRACKS := {
 	# `window_glow` 是窗户 shader 的室内灯系数（夜 1.0 / 日落 0.5 / 清晨 0.35 / 阴天 0.2 /
 	# 白天 0），由 session 传给 `MapMaterials.apply(..., window_glow)`；它是**环境键**，
 	# 所以跟着天气档走（WEATHERS 里各档有值），地图里给的是默认（= night 档）。
-	# `glow` 比默认 1.5 高 —— 这是整张图灯光最多的一张，霓虹 / 窗带 / 路灯的辉光靠它撑起来。
+	# `glow` 是辉光强度，夜色档在 `weather_over.night` 里覆盖成 1.0 + `glow_threshold`
+	# 1.10（打开辉光时亮窗芯 / 霓虹起小光晕，大面积白灯条压在阈值下），同时
+	# `ssao_radius` / `ssao_intensity` 2.4（楼体尺度遮蔽）；辉光开关仍只听设置里的辉光项。
 	# `art_spot2 = "high"` 是给 tools/capture_map_art.gd 的提示：第 2 张景色照拍高架段。
 	"tokyo": {
 		"id": "tokyo",
@@ -358,9 +360,16 @@ const TRACKS := {
 			# 实心楼体，这个密度会把整片楼群糊成蓝雾（实测 200 m 外透过率 < 10%）。tokyo 各档
 			# 一并压到很薄的一层，只留车灯 / 霓虹的光柱与空气感。
 			"night": {
-				"fog_density": 0.00018,
-				"vfog_density": 0.0016,
+				"fog_density": 0.00026,
+				"vfog_density": 0.0020,
 				"vfog_ambient": 0.12,
+				# 夜景写实（P3-C）：打开辉光时亮窗 / 霓虹起小光晕（阈值 1.10；亮窗档 / 霓虹
+				# 能量见 LAMPS，大面积白灯条压在阈值下），楼体遮蔽半径放到 2.4 m（默认
+				# 1.2 m 只够车体）。辉光开关仍由设置里的辉光项决定（默认关）。
+				"glow": 1.0,
+				"glow_threshold": 1.10,
+				"ssao_radius": 2.4,
+				"ssao_intensity": 2.4,
 			},
 			"sunset": {"vfog_density": 0.0022},
 			"dawn": {"vfog_density": 0.0022},
@@ -617,6 +626,10 @@ const WEATHER_ENV_KEYS := [
 	"sun_rot", "sun_color", "sun_energy",
 	"ambient", "ambient_color", "fog_color", "fog_density", "exposure", "glow",
 	"headlight", "rain", "rain_chance", "window_glow",
+	# 辉光细化 + 遮蔽尺度（session._build_environment / _apply_quality 读）：
+	#   `glow_threshold`（HDR 阈值，缺省 0.95）：亮窗芯过阈才起光晕（辉光开关仍只听设置）。
+	#   `ssao_radius` / `ssao_intensity`（缺省 1.2 / 2.0）：楼体大尺度遮蔽用。
+	"glow_threshold", "ssao_radius", "ssao_intensity",
 	# 体积雾（session._apply_quality 读；设置里关掉时整组不生效）
 	"vfog_density", "vfog_albedo", "vfog_anisotropy", "vfog_length", "vfog_ambient",
 ]

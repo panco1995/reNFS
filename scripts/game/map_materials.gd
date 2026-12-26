@@ -78,6 +78,10 @@ const CORAL_SHADER := "res://scripts/game/coral.gdshader"
 ## 污渍 / 玻璃反光全由窗格 quad 的 UV + 顶点色推出来，并随天气 window_glow 收放
 const WINDOW_SHADER := "res://scripts/game/building_window.gdshader"
 
+## 混凝土外墙夜间 shader（见 city_wall.gdshader）：三平面贴图 + 夜间压暗 / 街道暖光渗出 /
+## 竖向水渍 / 层间暗带 / 雨天湿化，全部乘天气 window_glow（0 白天 = 与旧材质一致）
+const WALL_SHADER := "res://scripts/game/city_wall.gdshader"
+
 ## glb 材质名 → 贴图覆盖配置。
 ##
 ## - `tex`：贴图集目录名（assets/textures/pbr/<tex>/）
@@ -775,22 +779,27 @@ const LAMPS := {
 		"energy": 6.0, "rough": 0.30,
 	},
 	# --- 东京城市夜景（tokyo）：25 个自发光件，albedo / emission 色沿用
-	#     source/maps/lib/palette.py 的 emission(r, g, b)，**能量在 Godot 侧压低**（窗带
-	#     1.0..1.2、霓虹 ~2.2、路灯 ~3.6、信号 ~2.5、障碍灯 4.2）：night 档曝光 1.32 下
-	#     ACES 会把 >1.5 的发光冲成纯白，压到这个量级窗带还看得出暖 / 冷 / 白的区别。
+	#     source/maps/lib/palette.py 的 emission(r, g, b)，**能量在 Godot 侧压低**（亮窗带
+	#     1.25..1.45、暗窗带 0.34..0.42、霓虹 2.0..2.4、路灯 2.8..3.0、信号 2.4..2.8、
+	#     障碍灯 4.2、大面积白色灯条 1.0）：night 档曝光 1.32 下 ACES 会把 >1.5 的发光冲成
+	#     纯白，压到这个量级窗带还看得出暖 / 冷 / 白的区别。
+	#     亮窗带 + 霓虹的能量要刚好过夜色档的辉光阈值（glow_threshold 1.10）：亮窗芯 / 霓虹
+	#     起小光晕，大面积白灯条（公交站棚 / 售货机）压在阈值以下不起团状雾。
 	#     改夜景亮度只动这张表（glb 自带的 emission 会被覆盖）。
 	#     楼宇窗带（暖 / 冷 / 白）
+	#     亮档能量抬高到「窗芯能过辉光阈值（0.95 HDR）」：亮窗起 bloom，暗档（0.34–0.42）
+	#     仍不过阈 —— 否则每扇窗一个亮度，夜里全像贴上去的灯箱（见 building_window.gdshader）
 	"City_Window_Warm": {
 		"albedo": Color(1.0, 0.86, 0.62), "emission": Color(1.0, 0.74, 0.38),
-		"energy": 1.20, "rough": 0.30,
+		"energy": 1.45, "rough": 0.30,
 	},
 	"City_Window_Cool": {
 		"albedo": Color(0.82, 0.90, 1.0), "emission": Color(0.72, 0.84, 1.0),
-		"energy": 1.10, "rough": 0.30,
+		"energy": 1.32, "rough": 0.30,
 	},
 	"City_Window_White": {
 		"albedo": Color(1.0, 0.96, 0.90), "emission": Color(1.0, 0.92, 0.78),
-		"energy": 1.00, "rough": 0.30,
+		"energy": 1.25, "rough": 0.30,
 	},
 	#     窗户暗档（窗帘 / 百叶 / 远处房间）+ 电视蓝光：跟亮档拉开层次，避免每扇窗一个亮度
 	"City_Window_Warm_Dim": {
@@ -807,7 +816,7 @@ const LAMPS := {
 	},
 	"City_Window_TV": {
 		"albedo": Color(0.26, 0.32, 0.48), "emission": Color(0.42, 0.58, 1.0),
-		"energy": 0.60, "rough": 0.30,
+		"energy": 0.75, "rough": 0.30,
 	},
 	#     霓虹招牌（侧招 / 店招）
 	"City_Neon_Pink": {
@@ -840,16 +849,16 @@ const LAMPS := {
 	},
 	"City_Neon_White": {
 		"albedo": Color(1.0, 0.95, 0.88), "emission": Color(1.0, 0.95, 0.88),
-		"energy": 2.00, "rough": 0.35,
+		"energy": 1.00, "rough": 0.35,
 	},
 	#     路灯（暖钠灯 / 冷白 LED）
 	"City_Lamp_Warm": {
 		"albedo": Color(1.0, 0.86, 0.60), "emission": Color(1.0, 0.80, 0.50),
-		"energy": 3.80, "rough": 0.30,
+		"energy": 3.00, "rough": 0.30,
 	},
 	"City_Lamp_Cool": {
 		"albedo": Color(0.90, 0.95, 1.0), "emission": Color(0.86, 0.92, 1.0),
-		"energy": 3.40, "rough": 0.30,
+		"energy": 2.80, "rough": 0.30,
 	},
 	#     路口信号灯 / 楼顶航空障碍灯 / 地标塔身灯带 / 屋顶广告屏
 	"City_Signal_Red": {
@@ -878,15 +887,15 @@ const LAMPS := {
 	},
 	"City_Screen_Cyan": {
 		"albedo": Color(0.45, 0.88, 1.0), "emission": Color(0.35, 0.85, 1.0),
-		"energy": 2.00, "rough": 0.35,
+		"energy": 1.65, "rough": 0.35,
 	},
 	"City_Screen_Pink": {
 		"albedo": Color(1.0, 0.45, 0.72), "emission": Color(1.0, 0.34, 0.62),
-		"energy": 2.00, "rough": 0.35,
+		"energy": 1.65, "rough": 0.35,
 	},
 	"City_Screen_Amber": {
 		"albedo": Color(1.0, 0.78, 0.35), "emission": Color(1.0, 0.66, 0.28),
-		"energy": 2.00, "rough": 0.35,
+		"energy": 1.65, "rough": 0.35,
 	},
 }
 
@@ -917,10 +926,17 @@ const WINDOW := {
 ## 4 倍多 —— 楼体墙面会整片被染成浅蓝，比亮着的窗户还抢眼。窗灯全开时按这张表把
 ## **建筑外墙**乘暗（warm 的窗灯 / 霓虹才显出来），白天 window_glow = 0 完全不压。
 ## 路面 / 人行道 / 护栏 / 街具不在此列（它们的亮度由 night 档的环境光与车灯一起撑）。
+## 三件混凝土（见 WALL）改走 city_wall.gdshader，倍率由 shader 的 `night_dim` 用同一份
+## 数值；剩下三件玻璃 / 屋顶仍是 StandardMaterial3D，在 apply() 里乘 albedo。
 const NIGHT_DIM := {
 	"City_Concrete": 0.34, "City_Concrete_Dark": 0.34, "City_Concrete_Light": 0.38,
 	"City_Glass": 0.55, "City_Glass_Blue": 0.55, "City_Roof": 0.40,
 }
+
+
+## 走 city_wall.gdshader 的混凝土外墙（贴图 / 平铺 / 乘色 / 法线强度沿用 MATERIALS 表，
+## 夜 dim 用 NIGHT_DIM，雨天湿化用 WET）。只列这三件：玻璃幕墙 / 屋顶仍是噪声材质。
+const WALL := ["City_Concrete", "City_Concrete_Dark", "City_Concrete_Light"]
 
 
 ## 把整张地图模型的材质换成写实版（原地改 `model` 下各 MeshInstance3D 的网格材质）。
@@ -994,6 +1010,9 @@ static func apply(model: Node, overrides: Dictionary = {}, rain: float = 0.0,
 		elif CORAL.has(mat_name):
 			built[mat_name] = _build_coral_material(mat_name, sources[mat_name])
 			textured += 1
+		elif WALL.has(mat_name):
+			built[mat_name] = _build_wall_material(mat_name, sources[mat_name], window_glow)
+			textured += 1
 		elif WINDOW.has(mat_name):
 			built[mat_name] = _build_window_material(mat_name, sources[mat_name], window_glow)
 			textured += 1
@@ -1047,6 +1066,11 @@ static func apply(model: Node, overrides: Dictionary = {}, rain: float = 0.0,
 		apply_rain_ripples(built, overrides, rain)
 		# 窗户 shader 的雨天档（玻璃更亮更冷）
 		for wname in WINDOW:
+			var wmat := built.get(wname) as ShaderMaterial
+			if wmat != null:
+				wmat.set_shader_parameter("wet", clampf(rain, 0.0, 1.0))
+		# 外墙 shader 的雨天档（albedo 压暗 + roughness 降低 + 清漆水膜，原 WET 表）
+		for wname in WALL:
 			var wmat := built.get(wname) as ShaderMaterial
 			if wmat != null:
 				wmat.set_shader_parameter("wet", clampf(rain, 0.0, 1.0))
@@ -1563,6 +1587,36 @@ static func _build_window_material(mat_name: String, src: StandardMaterial3D,
 	sm.set_shader_parameter("style_lock", float(spec.get("style", -1.0)))
 	sm.set_shader_parameter("tv_mix", float(spec.get("tv", 0.0)))
 	sm.set_shader_parameter("base_roughness", float(spec.get("rough", 0.12)))
+	sm.set_shader_parameter("wet", 0.0)
+	return sm
+
+
+## 按 WALL 表造一份混凝土外墙 ShaderMaterial（见 city_wall.gdshader）：
+## 贴图 / 平铺 / 乘色 / 法线强度沿用 MATERIALS 表（和 _build_material 同一套），
+## 夜间压暗取 NIGHT_DIM、雨天湿化取 WET 表，`glow` 是天气 window_glow（0 白天 / 1 夜）。
+static func _build_wall_material(mat_name: String, src: StandardMaterial3D,
+		glow: float) -> ShaderMaterial:
+	var spec: Dictionary = MATERIALS[mat_name]
+	var tex_id := String(spec.tex)
+	var sm := ShaderMaterial.new()
+	sm.resource_name = mat_name
+	sm.shader = load(WALL_SHADER) as Shader
+	sm.set_shader_parameter("wall_albedo", _tex(tex_id, "diff"))
+	sm.set_shader_parameter("wall_normal", _tex(tex_id, "nor_gl"))
+	sm.set_shader_parameter("wall_orm", _tex(tex_id, "arm"))
+	sm.set_shader_parameter("tile", float(spec.get("tile", 2.0)))
+	var tint: Color = (spec.get("tint", Color.WHITE) as Color).srgb_to_linear()
+	sm.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
+	sm.set_shader_parameter("roughness_base", src.roughness * float(spec.get("rough", 1.0)))
+	sm.set_shader_parameter("metallic_base", src.metallic)
+	sm.set_shader_parameter("normal_scale", float(spec.get("normal", 1.0)))
+	sm.set_shader_parameter("night_dim", float(NIGHT_DIM.get(mat_name, 1.0)))
+	sm.set_shader_parameter("glow", clampf(glow, 0.0, 1.0))
+	var wet_spec: Dictionary = WET.get(mat_name, {})
+	sm.set_shader_parameter("wet_rough", float(wet_spec.get("rough", 1.0)))
+	sm.set_shader_parameter("wet_dark", float(wet_spec.get("dark", 0.0)))
+	sm.set_shader_parameter("wet_clear", float(wet_spec.get("clear", 0.0)))
+	sm.set_shader_parameter("wet_clear_rough", float(wet_spec.get("clear_rough", 0.2)))
 	sm.set_shader_parameter("wet", 0.0)
 	return sm
 

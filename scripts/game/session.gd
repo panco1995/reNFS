@@ -250,13 +250,16 @@ func _build_environment() -> void:
 	#
 	# bloom 保持 0：bloom 会给低于阈值的暗部也加一层泛光，整幅画面发灰。
 	#
+	# 开关只听设置里的辉光项（RenderSettings；默认关，菜单里可开）。
+	# 阈值：`glow_threshold`（缺省 0.95；tokyo 夜色档 1.10 —— 打开辉光时亮窗芯 / 霓虹
+	# 起小光晕，大面积白灯条压在阈值下）。
 	# 要按赛道微调就在 car_specs 的该赛道里加 "glow" 字段（不给就用默认值）。
 	env.glow_enabled = RenderSettings.glow_enabled()
 	env.glow_intensity = float(env_cfg.get("glow", 1.5))
 	env.glow_strength = 1.5
 	env.glow_bloom = 0.0
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
-	env.glow_hdr_threshold = 0.95
+	env.glow_hdr_threshold = float(env_cfg.get("glow_threshold", 0.95))
 	env.glow_hdr_scale = 2.0
 	env.glow_hdr_luminance_cap = 12.0
 	env.glow_normalized = false
@@ -339,8 +342,10 @@ func _apply_quality(env: Environment) -> void:
 		env.ssr_depth_tolerance = 2.0
 	env.ssao_enabled = RenderSettings.ssao_enabled()
 	if env.ssao_enabled:
-		env.ssao_radius = 1.2
-		env.ssao_intensity = 2.0
+		# 半径 / 强度按天气档（`ssao_radius` / `ssao_intensity`，缺省 1.2 / 2.0 是车体
+		# 接触阴影的尺度）：tokyo 夜色档把半径放到 2.4 m 才盖得住楼体转角 / 雨棚下的遮蔽
+		env.ssao_radius = float(env_cfg.get("ssao_radius", 1.2))
+		env.ssao_intensity = float(env_cfg.get("ssao_intensity", 2.0))
 		env.ssao_power = 1.5
 		env.ssao_detail = 0.5
 		env.ssao_horizon = 0.06
