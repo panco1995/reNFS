@@ -248,14 +248,42 @@ def banded_body(g, sx, sy, base_z, top_z, floor_h, rng, body_mat, segs=2, lit=0.
         g.box((0.0, 0.0, top_z - 0.5), (sx + 0.34, sy + 0.34, 0.9), glow_top)
 
 
+def fin_gaps(n, fins):
+    """Gap indices between window `k` and `k + 1` of a row of `n` windows that get a
+    pilaster.  Kept symmetric about the row centre: paired gaps from the outside in, plus
+    the centre gap when the gap count is odd and `fins` is odd (an even gap count has no
+    centre gap, so it only takes pairs)."""
+    gaps = n - 1
+    if gaps < 1 or fins < 1:
+        return []
+    k = min(fins, gaps)
+    idxs = []
+    if gaps % 2 == 1 and k % 2 == 1:
+        idxs.append(gaps // 2)
+    need = k // 2
+    if need == 0 and not idxs:
+        need = 1
+    for r in range(need):
+        idxs += [r, gaps - 1 - r]
+    return sorted(idxs)
+
+
 def punched_windows(g, sx, sy, base_z, top_z, floor_h, rng, body_mat="City_Concrete",
-                    pitch=3.5, win_w=1.6, win_h=1.45, lit=0.82, margin=2.4):
+                    pitch=3.5, win_w=1.6, win_h=1.45, lit=0.82, margin=2.4,
+                    fins=0, belt=True):
     """Punched concrete block: the body box + corner piers, then individual windows in a
     grid on all four faces — a dark reveal plate, the pane as a UV + vertex-colour quad
-    (lit dim / bright / TV glow, or the dark-glass pane when the room is off) and a
-    projecting sill under every row.  Interior detail (blinds / curtains / frame) comes
-    from building_window.gdshader."""
+    (lit dim / bright / TV glow, or the dark-glass pane when the room is off), a
+    projecting sill under every row and a projecting hood above every window.  On top of
+    that the facade gets real relief: a floor-slab belt course under every window row
+    (`belt`) and, with `fins > 0`, full-height pilasters in the wall piers between windows
+    (`fin_gaps`).  Interior detail (blinds / curtains / frame) comes from
+    building_window.gdshader.
+
+    `belt` / `fins` only add trim boxes — they never touch the rng, so the window lit
+    pattern and style of a given seed stay identical whatever trim is asked for."""
     h = top_z - base_z
+    trim = "City_Concrete" if body_mat == "City_Concrete_Light" else "City_Concrete_Light"
     g.box((0.0, 0.0, base_z + h * 0.5), (sx, sy, h), body_mat)
     for ax in (-1.0, 1.0):
         for ay in (-1.0, 1.0):
@@ -269,6 +297,9 @@ def punched_windows(g, sx, sy, base_z, top_z, floor_h, rng, body_mat="City_Concr
         occ = 0.0 if dark_floor else float(rng.uniform(0.55, 1.0)) * lit * 0.80
         tone = int(rng.integers(0, len(WIN_TONES)))
         zc = z + win_h * 0.5
+        if belt:
+            # projecting floor-slab line wrapping the shaft, just below the sill row
+            g.box((0.0, 0.0, z - 0.30), (sx + 0.30, sy + 0.30, 0.20), trim)
         for span, along_x, sgn, off in faces:
             usable = span - 2.0 * margin
             n = int(usable // pitch)
@@ -293,13 +324,26 @@ def punched_windows(g, sx, sy, base_z, top_z, floor_h, rng, body_mat="City_Concr
                 if along_x:
                     g.box((c, sgn * (off + 0.01), zc), (win_w + 0.30, 0.08, win_h + 0.30),
                           "City_Sign_Dark")
+                    g.box((c, sgn * (off + 0.10), z + win_h + 0.10),
+                          (win_w + 0.46, 0.24, 0.16), trim)
                     g.window(c, sgn * (off + 0.11), zc, win_w, win_h, True, sgn,
                              mat or WIN_DARK, seed, style)
                 else:
                     g.box((sgn * (off + 0.01), c, zc), (0.08, win_w + 0.30, win_h + 0.30),
                           "City_Sign_Dark")
+                    g.box((sgn * (off + 0.10), c, z + win_h + 0.10),
+                          (0.24, win_w + 0.46, 0.16), trim)
                     g.window(sgn * (off + 0.11), c, zc, win_w, win_h, False, sgn,
                              mat or WIN_DARK, seed, style)
+            if fins > 0:
+                for j in fin_gaps(n, fins):
+                    c = c0 + (j + 0.5) * pitch
+                    if along_x:
+                        g.box((c, sgn * (off + 0.12), base_z + h * 0.5),
+                              (0.34, 0.44, h), trim)
+                    else:
+                        g.box((sgn * (off + 0.12), c, base_z + h * 0.5),
+                              (0.44, 0.34, h), trim)
         z += floor_h
 
 
@@ -464,11 +508,14 @@ def shop_bays(g, span, along_x, sgn, off, rng, z0=1.0, bay_h=2.35, margin=1.5,
 
 def podium(g, sx, sy, h0, rng, shopfront=True):
     """Two-storey retail podium: wider than the shaft, a row of separate shop bays on all
-    four faces (with a few neon boards), projecting cornice and an entrance canopy with a
-    neon edge."""
+    four faces (with a few neon boards), a moulded cornice with a dark coping line on top
+    and an entrance canopy with a neon edge."""
     w, d = sx + 3.2, sy + 3.2
     g.box((0.0, 0.0, h0 * 0.5), (w, d, h0), "City_Concrete_Dark")
+    # lower cornice step, light cornice slab, dark coping band on top (three relief lines)
+    g.box((0.0, 0.0, h0 - 0.09), (w + 0.58, d + 0.58, 0.18), "City_Concrete")
     g.box((0.0, 0.0, h0 + 0.22), (w + 1.0, d + 1.0, 0.44), "City_Concrete_Light")
+    g.box((0.0, 0.0, h0 + 0.50), (w + 1.16, d + 1.16, 0.12), "City_Concrete_Dark")
     if shopfront:
         for sgn in (-1.0, 1.0):
             shop_bays(g, w, True, sgn, d * 0.5, rng, z0=1.0, bay_h=2.35, sign_z=3.56)
@@ -677,7 +724,7 @@ def archetypes():
         def shaft(ax, ay, z0, z1, top_glow=None):
             if punched:
                 punched_windows(g, ax, ay, z0, z1, floor_h, rng, body, pitch, win_w, win_h,
-                                lit=lit)
+                                lit=lit, fins=fins)
             else:
                 banded_body(g, ax, ay, z0, z1, floor_h, rng, body, segs, lit=lit,
                             glow_top=top_glow, fins=fins)
@@ -732,15 +779,19 @@ def archetypes():
         fins=3, billboard_=True, sign_stack_=2, glow_top="City_Tower_Orange", lit=0.82)
     # low blocks (3..5 floors, glowing shop pods, dense signage)
     add("low", "City_Bldg_Low_1", 32.0, 26.0, 17.0, "City_Concrete", 4.0, 2,
-        punched=True, blades=2, pitch=3.6, win_w=1.70, win_h=1.55, lit=0.86)
+        punched=True, blades=2, fins=2, pitch=3.6, win_w=1.70, win_h=1.55, lit=0.86)
     add("low", "City_Bldg_Low_2", 28.0, 24.0, 14.0, "City_Concrete_Light", 4.0, 2,
-        punched=True, blades=1, sign_stack_=2, pitch=3.4, win_w=1.55, win_h=1.50, lit=0.86)
+        punched=True, blades=1, sign_stack_=2, fins=2, pitch=3.4, win_w=1.55, win_h=1.50,
+        lit=0.86)
     add("low", "City_Bldg_Low_3", 34.0, 28.0, 20.0, "City_Concrete_Dark", 4.0, 3,
-        punched=True, blades=3, sign_stack_=2, pitch=3.8, win_w=1.70, win_h=1.55, lit=0.84)
-    add("low", "City_Bldg_Low_4", 24.0, 24.0, 12.0, "City_Concrete", 3.8, 2,
-        punched=True, sign_stack_=2, pitch=3.2, win_w=1.50, win_h=1.50, lit=0.86)
+        punched=True, blades=3, sign_stack_=2, fins=3, pitch=3.8, win_w=1.70, win_h=1.55,
+        lit=0.84)
+    add("low", "City_Bldg_Low_4", 24.0, 24.0, 14.0, "City_Concrete", 3.8, 2,
+        punched=True, sign_stack_=2, fins=1, pitch=3.2, win_w=1.50, win_h=1.50, lit=0.86)
     add("low", "City_Bldg_Low_5", 36.0, 26.0, 18.0, "City_Concrete_Light", 4.0, 2,
-        punched=True, billboard_=True, blades=2, pitch=3.8, win_w=1.70, win_h=1.55, lit=0.85)
+        punched=True, billboard_=True, blades=2, fins=3, pitch=3.8, win_w=1.70, win_h=1.55,
+        lit=0.85)
     add("low", "City_Bldg_Low_6", 30.0, 22.0, 15.0, "City_Concrete_Dark", 4.0, 2,
-        punched=True, sign_stack_=3, blades=1, pitch=3.4, win_w=1.55, win_h=1.50, lit=0.86)
+        punched=True, sign_stack_=3, blades=1, fins=2, pitch=3.4, win_w=1.55, win_h=1.50,
+        lit=0.86)
     return arch
