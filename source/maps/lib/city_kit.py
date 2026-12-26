@@ -471,12 +471,73 @@ def billboard(g, sx, sy, top_z, rng):
     g.box((sgn * 0.55, 0.0, zc), (0.20, w, h), SCREEN_MATS[int(rng.integers(0, len(SCREEN_MATS)))])
 
 
-def shop_bays(g, span, along_x, sgn, off, rng, z0=1.0, bay_h=2.35, margin=1.5,
-              pitch=5.2, gap=1.1, sign_p=0.30, sign_z=None):
+def low_extras(g, sx, sy, base_z, top_z, floor_h, win_h, rng, roof=True):
+    """Street-level extras for low blocks, to break up the plain box: 2..3 wall-mounted AC
+    condensers tucked in the spandrel bands beside the corner piers (between the window
+    rows, never over glass), two corner downpipes, and with `roof` a rooftop signboard
+    frame on a 55 % roll — three steel posts, a dark panel facing ±X/±Y and a lit neon
+    border along its top and bottom edge."""
+    h = top_z - base_z
+    row0 = base_z + 1.15
+    nband = max(1, int((top_z - row0 - win_h) // floor_h))
+    for _ in range(2 + int(rng.integers(0, 2))):
+        face = int(rng.integers(0, 4))
+        band = int(rng.integers(0, nband))
+        zc = row0 + band * floor_h + win_h + 0.42 * (floor_h - win_h)
+        ax = 1.0 if rng.random() < 0.5 else -1.0
+        if face < 2:
+            sgn = 1.0 if face == 0 else -1.0
+            x = ax * (sx * 0.5 - 0.95)
+            g.box((x, sgn * (sy * 0.5 + 0.20), zc), (0.95, 0.40, 0.64), "City_Steel")
+            g.cyl((x, sgn * (sy * 0.5 + 0.40), zc), (x, sgn * (sy * 0.5 + 0.44), zc),
+                  0.24, sides=8, mat="City_Sign_Dark")
+        else:
+            sgn = 1.0 if face == 2 else -1.0
+            y = ax * (sy * 0.5 - 0.95)
+            g.box((sgn * (sx * 0.5 + 0.20), y, zc), (0.40, 0.95, 0.64), "City_Steel")
+            g.cyl((sgn * (sx * 0.5 + 0.40), y, zc), (sgn * (sx * 0.5 + 0.44), y, zc),
+                  0.24, sides=8, mat="City_Sign_Dark")
+    pipes = ((1.0, 1.0), (-1.0, -1.0)) if rng.random() < 0.5 else ((1.0, -1.0), (-1.0, 1.0))
+    for ax, ay in pipes:
+        g.box((ax * (sx * 0.5 + 0.07), ay * (sy * 0.5 - 1.05), base_z + h * 0.5),
+              (0.14, 0.14, h), "City_Steel")
+    if roof and rng.random() < 0.55:
+        along_x = rng.random() < 0.5
+        sgn = 1.0 if rng.random() < 0.5 else -1.0
+        span = sx if along_x else sy
+        sw = min(9.5, max(4.5, span * 0.5))
+        sh = 2.3
+        zb = top_z + 1.5
+        off = (sy if along_x else sx) * 0.5 - 1.15
+        neon = NEON_MATS[int(rng.integers(0, len(NEON_MATS)))]
+        pz = top_z + (zb - top_z + sh) * 0.5
+        for t in (-0.42, 0.0, 0.42):
+            if along_x:
+                g.box((t * sw, sgn * off, pz), (0.22, 0.22, zb - top_z + sh), "City_Steel")
+            else:
+                g.box((sgn * off, t * sw, pz), (0.22, 0.22, zb - top_z + sh), "City_Steel")
+        zc = zb + sh * 0.5
+        if along_x:
+            g.box((0.0, sgn * off, zc), (sw, 0.24, sh), "City_Sign_Dark")
+            for zz in (zb + sh + 0.02, zb - 0.02):
+                g.box((0.0, sgn * (off + 0.04), zz), (sw + 0.10, 0.30, 0.14), neon)
+        else:
+            g.box((sgn * off, 0.0, zc), (0.24, sw, sh), "City_Sign_Dark")
+            for zz in (zb + sh + 0.02, zb - 0.02):
+                g.box((sgn * (off + 0.04), 0.0, zz), (0.30, sw + 0.10, 0.14), neon)
+
+
+def shop_bays(g, span, along_x, sgn, off, rng, z0=0.32, bay_h=2.56, margin=1.5,
+              pitch=5.2, gap=1.1, sign_p=0.30, sign_z=None, frame=True):
     """Row of separate shopfront bays: each bay is its own storefront glazing quad (dark
     glass / dim / bright, warm / cool / white) with a dark pier gap between neighbours, and
     a few small neon sign boards over the bays.  The storefront interior (shelves, ceiling
-    spots, door frame) is drawn by building_window.gdshader (style 3)."""
+    spots, door frame) is drawn by building_window.gdshader (style 3).
+
+    With `frame` every bay also gets real street-level relief: two metal jambs, a centre
+    mullion, a roller-shutter housing over the glazing and a 0.12 m entrance step at the
+    pavement line.  The default sill `z0` sits just above the kerb so the shopfront now
+    reaches down to the street instead of floating a metre up a blank plinth."""
     usable = span - 2.0 * margin
     n = max(1, int(round((usable + gap) / pitch)))
     p = (usable + gap) / n
@@ -499,11 +560,29 @@ def shop_bays(g, span, along_x, sgn, off, rng, z0=1.0, bay_h=2.35, margin=1.5,
             if sign:
                 g.box((c, sgn * (off + 0.10), sign_z), (sw, 0.12, 0.42),
                       NEON_MATS[int(rng.integers(0, len(NEON_MATS)))])
+            if frame:
+                for jx in (-1.0, 1.0):
+                    g.box((c + jx * (bw * 0.5 + 0.02), sgn * (off + 0.12), zc),
+                          (0.16, 0.26, bay_h + 0.12), "City_Steel")
+                g.box((c, sgn * (off + 0.08), zc), (0.09, 0.22, bay_h), "City_Steel")
+                g.box((c, sgn * (off + 0.12), z0 + bay_h + 0.12), (bw + 0.26, 0.32, 0.24),
+                      "City_Steel")
+                g.box((c, sgn * (off + 0.20), z0 - 0.20), (bw + 0.34, 0.44, 0.12),
+                      "City_Concrete")
         else:
             g.window(sgn * (off + 0.08), c, zc, bw, bay_h, False, sgn, mat, seed, WIN_STYLE_SHOP)
             if sign:
                 g.box((sgn * (off + 0.10), c, sign_z), (0.12, sw, 0.42),
                       NEON_MATS[int(rng.integers(0, len(NEON_MATS)))])
+            if frame:
+                for jx in (-1.0, 1.0):
+                    g.box((sgn * (off + 0.12), c + jx * (bw * 0.5 + 0.02), zc),
+                          (0.26, 0.16, bay_h + 0.12), "City_Steel")
+                g.box((sgn * (off + 0.08), c, zc), (0.22, 0.09, bay_h), "City_Steel")
+                g.box((sgn * (off + 0.12), c, z0 + bay_h + 0.12), (0.32, bw + 0.26, 0.24),
+                      "City_Steel")
+                g.box((sgn * (off + 0.20), c, z0 - 0.20), (0.44, bw + 0.34, 0.12),
+                      "City_Concrete")
 
 
 def podium(g, sx, sy, h0, rng, shopfront=True):
@@ -518,14 +597,22 @@ def podium(g, sx, sy, h0, rng, shopfront=True):
     g.box((0.0, 0.0, h0 + 0.50), (w + 1.16, d + 1.16, 0.12), "City_Concrete_Dark")
     if shopfront:
         for sgn in (-1.0, 1.0):
-            shop_bays(g, w, True, sgn, d * 0.5, rng, z0=1.0, bay_h=2.35, sign_z=3.56)
-            shop_bays(g, d, False, sgn, w * 0.5, rng, z0=1.0, bay_h=2.35, sign_z=3.56)
+            shop_bays(g, w, True, sgn, d * 0.5, rng, sign_z=3.56)
+            shop_bays(g, d, False, sgn, w * 0.5, rng, sign_z=3.56)
         g.box((w * 0.5 + 1.1, 0.0, h0 - 0.9), (2.2, d * 0.42, 0.26), "City_Steel")
         g.box((w * 0.5 + 2.15, 0.0, h0 - 0.9), (0.12, d * 0.44, 0.34), "City_Neon_Cyan")
-        # awning strips over the shop band
+        # two posts carrying the entrance canopy down to the pavement
+        for py in (-1.0, 1.0):
+            g.box((w * 0.5 + 2.0, py * d * 0.18, 1.815), (0.14, 0.14, 3.51), "City_Steel")
+        # awning strips over the shop band, each on a pair of steel brackets
         for sgn in (-1.0, 1.0):
             g.box((0.0, sgn * (d * 0.5 + 0.45), 3.85), (w - 4.0, 0.85, 0.12), "City_Sign_Dark")
             g.box((sgn * (w * 0.5 + 0.45), 0.0, 3.85), (0.85, d - 4.0, 0.12), "City_Sign_Dark")
+            for t in (-0.32, 0.32):
+                g.beam((t * (w - 4.0), sgn * (d * 0.5 + 0.03), 3.15),
+                       (t * (w - 4.0), sgn * (d * 0.5 + 0.78), 3.80), 0.10, "City_Steel", h=0.14)
+                g.beam((sgn * (w * 0.5 + 0.03), t * (d - 4.0), 3.15),
+                       (sgn * (w * 0.5 + 0.78), t * (d - 4.0), 3.80), 0.10, "City_Steel", h=0.14)
 
 
 def sign_stack(g, sx, sy, rng, count=3, z0=5.2):
@@ -701,10 +788,10 @@ def skyline_meshes(rng, count=3, sx0=30.0, sx_step=6.0, sy0=30.0, sy_step=4.0,
 
 
 # --------------------------------------------------------------------------
-# 16 building archetypes (shared meshes; map places + rotates + scales them)
+# 19 building archetypes (shared meshes; map places + rotates + scales them)
 # --------------------------------------------------------------------------
 def archetypes():
-    """Build the 16 shared `City_Bldg_*` archetype meshes (5 towers / 5 mid-rises / 6 low
+    """Build the 19 shared `City_Bldg_*` archetype meshes (5 towers / 5 mid-rises / 9 low
     blocks) and return dicts `{kind, mesh, sx, sy, h, bleed}`.  Deterministic: the seed and
     the rng call order are fixed, so rebuilds give identical geometry."""
     rng = np.random.default_rng(2026)
@@ -713,9 +800,10 @@ def archetypes():
     def add(kind, name, sx, sy, h, body, floor_h, segs=2, antenna_=False, setback=False,
             blades=0, sign_stack_=0, billboard_=False, shopfront=True, podium_=True,
             glow_top=None, lit=0.82, fins=0, punched=False, balconies_=False,
-            pitch=3.5, win_w=1.6, win_h=1.45, tank=True, bleed=None):
+            pitch=3.5, win_w=1.6, win_h=1.45, tank=True, bleed=None, low_extras_=False):
         g = Geo()
         base = 4.6
+        z_mid = None
         if podium_:
             podium(g, sx, sy, base, rng, shopfront=shopfront)
         else:
@@ -743,6 +831,12 @@ def archetypes():
             rx, ry = sx, sy
         if balconies_:
             balconies(g, rx, ry, base, h, floor_h, rng)
+        if low_extras_:
+            if setback:
+                low_extras(g, sx, sy, base, z_mid, floor_h, win_h, rng, roof=False)
+                low_extras(g, rx, ry, z_mid, h, floor_h, win_h, rng)
+            else:
+                low_extras(g, rx, ry, base, h, floor_h, win_h, rng)
         if antenna_:
             antenna(g, h, rng)
         for _ in range(blades):
@@ -779,19 +873,31 @@ def archetypes():
         fins=3, billboard_=True, sign_stack_=2, glow_top="City_Tower_Orange", lit=0.82)
     # low blocks (3..5 floors, glowing shop pods, dense signage)
     add("low", "City_Bldg_Low_1", 32.0, 26.0, 17.0, "City_Concrete", 4.0, 2,
-        punched=True, blades=2, fins=2, pitch=3.6, win_w=1.70, win_h=1.55, lit=0.86)
+        punched=True, blades=2, fins=2, pitch=3.6, win_w=1.70, win_h=1.55, lit=0.86,
+        low_extras_=True)
     add("low", "City_Bldg_Low_2", 28.0, 24.0, 14.0, "City_Concrete_Light", 4.0, 2,
         punched=True, blades=1, sign_stack_=2, fins=2, pitch=3.4, win_w=1.55, win_h=1.50,
-        lit=0.86)
+        lit=0.86, low_extras_=True)
     add("low", "City_Bldg_Low_3", 34.0, 28.0, 20.0, "City_Concrete_Dark", 4.0, 3,
         punched=True, blades=3, sign_stack_=2, fins=3, pitch=3.8, win_w=1.70, win_h=1.55,
-        lit=0.84)
+        lit=0.84, low_extras_=True)
     add("low", "City_Bldg_Low_4", 24.0, 24.0, 14.0, "City_Concrete", 3.8, 2,
-        punched=True, sign_stack_=2, fins=1, pitch=3.2, win_w=1.50, win_h=1.50, lit=0.86)
+        punched=True, sign_stack_=2, fins=1, pitch=3.2, win_w=1.50, win_h=1.50, lit=0.86,
+        low_extras_=True)
     add("low", "City_Bldg_Low_5", 36.0, 26.0, 18.0, "City_Concrete_Light", 4.0, 2,
         punched=True, billboard_=True, blades=2, fins=3, pitch=3.8, win_w=1.70, win_h=1.55,
-        lit=0.85)
+        lit=0.85, low_extras_=True)
     add("low", "City_Bldg_Low_6", 30.0, 22.0, 15.0, "City_Concrete_Dark", 4.0, 2,
         punched=True, sign_stack_=3, blades=1, fins=2, pitch=3.4, win_w=1.55, win_h=1.50,
-        lit=0.86)
+        lit=0.86, low_extras_=True)
+    # low block variety: narrow row house / balconied apartment / stepped-back third storey
+    add("low", "City_Bldg_Low_7", 18.0, 30.0, 16.0, "City_Concrete_Dark", 3.2, 2,
+        punched=True, blades=1, sign_stack_=2, fins=2, pitch=2.8, win_w=1.30, win_h=1.35,
+        lit=0.86, tank=False, low_extras_=True)
+    add("low", "City_Bldg_Low_8", 30.0, 24.0, 16.0, "City_Concrete_Light", 3.8, 2,
+        punched=True, balconies_=True, sign_stack_=2, fins=2, pitch=3.4, win_w=1.55,
+        win_h=1.50, lit=0.84, low_extras_=True)
+    add("low", "City_Bldg_Low_9", 26.0, 22.0, 18.0, "City_Concrete", 3.6, 2,
+        punched=True, setback=True, blades=1, sign_stack_=2, fins=2, pitch=3.0, win_w=1.40,
+        win_h=1.40, lit=0.85, tank=False, low_extras_=True)
     return arch

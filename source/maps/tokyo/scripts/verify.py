@@ -543,8 +543,8 @@ check("city_markings_off_the_route", mk_ok, mk_detail)
 blds = [o for o in bpy.data.objects if o.name.startswith("City_Bldg_") and o.type == "MESH"]
 uniq_meshes = sorted({o.data.name for o in blds})
 bl_detail = dict(buildings=len(blds), unique_meshes=len(uniq_meshes),
-                 mesh_names=uniq_meshes[:16], tris_instanced=int(sum(tri_count(o.data) for o in blds)))
-bl_ok = len(blds) >= 180 and 10 <= len(uniq_meshes) <= 18
+                 mesh_names=uniq_meshes[:20], tris_instanced=int(sum(tri_count(o.data) for o in blds)))
+bl_ok = len(blds) >= 180 and 10 <= len(uniq_meshes) <= 20
 if blds:
     corners = []
     for o in blds:
