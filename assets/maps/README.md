@@ -10,7 +10,7 @@ assets/maps/<id>/
 │                      几何 + 纯色材质 + 顶点色 + COL_* 碰撞网格；不含相机 / 灯光 / 动画
 ├─ <id>.route.json     路线数据（Godot 轴向）：起终点与朝向（通用标记门）、可选发车位 spawn、检查点、中心线
 ├─ <id>_shot_1.png     选图页四宫格里的实机景色照 1（960×540，`make map-shot`，终点线前直道）
-├─ <id>_shot_2.png     实机景色照 2（路面最低的一段；atoll = 跨海木栈桥，alpine = 低段山谷草甸，cliff = 最高垭口）
+├─ <id>_shot_2.png     实机景色照 2（路面最低的一段；atoll = 跨海木栈桥，alpine = 低段山谷草甸，cliff = 最高垭口，tokyo = 高架首都高速）
 └─ <id>_shot_3.png     实机景色照 3（曲率最大的弯前）
 ```
 
@@ -22,9 +22,9 @@ assets/maps/<id>/
 | --- | --- |
 | `scripts/core/map_asset.gd`（`MapAsset`） | 游戏侧唯一读取口：`has_model()` / `model_path()` / `route()` / `start_spec()` / `start()` / `checkpoint_specs()` / `gate_specs()` / `chains()` / `length()`；起终点与检查点统一成通用标记门 `{ kind, index, s, position, forward, yaw }`；过线原语 `gate_crossing(gate, from, to, half_width)`（沿 forward 过线 +1 / 反向 -1 / 横向超宽 0）与 `start_line_crossed(map_id, from, to)`（以起跑线真实位置 + 路宽为平面） |
 | `RaceSession._build_map_from_model()` | 用 `CACHE_MODE_IGNORE` 载入 `.glb`（每局独立 Mesh / 材质）→ 实例化 → `MapMaterials.apply(model, water_cfg, rain)` 换写实材质（雨天叠 `WET` 湿化）→ 把 `COL_*` 变成碰撞体 → 按 `route.json` 建通用标记门（`Gates` 节点：起终点 `StartFinish` + 检查点 `CheckpointNN`）；`_build_environment()` 在天气 `rain > 0` 时挂 `RainOverlay` 雨丝遮罩（`scripts/game/rain_overlay.gd` + `rain_screen.gdshader`） |
-| `scripts/game/map_materials.gd`（`MapMaterials`） | 材质写实化：按 glb 材质名换贴图 PBR 材质（`MATERIALS` 表），关掉「顶点色当 albedo」；地形三层交给 `terrain_blend.gdshader`（atoll）或 `terrain_alpine.gdshader`（alpine）；水面交给 `water.gdshader`（`WATER` 表）；植被交给 `foliage.gdshader`（`FOLIAGE` 表）；鱼群交给 `reef_swim.gdshader`（`SWIM` 表，按顶点色 / UV 摆尾 + 群游）；珊瑚 + 珠光贝壳交给 `coral.gdshader`（`CORAL` 表，脑纹 Voronoi / 扇面放射肋 / 鹿角环纹 / 珠光虹彩）；天气 `rain > 0` 时按 `WET` 表湿化路面 / 路缘 / 混凝土（roughness 降 + albedo 压暗 + 清漆水膜），水面另由 `water.gdshader` 的 `rain_ripple` 叠雨点圆环涟漪 |
+| `scripts/game/map_materials.gd`（`MapMaterials`） | 材质写实化：按 glb 材质名换贴图 PBR 材质（`MATERIALS` 表），关掉「顶点色当 albedo」；地形三层交给 `terrain_blend.gdshader`（atoll）或 `terrain_alpine.gdshader`（alpine / cliff / tokyo）；水面交给 `water.gdshader`（`WATER` 表）；植被交给 `foliage.gdshader`（`FOLIAGE` 表）；鱼群交给 `reef_swim.gdshader`（`SWIM` 表，按顶点色 / UV 摆尾 + 群游）；珊瑚 + 珠光贝壳交给 `coral.gdshader`（`CORAL` 表，脑纹 Voronoi / 扇面放射肋 / 鹿角环纹 / 珠光虹彩）；天气 `rain > 0` 时按 `WET` 表湿化路面 / 路缘 / 混凝土（roughness 降 + albedo 压暗 + 清漆水膜），水面另由 `water.gdshader` 的 `rain_ripple` 叠雨点圆环涟漪 |
 | `CarSpecs.TRACKS["<id>"]` | 显示名 `display` / 3 张实机景色照 `shots` / 天空·太阳·雾·曝光（环境参数只在这里给）；选图页只显示地图名，走 `locales` 的 `map.<id>.name` |
-| `CarSpecs.TRACK_ORDER` | 选图页列出来的地图（目前有 `atoll` / `alpine` / `cliff`；顺序即选图页左列顺序） |
+| `CarSpecs.TRACK_ORDER` | 选图页列出来的地图（目前有 `atoll` / `alpine` / `cliff` / `tokyo`；顺序即选图页左列顺序） |
 
 ## `atoll`
 
@@ -66,10 +66,23 @@ assets/maps/<id>/
 - 环境参数（`CarSpecs.TRACKS["cliff"]`）：沿用 `kloofendal_48d_partly_cloudy_puresky` HDRI 与 `sun_rot (-48, -32, 0)`（与 atoll / alpine 同一套天空 / 太阳方向），`fog_density` 0.00009，海鸥 5 群（`birds`，横向全在海侧 −58..−82 m，高度 22..30 m）；天气 5 档同 atoll。
 - 物体与生成代码：见 [`source/maps/cliff/OBJECTS.md`](../../source/maps/cliff/OBJECTS.md)（数据版 `objects.json`）。
 
+## `tokyo`
+
+- **东京城市夜景 · 闭环赛道**（街头路网 + 高架首都高速）：4.73 km / 2363 采样 / ds 2 m，路宽 12 m，内倾 ≤ 2.64°，最小弯半径 **22.0 m**（4 个 R22 街角圆角 + 4 个大圆角 R140 / R280 / R140 / R100）；路线沿 140 m 正交街网走一段街面，再由 R140 上匝道爬上 **z = 11 m** 的高架（2152 m / 37 %），沿高架南下绕大弯回到街面下匝道。路线全程顺时针，坡度 −5.5 % – +5.0 %。
+- **城市开放地图，没有护栏**：`Barriers` 集合里只有隐藏的 `COL_Barrier` 碰撞条（`BAR_OFF = 7.4` m + 街角 0.6 m），`build_guardrails` 不调用、没有任何护栏网格；没有维修区 / 发车格 / 轮胎墙 / 水面 / 海鸥 / 隧道。
+- 起点线在 **s = 70 m**（`START_LINE_S = 70`，`i_start = 35`；接缝在 s = 0 那段直道的中点），`spawn` 在 s = 62 m（线后 8 m）；起跑线是纯白 0.45 m 横带（`Track_StartLine`），不画发车格框；13 座门架（`START_FINISH` + `CHECKPOINT_01..12`，其中 6 座立在高架段，用 `City_Gantry_Piers` 的混凝土基柱），起跑灯 5 盏同其它图。
+- 高架（`expressway.py`）：`City_Expressway_Deck`（半宽 6.95 m、厚 1.8 m 箱梁）、`_Parapet`（两道 0.85 m 混凝土护墙，lat 6.35–6.85 m，**不是护栏**）、`_Piers`（58 根桥墩，36 m 一根）、`_Markings`（中心虚线 4 m / 12 m 周期 + 匝道导流线）。
+- 城市（`city.py`）：街网 80 个街区（128 × 128 m 垫板 `City_Blocks` 76 个 + 4 个公园 `City_Park_Pads`，4 个 R22 街角块切四分之一圆角）、`City_Markings`（中心虚线 1918 段 + 斑马线 3036 quad，都避开路线）、**264 栋楼房**（13 套原型：77 塔楼 / 117 中层 / 70 低层，5 点足迹避让街面 9.5 m / 高架 14 m）、三座地标（`TokyoTower` z_max 134.1 m、`Skytree` 173.3 m、`City_Station` 18.6 m）、**157 栋远景天际线**（细网格外、半径 ≤ 1.9 km）、街具 712 灯 + 138 信号灯 + 58 自动售货机（全站在人行道 z = 0.22、侧向 8.2 m）。
+- 植被：4 个公园街块里的阔叶树 128 + 针叶树 53 + 灌木 330 + 草 1000（`flora_kit`，Godot 走 foliage shader）。
+- 地形：`Terrain_City_Ground`（5 m 细格 ±640 × ±780 m，外圈几何增长到 ±2.2 km；z −0.25..0 m，只在街面路段向下挖 0.25 m 让路面齐平）；顶点色 `masks` R 街道沥青 / G 人行道 / B 公园，材质 `Terrain_City_Road` / `_Pave` / `_Park`；Godot 侧复用 `terrain_alpine.gdshader`（`MapMaterials.TERRAIN_CITY_LAYERS` / `TERRAIN_CITY_UNIFORMS`，材质族名 `Terrain_City`：`Pave` 接 `grass_*`、`Road` 接 `rock_*`、`Park` 接 `snow_*`）。`COL_Terrain` 是 8 m 步长地面碰撞片。
+- 夜景灯光：**21 个自发光材质**（窗带暖 / 冷 / 白、8 色霓虹、暖 / 冷路灯、红 / 绿信号灯、楼顶障碍灯、地标塔身灯带、屋顶广告屏），glb 里带 `emission_strength` 1.3–5.0，Godot 侧由 `MapMaterials.LAMPS` 显式接管并把能量压低（窗带 1.0–1.2、霓虹 2.1–2.4、路灯 3.4–3.8、信号 2.4–2.8、障碍灯 4.2），避免夜景曝光下 ACES 把窗带冲成纯白；8 个混凝土件走 `MATERIALS` 三平面贴图（加 3 层地形共 11 条）、9 个玻璃 / 屋构 / 招牌底板走 `NOISE` 噪声、6 个湿面件进 `WET` 表。
+- 环境参数（`CarSpecs.TRACKS["tokyo"]`）：**不挂 HDRI**（`sky_hdri` 空 → 程序化夜空），默认天气 **`city_night`**（城市夜景专档：天顶近黑、地平线暖紫光晕、月光 0.42、环境光 1.2、曝光 1.06、城市小雨 12 %），可选 `night` / `sunset` / `dawn` / `overcast`（都是夜景基调，不含白天档）；`glow` 2.4（默认 1.5）；`art_spot2 = "high"` + `art_views` 把 3 张景色照的机位收进路面走廊（楼房离路线只有 9.5 m）。
+- 物体与生成代码：见 [`source/maps/tokyo/OBJECTS.md`](../../source/maps/tokyo/OBJECTS.md)（数据版 `objects.json`）。
+
 ### Blender 侧（源在 `source/maps/<id>/`，`.gdignore` 不让 Godot 扫）
 
 可复用的地图素材与工具在 `source/maps/lib/`（公共库，新地图直接复用；模块表 / `layout` 协议 / 最低契约见 [`source/maps/lib/README.md`](../../source/maps/lib/README.md)）。
-三张地图的物体清单：[`source/maps/atoll/OBJECTS.md`](../../source/maps/atoll/OBJECTS.md)、[`source/maps/alpine/OBJECTS.md`](../../source/maps/alpine/OBJECTS.md)、[`source/maps/cliff/OBJECTS.md`](../../source/maps/cliff/OBJECTS.md)（人读：分类表 + 生成代码 + 复用速查）和同目录 `objects.json`（机器可读，`make map-inventory` 生成）。
+四张地图的物体清单：[`source/maps/atoll/OBJECTS.md`](../../source/maps/atoll/OBJECTS.md)、[`source/maps/alpine/OBJECTS.md`](../../source/maps/alpine/OBJECTS.md)、[`source/maps/cliff/OBJECTS.md`](../../source/maps/cliff/OBJECTS.md)、[`source/maps/tokyo/OBJECTS.md`](../../source/maps/tokyo/OBJECTS.md)（人读：分类表 + 生成代码 + 复用速查）和同目录 `objects.json`（机器可读，`make map-inventory` 生成）。
 
 ```bash
 # 重新构建：写 <id>.blend / track_centerline.json / <id>.glb / <id>.route.json（MAP 默认 atoll）
@@ -89,10 +102,11 @@ source/maps/
 ├─ lib/                 公共库（blender_kit / math_kit / palette / track_kit / reef_kit / beach_kit / flora_kit / villa_kit / scene_kit / route_export / verify_kit）+ README.md
 ├─ atoll/               模板 + 海岛图（track / common / water 是 lib 的薄 shim）
 ├─ alpine/              山地图（track.py 直接调 track_kit 子函数跳过维修区 / 桥段）
-└─ cliff/               悬崖海岸图（开放式盘山：`tr.closed = False`，无维修区 / 桥段 / 发车格）
+├─ cliff/               悬崖海岸图（开放式盘山：`tr.closed = False`，无维修区 / 桥段 / 发车格）
+└─ tokyo/               东京城市夜景图（街网 + 高架首都高速，无护栏，楼房 / 夜景灯光多）
 ```
 
-三张图同构的目录内容（以 `<id>` 表示）：
+四张图同构的目录内容（以 `<id>` 表示）：
 
 ```
 <id>/
@@ -120,7 +134,7 @@ source/maps/
 - 轮胎按碰撞体的**第一个 group** 查抓地力（`addons/gevp/scripts/wheel.gd` 的 `get_groups()[0]`）——`RoadBody` 的第一组必须是 `Road`。
 - 轴向：Blender `(x, y, z)`（Z 上）→ glTF / Godot `(x, z, -y)`（Y 上）。`route.json` 已经换算好并在 `verify.py` 里逐点核对过。
 - 检查点 / 起跑点由 `route.json` 给，不是从门架网格反推的 —— 门架是装饰，`route.json` 才是判定源。起终点（`start`）与检查点（`checkpoints`）是同一形状的通用标记门（`kind` / `index` / `s` / `position` / `forward` / `yaw`），换地图（模型可以不一样）也复用同一套游戏逻辑。车实际出生在 `spawn`（可选：起点线后的发车位，缺省 `start`），`MapAsset.start()` 读它。
-- `route.json` 的 `closed`：缺省 / `true` = 闭环赛道（atoll / alpine）；`false` = 开放路线（cliff，起点终点分开），此时另有一个 `finish` 字段（末采样点的通用标记门，形状同 `start`），`start.s` 可以非 0（cliff 是 30 m 引道）。游戏 / 小地图 / 门禁都按 `MapAsset.is_closed(id)` 分支。
+- `route.json` 的 `closed`：缺省 / `true` = 闭环赛道（atoll / alpine / tokyo；atoll / alpine 的 `start.s = 0`，**tokyo 的起点线在 s = 70 m**）；`false` = 开放路线（cliff，起点终点分开），此时另有一个 `finish` 字段（末采样点的通用标记门，形状同 `start`），`start.s` 可以非 0（cliff 是 30 m 引道）。游戏 / 小地图 / 门禁 / 景色照机位都按 `MapAsset.is_closed(id)` 与 `start.s` 分支。
 - 起点门架必须带 5 盏倒计时灯：`Sign_StartLight_01..05`（`Signage` 集合，各是独立 mesh 对象，材质 `Sign_StartLight`）+ 外壳 `Sign_StartLight_Housing`（`Sign_Board_Black`）。`make map-check` 的 `start_gantry_countdown_lights` 和 `make test-map` 都会验；模型缺灯时倒计时照常按时解锁，只是灯不亮（不报错）。
 
 ## 做一张新地图
