@@ -123,12 +123,12 @@
   "outer": {
    "pad_rects": 4,
    "plots": 94,
-   "buildings": 75,
-   "skipped_route": 4,
+   "buildings": 74,
+   "skipped_route": 5,
    "skipped_empty": 15,
    "by_kind": {
     "mid": 30,
-    "low": 32,
+    "low": 31,
     "tower": 13
    }
   },
@@ -164,18 +164,18 @@
  },
  "drivers": 0,
  "bad_drivers": [],
- "objects": 6748,
- "mesh_objects": 6736,
- "unique_meshes": 135,
- "unique_tris": 689976,
- "instanced_tris": 3790140,
+ "objects": 6747,
+ "mesh_objects": 6735,
+ "unique_meshes": 138,
+ "unique_tris": 729740,
+ "instanced_tris": 4324948,
  "col_tris": 143626,
  "collections": {
   "Track": 10,
   "Kerbs": 2,
   "Barriers": 2,
   "Signage": 59,
-  "Props": 5157,
+  "Props": 5156,
   "Vegetation": 1511,
   "Water": 0,
   "Sky": 7

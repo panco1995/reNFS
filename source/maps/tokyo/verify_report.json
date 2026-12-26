@@ -51,7 +51,7 @@
      "Kerbs": 2,
      "Barriers": 2,
      "Signage": 59,
-     "Props": 5157,
+     "Props": 5156,
      "Vegetation": 1511,
      "Water": 0,
      "Sky": 7
@@ -212,8 +212,8 @@
   "city_windows_uv_colour_contract": {
    "ok": true,
    "detail": {
-    "meshes": 22,
-    "window_quads": 8205,
+    "meshes": 25,
+    "window_quads": 8479,
     "fallback_faces": 204,
     "styles": [
      0,
@@ -611,7 +611,7 @@
    "ok": true,
    "detail": {
     "buildings": 258,
-    "unique_meshes": 16,
+    "unique_meshes": 19,
     "mesh_names": [
      "City_Bldg_Low_1",
      "City_Bldg_Low_2",
@@ -619,6 +619,9 @@
      "City_Bldg_Low_4",
      "City_Bldg_Low_5",
      "City_Bldg_Low_6",
+     "City_Bldg_Low_7",
+     "City_Bldg_Low_8",
+     "City_Bldg_Low_9",
      "City_Bldg_Mid_1",
      "City_Bldg_Mid_2",
      "City_Bldg_Mid_3",
@@ -630,7 +633,7 @@
      "City_Bldg_Tower_4",
      "City_Bldg_Tower_5"
     ],
-    "tris_instanced": 1615266,
+    "tris_instanced": 2034282,
     "min_dist_street_route_m": 11.77,
     "min_dist_elev_route_m": 14.81,
     "x_extent": [
@@ -649,7 +652,7 @@
    "ok": true,
    "detail": {
     "pad_present": true,
-    "buildings": 75,
+    "buildings": 74,
     "pad_materials": [
      "City_Pave"
     ],
@@ -667,12 +670,12 @@
      766.0
     ],
     "pad_min_dist_street": 17.63,
-    "min_dist_street_route_m": 11.22,
+    "min_dist_street_route_m": 11.35,
     "min_dist_elev_route_m": 12.88,
     "all_outside_grid": true,
     "inside_fine_terrain": true,
     "reuse_archetype_meshes": true,
-    "unique_meshes": 16
+    "unique_meshes": 18
    }
   },
   "city_landmarks": {
@@ -836,7 +839,7 @@
    "ok": true,
    "detail": {
     "path": "/Users/tm00013/reNFS/assets/maps/tokyo/tokyo.glb",
-    "size_mb": 34.89
+    "size_mb": 38.31
    }
   },
   "centerline_json_exported": {
@@ -866,10 +869,10 @@
   "instancing_and_budget": {
    "ok": true,
    "detail": {
-    "mesh_objects": 6736,
-    "unique_meshes": 135,
-    "unique_tris": 689976,
-    "instanced_tris": 3790140,
+    "mesh_objects": 6735,
+    "unique_meshes": 138,
+    "unique_tris": 729740,
+    "instanced_tris": 4324948,
     "collision_tris": 143626
    }
   }

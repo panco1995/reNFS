@@ -3,11 +3,11 @@
  "generated_by": "source/maps/tokyo/scripts/inventory.py",
  "blend": "source/maps/tokyo/tokyo.blend",
  "totals": {
-  "objects": 6748,
-  "mesh_objects": 6736,
-  "unique_meshes": 135,
-  "unique_tris": 689976,
-  "instanced_tris": 3790140,
+  "objects": 6747,
+  "mesh_objects": 6735,
+  "unique_meshes": 138,
+  "unique_tris": 729740,
+  "instanced_tris": 4324948,
   "collision_tris": 143626,
   "materials": 80,
   "families": 56
@@ -17,7 +17,7 @@
   "Kerbs": 2,
   "Barriers": 2,
   "Signage": 59,
-  "Props": 5157,
+  "Props": 5156,
   "Vegetation": 1511,
   "Water": 0,
   "Sky": 7
@@ -327,7 +327,7 @@
    "collections": [
     "Props"
    ],
-   "unique_meshes": 16,
+   "unique_meshes": 19,
    "mesh_names": [
     "City_Bldg_Low_1",
     "City_Bldg_Low_2",
@@ -335,6 +335,9 @@
     "City_Bldg_Low_4",
     "City_Bldg_Low_5",
     "City_Bldg_Low_6",
+    "City_Bldg_Low_7",
+    "City_Bldg_Low_8",
+    "City_Bldg_Low_9",
     "City_Bldg_Mid_1",
     "City_Bldg_Mid_2",
     "City_Bldg_Mid_3",
@@ -346,7 +349,7 @@
     "City_Bldg_Tower_4",
     "City_Bldg_Tower_5"
    ],
-   "tris_total": 1615266,
+   "tris_total": 2034282,
    "materials": [
     "City_Beacon_Red",
     "City_Concrete",
@@ -579,14 +582,14 @@
    ]
   },
   "City_OuterBldg": {
-   "count": 75,
+   "count": 74,
    "types": [
     "MESH"
    ],
    "collections": [
     "Props"
    ],
-   "unique_meshes": 16,
+   "unique_meshes": 18,
    "mesh_names": [
     "City_Bldg_Low_1",
     "City_Bldg_Low_2",
@@ -594,6 +597,8 @@
     "City_Bldg_Low_4",
     "City_Bldg_Low_5",
     "City_Bldg_Low_6",
+    "City_Bldg_Low_7",
+    "City_Bldg_Low_9",
     "City_Bldg_Mid_1",
     "City_Bldg_Mid_2",
     "City_Bldg_Mid_3",
@@ -605,7 +610,7 @@
     "City_Bldg_Tower_4",
     "City_Bldg_Tower_5"
    ],
-   "tris_total": 366164,
+   "tris_total": 481956,
    "materials": [
     "City_Beacon_Red",
     "City_Concrete",
