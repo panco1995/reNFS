@@ -136,6 +136,13 @@ def build_materials():
     M["Intake_Dark"] = _mat("Intake_Dark", base=(0.003, 0.003, 0.004), metallic=0.0,
                             roughness=0.78, coat=0.0, specular=0.07,
                             viewport=(0.01, 0.01, 0.012, 1))
+    # intake / grille slats: dark gunmetal with a satin sheen. Previously the slats
+    # were Trim_Black / Carbon_Matte on top of Intake_Dark - three near-identical
+    # blacks, so every grille read as one flat black sticker. A slightly lighter
+    # metal at roughness 0.30 catches sky highlights and separates blade from mesh.
+    M["Intake_Slat"] = _mat("Intake_Slat", base=(0.052, 0.055, 0.062), metallic=0.82,
+                            roughness=0.30, coat=0.15, coat_rough=0.08, specular=0.6,
+                            viewport=(0.11, 0.12, 0.13, 1))
     M["Tire_Rubber"] = _mat("Tire_Rubber", base=(0.016, 0.016, 0.017), metallic=0.0,
                             roughness=0.76, specular=0.32, bump_scale=190, bump_strength=0.22,
                             viewport=(0.03, 0.03, 0.03, 1))

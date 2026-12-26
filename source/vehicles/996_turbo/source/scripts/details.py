@@ -59,6 +59,25 @@ def front_patch(bvh, name, cx, cz, rx, rz, offset, mat, col, nu=14, nv=8):
     return grid_mesh(name, fn, nu, nv, col, mat, outward_hint=(0, -1, 0.05))
 
 
+def front_slat(bvh, name, cx, cz, rx, half_h, mat, col, base=0.011, lift=0.013,
+               nu=18, nv=4):
+    """Raised grille slat across the nose: a blade with a rounded cross-section.
+
+    `base` lifts the blade lips just proud of the dark intake mesh it mounts on
+    and `lift` bulges the crown further out, so the slat catches sky highlights
+    as real bar geometry instead of reading as a flat decal (the old slats were
+    flat grids in the same black as the mesh behind them).
+    """
+    def fn(u01, v01):
+        u, v = 2.0 * u01 - 1.0, 2.0 * v01 - 1.0
+        xx = cx + rx * u
+        zz = cz + half_h * v
+        loc, nrm = front_hit(bvh, xx, zz)
+        prof = max(0.0, 1.0 - v * v) ** 0.45
+        return Vector((xx, loc.y - base - lift * prof, zz))
+    return grid_mesh(name, fn, nu, nv, col, mat, outward_hint=(0, -1, 0.05))
+
+
 def rear_patch(bvh, name, cx, cz, rx, rz, offset, mat, col, nu=14, nv=8):
     def fn(u01, v01):
         u, v = 2 * u01 - 1, 2 * v01 - 1
@@ -216,17 +235,17 @@ def build_front(M, bvh):
                 M["Trim_Black"], col, nu=20, nv=8)
     front_patch(bvh, "Front_Intake_Center_Mesh", 0.0, 0.305, 0.310, 0.070, 0.009,
                 M["Intake_Dark"], col, nu=20, nv=7)
-    for k, zz in enumerate((0.282, 0.332)):
-        front_patch(bvh, f"Front_Intake_Center_Slat_{k + 1}", 0.0, zz, 0.285, 0.009, 0.014,
-                    M["Trim_Black"], col, nu=18, nv=4)
+    for k, zz in enumerate((0.272, 0.305, 0.338)):
+        front_slat(bvh, f"Front_Intake_Center_Slat_{k + 1}", 0.0, zz, 0.292, 0.0085,
+                   M["Intake_Slat"], col, nu=20)
     for sx, side in ((1, "L"), (-1, "R")):
         front_patch(bvh, f"Front_Intake_{side}_Frame", sx * 0.590, 0.320, 0.130, 0.080, 0.005,
                     M["Trim_Black"], col, nu=16, nv=8)
         front_patch(bvh, f"Front_Intake_{side}_Mesh", sx * 0.590, 0.320, 0.112, 0.062, 0.009,
                     M["Intake_Dark"], col, nu=16, nv=7)
-        for k, zz in enumerate((0.298, 0.342)):
-            front_patch(bvh, f"Front_Intake_{side}_Slat_{k + 1}", sx * 0.590, zz,
-                        0.095, 0.008, 0.014, M["Trim_Black"], col, nu=14, nv=4)
+        for k, zz in enumerate((0.297, 0.343)):
+            front_slat(bvh, f"Front_Intake_{side}_Slat_{k + 1}", sx * 0.590, zz,
+                       0.098, 0.0075, M["Intake_Slat"], col, nu=16)
         # amber corner markers on the bumper sides
         side_patch(bvh, f"SideMarker_{side}_Frame", sx, -1.605, 0.540, 0.080, 0.026, 0.004,
                    M["Trim_Black"], col_l, nu=12, nv=4)
@@ -368,7 +387,7 @@ def build_engine_lid_and_wing(M, bvh):
     for k in range(7):
         cy = 0.972 + k * 0.062
         s = top_patch(bvh, f"EngineLid_Grille_Slat_{k + 1}", 0.0, cy, 0.365, 0.013, 0.014,
-                      M["Trim_Black"], col_aero, nu=20, nv=3)
+                      M["Intake_Slat"], col_aero, nu=20, nv=3)
         s["assembly"] = "aero"
 
     # fixed low Turbo rear spoiler (reference bbox X ±0.511, Y 1.675..2.188,

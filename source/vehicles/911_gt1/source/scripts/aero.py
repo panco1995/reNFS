@@ -64,6 +64,25 @@ def front_patch(bvh, name, cx, cz, rx, rz, offset, mat, col, nu=14, nv=8):
     return grid_mesh(name, fn, nu, nv, col, mat, outward_hint=(0, -1, 0.05))
 
 
+def front_slat(bvh, name, cx, cz, rx, half_h, mat, col, base=0.011, lift=0.013,
+               nu=18, nv=4):
+    """Raised grille slat across the nose: a blade with a rounded cross-section.
+
+    `base` lifts the blade lips just proud of the dark intake mesh it mounts on
+    and `lift` bulges the crown further out, so the slat catches sky highlights
+    as real bar geometry instead of reading as a flat decal (the old slats were
+    flat grids in the same black as the mesh behind them).
+    """
+    def fn(u01, v01):
+        u, v = 2.0 * u01 - 1.0, 2.0 * v01 - 1.0
+        xx = cx + rx * u
+        zz = cz + half_h * v
+        loc, nrm = front_hit(bvh, xx, zz)
+        prof = max(0.0, 1.0 - v * v) ** 0.45
+        return Vector((xx, loc.y - base - lift * prof, zz))
+    return grid_mesh(name, fn, nu, nv, col, mat, outward_hint=(0, -1, 0.05))
+
+
 def rear_patch(bvh, name, cx, cz, rx, rz, offset, mat, col, nu=14, nv=8):
     def fn(u01, v01):
         u, v = 2 * u01 - 1, 2 * v01 - 1
@@ -139,16 +158,17 @@ def build_splitter(M, bvh):
                 M["Carbon_Weave"], col, nu=20, nv=8)
     front_patch(bvh, "Front_Intake_Center_Mesh", 0.0, 0.262, 0.338, 0.060, 0.011,
                 M["Intake_Dark"], col, nu=20, nv=7)
-    for k, zz in enumerate((0.237, 0.287)):
-        front_patch(bvh, f"Front_Intake_Center_Vane_{k + 1}", 0.0, zz, 0.300, 0.0100, 0.016,
-                    M["Carbon_Matte"], col, nu=18, nv=4)
+    for k, zz in enumerate((0.228, 0.262, 0.296)):
+        front_slat(bvh, f"Front_Intake_Center_Slat_{k + 1}", 0.0, zz, 0.316, 0.0090,
+                   M["Intake_Slat"], col, nu=20)
     for sx, side in ((1, "L"), (-1, "R")):
         front_patch(bvh, f"Front_Intake_{side}_Frame", sx * 0.585, 0.252, 0.150, 0.066, 0.006,
                     M["Carbon_Weave"], col, nu=14, nv=7)
         front_patch(bvh, f"Front_Intake_{side}_Mesh", sx * 0.585, 0.252, 0.132, 0.050, 0.011,
                     M["Intake_Dark"], col, nu=14, nv=6)
-        front_patch(bvh, f"Front_Intake_{side}_Vane", sx * 0.56, 0.252, 0.010, 0.047, 0.016,
-                    M["Carbon_Matte"], col, nu=4, nv=7)
+        for k, zz in enumerate((0.236, 0.268)):
+            front_slat(bvh, f"Front_Intake_{side}_Slat_{k + 1}", sx * 0.585, zz, 0.118, 0.0075,
+                       M["Intake_Slat"], col, nu=14)
 
 
 # ----------------------------------------------------------------------------
@@ -163,13 +183,13 @@ def build_hood_and_side_details(M, bvh):
     for k in range(5):
         yy = -1.902 + k * 0.0435
         top_patch(bvh, f"Hood_Vent_Slat_{k + 1}", 0.0, yy, 0.188, 0.0105, 0.011,
-                  M["Carbon_Matte"], col_aero, nu=16, nv=3, fallback_z=0.53)
+                  M["Intake_Slat"], col_aero, nu=16, nv=3, fallback_z=0.53)
     # fender louvres
     for sx, side in ((1, "L"), (-1, "R")):
         for k in range(4):
             yy = -1.995 + k * 0.058
             top_patch(bvh, f"Fender_Louver_{side}_{k + 1}", sx * 0.715, yy, 0.083, 0.0135, 0.007,
-                      M["Carbon_Matte"], col_aero, nu=10, nv=3, fallback_z=0.62)
+                      M["Intake_Slat"], col_aero, nu=10, nv=3, fallback_z=0.62)
     # side intakes (front-wheel-aft + rear quarter, both like the reference car)
     for sx, side in ((1, "L"), (-1, "R")):
         # front wheel aft
@@ -179,7 +199,7 @@ def build_hood_and_side_details(M, bvh):
                    M["Intake_Dark"], col_aero, nu=14, nv=10)
         for k, dy in enumerate((-0.055, 0.055)):
             side_patch(bvh, f"SideIntake_Front_{side}_Vane_{k + 1}", sx, -0.735 + dy, 0.415,
-                       0.013, 0.102, 0.0155, M["Carbon_Matte"], col_aero, nu=4, nv=10)
+                       0.013, 0.102, 0.0155, M["Intake_Slat"], col_aero, nu=4, nv=10)
         # rear quarter, ahead of rear wheel
         side_patch(bvh, f"SideIntake_Rear_{side}_Frame", sx, 0.665, 0.475, 0.158, 0.118, 0.007,
                    M["Carbon_Weave"], col_aero, nu=14, nv=12)
@@ -187,7 +207,7 @@ def build_hood_and_side_details(M, bvh):
                    M["Intake_Dark"], col_aero, nu=14, nv=10)
         for k, dy in enumerate((-0.048, 0.048)):
             side_patch(bvh, f"SideIntake_Rear_{side}_Vane_{k + 1}", sx, 0.665 + dy, 0.475,
-                       0.012, 0.090, 0.0155, M["Carbon_Matte"], col_aero, nu=4, nv=10)
+                       0.012, 0.090, 0.0155, M["Intake_Slat"], col_aero, nu=4, nv=10)
         # carbon side skirt blade
         side_patch(bvh, f"SideSkirt_{side}_Blade", sx, 0.02, 0.113, 0.92, 0.028, 0.012,
                    M["Carbon_Weave"], col_aero, nu=30, nv=3)

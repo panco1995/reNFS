@@ -66,6 +66,25 @@ def front_patch(bvh, name, cx, cz, rx, rz, offset, mat, col, nu=14, nv=8, p=5.0)
     return grid_mesh(name, fn, nu, nv, col, mat, outward_hint=(0, -1, 0.05))
 
 
+def front_slat(bvh, name, cx, cz, rx, half_h, mat, col, base=0.011, lift=0.013,
+               nu=18, nv=4):
+    """Raised grille slat across the nose: a blade with a rounded cross-section.
+
+    `base` lifts the blade lips just proud of the dark intake mesh it mounts on
+    and `lift` bulges the crown further out, so the slat catches sky highlights
+    as real bar geometry instead of reading as a flat decal (the old slats were
+    flat grids in the same black as the mesh behind them).
+    """
+    def fn(u01, v01):
+        u, v = 2.0 * u01 - 1.0, 2.0 * v01 - 1.0
+        xx = cx + rx * u
+        zz = cz + half_h * v
+        loc, nrm = front_hit(bvh, xx, zz)
+        prof = max(0.0, 1.0 - v * v) ** 0.45
+        return Vector((xx, loc.y - base - lift * prof, zz))
+    return grid_mesh(name, fn, nu, nv, col, mat, outward_hint=(0, -1, 0.05))
+
+
 def rear_patch(bvh, name, cx, cz, rx, rz, offset, mat, col, nu=14, nv=8, p=5.0):
     def fn(u01, v01):
         u, v = 2 * u01 - 1, 2 * v01 - 1
@@ -153,9 +172,9 @@ def build_front(M, bvh):
                     M["Trim_Black"], col, nu=24, nv=8))
     asm(front_patch(bvh, "Front_Grille_Back", 0.0, 0.628, 0.328, 0.044, 0.009,
                     M["Intake_Dark"], col, nu=24, nv=8))
-    for k, gz in enumerate((0.598, 0.624, 0.650)):
-        asm(front_patch(bvh, f"Front_Grille_Slat_{k + 1}", 0.0, gz, 0.322, 0.006, 0.013,
-                        M["Trim_Black"], col, nu=24, nv=4))
+    for k, gz in enumerate((0.598, 0.628, 0.658)):
+        asm(front_slat(bvh, f"Front_Grille_Slat_{k + 1}", 0.0, gz, 0.322, 0.0055,
+                       M["Intake_Slat"], col, nu=24))
 
     # wrap-around black front bumper band (outer face reaches Y = -2.273)
     outer_half = [(0.0, -2.273), (0.30, -2.270), (0.52, -2.255), (0.68, -2.222),
@@ -170,6 +189,9 @@ def build_front(M, bvh):
     # lower intake slot on the bumper face
     asm(make_box("Front_Intake_Mesh", (0.72, 0.016, 0.075), (0.0, -2.270, 0.400),
                  col, M["Intake_Dark"], bevel=0.006, segs=2))
+    for k, zz in enumerate((0.378, 0.422)):
+        asm(make_box(f"Front_Intake_Slat_{k + 1}", (0.70, 0.008, 0.011), (0.0, -2.279, zz),
+                     col, M["Intake_Slat"], bevel=0.003, segs=2))
     # black valance below the bumper
     asm(make_box("Front_Valance", (1.14, 0.095, 0.080), (0.0, -2.230, 0.250),
                  col, M["Trim_Black"], bevel=0.022, segs=2))
