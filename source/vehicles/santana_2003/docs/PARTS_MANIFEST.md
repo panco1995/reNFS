@@ -344,11 +344,11 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 | Object | Type | Parent | Material(s) | Polys | Size X×Y×Z (m) |
 |---|---|---|---|---:|---|
 | `Front_Bumper_Band` | Mesh | — | Trim_Black_Plastic | 218 | 1.756×0.379×0.230 |
-| `Front_Grille_Back` | Mesh | — | Intake_Dark | 192 | 0.656×0.014×0.088 |
-| `Front_Grille_Frame` | Mesh | — | Trim_Black_Plastic | 192 | 0.690×0.025×0.108 |
+| `Front_Grille_Back` | Mesh | — | Intake_Dark | 192 | 0.656×0.000×0.060 |
+| `Front_Grille_Frame` | Mesh | — | Trim_Black_Plastic | 192 | 0.690×0.000×0.078 |
 | `Front_Grille_Slat_1` | Mesh | — | Intake_Slat | 96 | 0.644×0.013×0.011 |
 | `Front_Grille_Slat_2` | Mesh | — | Intake_Slat | 96 | 0.644×0.013×0.011 |
-| `Front_Grille_Slat_3` | Mesh | — | Intake_Slat | 96 | 0.644×0.017×0.011 |
+| `Front_Grille_Slat_3` | Mesh | — | Intake_Slat | 96 | 0.644×0.013×0.011 |
 | `Front_Intake_Mesh` | Mesh | — | Intake_Dark | 54 | 0.720×0.016×0.075 |
 | `Front_Intake_Slat_1` | Mesh | — | Intake_Slat | 54 | 0.700×0.008×0.011 |
 | `Front_Intake_Slat_2` | Mesh | — | Intake_Slat | 54 | 0.700×0.008×0.011 |

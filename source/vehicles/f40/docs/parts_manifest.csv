@@ -282,8 +282,8 @@
 11_Rear_Wing,11_Rear_Wing,RearWing_Foot_R,MESH,,Trim_Black_Plastic,54,108,0.0900,0.1500,0.0180
 11_Rear_Wing,11_Rear_Wing,RearWing_Upright_L,MESH,,Paint_RossoCorsa,54,108,0.1083,0.2095,0.0380
 11_Rear_Wing,11_Rear_Wing,RearWing_Upright_R,MESH,,Paint_RossoCorsa,54,108,0.1083,0.2095,0.0380
-12_Front_Bumper_And_Lip,12_Front_Bumper_And_Lip,Front_Intake_Center_Frame,MESH,,Trim_Black_Plastic,176,352,0.6800,0.0282,0.1680
-12_Front_Bumper_And_Lip,12_Front_Bumper_And_Lip,Front_Intake_Center_Mesh,MESH,,Intake_Dark,154,308,0.6360,0.0000,0.1320
+12_Front_Bumper_And_Lip,12_Front_Bumper_And_Lip,Front_Intake_Center_Frame,MESH,,Trim_Black_Plastic,176,352,0.6800,0.0000,0.1160
+12_Front_Bumper_And_Lip,12_Front_Bumper_And_Lip,Front_Intake_Center_Mesh,MESH,,Intake_Dark,154,308,0.6360,0.0000,0.0880
 12_Front_Bumper_And_Lip,12_Front_Bumper_And_Lip,Front_Intake_Center_Slat_1,MESH,,Intake_Slat,80,160,0.5960,0.0130,0.0170
 12_Front_Bumper_And_Lip,12_Front_Bumper_And_Lip,Front_Intake_Center_Slat_2,MESH,,Intake_Slat,80,160,0.5960,0.0130,0.0170
 12_Front_Bumper_And_Lip,12_Front_Bumper_And_Lip,Front_Intake_Center_Slat_3,MESH,,Intake_Slat,80,160,0.5960,0.0130,0.0170

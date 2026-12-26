@@ -376,8 +376,8 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 
 | Object | Type | Parent | Material(s) | Polys | Size X×Y×Z (m) |
 |---|---|---|---|---:|---|
-| `Front_Intake_Center_Frame` | Mesh | — | Trim_Black_Plastic | 176 | 0.680×0.028×0.168 |
-| `Front_Intake_Center_Mesh` | Mesh | — | Intake_Dark | 154 | 0.636×0.000×0.132 |
+| `Front_Intake_Center_Frame` | Mesh | — | Trim_Black_Plastic | 176 | 0.680×0.000×0.116 |
+| `Front_Intake_Center_Mesh` | Mesh | — | Intake_Dark | 154 | 0.636×0.000×0.088 |
 | `Front_Intake_Center_Slat_1` | Mesh | — | Intake_Slat | 80 | 0.596×0.013×0.017 |
 | `Front_Intake_Center_Slat_2` | Mesh | — | Intake_Slat | 80 | 0.596×0.013×0.017 |
 | `Front_Intake_Center_Slat_3` | Mesh | — | Intake_Slat | 80 | 0.596×0.013×0.017 |

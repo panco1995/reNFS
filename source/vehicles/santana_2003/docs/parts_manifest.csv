@@ -257,11 +257,11 @@
 10_Rear_Bumper_And_Diffuser,10_Rear_Bumper_And_Diffuser,Rear_Reflector_L,MESH,,TailLight_Red,26,44,0.0950,0.0120,0.0240
 10_Rear_Bumper_And_Diffuser,10_Rear_Bumper_And_Diffuser,Rear_Reflector_R,MESH,,TailLight_Red,26,44,0.0950,0.0120,0.0240
 11_Front_Bumper_And_Lip,11_Front_Bumper_And_Lip,Front_Bumper_Band,MESH,,Trim_Black_Plastic,218,492,1.7560,0.3789,0.2300
-11_Front_Bumper_And_Lip,11_Front_Bumper_And_Lip,Front_Grille_Back,MESH,,Intake_Dark,192,384,0.6560,0.0135,0.0880
-11_Front_Bumper_And_Lip,11_Front_Bumper_And_Lip,Front_Grille_Frame,MESH,,Trim_Black_Plastic,192,384,0.6900,0.0248,0.1080
+11_Front_Bumper_And_Lip,11_Front_Bumper_And_Lip,Front_Grille_Back,MESH,,Intake_Dark,192,384,0.6560,0.0000,0.0600
+11_Front_Bumper_And_Lip,11_Front_Bumper_And_Lip,Front_Grille_Frame,MESH,,Trim_Black_Plastic,192,384,0.6900,0.0000,0.0780
 11_Front_Bumper_And_Lip,11_Front_Bumper_And_Lip,Front_Grille_Slat_1,MESH,,Intake_Slat,96,192,0.6440,0.0130,0.0110
 11_Front_Bumper_And_Lip,11_Front_Bumper_And_Lip,Front_Grille_Slat_2,MESH,,Intake_Slat,96,192,0.6440,0.0130,0.0110
-11_Front_Bumper_And_Lip,11_Front_Bumper_And_Lip,Front_Grille_Slat_3,MESH,,Intake_Slat,96,192,0.6440,0.0169,0.0110
+11_Front_Bumper_And_Lip,11_Front_Bumper_And_Lip,Front_Grille_Slat_3,MESH,,Intake_Slat,96,192,0.6440,0.0130,0.0110
 11_Front_Bumper_And_Lip,11_Front_Bumper_And_Lip,Front_Intake_Mesh,MESH,,Intake_Dark,54,108,0.7200,0.0160,0.0750
 11_Front_Bumper_And_Lip,11_Front_Bumper_And_Lip,Front_Intake_Slat_1,MESH,,Intake_Slat,54,108,0.7000,0.0080,0.0110
 11_Front_Bumper_And_Lip,11_Front_Bumper_And_Lip,Front_Intake_Slat_2,MESH,,Intake_Slat,54,108,0.7000,0.0080,0.0110

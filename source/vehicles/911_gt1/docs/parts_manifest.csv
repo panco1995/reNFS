@@ -259,11 +259,11 @@
 11_Rear_Wing,11_Rear_Wing,RearWing_StrutGusset_R,MESH,,Carbon_Matte,26,44,0.1359,0.0315,0.0560
 11_Rear_Wing,11_Rear_Wing,RearWing_Strut_L,MESH,,Carbon_Weave,64,132,0.3637,0.2549,0.0400
 11_Rear_Wing,11_Rear_Wing,RearWing_Strut_R,MESH,,Carbon_Weave,64,132,0.3637,0.2549,0.0400
-12_Front_Splitter_And_Intakes,12_Front_Splitter_And_Intakes,Front_Intake_Center_Frame,MESH,,Carbon_Weave,160,320,0.7200,0.0327,0.1560
-12_Front_Splitter_And_Intakes,12_Front_Splitter_And_Intakes,Front_Intake_Center_Mesh,MESH,,Intake_Dark,140,280,0.6760,0.0180,0.1200
+12_Front_Splitter_And_Intakes,12_Front_Splitter_And_Intakes,Front_Intake_Center_Frame,MESH,,Carbon_Weave,160,320,0.7200,0.0000,0.1080
+12_Front_Splitter_And_Intakes,12_Front_Splitter_And_Intakes,Front_Intake_Center_Mesh,MESH,,Intake_Dark,140,280,0.6760,0.0000,0.0900
 12_Front_Splitter_And_Intakes,12_Front_Splitter_And_Intakes,Front_Intake_Center_Slat_1,MESH,,Intake_Slat,80,160,0.6320,0.0130,0.0180
 12_Front_Splitter_And_Intakes,12_Front_Splitter_And_Intakes,Front_Intake_Center_Slat_2,MESH,,Intake_Slat,80,160,0.6320,0.0130,0.0180
-12_Front_Splitter_And_Intakes,12_Front_Splitter_And_Intakes,Front_Intake_Center_Slat_3,MESH,,Intake_Slat,80,160,0.6320,0.0171,0.0180
+12_Front_Splitter_And_Intakes,12_Front_Splitter_And_Intakes,Front_Intake_Center_Slat_3,MESH,,Intake_Slat,80,160,0.6320,0.0130,0.0180
 12_Front_Splitter_And_Intakes,12_Front_Splitter_And_Intakes,Front_Intake_L_Frame,MESH,,Carbon_Weave,98,196,0.3000,0.1230,0.1320
 12_Front_Splitter_And_Intakes,12_Front_Splitter_And_Intakes,Front_Intake_L_Mesh,MESH,,Intake_Dark,84,168,0.2640,0.1029,0.1000
 12_Front_Splitter_And_Intakes,12_Front_Splitter_And_Intakes,Front_Intake_L_Slat_1,MESH,,Intake_Slat,56,112,0.2360,0.1044,0.0150
