@@ -118,22 +118,11 @@ func _build_viewport() -> void:
 	# 影棚天空：背景仍然是透明的（车浮在页面上），但**反射**用它。
 	#
 	# 不给反射源的话，金属件（镀铬、后视镜、轮毂）和车漆的清漆层没有可反
-	# 的东西 —— 画面上只有两盏方向光的直射高光，车看着像塑料。给一份影棚
-	# 式的天地渐变，车漆上就有了从地平线到天顶的连续高光带。
-	var sky := Sky.new()
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.55, 0.62, 0.72)
-	sky_mat.sky_horizon_color = Color(0.86, 0.89, 0.94)
-	sky_mat.sky_curve = 0.12
-	sky_mat.ground_horizon_color = Color(0.42, 0.43, 0.45)
-	sky_mat.ground_bottom_color = Color(0.18, 0.18, 0.19)
-	sky_mat.ground_curve = 0.12
-	sky_mat.sun_angle_max = 8.0
-	sky_mat.sun_curve = 0.1
-	sky.sky_material = sky_mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_256
-	env.sky = sky
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	# 的东西 —— 画面上只有两盏方向光的直射高光，车看着像塑料。之前用的
+	# ProceduralSky 只是上蓝下灰的渐变，没有条形灯；换成 CarStudio 的程序化
+	# 影棚全景（头顶长条 + 左右竖条 + 背后轮廓条），车漆上才有产品图那种
+	# 连续长条高光。跟 tools/render_art.gd 的缩略图共用同一份天空。
+	CarStudio.apply(env)
 	# 色调映射跟赛道一致（默认是 Linear，平得不像照片）。
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.0

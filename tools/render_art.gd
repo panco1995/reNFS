@@ -36,6 +36,18 @@ func _render_car(id: String, size_px: Vector2i, cam_pos: Vector3, cam_target: Ve
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.62, 0.68, 0.78)
 	env.ambient_light_energy = 0.55
+	# 影棚天空：背景仍透明（缩略图要抠底），但车漆 / 镀铬 / 玻璃的反射用它。
+	# 之前这里没设 sky / 反射源，纯色漆（GT1 黄 / F40 红）只有方向光直射，
+	# 一片平色像塑料模型 —— 跟选车页共用 CarStudio 的程序化影棚全景。
+	CarStudio.apply(env)
+	env.ssao_enabled = true
+	env.ssao_radius = 0.8
+	env.ssao_intensity = 1.6
+	env.ssao_power = 1.5
+	env.ssao_detail = 0.5
+	env.ssao_horizon = 0.06
+	env.ssao_sharpness = 0.98
+	env.ssao_light_affect = 0.2
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.08
 	var we := WorldEnvironment.new()
