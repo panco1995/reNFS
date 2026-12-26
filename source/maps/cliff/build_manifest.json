@@ -1,0 +1,284 @@
+{
+ "scale_m_per_design_unit": 1.0,
+ "terrain": {
+  "nx": 544,
+  "ny": 347,
+  "quads": 187878,
+  "grass": 31878,
+  "rock": 90499,
+  "dry": 65501,
+  "z_min": -29.72,
+  "z_max": 542.99,
+  "collision_quads": 70818
+ },
+ "water": {
+  "nx": 129,
+  "ny": 72,
+  "quads": 15094,
+  "lagoon_faces": 0,
+  "ocean_faces": 15094,
+  "materials": [
+   "Water_Ocean"
+  ],
+  "detail_rects": 1,
+  "detail_tris": 14784,
+  "ocean_only": true
+ },
+ "track": {
+  "length": 4834.313444685064,
+  "width": 12.0,
+  "samples": 2418,
+  "min_radius": 15.037186679039841,
+  "bank_max_deg": 4.000000000000005,
+  "kerb_len": 772.0500577775898,
+  "z_min": 43.49618370107785,
+  "z_max": 146.59144892174925,
+  "grade_min": -0.0938929243593542,
+  "grade_max": 0.08260496280122893,
+  "guardrail_posts": 1212,
+  "signage": {
+   "gantries": [
+    "START_FINISH",
+    "CHECKPOINT_01",
+    "CHECKPOINT_02",
+    "CHECKPOINT_03",
+    "CHECKPOINT_04",
+    "CHECKPOINT_05",
+    "CHECKPOINT_06",
+    "CHECKPOINT_07",
+    "CHECKPOINT_08",
+    "CHECKPOINT_09",
+    "CHECKPOINT_10",
+    "CHECKPOINT_11",
+    "CHECKPOINT_12",
+    "FINISH"
+   ],
+   "distance_boards": 45,
+   "arrow_boards": 32,
+   "corners": [
+    {
+     "entry": 438.02840065619733,
+     "exit": 466.03021622326014,
+     "direction": "L",
+     "min_radius": 15.04416517224679
+    },
+    {
+     "entry": 474.0307349567067,
+     "exit": 502.03255052376954,
+     "direction": "L",
+     "min_radius": 15.044246138519844
+    },
+    {
+     "entry": 528.0342364074708,
+     "exit": 540.0350145076405,
+     "direction": "R",
+     "min_radius": 43.278087893495105
+    },
+    {
+     "entry": 982.0636745305611,
+     "exit": 1044.0676947147717,
+     "direction": "R",
+     "min_radius": 15.042118476351687
+    },
+    {
+     "entry": 1490.0966141044155,
+     "exit": 1518.0984296714782,
+     "direction": "L",
+     "min_radius": 15.040856065130562
+    },
+    {
+     "entry": 1526.0989484049248,
+     "exit": 1554.1007639719878,
+     "direction": "L",
+     "min_radius": 15.044100911329108
+    },
+    {
+     "entry": 2032.1317582954177,
+     "exit": 2094.1357784796282,
+     "direction": "R",
+     "min_radius": 15.037186679039841
+    },
+    {
+     "entry": 2678.1736460212246,
+     "exit": 2690.1744241213946,
+     "direction": "R",
+     "min_radius": 18.988581316311997
+    },
+    {
+     "entry": 2780.1802598726676,
+     "exit": 2790.180908289476,
+     "direction": "L",
+     "min_radius": 71.17697186346949
+    },
+    {
+     "entry": 3182.206326228356,
+     "exit": 3244.210346412566,
+     "direction": "R",
+     "min_radius": 15.042009925399316
+    },
+    {
+     "entry": 3786.2454906035687,
+     "exit": 3814.2473061706314,
+     "direction": "L",
+     "min_radius": 15.04638299494597
+    },
+    {
+     "entry": 3822.247824904078,
+     "exit": 3850.2496404711405,
+     "direction": "L",
+     "min_radius": 15.047773733003023
+    },
+    {
+     "entry": 4306.279208277593,
+     "exit": 4320.280116061124,
+     "direction": "R",
+     "min_radius": 82.95011584590297
+    },
+    {
+     "entry": 4336.281153528017,
+     "exit": 4348.281931628187,
+     "direction": "L",
+     "min_radius": 23.41908503219155
+    },
+    {
+     "entry": 4362.282839411719,
+     "exit": 4424.286859595929,
+     "direction": "R",
+     "min_radius": 15.044751631341702
+    }
+   ],
+   "start_lights": 5
+  }
+ },
+ "scenery": {
+  "parapet_runs": 8,
+  "wall_runs": 8,
+  "delineators": 194,
+  "mirrors": 14,
+  "houses": 3,
+  "lighthouse": true,
+  "lookout": true,
+  "clear_zones": 5,
+  "lighthouse_pos": [
+   0.0,
+   -623.8,
+   22.3
+  ],
+  "lookout_pos": [
+   -375.6,
+   -279.6,
+   146.6
+  ],
+  "source_meshes": {
+   "houses": 2,
+   "delineator": 1,
+   "mirror": 1,
+   "lighthouse": 1,
+   "lookout": 1
+  }
+ },
+ "props": {
+  "rocks": 260,
+  "buckets": {
+   "stack": 22,
+   "skerry": 26,
+   "verge": 110,
+   "slope": 102
+  },
+  "rock_source_meshes": 5,
+  "rock_tri_per_mesh": 528
+ },
+ "flora": {
+  "pines": 1500,
+  "trees": 60,
+  "shrubs": 800,
+  "grass": 5534,
+  "grass_by_bucket": {
+   "verge": 2600,
+   "meadow": 2934
+  }
+ },
+ "drivers": 0,
+ "bad_drivers": [],
+ "objects": 8484,
+ "mesh_objects": 8472,
+ "unique_meshes": 132,
+ "unique_tris": 618174,
+ "instanced_tris": 1768392,
+ "col_tris": 165810,
+ "collections": {
+  "Track": 5,
+  "Kerbs": 2,
+  "Barriers": 5,
+  "Signage": 95,
+  "Props": 475,
+  "Vegetation": 7894,
+  "Water": 1,
+  "Sky": 7
+ },
+ "materials": [
+  "Barrier_Concrete",
+  "Barrier_Steel",
+  "Barrier_TireWall",
+  "Barrier_TireWall_Band",
+  "Grass_Blade",
+  "Kerb_Red",
+  "Kerb_White",
+  "Palm_Trunk",
+  "Pine_Needle",
+  "Pine_Trunk",
+  "Pit_GarageDoor",
+  "Pit_Glass",
+  "Pit_Roof",
+  "Pit_Trim",
+  "Pit_Wall",
+  "Prop_Chalet_Stone",
+  "Prop_CoastHouse_Door",
+  "Prop_CoastHouse_Glass",
+  "Prop_CoastHouse_Roof",
+  "Prop_CoastHouse_Wall",
+  "Prop_Delineator_Red",
+  "Prop_Delineator_White",
+  "Prop_Lighthouse_Lantern",
+  "Prop_Lighthouse_Red",
+  "Prop_Lighthouse_Stone",
+  "Prop_Lighthouse_White",
+  "Prop_Lookout_Deck",
+  "Prop_Lookout_Rail",
+  "Prop_Lookout_Scope",
+  "Prop_Mirror_Frame",
+  "Prop_Mirror_Glass",
+  "Prop_Mirror_Post",
+  "Prop_Stone_Parapet",
+  "Prop_Stone_Wall",
+  "Rock_Coast",
+  "Shrub_Leaf",
+  "Shrub_Stem",
+  "Sign_Arrow_Yellow",
+  "Sign_Banner_Back",
+  "Sign_Banner_Blue",
+  "Sign_Banner_White",
+  "Sign_Board_Black",
+  "Sign_StartLight",
+  "Sign_Text_Black",
+  "Sign_Text_White",
+  "Terrain_DryGrass",
+  "Terrain_Grass",
+  "Terrain_Rock",
+  "Timber",
+  "Timber_Dark",
+  "Track_Asphalt",
+  "Track_Deck_Planks",
+  "Track_Paint",
+  "Tree_Leaf",
+  "Water_Ocean"
+ ],
+ "cameras": [
+  "Cam_Aerial",
+  "Cam_Climb",
+  "Cam_Hairpin",
+  "Cam_Lookout",
+  "Cam_Start",
+  "Cam_Top"
+ ]
+}

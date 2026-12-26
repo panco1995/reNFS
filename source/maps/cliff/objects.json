@@ -1,0 +1,968 @@
+{
+ "map": "cliff",
+ "generated_by": "source/maps/cliff/scripts/inventory.py",
+ "blend": "source/maps/cliff/cliff.blend",
+ "totals": {
+  "objects": 8484,
+  "mesh_objects": 8472,
+  "unique_meshes": 132,
+  "unique_tris": 618174,
+  "instanced_tris": 1768392,
+  "collision_tris": 165810,
+  "materials": 45,
+  "families": 40
+ },
+ "collections": {
+  "Track": 5,
+  "Kerbs": 2,
+  "Barriers": 5,
+  "Signage": 95,
+  "Props": 475,
+  "Vegetation": 7894,
+  "Water": 1,
+  "Sky": 7
+ },
+ "materials": [
+  "Barrier_Steel",
+  "Grass_Blade",
+  "Kerb_Red",
+  "Kerb_White",
+  "Palm_Trunk",
+  "Pine_Needle",
+  "Pine_Trunk",
+  "Prop_Chalet_Stone",
+  "Prop_CoastHouse_Door",
+  "Prop_CoastHouse_Glass",
+  "Prop_CoastHouse_Roof",
+  "Prop_CoastHouse_Wall",
+  "Prop_Delineator_Red",
+  "Prop_Delineator_White",
+  "Prop_Lighthouse_Lantern",
+  "Prop_Lighthouse_Red",
+  "Prop_Lighthouse_Stone",
+  "Prop_Lighthouse_White",
+  "Prop_Lookout_Deck",
+  "Prop_Lookout_Rail",
+  "Prop_Lookout_Scope",
+  "Prop_Mirror_Frame",
+  "Prop_Mirror_Glass",
+  "Prop_Mirror_Post",
+  "Prop_Stone_Parapet",
+  "Prop_Stone_Wall",
+  "Rock_Coast",
+  "Shrub_Leaf",
+  "Shrub_Stem",
+  "Sign_Arrow_Yellow",
+  "Sign_Banner_Back",
+  "Sign_Banner_Blue",
+  "Sign_Banner_White",
+  "Sign_Board_Black",
+  "Sign_StartLight",
+  "Sign_Text_Black",
+  "Terrain_DryGrass",
+  "Terrain_Grass",
+  "Terrain_Rock",
+  "Timber_Dark",
+  "Track_Asphalt",
+  "Track_Deck_Planks",
+  "Track_Paint",
+  "Tree_Leaf",
+  "Water_Ocean"
+ ],
+ "families": {
+  "Barrier_Guardrail": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Barriers"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Barrier_Guardrail"
+   ],
+   "tris_total": 33740,
+   "materials": [
+    "Barrier_Steel"
+   ],
+   "examples": [
+    "Barrier_Guardrail"
+   ]
+  },
+  "Barrier_Guardrail_Posts": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Barriers"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Barrier_Guardrail_Posts"
+   ],
+   "tris_total": 14544,
+   "materials": [
+    "Barrier_Steel"
+   ],
+   "examples": [
+    "Barrier_Guardrail_Posts"
+   ]
+  },
+  "COL_Barrier": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Barriers"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "COL_Barrier"
+   ],
+   "tris_total": 9672,
+   "materials": [],
+   "examples": [
+    "COL_Barrier"
+   ]
+  },
+  "COL_Road": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Track"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "COL_Road"
+   ],
+   "tris_total": 4834,
+   "materials": [],
+   "examples": [
+    "COL_Road"
+   ]
+  },
+  "COL_Shoulder": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Kerbs"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "COL_Shoulder"
+   ],
+   "tris_total": 9668,
+   "materials": [],
+   "examples": [
+    "COL_Shoulder"
+   ]
+  },
+  "COL_Terrain": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "COL_Terrain"
+   ],
+   "tris_total": 141636,
+   "materials": [],
+   "examples": [
+    "COL_Terrain"
+   ]
+  },
+  "Cam_Aerial": {
+   "count": 1,
+   "types": [
+    "CAMERA"
+   ],
+   "collections": [
+    "Sky"
+   ],
+   "unique_meshes": 0,
+   "mesh_names": [],
+   "tris_total": 0,
+   "materials": [],
+   "examples": [
+    "Cam_Aerial"
+   ]
+  },
+  "Cam_Climb": {
+   "count": 1,
+   "types": [
+    "CAMERA"
+   ],
+   "collections": [
+    "Sky"
+   ],
+   "unique_meshes": 0,
+   "mesh_names": [],
+   "tris_total": 0,
+   "materials": [],
+   "examples": [
+    "Cam_Climb"
+   ]
+  },
+  "Cam_Hairpin": {
+   "count": 1,
+   "types": [
+    "CAMERA"
+   ],
+   "collections": [
+    "Sky"
+   ],
+   "unique_meshes": 0,
+   "mesh_names": [],
+   "tris_total": 0,
+   "materials": [],
+   "examples": [
+    "Cam_Hairpin"
+   ]
+  },
+  "Cam_Lookout": {
+   "count": 1,
+   "types": [
+    "CAMERA"
+   ],
+   "collections": [
+    "Sky"
+   ],
+   "unique_meshes": 0,
+   "mesh_names": [],
+   "tris_total": 0,
+   "materials": [],
+   "examples": [
+    "Cam_Lookout"
+   ]
+  },
+  "Cam_Start": {
+   "count": 1,
+   "types": [
+    "CAMERA"
+   ],
+   "collections": [
+    "Sky"
+   ],
+   "unique_meshes": 0,
+   "mesh_names": [],
+   "tris_total": 0,
+   "materials": [],
+   "examples": [
+    "Cam_Start"
+   ]
+  },
+  "Cam_Top": {
+   "count": 1,
+   "types": [
+    "CAMERA"
+   ],
+   "collections": [
+    "Sky"
+   ],
+   "unique_meshes": 0,
+   "mesh_names": [],
+   "tris_total": 0,
+   "materials": [],
+   "examples": [
+    "Cam_Top"
+   ]
+  },
+  "CoastHouse": {
+   "count": 3,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 2,
+   "mesh_names": [
+    "CoastHouse_A",
+    "CoastHouse_B"
+   ],
+   "tris_total": 822,
+   "materials": [
+    "Prop_Chalet_Stone",
+    "Prop_CoastHouse_Door",
+    "Prop_CoastHouse_Glass",
+    "Prop_CoastHouse_Roof",
+    "Prop_CoastHouse_Wall"
+   ],
+   "examples": [
+    "CoastHouse_0",
+    "CoastHouse_1",
+    "CoastHouse_2"
+   ]
+  },
+  "CoastRock": {
+   "count": 260,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 5,
+   "mesh_names": [
+    "CoastRock_1",
+    "CoastRock_2",
+    "CoastRock_3",
+    "CoastRock_4",
+    "CoastRock_5"
+   ],
+   "tris_total": 137280,
+   "materials": [
+    "Rock_Coast"
+   ],
+   "examples": [
+    "CoastRock_000",
+    "CoastRock_001",
+    "CoastRock_002"
+   ]
+  },
+  "Delineator": {
+   "count": 194,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Delineator"
+   ],
+   "tris_total": 6984,
+   "materials": [
+    "Prop_Delineator_Red",
+    "Prop_Delineator_White"
+   ],
+   "examples": [
+    "Delineator_000",
+    "Delineator_001",
+    "Delineator_002"
+   ]
+  },
+  "Grass": {
+   "count": 5534,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Vegetation"
+   ],
+   "unique_meshes": 4,
+   "mesh_names": [
+    "Grass_1",
+    "Grass_2",
+    "Grass_3",
+    "Grass_4"
+   ],
+   "tris_total": 309904,
+   "materials": [
+    "Grass_Blade"
+   ],
+   "examples": [
+    "Grass_000",
+    "Grass_001",
+    "Grass_002"
+   ]
+  },
+  "Lighthouse": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Lighthouse"
+   ],
+   "tris_total": 680,
+   "materials": [
+    "Prop_Lighthouse_Lantern",
+    "Prop_Lighthouse_Red",
+    "Prop_Lighthouse_Stone",
+    "Prop_Lighthouse_White"
+   ],
+   "examples": [
+    "Lighthouse"
+   ]
+  },
+  "Lookout": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Lookout"
+   ],
+   "tris_total": 344,
+   "materials": [
+    "Prop_Lookout_Deck",
+    "Prop_Lookout_Rail",
+    "Prop_Lookout_Scope"
+   ],
+   "examples": [
+    "Lookout"
+   ]
+  },
+  "Mirror": {
+   "count": 14,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Mirror"
+   ],
+   "tris_total": 2632,
+   "materials": [
+    "Prop_Mirror_Frame",
+    "Prop_Mirror_Glass",
+    "Prop_Mirror_Post"
+   ],
+   "examples": [
+    "Mirror_0",
+    "Mirror_1",
+    "Mirror_10"
+   ]
+  },
+  "Parapet_Sea": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Barriers"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Parapet_Sea"
+   ],
+   "tris_total": 24100,
+   "materials": [
+    "Prop_Stone_Parapet"
+   ],
+   "examples": [
+    "Parapet_Sea"
+   ]
+  },
+  "Pine": {
+   "count": 1500,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Vegetation"
+   ],
+   "unique_meshes": 4,
+   "mesh_names": [
+    "Pine_1",
+    "Pine_2",
+    "Pine_3",
+    "Pine_4"
+   ],
+   "tris_total": 414000,
+   "materials": [
+    "Pine_Needle",
+    "Pine_Trunk"
+   ],
+   "examples": [
+    "Pine_000",
+    "Pine_001",
+    "Pine_002"
+   ]
+  },
+  "RetainingWall": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Barriers"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "RetainingWall"
+   ],
+   "tris_total": 14460,
+   "materials": [
+    "Prop_Stone_Wall"
+   ],
+   "examples": [
+    "RetainingWall"
+   ]
+  },
+  "Shrub": {
+   "count": 800,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Vegetation"
+   ],
+   "unique_meshes": 4,
+   "mesh_names": [
+    "Shrub_1",
+    "Shrub_2",
+    "Shrub_3",
+    "Shrub_4"
+   ],
+   "tris_total": 227568,
+   "materials": [
+    "Shrub_Leaf",
+    "Shrub_Stem"
+   ],
+   "examples": [
+    "Shrub_000",
+    "Shrub_001",
+    "Shrub_002"
+   ]
+  },
+  "Sign_Arrow_Boards": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Signage"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Sign_Arrow_Boards"
+   ],
+   "tris_total": 320,
+   "materials": [
+    "Sign_Arrow_Yellow",
+    "Sign_Board_Black"
+   ],
+   "examples": [
+    "Sign_Arrow_Boards"
+   ]
+  },
+  "Sign_Board_Frames": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Signage"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Sign_Board_Frames"
+   ],
+   "tris_total": 2388,
+   "materials": [
+    "Barrier_Steel",
+    "Sign_Banner_White"
+   ],
+   "examples": [
+    "Sign_Board_Frames"
+   ]
+  },
+  "Sign_Dist": {
+   "count": 45,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Signage"
+   ],
+   "unique_meshes": 45,
+   "mesh_names": [
+    "Sign_Dist_1490_100",
+    "Sign_Dist_1490_150",
+    "Sign_Dist_1490_50",
+    "Sign_Dist_1526_100",
+    "Sign_Dist_1526_150",
+    "Sign_Dist_1526_50",
+    "Sign_Dist_2032_100",
+    "Sign_Dist_2032_150",
+    "Sign_Dist_2032_50",
+    "Sign_Dist_2678_100",
+    "Sign_Dist_2678_150",
+    "Sign_Dist_2678_50",
+    "Sign_Dist_2780_100",
+    "Sign_Dist_2780_150",
+    "Sign_Dist_2780_50",
+    "Sign_Dist_3182_100",
+    "Sign_Dist_3182_150",
+    "Sign_Dist_3182_50",
+    "Sign_Dist_3786_100",
+    "Sign_Dist_3786_150",
+    "Sign_Dist_3786_50",
+    "Sign_Dist_3822_100",
+    "Sign_Dist_3822_150",
+    "Sign_Dist_3822_50"
+   ],
+   "tris_total": 2820,
+   "materials": [
+    "Sign_Text_Black"
+   ],
+   "examples": [
+    "Sign_Dist_1490_100",
+    "Sign_Dist_1490_150",
+    "Sign_Dist_1490_50"
+   ]
+  },
+  "Sign_Gantry": {
+   "count": 14,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Signage"
+   ],
+   "unique_meshes": 14,
+   "mesh_names": [
+    "Sign_Gantry_CHECKPOINT_01",
+    "Sign_Gantry_CHECKPOINT_02",
+    "Sign_Gantry_CHECKPOINT_03",
+    "Sign_Gantry_CHECKPOINT_04",
+    "Sign_Gantry_CHECKPOINT_05",
+    "Sign_Gantry_CHECKPOINT_06",
+    "Sign_Gantry_CHECKPOINT_07",
+    "Sign_Gantry_CHECKPOINT_08",
+    "Sign_Gantry_CHECKPOINT_09",
+    "Sign_Gantry_CHECKPOINT_10",
+    "Sign_Gantry_CHECKPOINT_11",
+    "Sign_Gantry_CHECKPOINT_12",
+    "Sign_Gantry_FINISH",
+    "Sign_Gantry_START_FINISH"
+   ],
+   "tris_total": 32876,
+   "materials": [
+    "Barrier_Steel"
+   ],
+   "examples": [
+    "Sign_Gantry_CHECKPOINT_01",
+    "Sign_Gantry_CHECKPOINT_02",
+    "Sign_Gantry_CHECKPOINT_03"
+   ]
+  },
+  "Sign_Gantry_Banner": {
+   "count": 14,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Signage"
+   ],
+   "unique_meshes": 14,
+   "mesh_names": [
+    "Sign_Gantry_CHECKPOINT_01_Banner",
+    "Sign_Gantry_CHECKPOINT_02_Banner",
+    "Sign_Gantry_CHECKPOINT_03_Banner",
+    "Sign_Gantry_CHECKPOINT_04_Banner",
+    "Sign_Gantry_CHECKPOINT_05_Banner",
+    "Sign_Gantry_CHECKPOINT_06_Banner",
+    "Sign_Gantry_CHECKPOINT_07_Banner",
+    "Sign_Gantry_CHECKPOINT_08_Banner",
+    "Sign_Gantry_CHECKPOINT_09_Banner",
+    "Sign_Gantry_CHECKPOINT_10_Banner",
+    "Sign_Gantry_CHECKPOINT_11_Banner",
+    "Sign_Gantry_CHECKPOINT_12_Banner",
+    "Sign_Gantry_FINISH_Banner",
+    "Sign_Gantry_START_FINISH_Banner"
+   ],
+   "tris_total": 35840,
+   "materials": [
+    "Sign_Banner_Back",
+    "Sign_Banner_Blue",
+    "Sign_Banner_White"
+   ],
+   "examples": [
+    "Sign_Gantry_CHECKPOINT_01_Banner",
+    "Sign_Gantry_CHECKPOINT_02_Banner",
+    "Sign_Gantry_CHECKPOINT_03_Banner"
+   ]
+  },
+  "Sign_Gantry_Hang": {
+   "count": 14,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Signage"
+   ],
+   "unique_meshes": 14,
+   "mesh_names": [
+    "Sign_Gantry_CHECKPOINT_01_Hang",
+    "Sign_Gantry_CHECKPOINT_02_Hang",
+    "Sign_Gantry_CHECKPOINT_03_Hang",
+    "Sign_Gantry_CHECKPOINT_04_Hang",
+    "Sign_Gantry_CHECKPOINT_05_Hang",
+    "Sign_Gantry_CHECKPOINT_06_Hang",
+    "Sign_Gantry_CHECKPOINT_07_Hang",
+    "Sign_Gantry_CHECKPOINT_08_Hang",
+    "Sign_Gantry_CHECKPOINT_09_Hang",
+    "Sign_Gantry_CHECKPOINT_10_Hang",
+    "Sign_Gantry_CHECKPOINT_11_Hang",
+    "Sign_Gantry_CHECKPOINT_12_Hang",
+    "Sign_Gantry_FINISH_Hang",
+    "Sign_Gantry_START_FINISH_Hang"
+   ],
+   "tris_total": 1512,
+   "materials": [
+    "Barrier_Steel"
+   ],
+   "examples": [
+    "Sign_Gantry_CHECKPOINT_01_Hang",
+    "Sign_Gantry_CHECKPOINT_02_Hang",
+    "Sign_Gantry_CHECKPOINT_03_Hang"
+   ]
+  },
+  "Sign_StartLight": {
+   "count": 5,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Signage"
+   ],
+   "unique_meshes": 5,
+   "mesh_names": [
+    "Sign_StartLight_01",
+    "Sign_StartLight_02",
+    "Sign_StartLight_03",
+    "Sign_StartLight_04",
+    "Sign_StartLight_05"
+   ],
+   "tris_total": 380,
+   "materials": [
+    "Sign_StartLight"
+   ],
+   "examples": [
+    "Sign_StartLight_01",
+    "Sign_StartLight_02",
+    "Sign_StartLight_03"
+   ]
+  },
+  "Sign_StartLight_Housing": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Signage"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Sign_StartLight_Housing"
+   ],
+   "tris_total": 12,
+   "materials": [
+    "Sign_Board_Black"
+   ],
+   "examples": [
+    "Sign_StartLight_Housing"
+   ]
+  },
+  "Sun": {
+   "count": 1,
+   "types": [
+    "LIGHT"
+   ],
+   "collections": [
+    "Sky"
+   ],
+   "unique_meshes": 0,
+   "mesh_names": [],
+   "tris_total": 0,
+   "materials": [],
+   "examples": [
+    "Sun"
+   ]
+  },
+  "Terrain_Coast_Range": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Props"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Terrain_Coast_Range"
+   ],
+   "tris_total": 375756,
+   "materials": [
+    "Terrain_DryGrass",
+    "Terrain_Grass",
+    "Terrain_Rock"
+   ],
+   "examples": [
+    "Terrain_Coast_Range"
+   ]
+  },
+  "Track_Centerline": {
+   "count": 1,
+   "types": [
+    "CURVE"
+   ],
+   "collections": [
+    "Track"
+   ],
+   "unique_meshes": 0,
+   "mesh_names": [],
+   "tris_total": 0,
+   "materials": [],
+   "examples": [
+    "Track_Centerline"
+   ]
+  },
+  "Track_FinishLine": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Track"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Track_FinishLine"
+   ],
+   "tris_total": 2,
+   "materials": [
+    "Track_Paint"
+   ],
+   "examples": [
+    "Track_FinishLine"
+   ]
+  },
+  "Track_Kerbs": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Kerbs"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Track_Kerbs"
+   ],
+   "tris_total": 4440,
+   "materials": [
+    "Kerb_Red",
+    "Kerb_White"
+   ],
+   "examples": [
+    "Track_Kerbs"
+   ]
+  },
+  "Track_Road": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Track"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Track_Road"
+   ],
+   "tris_total": 33838,
+   "materials": [
+    "Timber_Dark",
+    "Track_Asphalt",
+    "Track_Deck_Planks",
+    "Track_Paint"
+   ],
+   "examples": [
+    "Track_Road"
+   ]
+  },
+  "Track_StartLine": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Track"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Track_StartLine"
+   ],
+   "tris_total": 2,
+   "materials": [
+    "Track_Paint"
+   ],
+   "examples": [
+    "Track_StartLine"
+   ]
+  },
+  "Tree": {
+   "count": 60,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Vegetation"
+   ],
+   "unique_meshes": 4,
+   "mesh_names": [
+    "Tree_1",
+    "Tree_2",
+    "Tree_3",
+    "Tree_4"
+   ],
+   "tris_total": 60960,
+   "materials": [
+    "Palm_Trunk",
+    "Tree_Leaf"
+   ],
+   "examples": [
+    "Tree_000",
+    "Tree_001",
+    "Tree_002"
+   ]
+  },
+  "Water_Surface": {
+   "count": 1,
+   "types": [
+    "MESH"
+   ],
+   "collections": [
+    "Water"
+   ],
+   "unique_meshes": 1,
+   "mesh_names": [
+    "Water_Surface"
+   ],
+   "tris_total": 30188,
+   "materials": [
+    "Water_Ocean"
+   ],
+   "examples": [
+    "Water_Surface"
+   ]
+  }
+ }
+}

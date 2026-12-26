@@ -1,0 +1,730 @@
+{
+ "passed": 47,
+ "failed": [],
+ "checks": {
+  "centerline_is_open_curve": {
+   "ok": true,
+   "detail": {
+    "type": "CURVE",
+    "cyclic": false,
+    "points": 2418
+   }
+  },
+  "track_length_about_4_8km": {
+   "ok": true,
+   "detail": {
+    "length_m": 4841.46,
+    "samples": 2418,
+    "target_m": 4834.0
+   }
+  },
+  "road_width_12m": {
+   "ok": true,
+   "detail": {
+    "road_width_m": 12.0
+   }
+  },
+  "route_ends_are_far_apart": {
+   "ok": true,
+   "detail": {
+    "start": [
+     -520.0,
+     -471.4,
+     45.2
+    ],
+    "finish": [
+     155.8,
+     -582.3,
+     44.3
+    ],
+    "gap_m": 684.9
+   }
+  },
+  "elevation_profile_varied_grades": {
+   "ok": true,
+   "detail": {
+    "z_min": 43.5,
+    "z_max": 146.59,
+    "relief_m": 103.1,
+    "grade_max_pct": 8.23,
+    "grade_min_pct": -9.35,
+    "steep_gt5pct": 0.5,
+    "climbs": 2,
+    "descents": 4,
+    "climb_rise_m": [
+     51.6,
+     52.0
+    ],
+    "descent_drop_m": [
+     0.7,
+     48.2,
+     47.8,
+     0.9
+    ]
+   }
+  },
+  "road_above_sea_level": {
+   "ok": true,
+   "detail": {
+    "road_z_min": 43.5,
+    "road_z_max": 146.59
+   }
+  },
+  "eight_top_level_collections": {
+   "ok": true,
+   "detail": {
+    "present": {
+     "Track": 5,
+     "Kerbs": 2,
+     "Barriers": 5,
+     "Signage": 95,
+     "Props": 475,
+     "Vegetation": 7894,
+     "Water": 1,
+     "Sky": 7
+    },
+    "extra": []
+   }
+  },
+  "no_drivers_no_animation": {
+   "ok": true,
+   "detail": {
+    "drivers": [],
+    "animated": [],
+    "actions": 0
+   }
+  },
+  "no_modifiers": {
+   "ok": true,
+   "detail": {
+    "modifiers": [],
+    "objects_with_modifiers": 0
+   }
+  },
+  "no_textures_or_node_groups": {
+   "ok": true,
+   "detail": {
+    "textures": 0,
+    "node_groups": 0,
+    "images": 0
+   }
+  },
+  "flat_principled_materials": {
+   "ok": true,
+   "detail": {
+    "materials": 45,
+    "with_extra_nodes": {}
+   }
+  },
+  "material_names_prefixed": {
+   "ok": true,
+   "detail": {
+    "materials": [
+     "Barrier_Steel",
+     "Grass_Blade",
+     "Kerb_Red",
+     "Kerb_White",
+     "Palm_Trunk",
+     "Pine_Needle",
+     "Pine_Trunk",
+     "Prop_Chalet_Stone",
+     "Prop_CoastHouse_Door",
+     "Prop_CoastHouse_Glass",
+     "Prop_CoastHouse_Roof",
+     "Prop_CoastHouse_Wall",
+     "Prop_Delineator_Red",
+     "Prop_Delineator_White",
+     "Prop_Lighthouse_Lantern",
+     "Prop_Lighthouse_Red",
+     "Prop_Lighthouse_Stone",
+     "Prop_Lighthouse_White",
+     "Prop_Lookout_Deck",
+     "Prop_Lookout_Rail",
+     "Prop_Lookout_Scope",
+     "Prop_Mirror_Frame",
+     "Prop_Mirror_Glass",
+     "Prop_Mirror_Post",
+     "Prop_Stone_Parapet",
+     "Prop_Stone_Wall",
+     "Rock_Coast",
+     "Shrub_Leaf",
+     "Shrub_Stem",
+     "Sign_Arrow_Yellow",
+     "Sign_Banner_Back",
+     "Sign_Banner_Blue",
+     "Sign_Banner_White",
+     "Sign_Board_Black",
+     "Sign_StartLight",
+     "Sign_Text_Black",
+     "Terrain_DryGrass",
+     "Terrain_Grass",
+     "Terrain_Rock",
+     "Timber_Dark",
+     "Track_Asphalt",
+     "Track_Deck_Planks",
+     "Track_Paint",
+     "Tree_Leaf",
+     "Water_Ocean"
+    ]
+   }
+  },
+  "collision_meshes": {
+   "ok": true,
+   "detail": {
+    "COL_Road": {
+     "tris": 4834,
+     "hide_render": true,
+     "collision_prop": true
+    },
+    "COL_Shoulder": {
+     "tris": 9668,
+     "hide_render": true,
+     "collision_prop": true
+    },
+    "COL_Barrier": {
+     "tris": 9672,
+     "hide_render": true,
+     "collision_prop": true
+    },
+    "COL_Terrain": {
+     "tris": 141636,
+     "hide_render": true,
+     "collision_prop": true
+    }
+   }
+  },
+  "road_cross_section_planar": {
+   "ok": true,
+   "detail": {
+    "max_residual_m": 1e-05,
+    "rows": 2417
+   }
+  },
+  "road_follows_elevation_profile": {
+   "ok": true,
+   "detail": {
+    "max_row_z_deviation_m": 0.0,
+    "max_row_grade_pct": 9.35,
+    "rows_checked": 2417
+   }
+  },
+  "corner_banking_2_to_4_deg": {
+   "ok": true,
+   "detail": {
+    "max_bank_deg": 4.003,
+    "rows_bank_ge_2deg": 331,
+    "rows_total": 2417
+   }
+  },
+  "kerbs_red_and_white": {
+   "ok": true,
+   "detail": {
+    "tris": 4440,
+    "materials": [
+     "Kerb_Red",
+     "Kerb_White"
+    ]
+   }
+  },
+  "cliff_barriers_set": {
+   "ok": true,
+   "detail": {
+    "objects": [
+     "Barrier_Guardrail",
+     "Barrier_Guardrail_Posts",
+     "COL_Barrier",
+     "Parapet_Sea",
+     "RetainingWall"
+    ]
+   }
+  },
+  "guardrails_mountain_side_only": {
+   "ok": true,
+   "detail": {
+    "sea_coverage": 0.0,
+    "mountain_coverage": 0.9992,
+    "in_band": 1.0,
+    "lat_abs": [
+     7.29,
+     8.44
+    ],
+    "verts": 19344
+   }
+  },
+  "guardrail_posts": {
+   "ok": true,
+   "detail": {
+    "tris": 14544
+   }
+  },
+  "stone_parapet_seaward_full_length": {
+   "ok": true,
+   "detail": {
+    "present": true,
+    "materials": [
+     "Prop_Stone_Parapet"
+    ],
+    "tris": 24100,
+    "sea_coverage": 0.9996,
+    "mountain_coverage": 0.0,
+    "in_band": 1.0,
+    "lat_abs": [
+     7.11,
+     8.7
+    ],
+    "verts": 14508,
+    "z_rel": [
+     -2.0,
+     1.53
+    ]
+   }
+  },
+  "retaining_wall_mountain_side": {
+   "ok": true,
+   "detail": {
+    "present": true,
+    "materials": [
+     "Prop_Stone_Wall"
+    ],
+    "tris": 14460,
+    "sea_coverage": 0.0,
+    "mountain_coverage": 0.9992,
+    "in_band": 1.0,
+    "lat_abs": [
+     8.31,
+     9.9
+    ],
+    "verts": 9672,
+    "z_rel": [
+     -2.29,
+     1.74
+    ]
+   }
+  },
+  "gantries_start_plus_12_checkpoints": {
+   "ok": true,
+   "detail": {
+    "gantries": [
+     "Sign_Gantry_CHECKPOINT_01",
+     "Sign_Gantry_CHECKPOINT_02",
+     "Sign_Gantry_CHECKPOINT_03",
+     "Sign_Gantry_CHECKPOINT_04",
+     "Sign_Gantry_CHECKPOINT_05",
+     "Sign_Gantry_CHECKPOINT_06",
+     "Sign_Gantry_CHECKPOINT_07",
+     "Sign_Gantry_CHECKPOINT_08",
+     "Sign_Gantry_CHECKPOINT_09",
+     "Sign_Gantry_CHECKPOINT_10",
+     "Sign_Gantry_CHECKPOINT_11",
+     "Sign_Gantry_CHECKPOINT_12",
+     "Sign_Gantry_FINISH",
+     "Sign_Gantry_START_FINISH"
+    ],
+    "checkpoints": 12,
+    "expected": 12
+   }
+  },
+  "finish_gantry_near_route_end": {
+   "ok": true,
+   "detail": {
+    "distance_to_last_sample_m": 8.0
+   }
+  },
+  "gantry_banners_no_text_full_bleed": {
+   "ok": true,
+   "detail": {
+    "gantry_texts": [],
+    "start_materials": [
+     "Sign_Banner_White",
+     "Sign_Banner_Blue",
+     "Sign_Banner_Back"
+    ],
+    "checkpoint_materials": [
+     "Sign_Banner_White",
+     "Sign_Banner_Blue",
+     "Sign_Banner_Back"
+    ],
+    "finish_materials": [
+     "Sign_Banner_White",
+     "Sign_Banner_Blue",
+     "Sign_Banner_Back"
+    ],
+    "start_cover": {
+     "width": 11.0,
+     "height": 1.1,
+     "cover": 1.0,
+     "colors": [
+      "Sign_Banner_Blue",
+      "Sign_Banner_White"
+     ],
+     "front_faces": 640,
+     "back_faces": 640
+    },
+    "checkpoint_cover": {
+     "width": 11.0,
+     "height": 1.1,
+     "cover": 1.0,
+     "colors": [
+      "Sign_Banner_Blue",
+      "Sign_Banner_White"
+     ],
+     "front_faces": 640,
+     "back_faces": 640
+    },
+    "finish_cover": {
+     "width": 11.0,
+     "height": 1.1,
+     "cover": 1.0,
+     "colors": [
+      "Sign_Banner_Blue",
+      "Sign_Banner_White"
+     ],
+     "front_faces": 640,
+     "back_faces": 640
+    }
+   }
+  },
+  "start_line_painted_at_route_start": {
+   "ok": true,
+   "detail": {
+    "materials": [
+     "Track_Paint"
+    ],
+    "tris": 2,
+    "sample_index": 15,
+    "centroid_error_m": 0.0,
+    "width_m": 12.0,
+    "band_m": 0.451,
+    "z_offset_m": 0.012
+   }
+  },
+  "start_gantry_countdown_lights": {
+   "ok": true,
+   "detail": {
+    "lamps": [
+     "Sign_StartLight_01",
+     "Sign_StartLight_02",
+     "Sign_StartLight_03",
+     "Sign_StartLight_04",
+     "Sign_StartLight_05"
+    ],
+    "expected": 5,
+    "materials": [
+     "Sign_StartLight"
+    ],
+    "housing": [
+     "Sign_StartLight_Housing"
+    ],
+    "housing_materials": [
+     "Sign_Board_Black"
+    ],
+    "bad_materials": [],
+    "bad_collections": [],
+    "start_offset_m": 0.36,
+    "tol_m": 20.0
+   }
+  },
+  "finish_line_painted_at_route_end": {
+   "ok": true,
+   "detail": {
+    "materials": [
+     "Track_Paint"
+    ],
+    "tris": 2,
+    "sample_index": 2417,
+    "samples": 2418,
+    "end_error_m": 0.225,
+    "width_m": 12.0,
+    "band_m": 0.45,
+    "z_offset_m": 0.01
+   }
+  },
+  "no_grid_slots_on_trail": {
+   "ok": true,
+   "detail": {
+    "grid_objects": []
+   }
+  },
+  "sign_text_is_mesh": {
+   "ok": true,
+   "detail": {
+    "text_objects": 45,
+    "curves": []
+   }
+  },
+  "distance_and_arrow_boards": {
+   "ok": true,
+   "detail": {
+    "distance_texts": 45,
+    "arrow_board_tris": 320,
+    "arrow_materials": [
+     "Sign_Board_Black",
+     "Sign_Arrow_Yellow"
+    ]
+   }
+  },
+  "cliff_terrain_three_layers": {
+   "ok": true,
+   "detail": {
+    "present": true,
+    "materials": [
+     "Terrain_Grass",
+     "Terrain_Rock",
+     "Terrain_DryGrass"
+    ],
+    "tris": 375756,
+    "mask_attr": true,
+    "rock_max": 1.0,
+    "veg_max": 1.0,
+    "dry_max": 1.0,
+    "alpha_min": 1.0,
+    "mask_means": [
+     0.512,
+     0.179,
+     0.301
+    ],
+    "face_counts": [
+     31878,
+     90499,
+     65501
+    ],
+    "z_min": -29.72,
+    "z_max": 542.99,
+    "extent_x": [
+     -2915.0,
+     2915.0
+    ],
+    "extent_y": [
+     -2923.0,
+     2876.0
+    ]
+   }
+  },
+  "sea_surface_ocean_only": {
+   "ok": true,
+   "detail": {
+    "present": true,
+    "materials": [
+     "Water_Ocean"
+    ],
+    "tris": 30188,
+    "z_min": 0.0,
+    "z_max": 0.0,
+    "extent_x": [
+     -3534.0,
+     3534.0
+    ],
+    "extent_y": [
+     -3243.0,
+     3420.0
+    ],
+    "wave_attr": true
+   }
+  },
+  "cliff_scenery_props": {
+   "ok": true,
+   "detail": {
+    "CoastHouse": {
+     "n": 3,
+     "min_lat": 26.53,
+     "road_clash": 0,
+     "collections": [
+      "Props"
+     ]
+    },
+    "Delineator": {
+     "n": 194,
+     "min_lat": 7.91,
+     "road_clash": 0,
+     "collections": [
+      "Props"
+     ]
+    },
+    "Mirror": {
+     "n": 14,
+     "min_lat": 9.56,
+     "road_clash": 0,
+     "collections": [
+      "Props"
+     ]
+    }
+   }
+  },
+  "convex_mirrors_at_hairpins": {
+   "ok": true,
+   "detail": {
+    "mirrors": 14,
+    "tight_corner_runs": 14,
+    "max_gap_to_corner_m": 10.1,
+    "materials": [
+     "Prop_Mirror_Frame",
+     "Prop_Mirror_Glass",
+     "Prop_Mirror_Post"
+    ]
+   }
+  },
+  "lighthouse_on_the_coast": {
+   "ok": true,
+   "detail": {
+    "present": true,
+    "materials": [
+     "Prop_Lighthouse_Stone",
+     "Prop_Lighthouse_White",
+     "Prop_Lighthouse_Red",
+     "Prop_Lighthouse_Lantern"
+    ],
+    "z_min": 18.34,
+    "z_max": 48.54,
+    "height_m": 30.2,
+    "coast_v_m": 4.0,
+    "lantern_emission": 8.0
+   }
+  },
+  "coast_houses": {
+   "ok": true,
+   "detail": {
+    "houses": 3,
+    "materials": [
+     "Prop_Chalet_Stone",
+     "Prop_CoastHouse_Door",
+     "Prop_CoastHouse_Glass",
+     "Prop_CoastHouse_Roof",
+     "Prop_CoastHouse_Wall"
+    ],
+    "tris": 822
+   }
+  },
+  "lookout_at_the_pass": {
+   "ok": true,
+   "detail": {
+    "present": true,
+    "materials": [
+     "Prop_Lookout_Deck",
+     "Prop_Lookout_Rail",
+     "Prop_Lookout_Scope"
+    ],
+    "pos": [
+     -375.6,
+     -279.6,
+     146.6
+    ],
+    "distance_to_pass_m": 21.4,
+    "pass_s_m": 2262.0
+   }
+  },
+  "sea_stacks_and_coast_rocks": {
+   "ok": true,
+   "detail": {
+    "rocks": 260,
+    "in_sea": 48,
+    "materials": [
+     "Rock_Coast"
+    ],
+    "tris": 137280
+   }
+  },
+  "no_beach_or_atoll_props": {
+   "ok": true,
+   "detail": {
+    "atoll_objects": []
+   }
+  },
+  "cliff_flora_species": {
+   "ok": true,
+   "detail": {
+    "pines": 1500,
+    "trees": 60,
+    "shrubs": 800,
+    "grass": 5534,
+    "pine_materials": [
+     "Pine_Needle",
+     "Pine_Trunk"
+    ],
+    "source_meshes": [
+     "Grass_1",
+     "Grass_2",
+     "Grass_3",
+     "Grass_4",
+     "Pine_1",
+     "Pine_2",
+     "Pine_3",
+     "Pine_4",
+     "Shrub_1",
+     "Shrub_2",
+     "Shrub_3",
+     "Shrub_4",
+     "Tree_1",
+     "Tree_2",
+     "Tree_3",
+     "Tree_4"
+    ]
+   }
+  },
+  "wind_weights_are_vertex_colours": {
+   "ok": true,
+   "detail": {
+    "meshes_with_wind_attribute": 16,
+    "of": 16,
+    "sample": [
+     "Grass_1",
+     "Grass_2",
+     "Grass_3"
+    ]
+   }
+  },
+  "vegetation_and_rocks_clear_of_driving_line": {
+   "ok": true,
+   "detail": {
+    "vertices_inside_road_corridor": 0,
+    "min_lateral_m": 7.77,
+    "worst": null,
+    "limit_lat_m": 7.5
+   }
+  },
+  "glb_exported": {
+   "ok": true,
+   "detail": {
+    "path": "/Users/tm00013/reNFS/assets/maps/cliff/cliff.glb",
+    "size_mb": 27.96
+   }
+  },
+  "centerline_json_exported": {
+   "ok": true,
+   "detail": {
+    "path": "/Users/tm00013/reNFS/source/maps/cliff/track_centerline.json",
+    "size_kb": 101.2
+   }
+  },
+  "route_json_in_godot_axes": {
+   "ok": true,
+   "detail": {
+    "points": 2418,
+    "axis_error_m": 0.005,
+    "start_error_m": 0.0004,
+    "start_sample": 15,
+    "start_s_err_m": 0.002,
+    "checkpoint_error_m": 0.0007,
+    "checkpoints": 12,
+    "centerline_checkpoints": 12,
+    "length_m": 4834.31,
+    "closed": false,
+    "has_spawn": true,
+    "spawn_error_m": 0.0005,
+    "spawn_back_m": 8.0,
+    "spawn_yaw_ok": true,
+    "finish_error_m": 0.0003,
+    "finish_s": 4834.31
+   }
+  },
+  "instancing_and_budget": {
+   "ok": true,
+   "detail": {
+    "mesh_objects": 8472,
+    "unique_meshes": 132,
+    "unique_tris": 618174,
+    "instanced_tris": 1768392,
+    "collision_tris": 165810
+   }
+  }
+ }
+}
