@@ -329,6 +329,62 @@ def build_pit_wall(tr, mats):
     return rib.build("Barrier_PitWall", "Barriers", [mats["concrete"]], sharp_angle=30)
 
 
+# street-circuit barrier cross-section (left side; mirrored for the right side): 0.6 m
+# plinth sunk 0.65 m into the sidewalk + 0.6 m striped panel + steel cap, 1.04 m tall
+BARRIER_PROF_LAT = np.array([-0.30, -0.30, -0.22, -0.10, -0.10, 0.10, 0.10, 0.22, 0.30, 0.30])
+BARRIER_PROF_DZ = np.array([-0.65, 0.32, 0.42, 0.44, 1.04, 1.04, 0.44, 0.42, 0.32, -0.65])
+# column -> material slot: 0 plinth / 1 white panel / 2 red panel / 3 steel cap
+BARRIER_COL_MAT = np.array([0, 0, 0, 1, 3, 1, 0, 0, 0], dtype=np.int64)
+BARRIER_STRIPE_COLS = (3, 5)
+
+
+def build_race_barriers(tr, mats, mask=None, name="RaceBarrier", coll="Barriers", scale=1.0,
+                        prof_lat=None, prof_dz=None, col_mat=None, stripe_cols=None,
+                        stripe_every=2, closed=None, sharp_angle=30):
+    """Visible race barrier swept along the samples where `mask` is true (default: every
+    sample that is not `tr.deck` / `tr.elev`), standing on the collision line `tr.bar_off`.
+
+    `mats` is the 4-slot table [plinth, white panel, red panel, cap]; the striped panel
+    columns (`stripe_cols`, default the two panel side columns) alternate between slots
+    1 and 2 every `stripe_every` samples.  Returns `(object, info)` with the same info
+    keys the tokyo barrier builder reported (runs / length_m / height_m / plinth_w /
+    top_dz_min / top_dz_max)."""
+    if mask is None:
+        mask = ~(tr.elev if hasattr(tr, "elev") else tr.deck)
+    prof_lat = BARRIER_PROF_LAT if prof_lat is None else np.asarray(prof_lat, dtype=np.float64)
+    prof_dz = BARRIER_PROF_DZ if prof_dz is None else np.asarray(prof_dz, dtype=np.float64)
+    col_mat = BARRIER_COL_MAT if col_mat is None else np.asarray(col_mat, dtype=np.int64)
+    stripe_cols = BARRIER_STRIPE_COLS if stripe_cols is None else tuple(stripe_cols)
+    if closed is None:
+        closed = not is_open(tr)
+    rib = Rib()
+    n_runs = 0
+    n_len = 0.0
+    dsf = tr.ds * scale
+    for side in (1, -1):
+        for run in runs(mask, closed=closed):
+            if len(run) < 2:
+                continue
+            run = np.asarray(run, dtype=np.int64)
+            nr = len(run) - 1                   # multi-run loop: never close across the gap
+            mat = np.tile(col_mat, (nr, 1))
+            stripe = ((np.arange(nr) // stripe_every) % 2)
+            for c in stripe_cols:
+                mat[:, c] = np.where(stripe == 0, 1, 2)
+            base = tr.bar_off[run]
+            lat = base[:, None] + prof_lat[None, :]
+            dz = np.broadcast_to(prof_dz, lat.shape)
+            lat2, dz2 = mirror(lat, dz, side)
+            rib.add(ribbon(tr, run, lat2, dz2), mat.reshape(-1))
+            n_runs += 1
+            n_len += len(run) * dsf
+    ob = rib.build(name, coll, mats, sharp_angle=sharp_angle)
+    return ob, dict(runs=n_runs, length_m=round(float(n_len), 1),
+                    height_m=round(float(prof_dz.max()), 2),
+                    plinth_w=round(float(prof_lat.max() - prof_lat.min()), 2),
+                    top_dz_min=float(prof_dz.min()), top_dz_max=float(prof_dz.max()))
+
+
 def build_deck_structure(tr, mats):
     """Timber rails on the deck edges, piles, cross beams, stringers and edge girders.
 
