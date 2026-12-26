@@ -129,8 +129,20 @@ def write_route_json(tr, map_id, out_path, spawn_back=None):
     return out_path
 
 
+# Object types that are Blender-only helpers: they stay in the .blend but have no glTF
+# primitive.  A CURVE (the `Track_Centerline` guide spline, which carries no bevel geometry)
+# would otherwise be evaluated by the exporter into a mesh called "Mesh" with 0 primitives,
+# logging `WARNING: Mesh 'Mesh' has no primitives and will be omitted.` on every export.
+_NON_GLTF_TYPES = {"CURVE", "SURFACE", "FONT", "META", "CURVES", "POINTCLOUD", "VOLUME"}
+
+
 def export_glb(path):
-    """Game-ready glTF: geometry + flat materials + vertex colours, no lights / cameras / animation."""
+    """Game-ready glTF: geometry + flat materials + vertex colours, no lights / cameras / animation.
+
+    Non-mesh helper objects (e.g. the `Track_Centerline` curve) are unlinked from their
+    collections for the duration of the export and put back afterwards, so the exporter
+    neither writes an empty node for them nor warns about a mesh with no primitives.
+    """
     avail = set(bpy.ops.export_scene.gltf.get_rna_type().properties.keys())
     want = dict(filepath=path, export_format="GLB", use_selection=False, export_apply=False,
                 export_yup=True, export_texcoords=True, export_normals=True, export_materials="EXPORT",
@@ -141,5 +153,19 @@ def export_glb(path):
     missing = sorted(set(want) - avail)
     if missing:
         print("[export] options not available in this Blender build, skipped:", missing)
-    bpy.ops.export_scene.gltf(**kw)
+    parked = []
+    for ob in bpy.data.objects:
+        if ob.type not in _NON_GLTF_TYPES or not ob.users_collection:
+            continue
+        cols = list(ob.users_collection)
+        for c in cols:
+            c.objects.unlink(ob)
+        parked.append((ob, cols))
+    try:
+        bpy.ops.export_scene.gltf(**kw)
+    finally:
+        for ob, cols in parked:
+            for c in cols:
+                if ob.name not in c.objects:
+                    c.objects.link(ob)
     return kw
