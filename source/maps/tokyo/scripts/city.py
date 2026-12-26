@@ -43,8 +43,9 @@ from math_kit import smoothstep  # noqa: E402
 ELEV_CLEAR = 14.0           # m, deck half 6.95 + margin: buildings keep this far from the elevated route
 ROUTE_CLEAR = 9.5           # m, road 6.0 + kerb 1.2 + 2.3 margin from the street-level route
 PAD_BOTTOM = -0.80          # m, pad skirt bottom
-CORNER_DC = 16.0            # m, arc centre inside the pad from a filleted pad corner
-CORNER_R = 13.6             # m, kept quarter-disc radius (fillet 22 - 7.2 kerb - 1.2 margin)
+CORNER_DC = L.PAD_CUT_DC    # m, arc centre inside the pad from a filleted pad corner
+CORNER_R = L.PAD_CUT_R      # m, kept quarter-disc radius (fillet 22 - 7.2 kerb - 1.2 margin)
+OUTER_CLEAR_MARGIN = 2.0    # m, outer-ring plots keep this far inside the ring pad
 SKYLINE_STEP = 160.0
 SKYLINE_LIMIT = 1900.0
 
@@ -108,34 +109,9 @@ class _Geo:
 # Block pads (with the corner cut on the four R 22 street corners)
 # --------------------------------------------------------------------------
 def _corner_cuts(tr):
-    """Blocks whose pad must be cut back around a street-level fillet arc.
-
-    Returns {(ix, iy): [(pad corner x, pad corner y, e_u, e_v), ...]} — the pad-local
-    axes point into the block from the cut corner.  A block can carry two cuts (e.g. the
-    block between two consecutive left-hand R 22 corners).
-    """
-    out = {}
-    blocks = L.block_rects()
-    for f in L.route_fillets():
-        if f["R"] <= 0.0:
-            continue
-        ccx, ccy = float(f["centre"][0]), float(f["centre"][1])
-        _, idx, _ = tr.query(np.array([ccx]), np.array([ccy]))
-        if float(tr.z[int(idx[0])]) > L.STREET_GRADED_Z:
-            continue                                  # elevated fillet: flies over the blocks
-        for b in blocks:
-            if not (b["x0"] < ccx < b["x1"] and b["y0"] < ccy < b["y1"]):
-                continue
-            fx, fy = float(f["corner"][0]), float(f["corner"][1])
-            corners = [(b["x0"], b["y0"]), (b["x0"], b["y1"]), (b["x1"], b["y0"]), (b["x1"], b["y1"])]
-            px, py = min(corners, key=lambda c: (c[0] - fx) ** 2 + (c[1] - fy) ** 2)
-            eu = 1.0 if px == b["x0"] else -1.0
-            ev = 1.0 if py == b["y0"] else -1.0
-            lst = out.setdefault((b["ix"], b["iy"]), [])
-            if not any(abs(c[0] - px) < 1e-6 and abs(c[1] - py) < 1e-6 for c in lst):
-                lst.append((px, py, eu, ev))
-            break
-    return out
+    """Blocks whose pad is cut back around a street-level fillet arc (shared with
+    layout.pad_on, so street props never stand in a cut-out corner)."""
+    return L.corner_cuts()
 
 
 def _pad_with_cuts(mb, b, cuts, z_top, z_bot, dc=CORNER_DC, r=CORNER_R, nseg=12):
@@ -293,18 +269,30 @@ def build_ground(tr):
 # Building archetypes
 # --------------------------------------------------------------------------
 def _banded_body(g, sx, sy, base_z, top_z, floor_h, rng, body_mat, segs=2, lit=0.82,
-                 margin=1.8, glow_top=None):
-    """Body box with corner piers and one window band per floor on all four faces."""
+                 margin=1.8, glow_top=None, fins=0, belt_every=4):
+    """Body box with corner piers, one window band per floor on all four faces,
+    optional vertical mullion fins and belt courses every few floors."""
     h = top_z - base_z
     g.box((0.0, 0.0, base_z + h * 0.5), (sx, sy, h), body_mat)
     for ax in (-1.0, 1.0):
         for ay in (-1.0, 1.0):
-            g.box((ax * sx * 0.5, ay * sy * 0.5, base_z + h * 0.5), (1.2, 1.2, h), "City_Concrete_Dark")
+            g.box((ax * sx * 0.5, ay * sy * 0.5, base_z + h * 0.5), (1.5, 1.5, h), "City_Concrete_Dark")
+    if fins > 0:
+        fin_mat = "City_Concrete_Light" if body_mat != "City_Concrete_Light" else "City_Concrete"
+        for span, along_x, off in ((sx, True, sy * 0.5), (sy, False, sx * 0.5)):
+            for sgn in (-1.0, 1.0):
+                for k in range(fins):
+                    c = (-0.5 + (k + 0.5) / fins) * (span - 2.4)
+                    if along_x:
+                        g.box((c, sgn * (off + 0.12), base_z + h * 0.5), (0.34, 0.48, h), fin_mat)
+                    else:
+                        g.box((sgn * (off + 0.12), c, base_z + h * 0.5), (0.48, 0.34, h), fin_mat)
     z = base_z + 0.9
     while z + floor_h * 0.85 <= top_z:
         zc = z + floor_h * 0.5
         bh = floor_h * 0.52
         dark_floor = rng.random() > lit
+        fam = WIN_MATS[int(rng.integers(0, len(WIN_MATS)))]
         faces = (
             (sx, True, -1.0, sy * 0.5),
             (sx, True, 1.0, sy * 0.5),
@@ -316,27 +304,130 @@ def _banded_body(g, sx, sy, base_z, top_z, floor_h, rng, body_mat, segs=2, lit=0
             sw = (usable - (segs - 1) * 0.35) / segs
             for k in range(segs):
                 c = -usable * 0.5 + k * (sw + 0.35) + sw * 0.5
-                mat = "City_Glass" if dark_floor else WIN_MATS[int(rng.integers(0, len(WIN_MATS)))]
+                r = rng.random()
+                if dark_floor or r > 0.94:
+                    mat = "City_Glass"
+                elif r < 0.80:
+                    mat = fam
+                else:
+                    mat = WIN_MATS[int(rng.integers(0, len(WIN_MATS)))]
                 if along_x:
                     g.box((c, sgn * (off + 0.02), zc), (sw, 0.16, bh), mat)
                 else:
                     g.box((sgn * (off + 0.02), c, zc), (0.16, sw, bh), mat)
         z += floor_h
+    if belt_every:
+        zb = base_z + floor_h * belt_every
+        while zb < top_z - 1.0:
+            g.box((0.0, 0.0, zb), (sx + 0.32, sy + 0.32, 0.28), "City_Concrete_Dark")
+            zb += floor_h * belt_every
     if glow_top:
         g.box((0.0, 0.0, top_z - 0.5), (sx + 0.34, sy + 0.34, 0.9), glow_top)
 
 
-def _roof(g, sx, sy, top_z, rng, plant=True):
+def _punched_windows(g, sx, sy, base_z, top_z, floor_h, rng, pitch=3.5, win_w=1.9,
+                     win_h=1.7, lit=0.82, margin=2.4):
+    """Individual punched windows in a grid on all four faces (concrete blocks)."""
+    z = base_z + 1.2
+    faces = ((sx, True, -1.0, sy * 0.5), (sx, True, 1.0, sy * 0.5),
+             (sy, False, -1.0, sx * 0.5), (sy, False, 1.0, sx * 0.5))
+    while z + win_h <= top_z - 1.0:
+        dark_floor = rng.random() > lit
+        fam = WIN_MATS[int(rng.integers(0, len(WIN_MATS)))]
+        zc = z + win_h * 0.5
+        for span, along_x, sgn, off in faces:
+            usable = span - 2.0 * margin
+            n = int(usable // pitch)
+            if n < 1:
+                continue
+            total_w = n * win_w + (n - 1) * (pitch - win_w)
+            c0 = -total_w * 0.5 + win_w * 0.5
+            for k in range(n):
+                c = c0 + k * pitch
+                r = rng.random()
+                if dark_floor or r > 0.88:
+                    mat = "City_Glass"
+                elif r < 0.78:
+                    mat = fam
+                else:
+                    mat = WIN_MATS[int(rng.integers(0, len(WIN_MATS)))]
+                if along_x:
+                    g.box((c, sgn * (off + 0.03), zc), (win_w, 0.18, win_h), mat)
+                else:
+                    g.box((sgn * (off + 0.03), c, zc), (0.18, win_w, win_h), mat)
+        z += floor_h
+
+
+def _balconies(g, sx, sy, base_z, top_z, floor_h, rng, face=None):
+    """Stacked apartment balconies with solid parapets on one face."""
+    if face is None:
+        face = int(rng.integers(0, 4))
+    depth = 0.85
+    z = base_z + floor_h
+    while z + 1.6 <= top_z - 0.4:
+        if rng.random() < 0.86:
+            if face < 2:
+                sgn = 1.0 if face == 0 else -1.0
+                span = sy - 4.0
+                g.box((sgn * (sx * 0.5 + depth * 0.5), 0.0, z + 0.07), (depth, span, 0.14), "City_Concrete_Light")
+                g.box((sgn * (sx * 0.5 + depth - 0.05), 0.0, z + 0.58), (0.08, span, 0.88), "City_Concrete_Dark")
+                dw = min(span - 1.2, 2.4)
+                mat = "City_Window_Warm" if rng.random() < 0.5 else (
+                    "City_Window_Cool" if rng.random() < 0.5 else "City_Glass")
+                g.box((sgn * (sx * 0.5 + 0.05), float(rng.uniform(-0.2, 0.2)) * max(0.0, span - dw - 1.0),
+                       z + 1.05), (0.12, dw, 1.55), mat)
+            else:
+                sgn = 1.0 if face == 2 else -1.0
+                span = sx - 4.0
+                g.box((0.0, sgn * (sy * 0.5 + depth * 0.5), z + 0.07), (span, depth, 0.14), "City_Concrete_Light")
+                g.box((0.0, sgn * (sy * 0.5 + depth - 0.05), z + 0.58), (span, 0.08, 0.88), "City_Concrete_Dark")
+                dw = min(span - 1.2, 2.4)
+                mat = "City_Window_Warm" if rng.random() < 0.5 else (
+                    "City_Window_Cool" if rng.random() < 0.5 else "City_Glass")
+                g.box((float(rng.uniform(-0.2, 0.2)) * max(0.0, span - dw - 1.0),
+                       sgn * (sy * 0.5 + 0.05), z + 1.05), (dw, 0.12, 1.55), mat)
+        z += floor_h
+
+
+def _roof(g, sx, sy, top_z, rng, plant=True, tank=True):
+    """Parapet rim + mechanical penthouse with louvres + roof plant + water tank."""
     for sgn in (-1.0, 1.0):
-        g.box((0.0, sgn * (sy * 0.5 - 0.25), top_z + 0.45), (sx, 0.5, 0.9), "City_Concrete_Dark")
-        g.box((sgn * (sx * 0.5 - 0.25), 0.0, top_z + 0.45), (0.5, sy, 0.9), "City_Concrete_Dark")
+        g.box((0.0, sgn * (sy * 0.5 - 0.25), top_z + 0.5), (sx, 0.5, 1.0), "City_Concrete_Dark")
+        g.box((sgn * (sx * 0.5 - 0.25), 0.0, top_z + 0.5), (0.5, sy, 1.0), "City_Concrete_Dark")
     if plant:
+        pw = min(12.0, max(4.0, sx * 0.32))
+        pd = min(10.0, max(3.6, sy * 0.28))
+        px = float(rng.uniform(-0.5, 0.5)) * max(0.0, sx - pw - 5.0)
+        py = float(rng.uniform(-0.5, 0.5)) * max(0.0, sy - pd - 5.0)
+        ph = float(rng.uniform(2.6, 3.6))
+        g.box((px, py, top_z + ph * 0.5), (pw, pd, ph), "City_Roof")
+        g.box((px, py, top_z + ph + 0.12), (pw + 0.5, pd + 0.5, 0.24), "City_Concrete_Dark")
+        nl = max(2, int(pd // 1.6))
+        for k in range(nl):                       # louvre slats on the +x face
+            zz = top_z + 0.7 + k * 0.6
+            if zz < top_z + ph - 0.2:
+                g.box((px + pw * 0.5 + 0.04, py, zz), (0.10, pd * 0.72, 0.22), "City_Sign_Dark")
+        # stair bulkhead
+        g.box((px - pw * 0.5 - 1.6, py - pd * 0.3, top_z + 1.1), (2.6, 2.4, 2.2), "City_Concrete_Light")
+        g.box((px - pw * 0.5 - 1.6, py - pd * 0.3 - 1.22, top_z + 0.9), (1.0, 0.08, 1.8), "City_Sign_Dark")
+        # roof AC boxes
         for _ in range(1 + int(rng.integers(0, 3))):
-            w = float(rng.uniform(3.0, 6.5))
-            d = float(rng.uniform(2.5, 5.0))
-            px = float(rng.uniform(-0.5, 0.5)) * (sx - w - 3.0)
-            py = float(rng.uniform(-0.5, 0.5)) * (sy - d - 3.0)
-            g.box((px, py, top_z + 1.0), (w, d, 2.0), "City_Roof")
+            w = float(rng.uniform(2.4, 4.6))
+            d = float(rng.uniform(1.8, 3.2))
+            ax = float(rng.uniform(-0.5, 0.5)) * max(0.0, sx - w - 4.0)
+            ay = float(rng.uniform(-0.5, 0.5)) * max(0.0, sy - d - 4.0)
+            g.box((ax, ay, top_z + 0.7), (w, d, 1.4), "City_Steel")
+            g.cyl((ax, ay, top_z + 1.4), (ax, ay, top_z + 1.55), min(w, d) * 0.28, sides=8, mat="City_Sign_Dark")
+    if tank:
+        r = min(2.0, max(1.2, min(sx, sy) * 0.075))
+        tx = float(rng.uniform(-0.5, 0.5)) * max(0.0, sx - 2 * r - 4.0)
+        ty = float(rng.uniform(-0.5, 0.5)) * max(0.0, sy - 2 * r - 4.0)
+        for ox in (-1.0, 1.0):
+            for oy in (-1.0, 1.0):
+                g.box((tx + ox * r * 0.55, ty + oy * r * 0.55, top_z + 0.75), (0.22, 0.22, 1.5), "City_Steel")
+        g.cyl((tx, ty, top_z + 1.5), (tx, ty, top_z + 1.5 + 2.4 * r), r, r, sides=10, mat="City_Roof")
+        g.cyl((tx, ty, top_z + 1.5 + 2.4 * r), (tx, ty, top_z + 1.9 + 2.4 * r), r * 0.9, r * 0.2, sides=10,
+              mat="City_Steel")
 
 
 def _antenna(g, top_z, rng):
@@ -388,56 +479,130 @@ def _billboard(g, sx, sy, top_z, rng):
     g.box((sgn * 0.55, 0.0, zc), (0.20, w, h), SCREEN_MATS[int(rng.integers(0, len(SCREEN_MATS)))])
 
 
+def _podium(g, sx, sy, h0, rng, shopfront=True):
+    """Two-storey retail podium: wider than the shaft, lit shop glazing all round,
+    projecting cornice and an entrance canopy with a neon edge."""
+    w, d = sx + 3.2, sy + 3.2
+    g.box((0.0, 0.0, h0 * 0.5), (w, d, h0), "City_Concrete_Dark")
+    g.box((0.0, 0.0, h0 + 0.22), (w + 1.0, d + 1.0, 0.44), "City_Concrete_Light")
+    if shopfront:
+        for sgn in (-1.0, 1.0):
+            m0 = "City_Window_Warm" if rng.random() < 0.7 else "City_Window_Cool"
+            g.box((0.0, sgn * (d * 0.5 + 0.05), 2.3), (w - 2.4, 0.18, 2.7), m0)
+            g.box((sgn * (w * 0.5 + 0.05), 0.0, 2.3), (0.18, d - 2.4, 2.7), m0)
+        g.box((w * 0.5 + 1.1, 0.0, h0 - 0.9), (2.2, d * 0.42, 0.26), "City_Steel")
+        g.box((w * 0.5 + 2.15, 0.0, h0 - 0.9), (0.12, d * 0.44, 0.34), "City_Neon_Cyan")
+        # awning strips over the shop band
+        for sgn in (-1.0, 1.0):
+            g.box((0.0, sgn * (d * 0.5 + 0.45), 3.85), (w - 4.0, 0.85, 0.12), "City_Sign_Dark")
+            g.box((sgn * (w * 0.5 + 0.45), 0.0, 3.85), (0.85, d - 4.0, 0.12), "City_Sign_Dark")
+
+
+def _sign_stack(g, sx, sy, rng, count=3, z0=5.2):
+    """Vertical stack of small projecting neon signs on one corner of the facade."""
+    face = int(rng.integers(0, 4))
+    z = z0
+    for _ in range(count):
+        hgt = float(rng.uniform(1.3, 2.4))
+        neon = NEON_MATS[int(rng.integers(0, len(NEON_MATS)))]
+        if face < 2:
+            sgn = 1.0 if face == 0 else -1.0
+            y = sgn * (sy * 0.5 - 1.5)
+            x = sgn * (sx * 0.5 + 0.75)
+            g.box((x, y, z + hgt * 0.5), (1.3, 0.26, hgt), "City_Sign_Dark")
+            g.box((x + sgn * 0.04, y, z + hgt * 0.5), (1.06, 0.40, hgt - 0.26), neon)
+        else:
+            sgn = 1.0 if face == 2 else -1.0
+            x = sgn * (sx * 0.5 - 1.5)
+            y = sgn * (sy * 0.5 + 0.75)
+            g.box((x, y, z + hgt * 0.5), (0.26, 1.3, hgt), "City_Sign_Dark")
+            g.box((x, y + sgn * 0.04, z + hgt * 0.5), (0.40, 1.06, hgt - 0.26), neon)
+        z += hgt + float(rng.uniform(0.4, 1.2))
+
+
 def _archetypes():
     rng = np.random.default_rng(2026)
     arch = []
 
-    def add(kind, name, sx, sy, h, body, floor_h, segs, antenna=False, setback=False,
-            blades=0, billboard=False, shopfront=False, glow_top=None, lit=0.82):
+    def add(kind, name, sx, sy, h, body, floor_h, segs=2, antenna=False, setback=False,
+            blades=0, sign_stack=0, billboard=False, shopfront=True, podium=True,
+            glow_top=None, lit=0.82, fins=0, punched=False, balconies=False,
+            pitch=3.5, win_w=1.9, win_h=1.7, tank=True, bleed=None):
         g = _Geo()
-        base = 4.4
-        g.box((0.0, 0.0, 2.2), (sx + 0.6, sy + 0.6, 4.4), "City_Concrete_Dark")
+        base = 4.6
+        if podium:
+            _podium(g, sx, sy, base, rng, shopfront=shopfront)
+        else:
+            g.box((0.0, 0.0, base * 0.5), (sx + 0.8, sy + 0.8, base), "City_Concrete_Dark")
+
+        def shaft(ax, ay, z0, z1, top_glow=None):
+            if punched:
+                _punched_windows(g, ax, ay, z0, z1, floor_h, rng, pitch, win_w, win_h, lit=lit)
+            else:
+                _banded_body(g, ax, ay, z0, z1, floor_h, rng, body, segs, lit=lit,
+                             glow_top=top_glow, fins=fins)
+
         if setback:
-            z_mid = base + (h - base) * 0.62
-            _banded_body(g, sx, sy, base, z_mid, floor_h, rng, body, segs, lit=lit)
-            _roof(g, sx, sy, z_mid, rng, plant=False)
+            z_mid = base + (h - base) * 0.60
+            shaft(sx, sy, base, z_mid)
+            _roof(g, sx, sy, z_mid, rng, plant=False, tank=False)
             ux, uy = sx * 0.72, sy * 0.72
-            _banded_body(g, ux, uy, z_mid, h, floor_h, rng, body, segs, lit=lit, glow_top=glow_top)
-            _roof(g, ux, uy, h, rng, plant=True)
+            shaft(ux, uy, z_mid, h, top_glow=glow_top)
+            _roof(g, ux, uy, h, rng, plant=True, tank=tank)
             rx, ry = ux, uy
         else:
-            _banded_body(g, sx, sy, base, h, floor_h, rng, body, segs, lit=lit, glow_top=glow_top)
-            _roof(g, sx, sy, h, rng, plant=True)
+            shaft(sx, sy, base, h, top_glow=glow_top)
+            _roof(g, sx, sy, h, rng, plant=True, tank=tank)
             rx, ry = sx, sy
+        if balconies:
+            _balconies(g, rx, ry, base, h, floor_h, rng)
         if antenna:
             _antenna(g, h, rng)
         for _ in range(blades):
             _blade(g, rx, ry, rng)
+        if sign_stack:
+            _sign_stack(g, rx, ry, rng, count=sign_stack)
         if billboard:
             _billboard(g, rx, ry, h, rng)
-        if shopfront:
-            _shopfront(g, rx, ry, rng)
-        arch.append(dict(kind=kind, mesh=g.mesh(name), sx=sx, sy=sy, h=h))
+        if bleed is None:
+            bleed = 2.6 if podium else 1.8
+        arch.append(dict(kind=kind, mesh=g.mesh(name), sx=sx, sy=sy, h=h, bleed=bleed))
 
-    # towers (18..30 floors)
-    add("tower", "City_Bldg_Tower_1", 32.0, 32.0, 112.0, "City_Glass_Blue", 3.7, 2, antenna=True, lit=0.80)
-    add("tower", "City_Bldg_Tower_2", 36.0, 28.0, 88.0, "City_Concrete", 3.6, 3, lit=0.78)
-    add("tower", "City_Bldg_Tower_3", 28.0, 28.0, 140.0, "City_Glass", 3.8, 2, antenna=True,
-        glow_top="City_Tower_Cyan", lit=0.76)
-    add("tower", "City_Bldg_Tower_4", 34.0, 30.0, 76.0, "City_Concrete_Light", 3.6, 3, billboard=True, lit=0.80)
-    add("tower", "City_Bldg_Tower_5", 26.0, 26.0, 100.0, "City_Glass_Blue", 3.7, 2, antenna=True,
-        setback=True, lit=0.78)
-    # mid-rises (8..13 floors)
-    add("mid", "City_Bldg_Mid_1", 34.0, 28.0, 44.0, "City_Concrete", 3.8, 2, blades=1, lit=0.84)
-    add("mid", "City_Bldg_Mid_2", 30.0, 30.0, 38.0, "City_Concrete_Light", 3.8, 2, blades=2, lit=0.82)
-    add("mid", "City_Bldg_Mid_3", 36.0, 26.0, 50.0, "City_Glass", 3.9, 2, blades=1, billboard=True, lit=0.80)
-    add("mid", "City_Bldg_Mid_4", 28.0, 26.0, 34.0, "City_Concrete", 3.8, 3, blades=2, lit=0.84)
-    # low blocks (3..5 floors, glowing shopfronts)
-    add("low", "City_Bldg_Low_1", 30.0, 24.0, 16.0, "City_Concrete", 4.0, 2, blades=2, shopfront=True, lit=0.86)
-    add("low", "City_Bldg_Low_2", 26.0, 22.0, 13.0, "City_Concrete_Light", 4.0, 2, blades=2,
-        shopfront=True, billboard=True, lit=0.86)
-    add("low", "City_Bldg_Low_3", 32.0, 26.0, 19.0, "City_Concrete_Dark", 4.0, 3, blades=3, shopfront=True, lit=0.84)
-    add("low", "City_Bldg_Low_4", 22.0, 22.0, 11.0, "City_Concrete", 3.8, 2, blades=1, shopfront=True, lit=0.86)
+    # towers (18..34 floors): curtain-wall shafts with mullion fins, retail podiums
+    add("tower", "City_Bldg_Tower_1", 34.0, 34.0, 118.0, "City_Glass_Blue", 3.7, 2,
+        antenna=True, fins=3, blades=2, lit=0.80)
+    add("tower", "City_Bldg_Tower_2", 38.0, 30.0, 92.0, "City_Concrete", 3.6, 3,
+        punched=True, billboard=True, blades=1, pitch=3.8, win_w=2.1, win_h=1.8, lit=0.78)
+    add("tower", "City_Bldg_Tower_3", 30.0, 30.0, 142.0, "City_Glass", 3.8, 2,
+        antenna=True, fins=4, glow_top="City_Tower_Cyan", lit=0.76)
+    add("tower", "City_Bldg_Tower_4", 36.0, 32.0, 80.0, "City_Concrete_Light", 3.6, 3,
+        punched=True, billboard=True, blades=2, pitch=3.9, win_w=2.2, win_h=1.8, lit=0.80)
+    add("tower", "City_Bldg_Tower_5", 30.0, 28.0, 104.0, "City_Glass_Blue", 3.7, 2,
+        antenna=True, setback=True, fins=2, blades=1, lit=0.78)
+    # mid-rises (8..14 floors): punched concrete / finned glass / balconied apartments
+    add("mid", "City_Bldg_Mid_1", 34.0, 28.0, 46.0, "City_Concrete", 3.8, 2,
+        punched=True, blades=1, sign_stack=2, lit=0.84)
+    add("mid", "City_Bldg_Mid_2", 32.0, 30.0, 40.0, "City_Concrete_Light", 3.8, 2,
+        punched=True, balconies=True, sign_stack=2, lit=0.82)
+    add("mid", "City_Bldg_Mid_3", 36.0, 28.0, 52.0, "City_Glass", 3.9, 2,
+        fins=3, billboard=True, blades=1, lit=0.80)
+    add("mid", "City_Bldg_Mid_4", 30.0, 28.0, 36.0, "City_Concrete", 3.8, 3,
+        punched=True, balconies=True, sign_stack=3, lit=0.84)
+    add("mid", "City_Bldg_Mid_5", 34.0, 26.0, 44.0, "City_Concrete_Dark", 3.8, 2,
+        fins=3, billboard=True, sign_stack=2, glow_top="City_Tower_Orange", lit=0.82)
+    # low blocks (3..5 floors, glowing shop pods, dense signage)
+    add("low", "City_Bldg_Low_1", 32.0, 26.0, 17.0, "City_Concrete", 4.0, 2,
+        punched=True, blades=2, pitch=3.6, win_w=2.0, win_h=1.9, lit=0.86)
+    add("low", "City_Bldg_Low_2", 28.0, 24.0, 14.0, "City_Concrete_Light", 4.0, 2,
+        punched=True, blades=1, sign_stack=2, pitch=3.4, win_w=1.8, win_h=1.8, lit=0.86)
+    add("low", "City_Bldg_Low_3", 34.0, 28.0, 20.0, "City_Concrete_Dark", 4.0, 3,
+        punched=True, blades=3, sign_stack=2, pitch=3.8, win_w=2.0, win_h=1.9, lit=0.84)
+    add("low", "City_Bldg_Low_4", 24.0, 24.0, 12.0, "City_Concrete", 3.8, 2,
+        punched=True, sign_stack=2, pitch=3.2, win_w=1.7, win_h=1.8, lit=0.86)
+    add("low", "City_Bldg_Low_5", 36.0, 26.0, 18.0, "City_Concrete_Light", 4.0, 2,
+        punched=True, billboard=True, blades=2, pitch=3.8, win_w=2.0, win_h=1.9, lit=0.85)
+    add("low", "City_Bldg_Low_6", 30.0, 22.0, 15.0, "City_Concrete_Dark", 4.0, 2,
+        punched=True, sign_stack=3, blades=1, pitch=3.4, win_w=1.8, win_h=1.8, lit=0.86)
     return arch
 
 
@@ -578,9 +743,10 @@ def _min_dist(X, Y, px, py):
     return out
 
 
-def build_buildings(tr):
+def build_buildings(tr, arch=None):
     info = {"buildings": 0, "plots": 0, "skipped_route": 0, "skipped_empty": 0, "by_kind": {}}
-    arch = _archetypes()
+    if arch is None:
+        arch = _archetypes()
 
     L.clear_zones_reset()
     for (ix, iy), lm in L.LANDMARKS.items():
@@ -620,9 +786,10 @@ def build_buildings(tr):
         pool = [a for a in arch if a["kind"] == kind]
         a = pool[int(rng.integers(0, len(pool)))]
         rot = int(rng.integers(0, 4))
-        hx, hy = (a["sx"], a["sy"]) if rot % 2 == 0 else (a["sy"], a["sx"])
-        jx = float(rng.uniform(-1.0, 1.0)) * max(0.0, 0.5 * (pl["pw"] - hx) - 3.0)
-        jy = float(rng.uniform(-1.0, 1.0)) * max(0.0, 0.5 * (pl["ph"] - hy) - 3.0)
+        hx = (a["sx"] if rot % 2 == 0 else a["sy"]) + 2.0 * a["bleed"]
+        hy = (a["sy"] if rot % 2 == 0 else a["sx"]) + 2.0 * a["bleed"]
+        jx = float(rng.uniform(-1.0, 1.0)) * max(0.0, 0.5 * (pl["pw"] - hx) - 2.5)
+        jy = float(rng.uniform(-1.0, 1.0)) * max(0.0, 0.5 * (pl["ph"] - hy) - 2.5)
         bx, by = pl["px"] + jx, pl["py"] + jy
         picks.append(dict(a=a, rot=rot, bx=bx, by=by, hx=hx, hy=hy,
                           zs=float(rng.uniform(0.88, 1.18))))
@@ -665,6 +832,70 @@ def build_buildings(tr):
             place("City_Station", _station_mesh(), (cx, cy, z))
     info["landmarks"] = [lm["name"] for lm in L.LANDMARKS.values()]
     info["clear_zones"] = len(L.CLEAR_ZONES)
+    return info
+
+
+# --------------------------------------------------------------------------
+# Outer perimeter ring: raised sidewalk plinth + a ring of buildings
+# --------------------------------------------------------------------------
+def build_outer(tr, arch):
+    """Raised perimeter plinth round the outside of the grid + outer building ring.
+
+    Fixes the empty plain beside the outer streets (the start straight's west side was
+    bare flat ground) and gives the outer-side street props a real sidewalk to stand on.
+    Buildings reuse the `City_Bldg_*` archetype meshes (no extra unique meshes) under
+    `City_OuterBldg_###`; every footprint is kept clear of both route layers and stays
+    inside the fine terrain rectangle.
+    """
+    info = {"pad_rects": 0, "plots": 0, "buildings": 0, "skipped_route": 0, "skipped_empty": 0, "by_kind": {}}
+    mb = C.MB()
+    for x0, x1, y0, y1 in L.outer_pad_rects():
+        mb.box((0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.5 * (L.PAD_Z + PAD_BOTTOM)),
+               (x1 - x0, y1 - y0, L.PAD_Z - PAD_BOTTOM), mat=0)
+        info["pad_rects"] += 1
+    mb.build("City_Outer_Pads", "Props", [P.material("City_Pave")], sharp_angle=35)
+
+    rng = np.random.default_rng(5151)
+    plots = L.outer_plots()
+    info["plots"] = len(plots)
+    picks = []
+    for pl in plots:
+        if rng.random() < 0.14:
+            info["skipped_empty"] += 1
+            continue
+        # lower, more residential ring: mostly mid / low with the odd tower
+        r = rng.random()
+        kind = "tower" if r < 0.20 else ("mid" if r < 0.64 else "low")
+        pool = [a for a in arch if a["kind"] == kind]
+        a = pool[int(rng.integers(0, len(pool)))]
+        rot = int(rng.integers(0, 4))
+        hx = (a["sx"] if rot % 2 == 0 else a["sy"]) + 2.0 * a["bleed"]
+        hy = (a["sy"] if rot % 2 == 0 else a["sx"]) + 2.0 * a["bleed"]
+        jx = float(rng.uniform(-1.0, 1.0)) * max(0.0, 0.5 * (pl["pw"] - hx) - OUTER_CLEAR_MARGIN)
+        jy = float(rng.uniform(-1.0, 1.0)) * max(0.0, 0.5 * (pl["ph"] - hy) - OUTER_CLEAR_MARGIN)
+        picks.append(dict(a=a, rot=rot, bx=pl["px"] + jx, by=pl["py"] + jy, hx=hx, hy=hy,
+                          zs=float(rng.uniform(0.82, 1.10))))
+
+    pts = []
+    for p in picks:
+        for sx_, sy_ in ((0.0, 0.0), (-1, -1), (1, -1), (1, 1), (-1, 1)):
+            pts.append((p["bx"] + sx_ * p["hx"] * 0.5, p["by"] + sy_ * p["hy"] * 0.5))
+    PX = np.array([p[0] for p in pts])
+    PY = np.array([p[1] for p in pts])
+    sl = tr.z <= L.STREET_GRADED_Z
+    d_sl = _min_dist(PX, PY, tr.x[sl], tr.y[sl])
+    d_el = _min_dist(PX, PY, tr.x[~sl], tr.y[~sl]) if (~sl).any() else np.full(len(PX), 1e9)
+    ok = ((d_sl > ROUTE_CLEAR) & (d_el > ELEV_CLEAR)).reshape(-1, 5).all(axis=1)
+
+    for p, good in zip(picks, ok):
+        if not good:
+            info["skipped_route"] += 1
+            continue
+        n = info["buildings"]
+        C.instance("City_OuterBldg_%03d" % n, p["a"]["mesh"], (p["bx"], p["by"], L.PAD_Z - 0.06),
+                   rot_z=p["rot"] * 0.5 * math.pi, scale=(1.0, 1.0, p["zs"]), coll_name="Props")
+        info["buildings"] += 1
+        info["by_kind"][p["a"]["kind"]] = info["by_kind"].get(p["a"]["kind"], 0) + 1
     return info
 
 
@@ -716,6 +947,8 @@ def build_skyline(tr):
 def build_city(tr):
     info = {}
     info["ground"] = build_ground(tr)
-    info["buildings"] = build_buildings(tr)
+    arch = _archetypes()
+    info["buildings"] = build_buildings(tr, arch)
+    info["outer"] = build_outer(tr, arch)
     info["skyline"] = build_skyline(tr)
     return info

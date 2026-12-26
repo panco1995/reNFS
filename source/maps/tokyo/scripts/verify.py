@@ -4,10 +4,13 @@
 
 Reads only the delivered files (no rebuild) and writes verify_report.json next to them.
 Every check is derived from the confirmed brief: a **closed** ~4.7 km Tokyo city circuit
-with an elevated expressway section (~11 m deck), **no guardrails** (open city map: the
-invisible collision barrier stays, the elevated deck carries low concrete parapets),
-street lattice with block pads / parks / lit buildings / neon / landmarks (Tokyo Tower,
-Skytree-style tower, main station), lots of night lights (emissive palette materials).
+with an elevated expressway section (~11 m deck), **visible street-circuit barriers**
+(`City_RaceBarrier` at the `COL_Barrier` line on every street-level sample; the elevated
+deck carries concrete parapets), street lattice with block pads / parks / lit buildings /
+neon / landmarks (Tokyo Tower, Skytree-style tower, main station), an outer perimeter
+ring of sidewalk plinth + buildings, dense street life (lamps, signals, vending, trees,
+utility poles + wires, parked cars, bus shelters, benches / bins / cabinets / signs) and
+lots of night lights (emissive palette materials).
 """
 import json
 import math
@@ -250,10 +253,43 @@ check("kerbs_red_and_white", kerbs is not None and set(km) == {"Kerb_Red", "Kerb
 bars = sorted(o.name for o in bpy.data.collections["Barriers"].all_objects)
 guard_like = [o.name for o in bpy.data.objects
               if "Guardrail" in o.name or "TireWall" in o.name or "PitWall" in o.name]
-check("open_city_no_guardrails",
-      bars == ["COL_Barrier"] and not guard_like and bpy.data.objects.get("Pit_Building") is None
-      and bpy.data.objects.get("Track_Deck_Rails") is None,
-      dict(barriers=bars, guardrail_like=guard_like))
+rb = bpy.data.objects.get("City_RaceBarrier")
+rb_detail = dict(present=rb is not None, barriers=bars, guardrail_like=guard_like)
+rb_ok = (bars == ["COL_Barrier", "City_RaceBarrier"] and not guard_like
+         and bpy.data.objects.get("Pit_Building") is None
+         and rb is not None and rb.type == "MESH")
+if rb is not None and rb.type == "MESH":
+    RVM = world_verts(rb)
+    ri = nearest(RVM, C)
+    rlat = ((RVM[:, :2] - C[ri, :2]) * N[ri]).sum(1)
+    rz = RVM[:, 2] - C[ri, 2]
+    rmat = sorted(m.name for m in rb.data.materials)
+    rb_cols = sorted(c.name for c in rb.users_collection)
+    cov_l = np.zeros(len(C), dtype=bool)
+    cov_r = np.zeros(len(C), dtype=bool)
+    cov_l[ri[rlat > 0]] = True
+    cov_r[ri[rlat < 0]] = True
+    street = SL_MASK & (C[:, 2] < 0.05)
+    high = C[:, 2] > 1.0
+    tr_ref = L.track()
+    line_err = np.abs(np.abs(rlat) - tr_ref.bar_off[ri])
+    rb_detail.update(
+        materials=rmat, collections=rb_cols, tris=tri_count(rb.data),
+        lat_abs=[round(float(np.abs(rlat).min()), 2), round(float(np.abs(rlat).max()), 2)],
+        z_rel=[round(float(rz.min()), 2), round(float(rz.max()), 2)],
+        cover_street_l=round(float(cov_l[street].mean()), 4),
+        cover_street_r=round(float(cov_r[street].mean()), 4),
+        cover_high=round(float((cov_l[high] | cov_r[high]).mean()), 4) if high.any() else 0.0,
+        max_line_error_m=round(float(line_err.max()), 3),
+    )
+    rb_ok = (rb_ok and rmat == ["City_Barrier_Red", "City_Barrier_White", "City_Parapet", "City_Steel"]
+             and rb_cols == ["Barriers"]
+             and float(np.abs(rlat).min()) > 5.85 and float(np.abs(rlat).max()) < 8.7
+             and float(rz.min()) <= -0.55 and 0.90 <= float(rz.max()) <= 1.45
+             and float(cov_l[street].mean()) > 0.97 and float(cov_r[street].mean()) > 0.97
+             and (float((cov_l[high] | cov_r[high]).mean()) < 0.03 if high.any() else True)
+             and float(line_err.max()) < 0.5)
+check("city_visible_race_barriers", rb_ok, rb_detail)
 
 
 def _seam_closed(ob):
@@ -572,6 +608,45 @@ if blds:
 check("city_buildings_instanced_clear", bl_ok, bl_detail)
 
 # --------------------------------------------------------------------------
+# outer perimeter ring: sidewalk plinth + ring of buildings outside the grid
+# --------------------------------------------------------------------------
+op = bpy.data.objects.get("City_Outer_Pads")
+oblds = [o for o in bpy.data.objects if o.name.startswith("City_OuterBldg_") and o.type == "MESH"]
+ou_detail = dict(pad_present=op is not None, buildings=len(oblds))
+ou_ok = (op is not None and op.type == "MESH" and len(oblds) >= 60)
+if op is not None and op.type == "MESH":
+    OPM = [m.name for m in op.data.materials]
+    OV = world_verts(op)
+    ou_detail.update(pad_materials=OPM, pad_tris=tri_count(op.data),
+                     pad_z=[round(float(OV[:, 2].min()), 2), round(float(OV[:, 2].max()), 2)],
+                     pad_x=[round(float(OV[:, 0].min()), 0), round(float(OV[:, 0].max()), 0)],
+                     pad_y=[round(float(OV[:, 1].min()), 0), round(float(OV[:, 1].max()), 0)],
+                     pad_min_dist_street=round(float(street_level_dist(OV[:, 0], OV[:, 1]).min()), 2))
+    ou_ok = (ou_ok and OPM == ["City_Pave"]
+             and abs(float(OV[:, 2].max()) - L.PAD_Z) < 0.01 and float(OV[:, 2].min()) < -0.5
+             and float(OV[:, 0].min()) < L.XS[0] and float(OV[:, 0].max()) > L.XS[-1]
+             and float(OV[:, 1].min()) < L.YS[0] and float(OV[:, 1].max()) > L.YS[-1]
+             and float(street_level_dist(OV[:, 0], OV[:, 1]).min()) > 5.5)
+if oblds:
+    corners = []
+    for o in oblds:
+        corners.append(np.array([list(o.matrix_world @ __import__("mathutils").Vector(c))
+                                 for c in o.bound_box]))
+    OK = np.vstack(corners)
+    o_sl = float(street_level_dist(OK[:, 0], OK[:, 1]).min())
+    o_el = float(elev_level_dist(OK[:, 0], OK[:, 1]).min())
+    o_out = bool(((np.abs(OK[:, 0]) > L.XS[-1]) | (np.abs(OK[:, 1]) > L.YS[-1])).all())
+    o_in_fine = bool(OK[:, 0].min() >= L.CITY_FINE[0] and OK[:, 0].max() <= L.CITY_FINE[1]
+                     and OK[:, 1].min() >= L.CITY_FINE[2] and OK[:, 1].max() <= L.CITY_FINE[3])
+    same_meshes = all(o.data.name in set(uniq_meshes) for o in oblds)
+    ou_detail.update(min_dist_street_route_m=round(o_sl, 2), min_dist_elev_route_m=round(o_el, 2),
+                     all_outside_grid=o_out, inside_fine_terrain=o_in_fine,
+                     reuse_archetype_meshes=bool(same_meshes),
+                     unique_meshes=len({o.data.name for o in oblds}))
+    ou_ok = ou_ok and o_sl > 8.3 and o_el > 12.7 and o_out and o_in_fine and same_meshes
+check("city_outer_ring", ou_ok, ou_detail)
+
+# --------------------------------------------------------------------------
 # landmarks: Tokyo Tower, Skytree, main station
 # --------------------------------------------------------------------------
 lm_detail = {}
@@ -656,6 +731,58 @@ if lamps and sigs and vend:
              and {"City_Lamp_Warm", "City_Lamp_Cool"} <= lamp_mats
              and {"City_Signal_Red", "City_Signal_Green"} <= sig_mats)
 check("city_street_props", pr_ok, pr_detail)
+
+# --------------------------------------------------------------------------
+# street props stand on real sidewalk pads (no floating lamps) + street life
+# --------------------------------------------------------------------------
+prop_prefixes = ("City_Lamp_", "City_Signal_", "City_Vending_", "City_StreetTree_",
+                 "City_Pole_", "City_BusStop_", "City_Bench_", "City_Bin_",
+                 "City_UtilityBox_", "City_RoadSign_")
+pobs = [o for o in bpy.data.objects if o.type == "MESH" and "_Mesh" not in o.name
+        and o.name.startswith(prop_prefixes)]
+pad_detail = dict(props=len(pobs))
+pad_ok = len(pobs) >= 1500
+if pobs:
+    ploc = np.array([list(o.matrix_world.translation) for o in pobs])
+    off_pad = [o.name for o, p in zip(pobs, ploc) if not L.pad_on(p[0], p[1])]
+    zdev = float(np.abs(ploc[:, 2] - L.PAD_Z).max())
+    pad_detail.update(off_pad=len(off_pad), off_pad_examples=off_pad[:8],
+                      max_z_dev=round(zdev, 3),
+                      min_dist_street_route_m=round(float(street_level_dist(ploc[:, 0], ploc[:, 1]).min()), 2))
+    pad_ok = pad_ok and not off_pad and zdev < 0.06
+check("city_props_on_sidewalk_pads", pad_ok, pad_detail)
+
+
+def _fam(prefix):
+    return [o for o in bpy.data.objects if o.type == "MESH"
+            and o.name.startswith(prefix) and "_Mesh" not in o.name]
+
+
+st_trees = _fam("City_StreetTree_")
+poles = _fam("City_Pole_")
+cars = _fam("City_ParkedCar_")
+buses = _fam("City_BusStop_")
+sets = (_fam("City_Bench_") + _fam("City_Bin_") + _fam("City_UtilityBox_") + _fam("City_RoadSign_"))
+wires = bpy.data.objects.get("City_Wires")
+life = dict(street_trees=len(st_trees), poles=len(poles), parked_cars=len(cars),
+            bus_stops=len(buses), clutter=len(sets),
+            wires=wires is not None and wires.type == "MESH")
+life_ok = (len(st_trees) >= 300 and len(poles) >= 250 and len(cars) >= 300
+           and len(buses) >= 12 and len(sets) >= 400 and wires is not None)
+if wires is not None and wires.type == "MESH":
+    WV = world_verts(wires)
+    life["wire_z"] = [round(float(WV[:, 2].min()), 2), round(float(WV[:, 2].max()), 2)]
+    life["wire_tris"] = tri_count(wires.data)
+    life_ok = life_ok and float(WV[:, 2].min()) > 7.6 and float(WV[:, 2].max()) < 9.4
+if st_trees and poles and buses and sets:
+    allp = np.array([list(o.matrix_world.translation) for o in st_trees + poles + buses + sets])
+    life["min_dist_street_route_m"] = round(float(street_level_dist(allp[:, 0], allp[:, 1]).min()), 2)
+    life_ok = life_ok and float(street_level_dist(allp[:, 0], allp[:, 1]).min()) > 8.0
+if cars:
+    cz = np.array([float(o.matrix_world.translation.z) for o in cars])
+    life["car_z_range"] = [round(float(cz.min()), 2), round(float(cz.max()), 2)]
+    life_ok = life_ok and float(cz.min()) > -0.30 and float(cz.max()) < 0.02
+check("city_street_life", life_ok, life)
 
 # --------------------------------------------------------------------------
 # nothing from the atoll / alpine / cliff sets leaks in

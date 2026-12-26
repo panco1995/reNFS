@@ -445,6 +445,50 @@ const NOISE := {
 	"City_Screen_Dark": {
 		"kind": "soft", "tile": 2.0, "rough": 1.5, "normal": 0.06,
 	},
+	# --- 东京城市（tokyo）街具扩件：赛道护栏漆面 / 停放车漆面 / 路牌 / 街道家具
+	#     （都是纯色件，叠 roughness 噪声 + 轻法线，保留 glb 原色）
+	"City_Barrier_White": {
+		"kind": "soft", "tile": 1.6, "rough": 1.15, "normal": 0.10, "metallic": 0.10,
+	},
+	"City_Barrier_Red": {
+		"kind": "soft", "tile": 1.6, "rough": 1.15, "normal": 0.10, "metallic": 0.10,
+	},
+	"City_Barrier_Yellow": {
+		"kind": "soft", "tile": 1.6, "rough": 1.15, "normal": 0.10, "metallic": 0.10,
+	},
+	"City_Car_White": {
+		"kind": "soft", "tile": 1.5, "rough": 0.85, "normal": 0.05, "metallic": 0.45,
+	},
+	"City_Car_Black": {
+		"kind": "soft", "tile": 1.5, "rough": 0.85, "normal": 0.05, "metallic": 0.55,
+	},
+	"City_Car_Silver": {
+		"kind": "soft", "tile": 1.5, "rough": 0.85, "normal": 0.05, "metallic": 0.75,
+	},
+	"City_Car_Red": {
+		"kind": "soft", "tile": 1.5, "rough": 0.85, "normal": 0.05, "metallic": 0.45,
+	},
+	"City_Car_Blue": {
+		"kind": "soft", "tile": 1.5, "rough": 0.85, "normal": 0.05, "metallic": 0.45,
+	},
+	"City_Car_Green": {
+		"kind": "soft", "tile": 1.5, "rough": 0.85, "normal": 0.05, "metallic": 0.45,
+	},
+	"City_Car_Taxi": {
+		"kind": "soft", "tile": 1.5, "rough": 0.85, "normal": 0.05, "metallic": 0.40,
+	},
+	"City_RoadSign_Blue": {
+		"kind": "soft", "tile": 1.2, "rough": 1.20, "normal": 0.08, "metallic": 0.20,
+	},
+	"City_RoadSign_Green": {
+		"kind": "soft", "tile": 1.2, "rough": 1.20, "normal": 0.08, "metallic": 0.20,
+	},
+	"City_RoadSign_Yellow": {
+		"kind": "soft", "tile": 1.2, "rough": 1.20, "normal": 0.08, "metallic": 0.20,
+	},
+	"City_Furniture_Light": {
+		"kind": "soft", "tile": 1.6, "rough": 1.25, "normal": 0.20, "metallic": 0.10,
+	},
 }
 
 ## 鱼群游动材质（按 glb 材质名，见 reef_swim.gdshader）。
@@ -605,6 +649,8 @@ const WET := {
 	"City_Parapet": {"rough": 0.68, "dark": 0.20, "clear": 0.28, "clear_rough": 0.22},
 	"City_Bridge": {"rough": 0.66, "dark": 0.24, "clear": 0.32, "clear_rough": 0.20},
 	"City_Pier": {"rough": 0.72, "dark": 0.20, "clear": 0.26, "clear_rough": 0.22},
+	"City_Barrier_White": {"rough": 0.62, "dark": 0.14, "clear": 0.45, "clear_rough": 0.16},
+	"City_Barrier_Red": {"rough": 0.62, "dark": 0.14, "clear": 0.45, "clear_rough": 0.16},
 }
 
 

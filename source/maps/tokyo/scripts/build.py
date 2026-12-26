@@ -23,6 +23,7 @@ if _LIB not in sys.path:
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 
+import barriers  # noqa: E402
 import blender_kit as C  # noqa: E402
 import city  # noqa: E402
 import expressway  # noqa: E402
@@ -85,6 +86,10 @@ def build_scene(opt):
     ex = expressway.build_expressway(tr)
     manifest["expressway"] = ex["info"]
     print("[build] expressway %.1fs" % (time.time() - t0))
+
+    rb, rb_info = barriers.build_race_barriers(tr)
+    manifest["race_barrier"] = rb_info
+    print("[build] race barriers %.1fs" % (time.time() - t0))
 
     ct = city.build_city(tr)
     manifest["city"] = ct

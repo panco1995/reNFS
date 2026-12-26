@@ -88,6 +88,18 @@ BUILD_MARGIN = SIDEWALK_W  # m, buildings keep this far inside the block edge
 XS = [-560.0, -420.0, -280.0, -140.0, 0.0, 140.0, 280.0, 420.0, 560.0]
 YS = [-700.0, -560.0, -420.0, -280.0, -140.0, 0.0, 140.0, 280.0, 420.0, 560.0, 700.0]
 
+# R 22 street-corner pad cut (city.py cuts the block pad round the fillet arc).
+# NB: the fillet radius itself is CORNER_R (22.0 m) further down — keep these names distinct.
+PAD_CUT_DC = 16.0          # m, arc centre inside the pad from a filleted pad corner
+PAD_CUT_R = 13.6           # m, kept quarter-disc radius (fillet 22 - 7.2 kerb - 1.2 margin)
+
+# Outer perimeter ring: a raised sidewalk plinth wrapped round the outside of the
+# outermost streets, so the grid edge is a built-up city edge instead of an empty plain
+# (and the outer-side street lamps stand on a real sidewalk).  Sits inside CITY_FINE.
+OUTER_PAD_FROM = 6.0       # m, outside the outer street centreline (= carriageway edge)
+OUTER_PAD_W = 60.0         # m, ring depth (sidewalk strip + outer building plots)
+OUTER_PLOT = 52.0          # m, outer building plot size
+
 # Block indices (ix between XS[ix]..XS[ix+1], iy between YS[iy]..YS[iy+1])
 PARK_BLOCKS = {(1, 5), (5, 1), (2, 7), (6, 8)}
 # Landmark plots: block index -> (name, clear radius)
@@ -101,6 +113,7 @@ LANDMARKS = {
 # Expressway geometry
 # --------------------------------------------------------------------------
 ELEV_Z = 11.0              # m, expressway deck height above the street
+ELEV_Z0 = 0.30             # m, route samples above this carry the expressway deck/parapet
 CORNER_R = 22.0            # m, street corner fillet radius
 RAMP_R = 140.0             # m, on-ramp quarter circle radius
 EXPRESS_R = 280.0          # m, big elevated sweep radius
@@ -247,7 +260,7 @@ class Track:
         zc = np.interp(self.s, ks, vz)
         self.z = smooth_periodic(zc, 8, passes=2)
         self.z = np.maximum(self.z, 0.0)
-        self.elev = self.z > 0.30                       # expressway structure samples
+        self.elev = self.z > ELEV_Z0                    # expressway structure samples
 
         self.deck = np.zeros(n, dtype=bool)
         self.deck_f = np.zeros(n)
@@ -264,8 +277,12 @@ class Track:
         self.clear_l = np.full(n, CLEAR)
         self.clear_r = np.full(n, CLEAR)
         # invisible collision barrier: wider in the street corners, tucked just outside
-        # the carriageway on the expressway (before the low concrete parapet)
-        elev_soft = smoothstep(0.5, 3.0, self.z)
+        # the carriageway on the expressway (before the low concrete parapet).  The deck
+        # (and with it the parapet at lat 6.35..6.85) starts wherever z > 0.30, so the
+        # barrier must already be inside the parapet face there — otherwise the car can
+        # clip through the lower ramp parapet and only stop at an invisible wall outside
+        # the deck edge.
+        elev_soft = smoothstep(0.04, ELEV_Z0, self.z)
         self.bar_off = BAR_OFF + BAR_CORNER_EXTRA * self.corner - 1.2 * elev_soft
 
     # -- queries ---------------------------------------------------------
@@ -365,6 +382,115 @@ def in_city_grid(x, y, margin=40.0):
             & (y >= YS[0] - margin) & (y <= YS[-1] + margin))
 
 
+# --------------------------------------------------------------------------
+# Sidewalk pads: where a street prop can actually stand
+# --------------------------------------------------------------------------
+_cuts_cache = None
+
+
+def corner_cuts():
+    """Blocks whose pad is cut back round a street-level fillet arc.
+
+    Returns {(ix, iy): [(pad corner x, pad corner y, eu, ev), ...]} — the pad-local
+    axes (eu, ev) point into the block from the cut corner.  One block can carry two
+    cuts (two consecutive R 22 right-hand corners, e.g. block (3, 9)).
+    """
+    global _cuts_cache
+    if _cuts_cache is not None:
+        return _cuts_cache
+    out = {}
+    tr = track()
+    blocks = block_rects()
+    for f in route_fillets():
+        if f["R"] <= 0.0:
+            continue
+        ccx, ccy = float(f["centre"][0]), float(f["centre"][1])
+        idx = int(np.argmin((tr.x - ccx) ** 2 + (tr.y - ccy) ** 2))
+        if float(tr.z[idx]) > STREET_GRADED_Z:
+            continue                                  # elevated fillet: flies over the blocks
+        for b in blocks:
+            if not (b["x0"] < ccx < b["x1"] and b["y0"] < ccy < b["y1"]):
+                continue
+            fx, fy = float(f["corner"][0]), float(f["corner"][1])
+            corners = [(b["x0"], b["y0"]), (b["x0"], b["y1"]), (b["x1"], b["y0"]), (b["x1"], b["y1"])]
+            px, py = min(corners, key=lambda c: (c[0] - fx) ** 2 + (c[1] - fy) ** 2)
+            eu = 1.0 if px == b["x0"] else -1.0
+            ev = 1.0 if py == b["y0"] else -1.0
+            lst = out.setdefault((b["ix"], b["iy"]), [])
+            if not any(abs(c[0] - px) < 1e-6 and abs(c[1] - py) < 1e-6 for c in lst):
+                lst.append((px, py, eu, ev))
+            break
+    _cuts_cache = out
+    return out
+
+
+def outer_pad_rects():
+    """The four raised pad strips of the outer perimeter ring (x0, x1, y0, y1)."""
+    wx0 = XS[0] - OUTER_PAD_FROM - OUTER_PAD_W
+    wx1 = XS[0] - OUTER_PAD_FROM
+    ex0 = XS[-1] + OUTER_PAD_FROM
+    ex1 = XS[-1] + OUTER_PAD_FROM + OUTER_PAD_W
+    sy0 = YS[0] - OUTER_PAD_FROM - OUTER_PAD_W
+    sy1 = YS[0] - OUTER_PAD_FROM
+    ny0 = YS[-1] + OUTER_PAD_FROM
+    ny1 = YS[-1] + OUTER_PAD_FROM + OUTER_PAD_W
+    return [
+        (wx0, wx1, sy0, ny1),                 # west strip (covers SW / NW corners)
+        (ex0, ex1, sy0, ny1),                 # east strip (covers SE / NE corners)
+        (wx1, ex0, ny0, ny1),                 # north strip
+        (wx1, ex0, sy0, sy1),                 # south strip
+    ]
+
+
+def outer_plots():
+    """Outer-ring building plots (52 m square) along the perimeter pad."""
+    plots = []
+    half = OUTER_PLOT * 0.5
+    wx0 = XS[0] - OUTER_PAD_FROM - OUTER_PAD_W
+    ex1 = XS[-1] + OUTER_PAD_FROM + OUTER_PAD_W
+    sy0 = YS[0] - OUTER_PAD_FROM - OUTER_PAD_W
+    ny1 = YS[-1] + OUTER_PAD_FROM + OUTER_PAD_W
+    x_mid = 0.5 * (XS[0] - OUTER_PAD_FROM - OUTER_PAD_W + XS[0] - OUTER_PAD_FROM)   # centre of west band
+    for side in (-1.0, 1.0):
+        cx = side * abs(x_mid)
+        for cy in np.linspace(sy0 + half + 2.0, ny1 - half - 2.0, 27):
+            plots.append(dict(px=float(cx), py=float(cy), pw=OUTER_PLOT, ph=OUTER_PLOT, side="x"))
+    y_mid = 0.5 * (YS[0] - OUTER_PAD_FROM - OUTER_PAD_W + YS[0] - OUTER_PAD_FROM)
+    x_lo = XS[0] - OUTER_PAD_FROM + half + 2.0
+    x_hi = XS[-1] + OUTER_PAD_FROM - half - 2.0
+    for side in (-1.0, 1.0):
+        cy = side * abs(y_mid)
+        for cx in np.linspace(x_lo, x_hi, 20):
+            plots.append(dict(px=float(cx), py=float(cy), pw=OUTER_PLOT, ph=OUTER_PLOT, side="y"))
+    return plots
+
+
+def in_outer_pad(x, y):
+    """True if (x, y) lies on the outer perimeter sidewalk plinth."""
+    for x0, x1, y0, y1 in outer_pad_rects():
+        if x0 <= x <= x1 and y0 <= y <= y1:
+            return True
+    return False
+
+
+def pad_on(x, y, outer=True):
+    """True if (x, y) lies on a raised sidewalk pad (block pad minus corner cuts, or
+    the outer perimeter ring) — i.e. a street prop placed at z = PAD_Z stands on it."""
+    x = float(x)
+    y = float(y)
+    cuts = corner_cuts()
+    for b in block_rects():
+        if b["x0"] <= x <= b["x1"] and b["y0"] <= y <= b["y1"]:
+            for (px, py, eu, ev) in cuts.get((b["ix"], b["iy"]), ()):
+                u = (x - px) * eu
+                v = (y - py) * ev
+                if u < PAD_CUT_DC and v < PAD_CUT_DC:
+                    if (u - PAD_CUT_DC) ** 2 + (v - PAD_CUT_DC) ** 2 > PAD_CUT_R ** 2:
+                        return False
+            return True
+    return in_outer_pad(x, y) if outer else False
+
+
 def elev_samples(tr):
     """(x, y, z) of the samples that carry the elevated expressway structure."""
     m = tr.elev if hasattr(tr, "elev") else (tr.z > 0.30)
@@ -457,10 +583,11 @@ def terrain_masks(X, Y, Z=None):
     X = np.asarray(X, dtype=np.float64)
     Y = np.asarray(Y, dtype=np.float64)
     sd = street_distance(X, Y)
-    ing = in_city_grid(X, Y, margin=30.0)
+    ing = in_city_grid(X, Y, margin=OUTER_PAD_FROM + OUTER_PAD_W + 4.0)
     road_grid = smoothstep(STREET_HALF + 2.0, STREET_HALF - 0.5, sd)
-    road = np.where(ing, road_grid, 1.0)
-    park = np.zeros(X.shape, dtype=np.float64)
+    road = np.where(ing, road_grid, 0.0)
+    # outside the outer ring: dark park belt instead of a flat asphalt plain
+    park = np.where(ing, 0.0, 1.0).astype(np.float64)
     for (ix, iy) in PARK_BLOCKS:
         x0, x1 = XS[ix] + BLOCK_EDGE, XS[ix + 1] - BLOCK_EDGE
         y0, y1 = YS[iy] + BLOCK_EDGE, YS[iy + 1] - BLOCK_EDGE

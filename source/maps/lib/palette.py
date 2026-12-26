@@ -153,6 +153,23 @@ SPECS = {
     "City_Tower_Steel": dict(color=(0.72, 0.73, 0.75), rough=0.50, metallic=0.55, srgb=True),
     "City_Sign_Dark": dict(color=(0.04, 0.045, 0.05), rough=0.50, srgb=True),
     "City_Screen_Dark": dict(color=(0.03, 0.035, 0.04), rough=0.35, srgb=True),
+    # street circuit barrier: painted red / white panels on the concrete plinth
+    "City_Barrier_White": dict(color=(0.84, 0.84, 0.82), rough=0.46, srgb=True),
+    "City_Barrier_Red": dict(color=(0.72, 0.07, 0.05), rough=0.46, srgb=True),
+    "City_Barrier_Yellow": dict(color=(0.82, 0.64, 0.06), rough=0.48, srgb=True),
+    # parked cars on the city streets (paint / glass / tail reflectors)
+    "City_Car_White": dict(color=(0.78, 0.79, 0.80), rough=0.30, metallic=0.35, srgb=True),
+    "City_Car_Black": dict(color=(0.035, 0.037, 0.045), rough=0.28, metallic=0.40, srgb=True),
+    "City_Car_Silver": dict(color=(0.50, 0.52, 0.56), rough=0.28, metallic=0.70, srgb=True),
+    "City_Car_Red": dict(color=(0.50, 0.06, 0.05), rough=0.30, metallic=0.35, srgb=True),
+    "City_Car_Blue": dict(color=(0.08, 0.15, 0.32), rough=0.30, metallic=0.35, srgb=True),
+    "City_Car_Green": dict(color=(0.10, 0.26, 0.16), rough=0.30, metallic=0.35, srgb=True),
+    "City_Car_Taxi": dict(color=(0.62, 0.52, 0.16), rough=0.32, metallic=0.30, srgb=True),
+    # street signs (blue guidance / green expressway / yellow warning) + street furniture
+    "City_RoadSign_Blue": dict(color=(0.05, 0.16, 0.48), rough=0.42, srgb=True),
+    "City_RoadSign_Green": dict(color=(0.04, 0.30, 0.16), rough=0.42, srgb=True),
+    "City_RoadSign_Yellow": dict(color=(0.80, 0.64, 0.05), rough=0.45, srgb=True),
+    "City_Furniture_Light": dict(color=(0.66, 0.67, 0.68), rough=0.62, srgb=True),
     # ---- tokyo night city: emissive windows / neon / lamps / signals / beacons ----------
     "City_Window_Warm": dict(color=(1.0, 0.86, 0.62), rough=0.30,
                              emission=(1.0, 0.74, 0.38, 1.5)),
