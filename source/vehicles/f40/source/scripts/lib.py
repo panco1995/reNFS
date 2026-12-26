@@ -199,14 +199,53 @@ def shade(obj, angle=None, smooth=True):
         obj.data.set_sharp_from_angle(angle=math.radians(angle))
 
 
-def apply_boolean_diff(target, cutter):
-    """Apply an exact boolean difference and remove the cutter."""
+def apply_boolean(target, cutter, operation="DIFFERENCE", material_mode="INDEX"):
+    """Apply an exact boolean and remove the cutter.
+
+    material_mode="TRANSFER" carries the cutter's material slots onto the new
+    cut faces (used for dark vent pockets / door jambs); "INDEX" keeps the
+    target's slot 0 on every new face.
+    """
     mod = target.modifiers.new("BooleanCut", "BOOLEAN")
-    mod.operation = "DIFFERENCE"
+    mod.operation = operation
     mod.solver = "EXACT"
     mod.object = cutter
+    mod.material_mode = material_mode
     apply_modifier(target, mod)
     bpy.data.objects.remove(cutter, do_unlink=True)
+
+
+def apply_boolean_diff(target, cutter):
+    """Apply an exact boolean difference and remove the cutter."""
+    apply_boolean(target, cutter, "DIFFERENCE", "INDEX")
+
+
+def normalize_materials(obj):
+    """Drop unused / duplicate material slots and remap polygon indices.
+
+    Booleans with material_mode="TRANSFER" append a slot per cut; two cuts with
+    the same material (or a copy that no longer uses a slot) would otherwise
+    leave duplicated / dead slots behind.  Slot order follows first use, so the
+    paint slot stays at index 0.
+    """
+    me = obj.data
+    old = list(me.materials)
+    if not old:
+        return
+    used = {p.material_index for p in me.polygons}
+    order = []
+    remap = {}
+    for i, m in enumerate(old):
+        if m is None or i not in used:
+            continue
+        remap[i] = len(order)
+        order.append(m)
+    indices = [remap.get(p.material_index, 0) for p in me.polygons]
+    me.materials.clear()
+    for m in order:
+        me.materials.append(m)
+    for p, i in zip(me.polygons, indices):
+        p.material_index = i
 
 
 def frame_matrix(origin, z_axis, x_hint=(1, 0, 0)):

@@ -2,6 +2,11 @@
 
 No brand marks/logos anywhere: blank hood, blank centre caps, plain tail panel
 and steering pad, no badges or lettering.
+
+Doors: the panels and hinge empties come from body.build_doors(); the shut seams
+and the handles built here are parented to Door_xx_Hinge so they swing with the
+door.  The two triangular hood vents are real pockets cut into Body_Shell with
+these transverse slats laid inside them.
 """
 import bpy
 import math
@@ -266,11 +271,28 @@ def build_front(M, bvh):
 
 
 # ----------------------------------------------------------------------------
-# Side details: skirts, side intakes, door seams, handles, fuel door, wipers
+# Side details: skirts, door seams/handles, fuel door, wipers
+#
+# The side intakes and the horizontal side molding are gone (the reference keeps
+# the flank clean behind the door); the door shut seams stay and are now hung on
+# the Door_xx_Hinge empties so they travel with the separate door panels.
 # ----------------------------------------------------------------------------
 def build_side_details(M, bvh):
     col_aero = COL["aero"]
     col_trim = COL["trim"]
+    import body as body_mod
+    DOOR_Y_FRONT = body_mod.DOOR_Y_FRONT
+    DOOR_Z_BOT, DOOR_Z_TOP = body_mod.DOOR_Z_BOT, body_mod.DOOR_Z_TOP
+
+    def to_hinge(obj, side):
+        """Hang a door part (seam curve / handle) on the door hinge empty."""
+        hinge = bpy.data.objects.get(f"Door_{side}_Hinge")
+        if hinge is None:
+            return obj
+        obj.parent = hinge
+        obj.matrix_parent_inverse = Matrix.Identity(4)
+        obj.location = Vector(obj.location) - Vector(hinge.location)
+        return obj
 
     for sx, side in ((1, "L"), (-1, "R")):
         # thin black lower rocker strip along the sill (reference keeps the
@@ -279,54 +301,35 @@ def build_side_details(M, bvh):
                         M["Trim_Black"], col_aero, nu=28, nv=6)
         sk["assembly"] = "aero"
 
-        # upper side intake behind the door, under the beltline (reference side
-        # view: y 0.47 -> 0.69, mouth 0.13 tall at z 0.60..0.73)
-        side_wedge(bvh, f"SideIntake_{side}_Frame", sx, 0.468, 0.692, 0.674, 0.664,
-                   0.006, 0.070, 0.004, M["Trim_Black"], col_aero, nu=16, nv=6)["assembly"] = "aero"
-        side_wedge(bvh, f"SideIntake_{side}_Mesh", sx, 0.494, 0.676, 0.672, 0.664,
-                   0.004, 0.056, 0.007, M["Intake_Dark"], col_aero, nu=16, nv=6)["assembly"] = "aero"
-        # lower scallop feeding the engine bay ahead of the rear wheel arch
-        # (reference: point at y 0.47, mouth at y 0.80 spanning z 0.25..0.41)
-        side_wedge(bvh, f"SideIntakeLower_{side}_Frame", sx, 0.468, 0.795, 0.346, 0.330,
-                   0.006, 0.082, 0.004, M["Trim_Black"], col_aero, nu=16, nv=6)["assembly"] = "aero"
-        side_wedge(bvh, f"SideIntakeLower_{side}_Mesh", sx, 0.494, 0.778, 0.344, 0.330,
-                   0.004, 0.066, 0.007, M["Intake_Dark"], col_aero, nu=16, nv=6)["assembly"] = "aero"
-
-        # horizontal black side molding from the front arch to the rear arch
-        # (reference side view: constant z = 0.458 line across door + quarter)
-        mo = side_patch(bvh, f"SideMolding_{side}", sx, 0.075, 0.458, 0.850, 0.0055, 0.002,
-                        M["Door_Seam"], col_trim, nu=30, nv=3)
-        mo["assembly"] = "trim"
-
         # door shut seams: straight front edge, curved rear edge (the reference
-        # door leans forward toward the sill) and a low bottom seam at z = 0.225
-        DOOR_Z_BOT, DOOR_Z_TOP = 0.225, 0.742
+        # door leans forward toward the sill) and a low bottom seam — all hung on
+        # the door hinge so they swing with Door_L / Door_R
         pts = []
         for i in range(17):
             z = lerp(DOOR_Z_BOT, DOOR_Z_TOP, i / 16)
-            loc, nrm = side_hit(bvh, sx, -0.650, z)
+            loc, nrm = side_hit(bvh, sx, DOOR_Y_FRONT, z)
             x = loc.x if loc is not None else sx * 0.90
-            pts.append((x + sx * 0.004, -0.650, z))
+            pts.append((x + sx * 0.004, DOOR_Y_FRONT, z))
         c = polyline_curve(f"DoorSeam_{side}_Front", pts, 0.0045, col_trim, M["Door_Seam"])
         c["assembly"] = "trim"
-        rear_curve = [(0.500, 0.744), (0.494, 0.700), (0.486, 0.640), (0.474, 0.580),
-                      (0.458, 0.520), (0.436, 0.460), (0.406, 0.400), (0.368, 0.345),
-                      (0.322, 0.295), (0.272, 0.252), (0.232, 0.228)]
+        to_hinge(c, side)
         pts = []
-        for (yy, z) in rear_curve:
+        for (yy, z) in body_mod.DOOR_REAR_CURVE:
             loc, nrm = side_hit(bvh, sx, yy, z)
             x = loc.x if loc is not None else sx * 0.90
             pts.append((x + sx * 0.004, yy, z))
         c = polyline_curve(f"DoorSeam_{side}_Rear", pts, 0.0045, col_trim, M["Door_Seam"])
         c["assembly"] = "trim"
+        to_hinge(c, side)
         pts = []
         for i in range(14):
-            y = lerp(-0.650, 0.235, i / 13)
+            y = lerp(DOOR_Y_FRONT, body_mod.DOOR_REAR_CURVE[-1][0], i / 13)
             loc, nrm = side_hit(bvh, sx, y, DOOR_Z_BOT)
             x = loc.x if loc is not None else sx * 0.90
             pts.append((x + sx * 0.004, y, DOOR_Z_BOT))
         c = polyline_curve(f"DoorSeam_{side}_Bottom", pts, 0.0045, col_trim, M["Door_Seam"])
         c["assembly"] = "trim"
+        to_hinge(c, side)
 
         # flush black door handle near the rear of the door
         loc, _ = side_hit(bvh, sx, 0.360, 0.660)
@@ -334,6 +337,7 @@ def build_side_details(M, bvh):
         h = make_box(f"DoorHandle_{side}", (0.020, 0.135, 0.030), (hx, 0.360, 0.660),
                      col_trim, M["Trim_Black"], bevel=0.009, segs=2)
         h["assembly"] = "trim"
+        to_hinge(h, side)
 
         # four vertical engine-bay vent slots on the rear quarter panel
         for k in range(4):
@@ -357,7 +361,6 @@ def build_side_details(M, bvh):
     c["assembly"] = "trim"
 
     # two windscreen wipers parked on the glass, conforming to the canopy
-    import body as body_mod
     for sx, side in ((1, "L"), (-1, "R")):
         piv = body_mod.canopy_point(-0.876, sx * 0.60, 0.010)
         tip = body_mod.canopy_point(-0.828, sx * 0.16, 0.015)
@@ -614,20 +617,23 @@ def build_plates(M, bvh):
     front["assembly"] = "plate"
 
 def build_hood_vents(M, bvh):
-    """Two small triangular NACA vents on the bonnet (reference front / 3/4 views)."""
+    """Transverse slats sitting in the two recessed triangular bonnet vents.
+
+    The pockets themselves (26 mm deep, Intake_Dark walls + floor) are cut into
+    Body_Shell in body.build_body_shell(); here four slim blades per vent span
+    the triangle at 12 / 34 / 56 / 78 % of its length, crowns 4 mm under the
+    bonnet skin, so the vents read as recessed louvres rather than flat decals.
+    """
     col = COL["aero"]
+    import body as body_mod
     for sx, side in ((1, "L"), (-1, "R")):
-        xc = sx * 0.310
-
-        def fn(u01, v01, xc=xc):
-            u = u01                      # 0 = rear edge, 1 = forward apex
-            y = lerp(-1.440, -1.585, u)
-            hw = 0.050 * (1.0 - u)
-            x = xc + hw * (2.0 * v01 - 1.0)
-            loc, _ = top_hit(bvh, x, y)
-            z = (loc.z if loc is not None else 0.70) + 0.004
-            return Vector((x, y, z))
-
-        v = grid_mesh(f"HoodVent_{side}", fn, 14, 6, col, M["Intake_Dark"],
-                      outward_hint=(0, 0, 1))
-        v["assembly"] = "aero"
+        xc = sx * body_mod.HOOD_VENT_XC
+        for k, u in enumerate((0.12, 0.34, 0.56, 0.78)):
+            y = lerp(body_mod.HOOD_VENT_Y0, body_mod.HOOD_VENT_Y1, u)
+            hw = body_mod.HOOD_VENT_HW * (1.0 - u) - 0.001
+            loc, _ = top_hit(bvh, xc, y)
+            zf = loc.z if loc is not None else body_mod.hood_vent_floor_z(xc, y)
+            bar = make_box(f"HoodVent_{side}_Slat_{k + 1}", (2.0 * hw, 0.007, 0.028),
+                           (xc, y, zf + 0.008), col, M["Intake_Slat"],
+                           bevel=0.0025, segs=2)
+            bar["assembly"] = "aero"

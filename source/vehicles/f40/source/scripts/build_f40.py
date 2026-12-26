@@ -250,12 +250,13 @@ No brand marks
   discs, tail panel is plain dark mesh, steering wheel pad is plain leather.
 
 Collections (under Ferrari_F40)
-  01_Body_Shell                 Body_Shell, Canopy_RoofAndPillars
+  01_Body_Shell                 Body_Shell, Door_L/R (+ Door_L/R_Hinge empties),
+                                Canopy_RoofAndPillars
   02_Glazing                    Windshield_Glass, SideWindow_L/R_Glass, RearWindow_Glass
-  03_Trim_And_Seals             windscreen/side/rear seals, curved door seams, side molding,
-                                handle, fuel door, wipers
-  04_Aero_And_Vents             sill strips, two shaped side intakes, hood vents, engine lid
-                                louvre grille under the backlight
+  03_Trim_And_Seals             windscreen/side/rear seals, door shut seams (hung on the
+                                hinges), door handles, fuel door, wipers
+  04_Aero_And_Vents             sill strips, two recessed triangular hood vents with slats,
+                                engine lid louvre grille under the backlight
   05_Lighting                   raked rectangular headlights (lens/housing/twin square lamps),
                                 4 round tail lamps (amber outer / red inner) + reverse lamps, side markers
   06_Mirrors                    painted rectangular housings, black bezels, mirror glass, stalks
@@ -270,8 +271,13 @@ Collections (under Ferrari_F40)
 
 Editability tips
   * Each wheel can be moved/rotated as a unit through Wheel_xx_Root (origin at hub centre).
-  * Body_Shell is a watertight lofted shell with cockpit tub and four wheel arches cut
-    by exact booleans, then bevelled; paint is a clear-coated procedural Rosso Corsa red.
+  * Each door is a separate panel (Door_L / Door_R) parented to Door_xx_Hinge on the front
+    edge; rotate the hinge empty about Z to swing it open (the seam curves and handle
+    follow).  The door apertures and the two hood vent pockets are cut out of Body_Shell
+    by exact booleans.
+  * Body_Shell is a watertight lofted shell with cockpit tub, four wheel arches and two
+    hood vent pockets cut by exact booleans, then bevelled; paint is a clear-coated
+    procedural Rosso Corsa red.
   * Materials live in the Materials tab: Paint_RossoCorsa, Glass_Windscreen /
     Glass_Tinted_Auto, Headlight_ClearLens, TailLight_Red/Amber/Clear, Tire_Rubber,
     Rim_Silver, Chrome_Polished, Brake_Caliper_Red, Interior_Leather_Black,
@@ -295,6 +301,7 @@ def main():
     body = body_mod.build_body_shell(M)
     body_mod.build_canopy(M)
     bvh = body_mod.build_bvh(body)
+    body_mod.build_doors(M, bvh)
     details.build_headlights(M, bvh)
     details.build_front(M, bvh)
     details.build_side_details(M, bvh)

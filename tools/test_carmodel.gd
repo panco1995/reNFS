@@ -148,6 +148,52 @@ func _interior_summary(body: Node3D, spec: Dictionary) -> Dictionary:
 	}
 
 
+## 车门：GLB 里 Door_xx_Hinge 下挂门板 / 把手 / 门缝曲线，合并车身时整棵子树
+## 必须保持独立（并进静态车身就转不动），CarDoors 转开 / 关回要真的动。
+## 没有独立门零件的车（其余四辆）直接跳过。
+func _test_doors(cid: String, merged_body: Node3D, raw_body: Node3D) -> void:
+	if merged_body.find_child("Door_L_Hinge", true, false) == null:
+		return
+	var hinges := {"L": null, "R": null}
+	for tag in ["L", "R"]:
+		var h := merged_body.find_child("Door_%s_Hinge" % tag, true, false) as Node3D
+		if h == null:
+			_fail("%s: Door_%s_Hinge missing after merge" % [cid, tag])
+			continue
+		hinges[tag] = h
+		if h.find_child("Door_%s" % tag, true, false) == null:
+			_fail("%s: Door_%s panel is not under Door_%s_Hinge (merged away?)" % [cid, tag, tag])
+		if h.find_child("DoorHandle_%s" % tag, true, false) == null:
+			_fail("%s: DoorHandle_%s is not under the hinge" % [cid, tag])
+		if h.find_child("DoorSeam_%s_Rear" % tag, true, false) == null:
+			_fail("%s: DoorSeam_%s_Rear is not under the hinge" % [cid, tag])
+		if raw_body.find_child("Door_%s_Hinge" % tag, true, false) == null:
+			_fail("%s: Door_%s_Hinge missing from the raw GLB tree" % [cid, tag])
+	var doors := CarDoors.build(hinges)
+	if not doors.available():
+		_fail("%s: CarDoors sees no hinges" % cid)
+		return
+	var panel := merged_body.find_child("Door_L", true, false) as Node3D
+	if panel == null:
+		return
+	var closed_box := _aabb_in_space(merged_body, panel)
+	doors.set_open(true)
+	doors.update(1.0)
+	if absf(doors.open_fraction() - 1.0) > 0.001:
+		_fail("%s: door did not reach full open (%.3f)" % [cid, doors.open_fraction()])
+	var open_box := _aabb_in_space(merged_body, panel)
+	if open_box.position.distance_to(closed_box.position) < 0.05:
+		_fail("%s: opening the door did not move the panel (%s -> %s)" % [cid, str(closed_box), str(open_box)])
+	doors.set_open(false)
+	doors.update(1.0)
+	if absf(doors.open_fraction()) > 0.001:
+		_fail("%s: door did not close (%.3f)" % [cid, doors.open_fraction()])
+	var reclosed_box := _aabb_in_space(merged_body, panel)
+	if reclosed_box.position.distance_to(closed_box.position) > 1e-4:
+		_fail("%s: closing the door did not return it (%s vs %s)" % [cid, str(reclosed_box), str(closed_box)])
+	_ok("%s: doors (%d hinges) open %.2f and close again" % [cid, hinges.size(), doors.open_fraction()])
+
+
 func _test_car(cid: String) -> void:
 	var spec: Dictionary = CarSpecs.CARS[cid]
 	var glb := str(spec.glb)
@@ -184,6 +230,10 @@ func _test_car(cid: String) -> void:
 		_fail("%s: interior_meshes is empty" % cid)
 	if (merged["body"] as Node).find_child("Body_Shell", true, false) == null:
 		_fail("%s: Body_Shell node missing after merge" % cid)
+
+	# 2b) 车门（只有带独立门零件的车，目前是 F40）：铰链 / 门板 / 把手 / 门缝合并后
+	#     都还在铰链下，CarDoors 能把门转开再关回去（门没门零件时直接跳过）
+	_test_doors(cid, merged["body"] as Node3D, raw["body"] as Node3D)
 
 	# 3) 灯光通道：合并前有的通道合并后必须还在，左右都不能丢
 	var raw_ch := _lamp_channels(cid, raw["body"] as Node3D)

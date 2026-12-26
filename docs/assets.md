@@ -33,7 +33,7 @@ make test-map            # Godot 侧模型地图门禁（MAP=atoll|alpine|cliff|
 
 - 源码在 `source/vehicles/<id>/`（`.blend` + `source/scripts/build_*.py`），导出的 GLB 在 `assets/vehicles/<id>/exports/*.glb`；目录带 `.gdignore` 是因为 Godot 扫到 `.blend` 会调 Blender 导入器，没有 Blender 的环境会中断整条导入队列。
 - 导出：`make vehicles`（`tools/export_vehicles.py` 在 Blender 里删影棚、曲线转 Mesh、应用旋转缩放、Smart UV、压平程序化材质连线后导出 GLB，不改源 `.blend`）。导出后跑 `godot --headless --path . --import` 重新导入，再跑 `make gaps` 重测轮拱余量。
-- 加载约定（朝向、轮组拆分、左右重排、驾驶位、车漆、清漆层）见 [`assets/vehicles/README.md`](../assets/vehicles/README.md) 与 `scripts/core/car_model.gd`。
+- 加载约定（朝向、轮组拆分、左右重排、驾驶位、车漆、清漆层）见 [`assets/vehicles/README.md`](../assets/vehicles/README.md) 与 `scripts/core/car_model.gd`。车门：GLB 里带 `Door_<L|R>_Hinge` 子树的车（目前只有 F40）由 `CarModel` 保持独立，`CarDoors`（`scripts/game/car_doors.gd`）按可改键动作 `doors`（默认 F）同步开关两扇门，详见 [`blender-godot.md`](blender-godot.md)。
 - 车辆缩略图：`make art`（`tools/render_art.gd`）→ `generated/ui/car_<id>.png`。地图的 3 张实机景色照不在这里出（`<id>_shot_1..3.png` 来自 `make map-shot`）。选车页左侧列表现在是文字选项，不用这批缩略图。
 
 ### 车辆数据来源

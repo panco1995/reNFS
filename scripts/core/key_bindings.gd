@@ -29,6 +29,7 @@ const ACTIONS := {
 	"hazard": [KEY_H],
 	"reset": [KEY_R],
 	"camera_cycle": [KEY_V],
+	"doors": [KEY_F],
 }
 
 ## 不改键的系统动作：暂停键固定 Esc。

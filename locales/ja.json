@@ -59,6 +59,8 @@
   "toast.photo_off": "車視点に戻る",
   "toast.rain_light": "小雨 —— 路面が濡れています",
   "toast.rain_heavy": "大雨 —— 路面が滑りやすい",
+  "toast.doors_open": "ドアを開けた",
+  "toast.doors_closed": "ドアを閉めた",
 
   "camera.close": "近距離追従",
   "camera.far": "遠距離追従",
@@ -156,5 +158,6 @@
   "keys.action.indicator_right": "右ウインカー",
   "keys.action.hazard": "ハザードランプ",
   "keys.action.reset": "車をリセット",
-  "keys.action.camera_cycle": "カメラ切替"
+  "keys.action.camera_cycle": "カメラ切替",
+  "keys.action.doors": "ドア"
 }

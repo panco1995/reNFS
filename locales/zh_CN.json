@@ -59,6 +59,8 @@
   "toast.photo_off": "回到车上视角",
   "toast.rain_light": "小雨 —— 路面湿滑",
   "toast.rain_heavy": "大雨 —— 路面很滑，注意打滑",
+  "toast.doors_open": "车门已打开",
+  "toast.doors_closed": "车门已关闭",
 
   "camera.close": "近身追尾",
   "camera.far": "远景追尾",
@@ -156,5 +158,6 @@
   "keys.action.indicator_right": "右转向灯",
   "keys.action.hazard": "双闪灯",
   "keys.action.reset": "重置车辆",
-  "keys.action.camera_cycle": "切换视角"
+  "keys.action.camera_cycle": "切换视角",
+  "keys.action.doors": "车门"
 }

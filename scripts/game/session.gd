@@ -65,6 +65,8 @@ var camera: CameraRig
 var lights: CarLights
 ## 车内动态件（方向盘转动 / 仪表指针 / 驾驶位眼点），见 car_interior.gd。
 var interior: CarInterior
+## 车门开关（独立门板绕铰链转，F40 才有），见 car_doors.gd。
+var doors: CarDoors
 ## 车辆视觉特效（0 物理改动、只读物理状态）：胎痕 / 胎烟 + 扬尘 + 水雾 / 尾气 + 回火 / 撞墙火花。
 ## 见 skid_marks.gd / wheel_fx.gd / exhaust_fx.gd / impact_fx.gd。
 var skid_marks: SkidMarks
@@ -794,6 +796,9 @@ func _build_vehicle() -> bool:
 		float(spec.get("max_rpm", 8000.0)),
 		float(spec.get("gauge_speed_full", 320.0)),
 		spec.get("cockpit_eye", Vector3.ZERO))
+	## 车门：门板 / 把手 / 门缝都挂在铰链空物体下，按 door 键绕竖直轴开关。
+	## 没有独立门零件的车拿到空壳（available() == false，按键不响）。
+	doors = CarDoors.build(car.get("doors", {}))
 	# --- 车辆视觉特效（不碰物理）：胎痕 / 胎烟 + 扬尘 + 水雾 / 尾气 + 回火 / 撞墙火花
 	#     胎宽按 vehicle.wheel_array 的顺序（FL/FR/RL/RR，见 vehicle.gd::initialize）
 	var fx_widths: Array = []
@@ -1159,6 +1164,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("hazard") and is_active and lights != null:
 		lights.toggle_hazard()
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("doors") and is_active and doors != null and doors.available():
+		var opened := doors.toggle()
+		toast.emit(I18n.t("toast.doors_open" if opened else "toast.doors_closed"))
+		get_viewport().set_input_as_handled()
 
 func _physics_process(delta: float) -> void:
 	if not is_active or vehicle == null or not vehicle.is_ready:
@@ -1247,6 +1256,8 @@ func _process(delta: float) -> void:
 		## 刹车灯跟物理刹车踏板（倒挡时油门/刹车输入会互换，brake_input 仍是
 		## 真正踩刹车那一路）；倒车灯跟真实挡位。
 		lights.update(delta, vehicle.brake_input > 0.05, vehicle.current_gear == -1)
+	if doors != null:
+		doors.update(delta)
 
 # ------------------------------------------------------------ start countdown
 

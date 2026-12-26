@@ -61,6 +61,8 @@ static func set_render_layer(node: Node) -> void:
 ##   "paint_originals": Array[Color],   # 与 paint_materials 一一对应的 GLB 原厂车漆色
 ##   "interior_meshes": Array[Node3D],  # 内饰网格（合并后的内饰节点 + 保持独立的那些），
 ##                                      # 座舱视角外可以整组处理（阴影已关）
+##   "doors": Dictionary,               # 车门铰链空物体 { "L": Node3D, "R": Node3D }，
+##                                      # 只有带独立车门零件的车才有（F40）；开门动画见 car_doors.gd
 ##   "path": String,
 ## }
 ##
@@ -133,6 +135,7 @@ static func build_from_packed(glb_path: String, packed: PackedScene, car_id: Str
 		"paint_originals": paint_originals,
 		"interior_meshes": interior_meshes,
 		"exhaust_tips": exhaust_tips,
+		"doors": _collect_doors(scene_root),
 		"path": glb_path,
 	}
 
@@ -230,6 +233,17 @@ static func _extract_wheel(scene_root: Node3D, wroot: Node3D, tag: String) -> Di
 		"width": width,
 		"node": holder,
 	}
+
+
+## 车门铰链空物体（Door_L_Hinge / Door_R_Hinge，挂在场景根下）。只有带独立
+## 车门零件的车（F40）才有；其余车返回空字典，CarDoors.build 得到空壳。
+static func _collect_doors(scene_root: Node3D) -> Dictionary:
+	var out := {}
+	for tag in ["L", "R"]:
+		var hinge := scene_root.get_node_or_null("Door_%s_Hinge" % tag) as Node3D
+		if hinge != null:
+			out[tag] = hinge
+	return out
 
 
 ## 子树的包围盒（相对 parent 坐标系）。
@@ -381,20 +395,23 @@ static func _merge_scene(scene_root: Node3D, car_id: String) -> Array:
 
 
 static func _collect_merge_groups(node: Node, xf: Transform3D, car_id: String,
-		groups: Dictionary, interior_out: Array) -> void:
+		groups: Dictionary, interior_out: Array, keep: bool = false) -> void:
 	for c in node.get_children():
 		if not (c is Node3D):
-			_collect_merge_groups(c, xf, car_id, groups, interior_out)
+			_collect_merge_groups(c, xf, car_id, groups, interior_out, keep)
 			continue
 		var n3 := c as Node3D
 		var nm := str(n3.name)
 		## 轮组子树在 _merge_wheel 里各自合并（四个轮独立旋转）
 		if nm.begins_with("Wheel_") and nm.ends_with("_Root"):
 			continue
+		## 车门子树（Door_xx_Hinge 下的门板 / 把手 / 门缝曲线）整棵保持独立：
+		## 开门动画是绕铰链空物体转，并进静态车身就转不动了（见 car_doors.gd）
+		var child_keep := keep or (nm.begins_with("Door_") and nm.ends_with("_Hinge"))
 		var cxf := xf * n3.transform
 		if c is MeshInstance3D and (c as MeshInstance3D).mesh != null:
 			var mi := c as MeshInstance3D
-			if _keep_separate(nm):
+			if child_keep or _keep_separate(nm):
 				if nm.begins_with("Interior_"):
 					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 					interior_out.append(mi)
@@ -409,7 +426,7 @@ static func _collect_merge_groups(node: Node, xf: Transform3D, car_id: String,
 			(g["entries"] as Array).append({"mi": mi, "xf": cxf})
 			(g["names"] as Array).append(nm)
 			groups[key] = g
-		_collect_merge_groups(c, cxf, car_id, groups, interior_out)
+		_collect_merge_groups(c, cxf, car_id, groups, interior_out, child_keep)
 
 
 ## 一个零件该进哪个合并组（见 _merge_scene 的粒度说明）。

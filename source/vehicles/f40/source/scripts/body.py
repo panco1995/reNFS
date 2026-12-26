@@ -4,8 +4,9 @@ import math
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 from lib import (COL, deg, clamp, lerp, hermite, catmull_chain, new_mesh,
-                 ensure_outward, add_bevel, shade, apply_boolean_diff, make_cylinder,
-                 grid_mesh, polyline_curve, frame_matrix, extrude_polygon, make_box)
+                 ensure_outward, add_bevel, shade, apply_boolean_diff, apply_boolean,
+                 normalize_materials, make_cylinder, grid_mesh, polyline_curve,
+                 frame_matrix, extrude_polygon, make_box)
 
 # ----------------------------------------------------------------------------
 # Published F40 dimensions (metres, +X left (L) / -X right (R), Y length front = -Y, Z up)
@@ -167,6 +168,69 @@ def body_half_section(y):
     return top + side[1:]
 
 
+# ----------------------------------------------------------------------------
+# Door aperture (shared with details.py: seam curves and the handle hang off the
+# same outline and follow the door when it swings)
+# ----------------------------------------------------------------------------
+DOOR_Y_FRONT = -0.650
+DOOR_Z_BOT = 0.225
+DOOR_Z_TOP = 0.744
+# curved rear edge of the door (bottom -> top); the reference door leans
+# forward toward the sill
+DOOR_REAR_CURVE = [(0.500, 0.744), (0.494, 0.700), (0.486, 0.640), (0.474, 0.580),
+                   (0.458, 0.520), (0.436, 0.460), (0.406, 0.400), (0.368, 0.345),
+                   (0.322, 0.295), (0.272, 0.252), (0.232, 0.225)]
+# flank slab carved out for the door: from x = 0.70 (inboard of the deepest
+# point of the flank inside the outline — the shoulder roll at the front-top
+# corner reaches x = 0.733) out past the skin (max 0.954)
+DOOR_X_IN = 0.700
+DOOR_X_OUT = 1.150
+DOOR_HINGE_Z = 0.480
+
+
+def door_outline_yz():
+    """Closed (y, z) outline of the door aperture, counter-clockwise."""
+    pts = [(DOOR_Y_FRONT, DOOR_Z_BOT), (DOOR_REAR_CURVE[-1][0], DOOR_Z_BOT)]
+    pts += list(reversed(DOOR_REAR_CURVE))
+    pts.append((DOOR_REAR_CURVE[0][0], DOOR_Z_TOP))
+    pts.append((DOOR_Y_FRONT, DOOR_Z_TOP))
+    return pts
+
+
+# ----------------------------------------------------------------------------
+# Hood vent pockets: two triangular NACA recesses in the bonnet
+# ----------------------------------------------------------------------------
+# Same triangle the old flat HoodVent_L/R patch covered: rear edge y = -1.440
+# half-width 0.050, forward apex y = -1.585, centred on x = ±0.310.
+HOOD_VENT_XC = 0.310
+HOOD_VENT_Y0 = -1.440
+HOOD_VENT_Y1 = -1.585
+HOOD_VENT_HW = 0.050
+HOOD_VENT_DEPTH = 0.026
+# bonnet skin plane across the vent patch (probed on body_half_section):
+# z falls 0.311 m/m toward the nose, rises 0.037 m/m outboard of the centreline
+HOOD_VENT_Z0 = 0.6982
+HOOD_VENT_DZ_DY = 0.311
+HOOD_VENT_DZ_DX = 0.037
+
+
+def hood_vent_floor_z(x, y):
+    """Pocket floor height: 26 mm under the bonnet skin."""
+    return (HOOD_VENT_Z0 + HOOD_VENT_DZ_DY * (y - HOOD_VENT_Y0)
+            + HOOD_VENT_DZ_DX * (abs(x) - HOOD_VENT_XC) - HOOD_VENT_DEPTH)
+
+
+def _hood_vent_cutter(side, sx, M):
+    xc = sx * HOOD_VENT_XC
+    pts = [(xc - HOOD_VENT_HW, HOOD_VENT_Y0), (xc + HOOD_VENT_HW, HOOD_VENT_Y0),
+           (xc, HOOD_VENT_Y1)]
+    verts = [(x, y, hood_vent_floor_z(x, y)) for (x, y) in pts]
+    verts += [(x, y, 1.0) for (x, y) in pts]
+    faces = [(2, 1, 0), (3, 4, 5), (0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)]
+    return new_mesh(f"_cutter_vent_{side}", verts, faces, COL["body"], M["Intake_Dark"],
+                    smooth=False, recalc=True)
+
+
 def build_body_shell(M):
     col = COL["body"]
     nst = 101
@@ -218,6 +282,14 @@ def build_body_shell(M):
     body.name = "Body_Shell"
     body.data.name = "Body_Shell"
 
+    # triangular hood vents: real shallow recesses (26 mm deep) cut into the
+    # bonnet; the cutter's Intake_Dark is transferred onto the pocket floor and
+    # walls, the transverse slats are built in details.build_hood_vents()
+    for sx, side in ((1, "L"), (-1, "R")):
+        apply_boolean(body, _hood_vent_cutter(side, sx, M), "DIFFERENCE", "TRANSFER")
+    normalize_materials(body)
+    shade(body, 44.0)
+
     # dark wheel-well liners (upper partial arch shells) + inner backs
     for axle, col_name, tag in ((FRONT_AXLE, "front", "F"), (REAR_AXLE, "rear", "R")):
         for sx, side in ((1, "L"), (-1, "R")):
@@ -232,6 +304,61 @@ def build_body_shell(M):
                               r - 0.010, u_in - 0.004, COL["chassis"], M["Intake_Dark"])
             back["assembly"] = "chassis"
     return body
+
+
+def _door_cutter(name, sx, M, mat):
+    """Prism over the door outline in (y, z), spanning the flank slab."""
+    pts = door_outline_yz()
+    xc = sx * 0.5 * (DOOR_X_IN + DOOR_X_OUT)
+    # local X -> world Y, local Y -> world Z, local Z -> world X
+    frame = Matrix(((0, 0, 1, xc), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+    h = 0.5 * (DOOR_X_OUT - DOOR_X_IN)
+    return extrude_polygon(name, pts, -h, h, frame, COL["body"], mat, bevel=0.0, segs=1)
+
+
+def build_doors(M, bvh):
+    """Cut the door apertures out of Body_Shell and lift out Door_L / Door_R.
+
+    Runs after build_bvh (the BVH is a snapshot of the closed shell, so the trim
+    ray-casts still see the flank) and before details.build_side_details, which
+    parents the seam curves and the door handle to the hinge empties.  Each door
+    is a copy of the finished shell intersected with the door prism; the hinge
+    empty sits on the front edge (vertical axis) so rotating it swings the door.
+    """
+    body = bpy.data.objects["Body_Shell"]
+    col = COL["body"]
+    for sx, side in ((1, "L"), (-1, "R")):
+        loc, nrm, idx, dist = bvh.ray_cast(Vector((sx * 3.0, DOOR_Y_FRONT, DOOR_HINGE_Z)),
+                                           Vector((-sx, 0, 0)))
+        hinge_x = loc.x if loc is not None else sx * 0.90
+        hinge = bpy.data.objects.new(f"Door_{side}_Hinge", None)
+        col.objects.link(hinge)
+        hinge.empty_display_type = "PLAIN_AXES"
+        hinge.empty_display_size = 0.12
+        hinge.location = (hinge_x, DOOR_Y_FRONT, DOOR_HINGE_Z)
+        hinge["assembly"] = "body"
+
+        door = body.copy()
+        door.data = body.data.copy()
+        col.objects.link(door)
+        door.name = f"Door_{side}"
+        door.data.name = f"Door_{side}"
+        # paint on the outer skin; Trim_Black lands on the cut edge and the
+        # flat inner face (door inner trim when the door swings open)
+        apply_boolean(door, _door_cutter(f"_cutter_door_slab_{side}", sx, M, M["Trim_Black"]),
+                      "INTERSECT", "TRANSFER")
+        normalize_materials(door)
+        shade(door, 44.0)
+        door.parent = hinge
+        door.matrix_parent_inverse = Matrix.Identity(4)
+        door.location = -Vector(hinge.location)
+        door["assembly"] = "body"
+
+        # open the aperture in the shell; recess walls become dark jambs
+        apply_boolean(body, _door_cutter(f"_cutter_door_{side}", sx, M, M["Trim_Black"]),
+                      "DIFFERENCE", "TRANSFER")
+    normalize_materials(body)
+    shade(body, 44.0)
 
 
 def _arch_shell(name, sx, cx, cy, cz, r, u_in, u_out, col, mat, a0=-24.0, a1=204.0, n=44):
@@ -662,5 +789,9 @@ def build_canopy(M):
 
 
 def build_bvh(body):
-    deps = bpy.context.evaluated_depsgraph_get()
-    return BVHTree.FromObject(body, deps)
+    """Snapshot BVH of the body skin (taken before the door apertures are cut,
+    so every trim ray-cast still sees the closed flank)."""
+    me = body.data
+    verts = [tuple(v.co) for v in me.vertices]
+    polys = [tuple(p.vertices) for p in me.polygons]
+    return BVHTree.FromPolygons(verts, polys)
