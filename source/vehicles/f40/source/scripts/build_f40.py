@@ -9,9 +9,9 @@ Environment variables:
   F40_RENDER=1       with full: render the four delivery views in ./renders
   F40_SAMPLES=96     Cycles samples for delivery renders
 
-Reference policy: reference/f40 (public published dimensions 4.358 x 1.972 x
-1.124 m, wheelbase 2.450 m, tracks 1.591 / 1.606 m) is used only for
-proportion calibration. No OBJ, MTL or texture from any reference directory is
+Reference policy: the six-view reference sheet (4.374 x 1.985 x 1.120 m,
+wheelbase 2.450 m; published F40 4.358 x 1.972 x 1.124 m; tracks 1.591 /
+1.606 m) is used only for proportion and feature calibration. No OBJ, MTL or texture from any reference directory is
 imported. No brand logo, crest, badge or lettering is modelled anywhere on
 the car.
 """
@@ -153,18 +153,18 @@ def write_manifest(root, cams):
     lines = []
     lines.append("# Ferrari F40 (1987, logo-free) — Parts Manifest\n")
     lines.append("Built from scratch in Blender from procedural meshes and procedural PBR materials. "
-                 "Public published F40 dimensions (4.358 × 1.972 × 1.124 m, wheelbase 2.450 m, "
-                 "tracks 1.591 / 1.606 m) were used for proportion calibration only; no OBJ/MTL/texture "
+                 "The reference six-view sheet (4.374 × 1.985 × 1.120 m, wheelbase 2.450 m, "
+                 "tracks 1.591 / 1.606 m) was used for shape and proportion calibration; no OBJ/MTL/texture "
                  "from any reference directory is present in the scene. "
                  "**No brand logo, crest, badge or lettering is modelled anywhere** (blank hood, blank "
                  "wheels, plain centre caps, plain tail panel, no plate text).\n")
     lines.append("## Overall check\n")
     lines.append(f"- Overall bounding box (model only, including mirrors and wing): "
                  f"**{size.x:.3f} m (W) × {size.y:.3f} m (L) × {size.z:.3f} m (H)** "
-                 f"(published F40 1.972 × 4.358 × 1.124 m)")
+                 f"(reference sheet 1.985 × 4.374 × 1.120 m; published F40 1.972 × 4.358 × 1.124 m)")
     lines.append(f"- X range: {mn.x:.4f} … {mx.x:.4f} m; Y range: {mn.y:.4f} … {mx.y:.4f} m "
                  f"(front = −Y); Z range: {mn.z:.4f} … {mx.z:.4f} m (tyres on Z = 0)")
-    lines.append("- Wheelbase: 2.450 m (front axle Y = −1.230 m, rear axle Y = +1.220 m); "
+    lines.append("- Wheelbase: 2.450 m (front axle Y = −1.143 m, rear axle Y = +1.307 m, per the sheet); "
                  "tyre R = 0.322 m front / 0.333 m rear; front 235 mm / rear 335 mm wide; "
                  "wheel centres X = ±0.7955 m (front, track 1.591 m) and ±0.8030 m (rear, track 1.606 m).")
     lines.append(f"- Object totals in `Ferrari_F40`: **{part_count} parts** "
@@ -234,8 +234,9 @@ def add_readme_datablock():
     txt.write("""FERRARI F40 (1987, logo-free) - from-scratch procedural rebuild
 ===========================================================================
 Units: metres. Axes: +X = car left (L), -X = car right (R), -Y = front, +Z = up. Ground plane Z = 0.
-Wheelbase 2.450 m; tyres on Z = 0; overall ~1.97 x 4.36 x 1.12 m
-(published F40: 1.972 x 4.358 x 1.124 m; tracks 1.591 / 1.606 m).
+Wheelbase 2.450 m; tyres on Z = 0; overall 1.985 x 4.374 x 1.120 m per the
+six-view sheet (published F40: 1.972 x 4.358 x 1.124 m; tracks 1.591 / 1.606 m).
+Front axle Y = -1.143 m, rear axle Y = +1.307 m.
 
 Source policy
   Public published dimensions were used for proportion calibration only
@@ -251,18 +252,21 @@ No brand marks
 Collections (under Ferrari_F40)
   01_Body_Shell                 Body_Shell, Canopy_RoofAndPillars
   02_Glazing                    Windshield_Glass, SideWindow_L/R_Glass, RearWindow_Glass
-  03_Trim_And_Seals             windscreen/side/rear seals, door seams, handles, fuel door, wipers
-  04_Aero_And_Vents             side skirts, side intakes, engine lid louvre grille
-  05_Lighting                   rectangular headlights (lens/housing/twin lamps), 4 round tail lamps, markers
+  03_Trim_And_Seals             windscreen/side/rear seals, curved door seams, side molding,
+                                handle, fuel door, wipers
+  04_Aero_And_Vents             sill strips, two shaped side intakes, hood vents, engine lid
+                                louvre grille under the backlight
+  05_Lighting                   raked rectangular headlights (lens/housing/twin square lamps),
+                                4 round tail lamps (amber outer / red inner) + reverse lamps, side markers
   06_Mirrors                    painted rectangular housings, black bezels, mirror glass, stalks
   07_Wheels/Wheel_FL|FR|RL|RR   each wheel has a Root empty + 14 mesh parts
   08_Interior                   dash, two-dial binnacle, triple aux gauges, steering wheel, bucket seats,
                                 console with open gate shifter, bulkhead, door cards
   09_Chassis_And_Undertray      undertray, side rails, wheel-well liners/backs
-  10_Exhaust                    twin central round tips, throats, pipes, hangers
-  11_Rear_Wing                  high blade, tall endplates, uprights, feet
+  10_Exhaust                    three central round tips (x = -0.10 / 0 / +0.10), throats, pipes, hangers
+  11_Rear_Wing                  high blade carried by tall endplates (no inboard uprights)
   12_Front_Bumper_And_Lip       centre + side intakes, slats, chin splitter, side markers
-  13_Rear_Diffuser              valance, diffuser lip, 5 fins, tail panel
+  13_Rear_Diffuser              exhaust housing, diffuser lip, 5 fins, tail panels
 
 Editability tips
   * Each wheel can be moved/rotated as a unit through Wheel_xx_Root (origin at hub centre).
@@ -297,8 +301,9 @@ def main():
     details.build_mirrors(M)
     details.build_engine_lid_and_wing(M, bvh)
     details.build_rear(M, bvh)
-    details.build_plates(M)
+    details.build_plates(M, bvh)
     details.build_hood_seam(M, bvh)
+    details.build_hood_vents(M, bvh)
     details.build_chassis(M)
     interior.build_all(M)
     wheels_mod.build_all_wheels(M)
@@ -310,9 +315,9 @@ def main():
     # metadata stored inside the .blend
     scene["f40_title"] = "Ferrari F40 (1987, logo-free) - from-scratch rebuild"
     scene["f40_units"] = "metres; +X left (L), -Y front, +Z up; tyres on Z=0"
-    scene["f40_reference_policy"] = "public F40 dimensions (4.358x1.972x1.124 m, wheelbase 2.450 m) only; no OBJ/textures imported"
+    scene["f40_reference_policy"] = "six-view sheet (4.374x1.985x1.120 m, wheelbase 2.450 m) + published F40 dimensions only; no OBJ/textures imported"
     scene["f40_brand_marks"] = "none: no crest, badge, lettering, plate text or wheel cap logo"
-    root["reference_used"] = "public published F40 dimensions and wheelbase/track figures only"
+    root["reference_used"] = "six-view reference sheet and published F40 dimensions / wheelbase / track figures only"
     root["axis_convention"] = "+X left (L), -X right (R), -Y front, +Z up, metres"
     root["brand_marks"] = "none (logo-free rebuild convention)"
     add_readme_datablock()

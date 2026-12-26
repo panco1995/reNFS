@@ -26,7 +26,7 @@ extends SceneTree
 ## godot --headless --fixed-fps 60 --path . -s res://tools/test_carmodel.gd
 
 const ROLES := ["headlight", "headlight_soft", "drl", "red", "reverse", "ind_left", "ind_right"]
-## 合并后整车上屏网格节点数的上限（实测 28~40，合并前 220~297）。
+## 合并后整车上屏网格节点数的上限（实测 28~40，合并前 220~308）。
 const MAX_NODES := 60
 
 var _fails := 0

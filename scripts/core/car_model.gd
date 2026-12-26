@@ -339,7 +339,7 @@ static func _keep_separate(node_name: String) -> bool:
 
 ## 把车身里共用同一材质的零件合并成少量 MeshInstance3D（每个节点按材质分 surface）。
 ##
-## 为什么：GLB 保留的是建模零件树 —— 五辆车 220~297 个 MeshInstance3D，每个
+## 为什么：GLB 保留的是建模零件树 —— 五辆车 220~308 个 MeshInstance3D，每个
 ## 只有 1 个 surface、全部投阴影。实机（atoll + GT1 静止）量到车本身占 **~865
 ## 个 draw call**（全帧 1372 的 63%），三角形却只有 20 万：瓶颈是节点数不是面数。
 ##

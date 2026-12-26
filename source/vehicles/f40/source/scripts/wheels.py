@@ -221,11 +221,14 @@ def build_wheel(M, side, axle_tag, cx, cy, cz, R, rimR, W, col_root, col_wheel):
 
 
 def build_all_wheels(M):
+    # axle positions come from body.py so the arches and the hubs stay in sync
+    import body as body_mod
+    fy, ry = body_mod.FRONT_AXLE["y"], body_mod.REAR_AXLE["y"]
     specs = [
-        ("FL", "L", "F", 0.7955, -1.230, 0.322, 0.322, 0.216, 0.235, "fl"),
-        ("FR", "R", "F", 0.7955, -1.230, 0.322, 0.322, 0.216, 0.235, "fr"),
-        ("RL", "L", "R", 0.8030, 1.220, 0.333, 0.333, 0.220, 0.335, "rl"),
-        ("RR", "R", "R", 0.8030, 1.220, 0.333, 0.333, 0.220, 0.335, "rr"),
+        ("FL", "L", "F", 0.7955, fy, 0.322, 0.322, 0.216, 0.235, "fl"),
+        ("FR", "R", "F", 0.7955, fy, 0.322, 0.322, 0.216, 0.235, "fr"),
+        ("RL", "L", "R", 0.8030, ry, 0.333, 0.333, 0.220, 0.335, "rl"),
+        ("RR", "R", "R", 0.8030, ry, 0.333, 0.333, 0.220, 0.335, "rr"),
     ]
     roots = []
     col_root = COL["wheels"]

@@ -11,33 +11,64 @@ from lib import (COL, deg, clamp, lerp, hermite, catmull_chain, new_mesh,
 # Published F40 dimensions (metres, +X left (L) / -X right (R), Y length front = -Y, Z up)
 # 4.358 x 1.972 x 1.124 m; wheelbase 2.450 m; tracks 1.591 / 1.606 m
 # ----------------------------------------------------------------------------
-Y_FRONT = -2.179
-Y_REAR = 2.179
-FRONT_AXLE = dict(y=-1.230, z=0.322, cx=0.7955, R=0.322, W=0.235, rimR=0.216, arch=0.352)
-REAR_AXLE = dict(y=1.220, z=0.333, cx=0.8030, R=0.333, W=0.335, rimR=0.220, arch=0.366)
+Y_FRONT = -2.187
+Y_REAR = 2.187
+# Reference six-view sheet (4374 mm overall, 1985 mm wide, 1120 mm high, 2450 mm
+# wheelbase): the axles sit back of centre - front overhang 1044 mm, rear 858 mm.
+FRONT_AXLE = dict(y=-1.143, z=0.322, cx=0.7955, R=0.322, W=0.235, rimR=0.216, arch=0.352)
+REAR_AXLE = dict(y=1.307, z=0.333, cx=0.8030, R=0.333, W=0.335, rimR=0.220, arch=0.366)
 
-# (y, half-width, shoulder z, centerline z, fender-crest z, bottom z)
+# (y, half-width, shoulder z, centerline z, fender-crest z, sill z)
+#
+# Re-measured off the six-view sheet with the ground at the tyre contact patch
+# (the first pass used the sill as the ground and came out 7% tall): the nose is
+# a 0.18 m high blade, the bonnet climbs to a crest of 0.80 just ahead of the
+# cowl, the waist at the doors is 0.915 between 0.992 front fenders and 0.986
+# rear haunches, the rear deck flank band rides a uniform ~50 mm under the
+# fastback glass edge (0.90 at y = 0.95, 0.87 at y = 1.307) and slides to a flat
+# 0.84 tail with no crest of its own.  The sill
+# (the bottom edge of the side seen in profile) sits at 0.112 under the cabin;
+# the floor pan is 42 mm lower and hidden behind it.
 BODY_TABLE = [
-    (-2.179, 0.660, 0.400, 0.350, 0.400, 0.135),
-    (-2.120, 0.760, 0.442, 0.382, 0.442, 0.118),
-    (-2.020, 0.845, 0.486, 0.415, 0.490, 0.108),
-    (-1.880, 0.905, 0.538, 0.452, 0.552, 0.104),
-    (-1.700, 0.945, 0.606, 0.502, 0.630, 0.102),
-    (-1.470, 0.968, 0.672, 0.552, 0.702, 0.102),
-    (-1.230, 0.976, 0.722, 0.602, 0.752, 0.102),
-    (-0.980, 0.978, 0.758, 0.678, 0.784, 0.102),
-    (-0.700, 0.975, 0.788, 0.758, 0.800, 0.102),
-    (-0.380, 0.972, 0.812, 0.802, 0.820, 0.102),
-    (-0.020, 0.970, 0.828, 0.822, 0.834, 0.102),
-    (0.360, 0.972, 0.843, 0.838, 0.848, 0.102),
-    (0.720, 0.980, 0.856, 0.850, 0.862, 0.104),
-    (1.050, 0.986, 0.863, 0.856, 0.868, 0.106),
-    (1.220, 0.986, 0.866, 0.858, 0.870, 0.108),
-    (1.480, 0.984, 0.864, 0.856, 0.866, 0.112),
-    (1.740, 0.976, 0.855, 0.846, 0.858, 0.120),
-    (1.960, 0.952, 0.836, 0.822, 0.840, 0.136),
-    (2.110, 0.910, 0.806, 0.788, 0.810, 0.160),
-    (2.179, 0.858, 0.772, 0.750, 0.776, 0.186),
+    (-2.187, 0.450, 0.150, 0.176, 0.180, 0.114),
+    (-2.100, 0.600, 0.300, 0.395, 0.407, 0.148),
+    (-2.040, 0.745, 0.360, 0.446, 0.458, 0.143),
+    (-1.940, 0.815, 0.420, 0.497, 0.509, 0.132),
+    (-1.840, 0.855, 0.465, 0.543, 0.555, 0.122),
+    (-1.740, 0.892, 0.510, 0.589, 0.601, 0.115),
+    (-1.640, 0.918, 0.550, 0.629, 0.641, 0.112),
+    (-1.540, 0.944, 0.585, 0.665, 0.677, 0.112),
+    (-1.440, 0.970, 0.615, 0.695, 0.707, 0.112),
+    (-1.340, 0.980, 0.640, 0.721, 0.733, 0.112),
+    (-1.240, 0.988, 0.660, 0.741, 0.753, 0.112),
+    (-1.143, 0.992, 0.675, 0.756, 0.768, 0.112),
+    (-1.040, 0.985, 0.690, 0.767, 0.779, 0.112),
+    (-0.940, 0.978, 0.705, 0.787, 0.799, 0.112),
+    (-0.840, 0.970, 0.710, 0.777, 0.789, 0.112),
+    (-0.740, 0.962, 0.715, 0.760, 0.769, 0.112),
+    (-0.640, 0.955, 0.720, 0.750, 0.753, 0.112),
+    (-0.500, 0.940, 0.730, 0.766, 0.775, 0.112),
+    (-0.350, 0.922, 0.740, 0.782, 0.790, 0.112),
+    (-0.200, 0.916, 0.745, 0.790, 0.798, 0.112),
+    (0.000, 0.915, 0.752, 0.798, 0.806, 0.112),
+    (0.200, 0.916, 0.758, 0.804, 0.812, 0.112),
+    (0.350, 0.918, 0.764, 0.811, 0.819, 0.112),
+    (0.500, 0.920, 0.770, 0.822, 0.830, 0.112),
+    (0.650, 0.940, 0.778, 0.840, 0.848, 0.112),
+    (0.750, 0.952, 0.785, 0.856, 0.864, 0.112),
+    (0.850, 0.962, 0.792, 0.880, 0.888, 0.111),
+    (0.900, 0.966, 0.796, 0.890, 0.897, 0.111),
+    (0.950, 0.970, 0.800, 0.892, 0.899, 0.110),
+    (1.000, 0.974, 0.804, 0.890, 0.897, 0.110),
+    (1.050, 0.977, 0.808, 0.886, 0.893, 0.111),
+    (1.150, 0.982, 0.815, 0.876, 0.883, 0.112),
+    (1.307, 0.986, 0.820, 0.862, 0.869, 0.114),
+    (1.450, 0.984, 0.818, 0.844, 0.850, 0.118),
+    (1.600, 0.966, 0.810, 0.840, 0.846, 0.124),
+    (1.750, 0.938, 0.800, 0.836, 0.840, 0.132),
+    (1.900, 0.935, 0.790, 0.836, 0.840, 0.142),
+    (2.050, 0.905, 0.780, 0.838, 0.842, 0.152),
+    (2.187, 0.870, 0.770, 0.840, 0.844, 0.162),
 ]
 _BY = [r[0] for r in BODY_TABLE]
 _BW = [r[1] for r in BODY_TABLE]
@@ -48,27 +79,47 @@ _BZB = [r[5] for r in BODY_TABLE]
 
 # (y, half-width, base z, roof/top z)
 #
-# The roof line is raised 105 mm at the crown (tapered to nothing at the
-# windscreen base and at the tail): the reference driver (Dr_170) only fits
-# under the original 1.124 m roof with the seat on the floor pan, and that
-# puts the cabin floor *below* the chassis undertray - the underbody panel
-# then cuts through the carpet.  Raising the greenhouse lets the seat, the
-# floor pan and the console go back up to a sane height (see interior.py
-# SEAT_DZ / FLOOR_DZ), exactly like the GT1 greenhouse raise.
+# Greenhouse per the reference side profile: windscreen base at y = -0.90 on the
+# centreline (the cowl sweeps back to -0.60 at the A-pillar feet, handled by
+# WS_BASE_SWEEP), flat roof at 1.120 from y = 0.15 to 0.30, then one continuous
+# fastback: the backlight and its painted surround slide down to 0.86 at y = 1.57
+# and dive steeply under the flat engine deck (0.84) so the junction is a crisp
+# lip instead of two nearly coincident surfaces.
+# The canopy - not the body shell - carries the whole rear silhouette; the shell
+# top is held ~20 mm under the canopy's glass edge line so the buttress shoulders
+# flank the glass instead of rising over it.  Base z sits ~15 mm inside the body
+# top at the canopy side so the skin edge is buried in the shoulder.
 CANOPY_TABLE = [
-    (-0.760, 0.540, 0.778, 0.790),
-    (-0.680, 0.590, 0.790, 0.815),
-    (-0.560, 0.632, 0.802, 0.894),
-    (-0.400, 0.672, 0.814, 0.990),
-    (-0.240, 0.698, 0.824, 1.076),
-    (-0.060, 0.712, 0.832, 1.150),
-    (0.120, 0.714, 0.838, 1.202),
-    (0.280, 0.706, 0.844, 1.227),
-    (0.440, 0.692, 0.848, 1.216),
-    (0.600, 0.668, 0.850, 1.176),
-    (0.760, 0.635, 0.850, 1.104),
-    (0.900, 0.598, 0.848, 1.000),
-    (0.990, 0.570, 0.846, 0.905),
+    (-0.920, 0.555, 0.770, 0.782),
+    (-0.850, 0.598, 0.772, 0.792),
+    (-0.750, 0.640, 0.774, 0.833),
+    (-0.650, 0.672, 0.776, 0.878),
+    (-0.550, 0.692, 0.778, 0.922),
+    (-0.450, 0.706, 0.780, 0.962),
+    (-0.350, 0.712, 0.782, 1.006),
+    (-0.250, 0.712, 0.784, 1.049),
+    (-0.150, 0.710, 0.786, 1.080),
+    (-0.050, 0.706, 0.788, 1.110),
+    (0.050, 0.700, 0.788, 1.119),
+    (0.150, 0.694, 0.788, 1.120),
+    (0.300, 0.686, 0.788, 1.120),
+    (0.450, 0.672, 0.787, 1.116),
+    (0.550, 0.658, 0.786, 1.104),
+    (0.650, 0.640, 0.784, 1.092),
+    (0.750, 0.615, 0.781, 1.078),
+    (0.850, 0.585, 0.778, 1.050),
+    (0.930, 0.558, 0.775, 1.036),
+    (1.000, 0.545, 0.772, 1.017),
+    (1.100, 0.526, 0.774, 0.994),
+    (1.200, 0.506, 0.778, 0.967),
+    (1.300, 0.486, 0.782, 0.937),
+    (1.400, 0.466, 0.788, 0.910),
+    (1.480, 0.450, 0.793, 0.888),
+    (1.530, 0.438, 0.797, 0.874),
+    (1.570, 0.428, 0.802, 0.856),
+    (1.600, 0.420, 0.807, 0.830),
+    (1.630, 0.412, 0.812, 0.790),
+    (1.650, 0.408, 0.815, 0.760),
 ]
 _CY = [r[0] for r in CANOPY_TABLE]
 
@@ -79,7 +130,15 @@ def body_params(y):
 
 
 def body_half_section(y):
-    w, zs, zc, zf, zb = body_params(y)
+    w, zs, zc, zf, zsil = body_params(y)
+    # the floor pan sits 42 mm under the visible sill, hidden behind it so the
+    # cockpit pocket can reach down to a realistic foot level
+    zfl = max(0.070, zsil - 0.042)
+    # widest point of the flank: just under the shoulder, but never below the
+    # sill (the thin nose rows have zs - 0.040 < zsil and used to fold the
+    # section inside-out, dragging the nose blade down to z = 0.045)
+    z_hi = max(zs - 0.040, zsil + 0.010)
+    dd = z_hi - zsil
     top_ctl = [
         (0.0, zc),
         (0.22 * w, zc + 0.26 * (zf - zc) - 0.003),
@@ -87,17 +146,21 @@ def body_half_section(y):
         (0.69 * w, zf),
         (0.865 * w, zs + 0.28 * (zf - zs)),
         (0.972 * w, zs + 0.012),
-        (w, zs - 0.040),
+        (w, z_hi),
     ]
     top = catmull_chain(top_ctl, 3)
     side_ctl = [
         top[-1],
-        (w * 0.998, zs - 0.105),
-        (w * 0.988, zb + 0.54 * (zs - zb)),
-        (w * 0.945, zb + 0.055),
-        (w * 0.885, zb + 0.008),
-        (w * 0.77, zb),
-        (0.0, zb),
+        (w * 0.998, zsil + max(0.30 * dd, dd - 0.065)),
+        (w * 0.990, zsil + 0.58 * dd),
+        (w * 0.966, zsil + min(0.024, 0.35 * dd)),
+        (w * 0.930, zsil + 0.005 * dd),
+        (w * 0.862, zsil),
+        (w * 0.812, zsil - 0.010),
+        (w * 0.782, zfl + 0.006),
+        (w * 0.748, zfl),
+        (w * 0.68, zfl),
+        (0.0, zfl),
     ]
     side = catmull_chain(side_ctl, 2)
     return top + side[1:]
@@ -128,8 +191,10 @@ def build_body_shell(M):
     body = new_mesh("Body_Shell", verts, faces, col, M["Paint_Red"], smooth=True,
                     sharp_angle=None, recalc=True)
 
-    # cockpit opening under the greenhouse so the interior is real
-    cockpit_cutter = make_box("_cutter_cockpit", (1.28, 1.45, 1.30), (0.0, -0.05, 0.82),
+    # cockpit opening under the greenhouse so the interior is real.  The pocket
+    # floor sits at z = 0.085 (13 mm above the floor pan) - the reference roof is
+    # 107 mm lower than the old raised one, so the whole cabin sits down there.
+    cockpit_cutter = make_box("_cutter_cockpit", (1.28, 1.535, 1.30), (0.0, -0.0925, 0.735),
                               col, None, bevel=0.0)
     apply_boolean_diff(body, cockpit_cutter)
 
@@ -138,7 +203,7 @@ def build_body_shell(M):
     # original panel position allowed.  The recess keeps the full tub width and
     # stops at the top of the footwell panel, so the cowl and the hood stay
     # untouched (see interior.py FOOTWELL_DY).
-    footwell_cutter = make_box("_cutter_footwell", (1.28, 0.14, 0.445), (0.0, -0.845, 0.3925),
+    footwell_cutter = make_box("_cutter_footwell", (1.28, 0.14, 0.530), (0.0, -0.845, 0.350),
                                col, None, bevel=0.0)
     apply_boolean_diff(body, footwell_cutter)
 
@@ -220,7 +285,7 @@ def canopy_point(y, t, offset=0.0):
     w, zb, zt = canopy_params(y)
     s = min(1.0, abs(t))
     x = w * t
-    z = zb + (zt - zb) * max(0.0, 1.0 - s ** 3) ** 0.55
+    z = zb + (zt - zb) * max(0.0, 1.0 - s ** 5) ** 0.42
     p = Vector((x, y, z))
     if abs(offset) > 1e-9:
         p = p + canopy_normal(y, t) * offset
@@ -229,7 +294,7 @@ def canopy_point(y, t, offset=0.0):
 
 def canopy_normal(y, t):
     dy, dt = 1e-3, 1e-3
-    py = canopy_point(min(0.989, y + dy), t) - canopy_point(max(-0.759, y - dy), t)
+    py = canopy_point(min(1.649, y + dy), t) - canopy_point(max(-0.919, y - dy), t)
     tc = clamp(t, -0.998, 0.998)
     pt = canopy_point(y, min(1.0, tc + dt)) - canopy_point(y, max(-1.0, tc - dt))
     n = pt.cross(py)
@@ -241,24 +306,49 @@ def canopy_normal(y, t):
     return n
 
 
-def rear_glass_halft(y):
-    return lerp(0.845, 0.760, clamp((y - 0.480) / (0.895 - 0.480)))
+REAR_GLASS_T = 0.860            # widest backlight half width in canopy t
+REAR_GLASS_Y1 = 1.440           # rear edge at the centreline
+REAR_GLASS_CORNER = 0.105       # rounded rear corners: the edge pulls forward by this at |t| = T
+
+
+def rear_glass_y0(t):
+    """Front edge (y) of the backlight at canopy parameter t.
+
+    Over the roof (|t| < 0.70) it is the straight roof/glass seam at y = 0.50;
+    outboard of that it follows the side glass rear edge down the buttress so
+    the backlight wraps around the tail (reference rear + side views).
+    """
+    return max(0.503, side_rear(min(0.998, abs(t))) + 0.036)
+
+
+def rear_glass_y1(t):
+    """Rear edge (y) of the backlight: centre at REAR_GLASS_Y1, rounded corners."""
+    v = min(1.0, abs(t) / REAR_GLASS_T)
+    return REAR_GLASS_Y1 - REAR_GLASS_CORNER * v ** 4
+
+
+def rear_win_in(y, t):
+    s = abs(t)
+    if s > REAR_GLASS_T - 0.004 or y >= rear_glass_y1(t) - 0.006:
+        return False
+    return y > rear_glass_y0(t) + 0.004
 
 
 SIDE_BOTTOM_S = 0.998
 SIDE_TOP_S = 0.700
-# front edge of the side glass as a (s, y) polyline following the A-pillar;
-# it stays outside the windscreen opening so a real pillar strip remains
-SIDE_FRONT_PTS = [(0.998, -0.600), (0.940, -0.500), (0.880, -0.420),
-                  (0.840, -0.300), (0.810, -0.200), (0.790, -0.110),
-                  (0.750, -0.085), (0.700, -0.045)]
-SIDE_REAR = (0.480, 0.360)      # (bottom s, top s) rear edge of side glass
-# windscreen opening: a straight-sided trapezoid in canopy parameter t (see
-# 996 body.py) - the old world-space half-width flared the screen into the
-# canopy shoulder and swallowed the A-pillar. 0.620 keeps a 60 mm pillar.
-WS_Y0, WS_Y1 = -0.735, -0.105
-WS_T_BASE = 0.900               # windscreen half-width in canopy t at the cowl
-WS_T_TOP = 0.620                # windscreen half-width in canopy t at the header
+# front edge of the side glass as a (s, y) polyline following the A-pillar; it
+# stays outside the windscreen opening so a real pillar strip remains
+SIDE_FRONT_PTS = [(0.998, -0.600), (0.940, -0.520), (0.880, -0.440),
+                  (0.820, -0.350), (0.770, -0.260), (0.730, -0.180),
+                  (0.700, -0.105)]
+SIDE_REAR = (0.800, 0.480)      # (bottom y, top y) rear edge of side glass
+# windscreen opening: a trapezoid in canopy parameter t whose base follows the
+# swept-back cowl (y = -0.90 on the centreline, -0.60 at the A-pillar feet) and
+# whose header sits at y = -0.06.  0.610 at the header keeps a 60 mm pillar.
+WS_Y0, WS_Y1 = -0.900, -0.060
+WS_T_BASE = 0.820               # windscreen half-width in canopy t at the cowl
+WS_T_TOP = 0.580                # windscreen half-width in canopy t at the header
+WS_BASE_SWEEP = 0.300           # cowl sweep-back at the pillar feet
 
 
 def side_front(s):
@@ -278,9 +368,28 @@ def side_rear(s):
     return lerp(SIDE_REAR[0], SIDE_REAR[1], v)
 
 
+def ws_base_y(t):
+    """y of the windscreen base curve at lateral canopy parameter t."""
+    return WS_Y0 + WS_BASE_SWEEP * (min(1.0, abs(t) / WS_T_BASE)) ** 3.2
+
+
 def ws_half_t(y):
-    """Half-width of the windscreen opening in canopy parameter t."""
-    return lerp(WS_T_BASE, WS_T_TOP, clamp((y - WS_Y0) / (WS_Y1 - WS_Y0)))
+    """Half-width of the windscreen opening in canopy parameter t at y."""
+    ybot = WS_Y0 + WS_BASE_SWEEP
+    if y >= ybot:
+        f = clamp((y - ybot) / (WS_Y1 - ybot))
+        return lerp(WS_T_BASE, WS_T_TOP, f)
+    return WS_T_BASE
+
+
+def ws_in(y, t):
+    s = abs(t)
+    if y >= WS_Y1 or s >= WS_T_BASE:
+        return False
+    ybot = WS_Y0 + WS_BASE_SWEEP
+    if y >= ybot:
+        return s < ws_half_t(y)
+    return y > ws_base_y(t)
 
 
 def canopy_hole(y, t):
@@ -290,7 +399,7 @@ def canopy_hole(y, t):
     # cell (5-10 mm) either side of the ideal edge; keep the hole edge on the
     # trim line so the jitter hides under the rubber tube instead of showing as
     # a stair-stepped skin fringe through the glass.
-    if WS_Y0 + 0.008 < y < WS_Y1 - 0.008 and s < ws_half_t(y) - 0.004:
+    if ws_in(y, t) and ws_in(y, (s + 0.004)) and y < WS_Y1 - 0.008:
         return True
     # side windows
     if SIDE_TOP_S + 0.004 < s < SIDE_BOTTOM_S - 0.004:
@@ -299,10 +408,9 @@ def canopy_hole(y, t):
         if front + 0.006 < y < rear - 0.006:
             return True
     # rear screen
-    if 0.500 < y < 0.880:
-        tm = max(0.10, rear_glass_halft(y) - 0.004)
-        if s < tm:
-            return True
+    if (0.500 < y < rear_glass_y1(t) - 0.008 and s < REAR_GLASS_T - 0.006
+            and y > rear_glass_y0(t) + 0.008):
+        return True
     return False
 
 
@@ -332,8 +440,8 @@ def build_canopy(M):
     col_trim = COL["trim"]
 
     # roof / pillar skin with window holes
-    ny, nt = 128, 116
-    ys = [lerp(-0.760, 0.990, j / ny) for j in range(ny + 1)]
+    ny, nt = 172, 116
+    ys = [lerp(-0.920, 1.650, j / ny) for j in range(ny + 1)]
     ts = [lerp(-1.0, 1.0, i / nt) for i in range(nt + 1)]
     verts, vidx = [], {}
     for j, y in enumerate(ys):
@@ -371,11 +479,13 @@ def build_canopy(M):
                          M["Alcantara_Charcoal"], smooth=True)
     headliner["assembly"] = "interior"
 
-    # windscreen
+    # windscreen (ruled grid: base follows the swept cowl curve, sides run to
+    # the header corners)
     def ws_fn(u, v):
-        y = lerp(-0.750, -0.098, v)
-        half = min(0.958, ws_half_t(y) + 0.010)
-        t = lerp(-half, half, u)
+        t0 = lerp(-WS_T_BASE, WS_T_BASE, u)
+        t1 = t0 * (WS_T_TOP / WS_T_BASE)
+        y = lerp(ws_base_y(t0), WS_Y1, v)
+        t = lerp(t0, t1, v)
         return canopy_point(y, t, 0.004)
 
     ws = grid_mesh("Windshield_Glass", ws_fn, 32, 26, col_glass, M["Glass_Windscreen"],
@@ -390,14 +500,15 @@ def build_canopy(M):
                        M["Glass_Tinted"], outward_hint=lambda c: Vector((c.x, 0, 0.25)))
         sw["assembly"] = "glass"
 
-    # rear screen
+    # rear screen (wraps the buttress: front edge follows the side glass, the
+    # rear edge runs the whole fastback down to the engine deck)
     def rear_fn(u, v):
-        y = lerp(0.488, 0.892, v)
-        ht = rear_glass_halft(y)
-        t = lerp(-ht, ht, u)
+        t = lerp(-REAR_GLASS_T, REAR_GLASS_T, u)
+        y0 = rear_glass_y0(t) + 0.010
+        y = lerp(y0, rear_glass_y1(t) - 0.006, v)
         return canopy_point(y, t, 0.005)
 
-    rear = grid_mesh("RearWindow_Glass", rear_fn, 26, 22, col_glass, M["Glass_Tinted"],
+    rear = grid_mesh("RearWindow_Glass", rear_fn, 26, 40, col_glass, M["Glass_Tinted"],
                      outward_hint=lambda c: Vector((c.x, 0.5, 0.8)))
     rear["assembly"] = "glass"
 
@@ -406,19 +517,26 @@ def build_canopy(M):
         return [fn(i / per) for i in range(per + 1)]
 
     wpts = []
-    wpts += edge_line(lambda u: canopy_point(-0.744, lerp(-ws_half_t(-0.744), ws_half_t(-0.744), u), 0.009))
-    wpts += edge_line(lambda u: canopy_point(lerp(-0.744, -0.112, u), ws_half_t(lerp(-0.744, -0.112, u)), 0.009))
-    wpts += edge_line(lambda u: canopy_point(-0.112, lerp(ws_half_t(-0.112), -ws_half_t(-0.112), u), 0.009))
-    wpts += edge_line(lambda u: canopy_point(lerp(-0.112, -0.744, u), -ws_half_t(lerp(-0.112, -0.744, u)), 0.009))
-    polyline_curve("Windshield_Trim", wpts, 0.014, col_trim, M["Rubber_Trim"], cyclic=True)
+    wpts += edge_line(lambda u: canopy_point(ws_base_y(lerp(-WS_T_BASE, WS_T_BASE, u)),
+                                             lerp(-WS_T_BASE, WS_T_BASE, u), 0.005))
+    wpts += edge_line(lambda u: canopy_point(WS_Y1 + 0.008, lerp(WS_T_TOP, -WS_T_TOP, u), -0.006))
+    wpts += edge_line(lambda u: canopy_point(ws_base_y(lerp(WS_T_BASE, -WS_T_BASE, u)),
+                                             lerp(WS_T_BASE, -WS_T_BASE, u), 0.005))
+    polyline_curve("Windshield_Trim", wpts, 0.012, col_trim, M["Rubber_Trim"], cyclic=True)
 
     rpts = []
-    rpts += edge_line(lambda u: canopy_point(0.492, lerp(-0.845, 0.845, u), 0.009))
-    rpts += edge_line(lambda u: canopy_point(lerp(0.492, 0.886, u),
-                                             rear_glass_halft(lerp(0.492, 0.886, u)) + 0.006, 0.009))
-    rpts += edge_line(lambda u: canopy_point(0.886, lerp(0.766, -0.766, u), 0.009))
-    rpts += edge_line(lambda u: canopy_point(lerp(0.886, 0.492, u),
-                                             -rear_glass_halft(lerp(0.886, 0.492, u)) - 0.006, 0.009))
+    for i in range(19):
+        t = lerp(-REAR_GLASS_T, REAR_GLASS_T, i / 18)
+        rpts.append(canopy_point(rear_glass_y0(t) - 0.006, t, 0.009))
+    rpts += edge_line(lambda u: canopy_point(
+        lerp(rear_glass_y0(REAR_GLASS_T) - 0.006, rear_glass_y1(REAR_GLASS_T) + 0.006, u),
+        REAR_GLASS_T + 0.010, 0.009), 26)
+    for i in range(27):
+        t = lerp(REAR_GLASS_T, -REAR_GLASS_T, i / 26)
+        rpts.append(canopy_point(rear_glass_y1(t) + 0.006, t, 0.009))
+    rpts += edge_line(lambda u: canopy_point(
+        lerp(rear_glass_y1(REAR_GLASS_T) + 0.006, rear_glass_y0(REAR_GLASS_T) - 0.006, u),
+        -REAR_GLASS_T - 0.010, 0.009), 26)
     polyline_curve("RearWindow_Trim", rpts, 0.012, col_trim, M["Rubber_Trim"], cyclic=True)
 
     for sx, side in ((1, "L"), (-1, "R")):

@@ -10,54 +10,36 @@ from mathutils import Vector, Matrix
 from lib import (COL, deg, clamp, lerp, new_mesh, add_bevel, shade, make_box,
                  make_cylinder, make_uv_sphere, polyline_curve, frame_matrix)
 
-# Driver ergonomics: the F40 cockpit is the tightest of the five cars, so the
-# floor pan, the console and the front seats are all lowered / moved forward
-# until the reference driver (source/vehicles/tools/ergonomics.py, Dr_170 with a
-# low-profile helmet) reaches the 9:30 / 2:30 rim grips with 4 cm of arm
-# margin and keeps 3 cm of headroom.
-#
-# The greenhouse is raised 105 mm (see body.py CANOPY_TABLE) so the seat can
-# sit higher: with the original roof the seat had to go all the way down to
-# the floor pan, which put the cabin floor *below* the chassis undertray -
-# the underbody panel then cut through the carpet and the rails.  With the
-# raised roof the floor pan is back above the undertray, the seat carries the
-# driver at a sane height, and the steering wheel moves back towards the
-# driver so the arm reach stays the same.
-# Values solved with source/vehicles/tools/solve_cockpit_fit.py against this .blend.
+# Driver ergonomics: the F40 cockpit is the tightest of the five cars.  This
+# rebuild took the roof back down to the reference 1.120 m (the old model had
+# the greenhouse raised 105 mm), so the floor pan, the carpets, the seats and
+# the steering wheel all sit 80-90 mm lower than before.  The dashboard and its
+# instruments stay where they were: their top edge meets the cowl at 0.78, and
+# only the wheel and the seat follow the driver down.
+# Values checked with source/vehicles/tools/verify_cockpit_fit.py against this .blend.
 SEAT_DY = -0.093
-SEAT_DZ = -0.070
-FLOOR_DZ = -0.084
-FLOOR_TOP = 0.199 + FLOOR_DZ   # carpet top surface after the shift
+SEAT_DZ = 0.0
+FLOOR_DZ = 0.0
+FLOOR_TOP = 0.093              # carpet top surface (body pocket floor 0.085)
+CARPET_TOP = 0.093
 
-# Seat frame, solved with source/vehicles/tools/solve_seat_frame.py against this .blend.
-# Cushion surface 0.349 -> shoulder 0.955 -> head centre 1.175 (build frame).
+# Seat frame, solved with source/vehicles/tools/solve_seat_frame.py.
+# Cushion surface 0.189 -> shoulder 0.804 -> head centre 1.044.
 # The backrest reaches 0.10 above the shoulder girdle, the headrest centre sits
 # 0.02 below the head centre.
-SEAT_BACK_CZ = 0.682       # backrest centre, build frame
+SEAT_BACK_CZ = 0.530       # backrest centre
 SEAT_BACK_H = 0.741        # backrest box height (tilt included)
 SEAT_HEAD_OFFSET = 0.506   # headrest offset along the tilted backrest axis
 
-# Seat depth (2026-12-26): with the solved seat position the H point used to sit
-# *inside* the backrest volume (backrest front face 0.06-0.11 m in front of the
-# reference driver's spine axis).  The backrest group is pushed rearwards until
-# its front face is 0.085 m behind that axis (driver asset: back surface 0.075 m
-# + 0.010 m clearance); the backrest bolsters move outboard so the shoulders
-# clear them.  Cushion and H point are untouched, so the solved reach and
-# headroom stay valid.
+# Seat depth (2026-12-26): the backrest group is pushed rearwards until its
+# front face is 0.085 m behind the driver's spine axis; the bolsters move
+# outboard so the shoulders clear them.
 SEAT_BACK_DY = 0.181
 SEAT_BOLSTER_DX = 0.030
 
-# Footwell (2026-12-26): in this low seat the reference driver's legs are almost
-# straight, and the toes reached 0.13 m past the footwell panel.  The panel
-# moves 0.14 m forward into a recess cut into the body ahead of the cowl (see
-# body.py _cutter_footwell) and the carpet is extended to it.
+# Footwell: the pedal-box recess (body.py _cutter_footwell) gives the reference
+# driver's near-straight legs 0.14 m more room ahead of the panel.
 FOOTWELL_DY = -0.140
-
-# The body shell's cockpit pocket floor sits at z = 0.170 (body.py
-# _cutter_cockpit), i.e. 55 mm above the solved carpet level, so the carpet was
-# buried inside the shell and the driver's heels actually rested on the shell
-# floor.  The carpet is placed on that floor instead, 2 mm proud of it.
-CARPET_TOP = 0.172
 
 
 def make_torus(name, R, r, matrix, col, mat, seg_major=56, seg_minor=14):
@@ -90,17 +72,17 @@ def build_seat(M, x, tag):
         return o
 
     # fixed-back racing bucket with integrated headrest pad
-    asm(make_box(f"Interior_Seat_{tag}_Rail", (0.38, 0.48, 0.040), (x, 0.030, 0.205),
-                 col, M["Carbon_Matte"], bevel=0.010))
-    asm(make_box(f"Interior_Seat_{tag}_Cushion", (0.42, 0.480, 0.100), (x, 0.020, 0.278),
-                 col, M["Leather_Black"], bevel=0.036, segs=3, rot=(deg(-5.0), 0, 0)))
-    asm(make_box(f"Interior_Seat_{tag}_Insert_Cushion", (0.190, 0.400, 0.104),
-                 (x, 0.012, 0.279), col, M["Alcantara_Charcoal"], bevel=0.026, segs=2,
-                 rot=(deg(-5.0), 0, 0)))
+    asm(make_box(f"Interior_Seat_{tag}_Rail", (0.38, 0.48, 0.022), (x, 0.030, 0.104),
+                 col, M["Carbon_Matte"], bevel=0.008))
+    asm(make_box(f"Interior_Seat_{tag}_Cushion", (0.42, 0.480, 0.072), (x, 0.020, 0.151),
+                 col, M["Leather_Black"], bevel=0.026, segs=3, rot=(deg(-2.5), 0, 0)))
+    asm(make_box(f"Interior_Seat_{tag}_Insert_Cushion", (0.190, 0.400, 0.076),
+                 (x, 0.012, 0.152), col, M["Alcantara_Charcoal"], bevel=0.020, segs=2,
+                 rot=(deg(-2.5), 0, 0)))
     for s, sd in ((1, "L"), (-1, "R")):
-        asm(make_box(f"Interior_Seat_{tag}_Bolster_Cushion_{sd}", (0.065, 0.430, 0.125),
-                     (x + s * 0.195, 0.020, 0.308), col, M["Leather_Black"],
-                     bevel=0.028, segs=2, rot=(deg(-5.0), 0, 0)))
+        asm(make_box(f"Interior_Seat_{tag}_Bolster_Cushion_{sd}", (0.065, 0.430, 0.115),
+                     (x + s * 0.195, 0.020, 0.165), col, M["Leather_Black"],
+                     bevel=0.026, segs=2, rot=(deg(-2.5), 0, 0)))
 
     bc = Vector((x, 0.240, SEAT_BACK_CZ))
     asm(make_box(f"Interior_Seat_{tag}_Backrest", (0.420, 0.105, SEAT_BACK_H), bc,
@@ -173,12 +155,12 @@ def build_dashboard_and_cluster(M):
         return o
 
     # main crash pad + lower fascia + footwell cover
-    asm(make_box("Interior_Dashboard", (1.280, 0.240, 0.145), (0.0, -0.650, 0.700),
-                 col, M["Alcantara_Charcoal"], bevel=0.050, segs=3))
+    asm(make_box("Interior_Dashboard", (1.280, 0.350, 0.145), (0.0, -0.700, 0.700),
+                 col, M["Alcantara_Charcoal"], bevel=0.045, segs=3))
     asm(make_box("Interior_Dashboard_Fascia", (1.240, 0.060, 0.120), (0.0, -0.555, 0.560),
                  col, M["Interior_Plastic"], bevel=0.020, segs=2))
-    asm(make_box("Interior_Footwell_Panel", (1.260, 0.030, 0.460),
-                 (0.0, -0.760 + FOOTWELL_DY, 0.385),
+    asm(make_box("Interior_Footwell_Panel", (1.260, 0.030, 0.530),
+                 (0.0, -0.760 + FOOTWELL_DY, 0.350),
                  col, M["Interior_Plastic"], bevel=0.010, segs=1))
     asm(make_uv_sphere("Interior_Dash_Cowl", (0.600, 0.100, 0.050),
                        Matrix.Translation((0.0, -0.665, 0.752)), col,
@@ -235,10 +217,9 @@ def build_steering_wheel(M):
         o["assembly"] = "interior"
         return o
 
-    # Steering wheel hub: moved 125 mm back towards the driver, because the
-    # seat sits 125 mm higher and the arm reach would otherwise grow by the
-    # same amount (the column is longer in exchange).
-    wc = Vector((0.330, -0.235, 0.650))
+    # Steering wheel hub: dropped 82 mm with the seat so the shoulder-to-wrist
+    # reach to the 9:30 / 2:30 grips stays at 0.55 m.
+    wc = Vector((0.330, -0.235, 0.568))
     nsw = Vector((0.0, 0.90, 0.42)).normalized()
     F = frame_matrix(wc, nsw, x_hint=(1, 0, 0))
     R = 0.168
@@ -281,29 +262,29 @@ def build_console_and_floor(M):
         return o
 
     # carpet, tunnel, centre console.  The carpet sits on the shell's pocket
-    # floor (CARPET_TOP) and reaches forward into the pedal-box recess.
-    asm(make_box("Interior_Floor_Carpet", (1.240, 1.565, 0.025),
-                 (0.0, -0.1325, CARPET_TOP - FLOOR_DZ - 0.0125),
-                 col, M["Interior_Carpet"], bevel=0.010, segs=1))
-    asm(make_box("Interior_Transmission_Tunnel", (0.220, 1.300, 0.150), (0.0, -0.080, 0.255),
+    # floor (0.085) and reaches forward into the pedal-box recess.
+    asm(make_box("Interior_Floor_Carpet", (1.240, 1.565, 0.008),
+                 (0.0, -0.1325, CARPET_TOP - 0.004),
+                 col, M["Interior_Carpet"], bevel=0.003, segs=1))
+    asm(make_box("Interior_Transmission_Tunnel", (0.220, 1.300, 0.130), (0.0, -0.080, 0.135),
                  col, M["Interior_Carpet"], bevel=0.030, segs=2))
-    asm(make_box("Interior_CenterConsole", (0.180, 0.560, 0.190), (0.0, -0.165, 0.320),
+    asm(make_box("Interior_CenterConsole", (0.180, 0.560, 0.190), (0.0, -0.165, 0.183),
                  col, M["Interior_Plastic"], bevel=0.030, segs=2))
 
     # open-gate shifter: chrome gate plate, leather boot, lever, plain sphere knob
-    asm(make_box("Interior_GearGate_Plate", (0.110, 0.130, 0.006), (0.0, -0.250, 0.418),
+    asm(make_box("Interior_GearGate_Plate", (0.110, 0.130, 0.006), (0.0, -0.250, 0.281),
                  col, M["Aluminum_Satin"], bevel=0.003, segs=1))
-    asm(make_cylinder("Interior_GearBoot", 0.050, 0.070, (0.0, -0.250, 0.438), col,
+    asm(make_cylinder("Interior_GearBoot", 0.050, 0.070, (0.0, -0.250, 0.301), col,
                       M["Leather_Black"], axis="Z", segments=28, radius2=0.018))
-    asm(make_cylinder("Interior_GearLever", 0.010, 0.140, (0.0, -0.250, 0.505), col,
+    asm(make_cylinder("Interior_GearLever", 0.010, 0.140, (0.0, -0.250, 0.368), col,
                       M["Aluminum_Satin"], axis="Z", segments=20))
     asm(make_uv_sphere("Interior_GearKnob", (0.031, 0.031, 0.033),
-                       Matrix.Translation((0.0, -0.250, 0.582)), col, M["Leather_Black"],
+                       Matrix.Translation((0.0, -0.250, 0.445)), col, M["Leather_Black"],
                        segments=28, rings=14))
     # handbrake on the tunnel side of the console
-    asm(make_box("Interior_Handbrake", (0.034, 0.185, 0.036), (0.072, -0.290, 0.420),
+    asm(make_box("Interior_Handbrake", (0.034, 0.185, 0.036), (0.072, -0.290, 0.283),
                  col, M["Leather_Black"], bevel=0.012, segs=2, rot=(deg(12.0), 0, deg(-4.0))))
-    asm(make_cylinder("Interior_Handbrake_Button", 0.008, 0.020, (0.072, -0.383, 0.442),
+    asm(make_cylinder("Interior_Handbrake_Button", 0.008, 0.020, (0.072, -0.383, 0.305),
                       col, M["Chrome"], axis="Y", segments=14))
 
 
@@ -315,34 +296,34 @@ def build_rear_bulkhead(M):
         return o
 
     # fixed firewall / bulkhead behind the two seats (engine bay beyond)
-    bh_h = 0.850 - FLOOR_TOP
+    bh_h = 0.870 - FLOOR_TOP
     asm(make_box("Interior_Rear_Bulkhead", (1.260, 0.050, bh_h),
-                 (0.0, 0.645, (0.850 + FLOOR_TOP) * 0.5),
+                 (0.0, 0.645, (0.870 + FLOOR_TOP) * 0.5),
                  col, M["Interior_Carpet"], bevel=0.012, segs=1))
-    tr_h = 0.755 - FLOOR_TOP
+    tr_h = 0.800 - FLOOR_TOP
     asm(make_box("Interior_Bulkhead_Trim", (1.180, 0.030, tr_h),
-                 (0.0, 0.616, (0.755 + FLOOR_TOP) * 0.5),
+                 (0.0, 0.616, (0.800 + FLOOR_TOP) * 0.5),
                  col, M["Alcantara_Charcoal"], bevel=0.012, segs=1))
 
 
 def build_door_cards(M):
     col = COL["interior"]
     for sx, side in ((1, "L"), (-1, "R")):
-        card_h = (0.730 + FLOOR_DZ) - FLOOR_TOP
+        card_h = 0.780 - FLOOR_TOP
         card = make_box(f"Interior_DoorCard_{side}", (0.028, 0.900, card_h),
-                        (sx * 0.622, -0.055, ((0.730 + FLOOR_DZ) + FLOOR_TOP) * 0.5),
+                        (sx * 0.622, -0.055, (0.780 + FLOOR_TOP) * 0.5),
                         col, M["Interior_Plastic"], bevel=0.015, segs=2)
         card["assembly"] = "interior"
         arm = make_box(f"Interior_DoorArmrest_{side}", (0.060, 0.360, 0.050),
-                       (sx * 0.590, -0.020, 0.590 + FLOOR_DZ), col, M["Leather_Black"],
+                       (sx * 0.590, -0.020, 0.430), col, M["Leather_Black"],
                        bevel=0.018, segs=2)
         arm["assembly"] = "interior"
         pull = make_box(f"Interior_DoorPull_{side}", (0.020, 0.110, 0.022),
-                        (sx * 0.582, -0.220, 0.672 + FLOOR_DZ), col, M["Interior_Silver"],
+                        (sx * 0.582, -0.220, 0.512), col, M["Interior_Silver"],
                         bevel=0.006, segs=1)
         pull["assembly"] = "interior"
         cap = make_box(f"Interior_DoorCap_{side}", (0.030, 0.900, 0.045),
-                       (sx * 0.622, -0.055, 0.752 + FLOOR_DZ), col, M["Alcantara_Charcoal"],
+                       (sx * 0.622, -0.055, 0.700), col, M["Alcantara_Charcoal"],
                        bevel=0.012, segs=1)
         cap["assembly"] = "interior"
 
