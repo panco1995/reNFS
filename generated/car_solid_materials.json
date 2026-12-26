@@ -43,9 +43,10 @@
       ]
     },
     "f40": {
-      "mesh_objects": 300,
-      "open_objects": 72,
+      "mesh_objects": 318,
+      "open_objects": 94,
       "open_materials": [
+        "Door_Seam",
         "Glass_Tinted_Auto",
         "Glass_Windscreen",
         "Headlight_ClearLens",
@@ -58,6 +59,7 @@
         "Interior_Alcantara_Charcoal",
         "Interior_Trim_Silver",
         "Paint_RossoCorsa",
+        "Rubber_Trim",
         "Trim_Black_Plastic"
       ]
     },
@@ -110,7 +112,6 @@
     "Brake_Disc_Steel",
     "Brake_Hat",
     "Chrome_Polished",
-    "Door_Seam",
     "Interior_Accent_Red",
     "Interior_Carpet",
     "Interior_GaugeFace",
