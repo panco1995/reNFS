@@ -8,8 +8,10 @@ extends SceneTree
 ## 2) 车身包围盒、车漆材质数、Body_Shell 节点（车漆门禁按名找）都与不合并时一致；
 ## 3) 灯光通道（CarLights）左右 / 各通道都在、SpotLight 数量不变；
 ## 4) 内饰：方向盘能转、指针能读、眼点与不合并时一致；
-## 5) 材质细节：P1 金属漆带 flake 贴图、纯色漆不带、碳纤带织纹、灯罩 specular 拉满；
-##    P2 车窗（风挡 / 侧窗）换 car_glass.gdshader、灯罩保持 StandardMaterial3D。
+## 5) 材质细节：所有车漆带 flake + 橙皮纹贴图（纯色漆金属度抬到 SOLID_PAINT_METALLIC）、
+##    碳纤带织纹、轮胎 / 刹车盘 / 塑料 / 皮革 / 绒面等非车漆材质带表面噪声、
+##    灯罩 specular 拉满；车窗（风挡 / 侧窗）换 car_glass.gdshader、灯罩保持
+##    StandardMaterial3D。
 ## 6) 车牌：前后两块 Plate_Front / Plate_Rear 都在、材质名 Plate_Base、带 0..1 平面 UV；
 ##    合并后车身里只剩 1 份车牌材质且就是 CarPlate.material_for(cid)（号码贴图来自
 ##    CarSpecs.CARS[cid].plate）—— 丢 UV / 号码串错 / 漏车都是静默故障。
@@ -217,6 +219,7 @@ func _test_car(cid: String) -> void:
 	var glass_count := 0     # 车窗 ShaderMaterial 数
 	var lens_count := 0      # 灯罩透明材质数（仍是 StandardMaterial3D，CarLights 要改 emission）
 	var carbon_count := 0
+	var noise_names := {}    # 带表面噪声的非车漆材质名
 	for id in mats:
 		var m := mats[id] as Material
 		if m is ShaderMaterial:
@@ -249,16 +252,26 @@ func _test_car(cid: String) -> void:
 				_fail("%s: carbon material '%s' has no weave textures" % [cid, mat.resource_name])
 			if not mat.uv1_triplanar or mat.uv1_world_triplanar:
 				_fail("%s: carbon material '%s' not object-space triplanar" % [cid, mat.resource_name])
+		if CarModel.SURFACE_NOISE_MATERIALS.has(mat.resource_name):
+			noise_names[mat.resource_name] = true
+			if mat.roughness_texture == null or mat.normal_texture == null:
+				_fail("%s: surface-noise material '%s' missing rough/normal textures" % [cid, mat.resource_name])
+			if not mat.uv1_triplanar or mat.uv1_world_triplanar:
+				_fail("%s: surface-noise material '%s' not object-space triplanar" % [cid, mat.resource_name])
 	var paint_list: Array = merged["paint_materials"]
 	if paint_list.size() == 1:
 		var paint := paint_list[0] as StandardMaterial3D
-		var flake_ok: bool = paint.normal_texture != null and paint.roughness_texture != null
-		if paint.metallic >= 0.3 and not flake_ok:
-			_fail("%s: metallic paint (metallic %.2f) missing flake textures" % [cid, paint.metallic])
-		if paint.metallic < 0.3 and flake_ok:
-			_fail("%s: solid paint (metallic %.2f) should stay clean, got flake textures" % [cid, paint.metallic])
-		if flake_ok and (not paint.uv1_triplanar or paint.uv1_world_triplanar):
-			_fail("%s: paint flake not object-space triplanar" % cid)
+		if paint.normal_texture == null or paint.roughness_texture == null:
+			_fail("%s: paint '%s' missing flake / orange-peel textures" % [cid, paint.resource_name])
+		if not paint.uv1_triplanar or paint.uv1_world_triplanar:
+			_fail("%s: paint '%s' not object-space triplanar" % [cid, paint.resource_name])
+		if not paint.clearcoat_enabled or paint.clearcoat <= 0.0:
+			_fail("%s: paint '%s' lost its clearcoat layer" % [cid, paint.resource_name])
+		if paint.metallic < CarModel.SOLID_PAINT_METALLIC - 0.0001:
+			_fail("%s: paint '%s' metallic %.2f (want >= %.2f — solid paint must catch reflections)" % [
+				cid, paint.resource_name, paint.metallic, CarModel.SOLID_PAINT_METALLIC])
+	if not noise_names.has("Tire_Rubber"):
+		_fail("%s: Tire_Rubber material not found for surface-noise check" % cid)
 	if glass_count < 2:
 		_fail("%s: expected windscreen + tinted glass on glass shader, got %d" % [cid, glass_count])
 	if lens_count == 0:

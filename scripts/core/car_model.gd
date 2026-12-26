@@ -16,19 +16,40 @@ extends RefCounted
 ##    副本的 albedo_color —— 材质资源在实例之间是共享的，直接改会把别的车也染了。
 ##    同时记下每份副本复制时的原始 albedo_color（"paint_originals"），供「原厂配色」
 ##    方案还原 GLB 车模自带的车漆色（apply_paint 的 {"factory": true}）。
+##    复制时顺手补漆面细节（_apply_paint_finish）：所有车漆都带 flake 颗粒 +
+##    清漆橙皮纹，纯色漆的金属度抬到 SOLID_PAINT_METALLIC 接住环境反射。
 ## 4. 清漆层：Godot 的 glTF 导入器不带 KHR_materials_clearcoat，这里读 GLB 的
 ##    JSON 块把原值补回材质（玻璃 / 镀铬 / 碳纤维 / 灯罩 / 卡钳）。
 ## 5. 背面剔除：只有 Blender 侧验过是「封闭流形 + 绕序一致 + 法线朝外」的材质
 ##    （generated/car_solid_materials.json，make solids）才关背面剔除；薄片 /
 ##    透明件保持双面。见 _apply_cull。
-## 6. 合并：按材质把零件并成少量 MeshInstance3D（灯组按灯光通道 × 左右、
+## 6. 材质细节（_apply_material_look）：Blender 侧的程序化噪声在导出时被压平，
+##    这里按材质名在运行时补——碳纤维织纹、车窗折射 shader、非车漆材质的
+##    表面噪声（SURFACE_NOISE：轮胎 / 刹车盘 / 塑料 / 皮革 / 绒面 / 拉丝金属）。
+## 7. 合并：按材质把零件并成少量 MeshInstance3D（灯组按灯光通道 × 左右、
 ##    轮组每轮一份、内饰单独一份），上屏节点 286 → ~89、draw call 降 5 倍多。
 ##    粒度约束见 _merge_scene（很多功能按节点名取件）。
+## 8. 渲染层：车模（含轮组）放独占的 CAR_RENDER_LAYER（2），跟车的 ReflectionProbe
+##    用 cull_mask 排除这一层 —— 探针不会把车自己拍进反射里（见 RaceSession
+##    _build_car_probe）。地图 / 场景仍在 layer 1。
 
 const WHEEL_TAGS := ["FL", "FR", "RL", "RR"]
 ## 车头 +Z（glTF / Godot 导入后）→ 车头 -Z（Godot 车辆前进方向）
 const FACING := Basis(Vector3.UP, PI)
 const PAINT_PREFIX := "Paint_"
+## 车模独占的渲染层（第 2 层，位值 2）。跟车的 ReflectionProbe 用 cull_mask
+## 把这一层排掉：探针在车中间拍 6 面立方体图，不排掉的话会把车自己拍进去，
+## 车漆 / 镀铬反过来映出车身内壳（脏）。地图与场景保持默认的 layer 1。
+const CAR_RENDER_LAYER := 2
+
+
+## 把一棵子树里的所有渲染实例挪到车模独占层（CarModel 建完车 / RaceSession
+## 挂上驾驶员之后各调一次）。灯光、阴影、相机裁剪都不受影响（它们的 mask 默认全开）。
+static func set_render_layer(node: Node) -> void:
+	if node is VisualInstance3D:
+		(node as VisualInstance3D).layers = 1 << (CAR_RENDER_LAYER - 1)
+	for c in node.get_children():
+		set_render_layer(c)
 
 
 ## 读一份车模。返回：
@@ -87,6 +108,7 @@ static func build_from_packed(glb_path: String, packed: PackedScene, car_id: Str
 	## 用的是同一批材质对象，顺序改到后面也行但这里改一次覆盖所有源节点。
 	_restore_clearcoat(body, glb_path)
 	_apply_material_look(scene_root, car_id)
+	_apply_surface_noise_look(scene_root, wheels)
 	_apply_cull(scene_root)
 	## 排气尾管位置要在合并车身**之前**量：合并后所有静态零件并成一个节点，名字就没了
 	var exhaust_tips := _collect_exhaust_tips(scene_root, body)
@@ -97,6 +119,11 @@ static func build_from_packed(glb_path: String, packed: PackedScene, car_id: Str
 	var paint_materials: Array = []
 	var paint_originals: Array = []
 	_collect_paint_materials(body, paint_materials, paint_originals)
+
+	## 渲染层：车身 + 四个轮组都挪到车模独占层（跟车的反射探针按层排除车自己）。
+	set_render_layer(body)
+	for w in wheels:
+		set_render_layer((w as Dictionary)["node"] as Node)
 
 	return {
 		"body": body,
@@ -617,7 +644,7 @@ static func _duplicate_paint_material(src: StandardMaterial3D) -> StandardMateri
 		dup.clearcoat_enabled = true
 		dup.clearcoat = 1.0
 		dup.clearcoat_roughness = 0.02
-	_apply_paint_flake(dup)
+	_apply_paint_finish(dup)
 	return dup
 
 
@@ -637,21 +664,41 @@ const WEAVE_CELLS := 8
 ## 一张织纹贴图覆盖多少米（8 格 ~14 cm，每格 ~1.8 cm —— 真碳纤纱宽是 5~8 mm，
 ## 但那个尺寸在 5 m 外的追尾视角会被 mipmap 吃掉，放大到 1.8 cm 才看得出纹路）
 const WEAVE_TILE := 0.14
-## 金属漆颗粒贴图覆盖多少米
-const FLAKE_TILE := 0.10
+## 金属漆 / 纯色漆的分界（GLB 里 metallic 低于它按纯色漆处理）
+const METALLIC_PAINT_MIN := 0.3
+## 纯色漆运行时抬到的金属度：漫反射收一点（亮色漆不再一片死平）、又能接住
+## 清漆层的环境反射。不改 albedo_color（换色门禁按颜色比对）。
+const SOLID_PAINT_METALLIC := 0.20
+## 车漆贴图（flake + 橙皮纹）一张覆盖多少米
+const PAINT_TILE := 0.16
+const PAINT_TEX_SIZE := 256
 
-static var _flake_tex := {}
+static var _paint_tex := {}
 static var _weave_tex := {}
+## 非车漆材质的表面噪声贴图缓存：类别 → { rough, normal }
+static var _surface_tex := {}
 
 
 ## 材质细节入口：车窗折射 shader + 玻璃镜面近似 + 碳纤维织纹 + 车牌号码贴图
-## （车漆 flake 在 _duplicate_paint_material）。在合并之前改（合并后的网格引用
-## 同一批材质 / 覆盖材质）。
+## （车漆在 _duplicate_paint_material；表面噪声在 _apply_surface_noise_look，
+## 要连轮组子树一起走）。在合并之前改（合并后的网格引用同一批材质 / 覆盖材质）。
 static func _apply_material_look(root: Node, car_id: String = "") -> void:
 	_apply_glass_shader(root)
 	_apply_glass_specular(root)
 	_apply_carbon_weave_walk(root, {})
 	_apply_plate_texture(root, car_id)
+
+
+## 非车漆表面噪声（轮胎 / 刹车盘 / 塑料 / 皮革 / 绒面 / 拉丝金属）。
+##
+## 轮组在 build_from_packed 里已经被 _extract_wheel 从 scene_root 摘走了，所以
+## 这里要把 scene_root 和四个轮组各走一遍（共用一份 seen，避免同一份材质被
+## 重复设贴图触发多次材质重建）。
+static func _apply_surface_noise_look(root: Node, wheels: Array) -> void:
+	var seen := {}
+	_apply_surface_noise_walk(root, seen)
+	for w in wheels:
+		_apply_surface_noise_walk((w as Dictionary)["node"] as Node, seen)
 
 
 ## 车牌：GLB 里 `Plate_Base` 只是 440×140 mm 白板（UV 由导出脚本铺满 0..1），
@@ -789,24 +836,153 @@ static func _apply_carbon_weave(mat: StandardMaterial3D) -> void:
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
 
-## 金属漆颗粒（metallic >= 0.3 的车漆）：roughness 细颗粒 + 法线微凸起，拧出一个
-## 随视角闪的「金属漆 flake」；纯色漆（GT1 0.06 / F40 0.15）不加，保持干净。
-static func _apply_paint_flake(mat: StandardMaterial3D) -> void:
-	if mat.metallic < 0.3:
-		return
-	if _flake_tex.is_empty():
-		_flake_tex = {
-			"rough": _ramp_noise_tex(8101, 1.6, 256, 2, 0.72, 1.28),
-			"normal": _noise_tex(8102, 1.6, 256, true, 1.5, 2),
-		}
-	mat.roughness_texture = _flake_tex.rough
+## 车漆漆面（_duplicate_paint_material 里调）：所有车漆都有 flake 细颗粒 +
+## 清漆橙皮纹（见 _make_paint_textures）；纯色漆（metallic < METALLIC_PAINT_MIN）
+## 另外把金属度抬到 SOLID_PAINT_METALLIC、粗糙度收进 0.22~0.30 —— 原来纯色漆
+## （GT1 0.06 / F40 0.15）没有任何纹理、漫反射又吃满，在游戏里就是一片平色。
+static func _apply_paint_finish(mat: StandardMaterial3D) -> void:
+	var metal: bool = mat.metallic >= METALLIC_PAINT_MIN
+	if not metal:
+		mat.metallic = maxf(mat.metallic, SOLID_PAINT_METALLIC)
+		mat.roughness = clampf(mat.roughness, 0.22, 0.30)
+	var key := "metal" if metal else "solid"
+	if not _paint_tex.has(key):
+		_paint_tex[key] = _make_paint_textures(metal)
+	var tex: Dictionary = _paint_tex[key]
+	mat.roughness_texture = tex.rough
 	mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GRAYSCALE
 	mat.normal_enabled = true
-	mat.normal_texture = _flake_tex.normal
-	mat.normal_scale = 0.25
+	mat.normal_texture = tex.normal
+	mat.normal_scale = 0.28 if metal else 0.20
 	mat.uv1_triplanar = true
 	mat.uv1_world_triplanar = false
-	mat.uv1_scale = Vector3.ONE / FLAKE_TILE
+	mat.uv1_scale = Vector3.ONE / PAINT_TILE
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+
+
+## 车漆的两张程序化贴图（全车 / 五车共享，金属 / 纯色各一份）：
+##   - normal：橙皮纹（低频，波长 ~PAINT_TILE/2.4）+ 颗粒（高频，~PAINT_TILE/5）
+##     叠在同一个高度场里转成法线 —— 清漆 1.0 / 0.02 反射的是这层微微起伏的
+##     面，反射边缘不再像没贴膜的 CG 球那么完美；
+##   - roughness：颗粒噪声 → roughness 乘 1±amp（金属漆 ±0.10，纯色漆 ±0.04）。
+## 纯色漆颗粒弱（flake_amp 0.20）、橙皮纹占比大；金属漆反过来（flake_amp 0.55）。
+## 颗粒波长别做太小（<2 cm）：追尾视角 4~6 m 时一像素 ~4 mm，高频法线会
+## aliasing 成网格状花纹（实测 11 次/tile 在车尾翼子板上就是一片蚂蚁纹）。
+static func _make_paint_textures(metal: bool) -> Dictionary:
+	const S := PAINT_TEX_SIZE
+	var peel := FastNoiseLite.new()
+	peel.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	peel.seed = 8321 if metal else 8322
+	peel.frequency = 1.0
+	peel.fractal_type = FastNoiseLite.FRACTAL_FBM
+	peel.fractal_octaves = 2
+	peel.fractal_gain = 0.4
+	var flake := FastNoiseLite.new()
+	flake.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	flake.seed = 8311 if metal else 8312
+	flake.frequency = 1.0
+	flake.fractal_type = FastNoiseLite.FRACTAL_FBM
+	flake.fractal_octaves = 3
+	flake.fractal_gain = 0.55
+	var peel_amp := 0.70 if metal else 0.95
+	var flake_amp := 0.55 if metal else 0.20
+	var rough_amp := 0.10 if metal else 0.04
+	var heights := PackedFloat32Array()
+	heights.resize(S * S)
+	var rough := Image.create(S, S, false, Image.FORMAT_RGB8)
+	for y in S:
+		var v := float(y) / float(S)
+		for x in S:
+			var u := float(x) / float(S)
+			var pe := peel.get_noise_2d(u * 2.4, v * 2.4) * 0.5 + 0.5
+			var fl := flake.get_noise_2d(u * 5.0, v * 5.0) * 0.5 + 0.5
+			heights[y * S + x] = pe * peel_amp + fl * flake_amp
+			var r := clampf(1.0 + (fl - 0.5) * 2.0 * rough_amp, 0.0, 2.0)
+			rough.set_pixel(x, y, Color(r, r, r))
+	rough.generate_mipmaps()
+	return {
+		"rough": ImageTexture.create_from_image(rough),
+		"normal": _height_to_normal(heights, S, 1.0 if metal else 0.85),
+	}
+
+
+# ---------------------------------------------------------------- 非车漆表面噪声
+#
+# materials.py 里给轮胎 / 刹车盘 / 塑料 / 皮革 / Alcantara 都配了 noise→roughness
+# 和 bump 节点，但 tools/export_vehicles.py 导出前要把程序化连线压平成标量
+# （第 5 步），进 Godot 后这些材质只剩纯色 + 一个标量粗糙度：轮胎像光滑塑料、
+# 刹车盘像平铁片、内饰黑成一块。这里按材质名补回来（跟地图 MapMaterials 的
+# NOISE 表一个路子：程序化贴图 + 物体空间三平面）。
+
+## 表面噪声类别：tile 平铺米数 / freq 噪声频率 / rough [lo, hi] roughness 乘倍率 /
+## normal 法线强度（StandardMaterial3D.normal_scale）。法线贴图统一 bump 2.0。
+const SURFACE_NOISE := {
+	"rubber":  {"tile": 0.09, "freq": 5.0, "rough": [0.80, 1.22], "normal": 0.45, "seed": 9101},
+	"disc":    {"tile": 0.14, "freq": 6.0, "rough": [0.80, 1.22], "normal": 0.20, "seed": 9102},
+	"plastic": {"tile": 0.07, "freq": 7.0, "rough": [0.86, 1.14], "normal": 0.16, "seed": 9103},
+	"leather": {"tile": 0.24, "freq": 6.0, "rough": [0.86, 1.12], "normal": 0.32, "seed": 9104},
+	"fabric":  {"tile": 0.28, "freq": 8.0, "rough": [0.88, 1.14], "normal": 0.36, "seed": 9105},
+	"brushed": {"tile": 0.20, "freq": 4.0, "rough": [0.88, 1.12], "normal": 0.10, "seed": 9106},
+}
+
+## 材质名 → 噪声类别（只列五车 GLB 里真实存在的材质名；没列的保持原样）。
+const SURFACE_NOISE_MATERIALS := {
+	"Tire_Rubber": "rubber",
+	"Brake_Disc_Steel": "disc",
+	"Brake_Hat": "brushed",
+	"Trim_Black_Plastic": "plastic",
+	"Underbody_Plastic_Dark": "plastic",
+	"Intake_Dark": "plastic",
+	"Interior_Plastic_Dark": "plastic",
+	"Interior_Leather_Black": "leather",
+	"Interior_Vinyl_Dark": "leather",
+	"Interior_Alcantara_Charcoal": "fabric",
+	"Interior_Fabric_Grey": "fabric",
+	"Interior_Carpet": "fabric",
+	"Aluminum_Satin": "brushed",
+	"Metal_Dark": "brushed",
+	"Rim_Silver": "brushed",
+	"Rim_Steel_Painted": "brushed",
+}
+
+
+static func _apply_surface_noise_walk(node: Node, seen: Dictionary) -> void:
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		var mi := node as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			var mat := mi.mesh.surface_get_material(s) as StandardMaterial3D
+			if mat == null:
+				continue
+			var cls := str(SURFACE_NOISE_MATERIALS.get(mat.resource_name, ""))
+			if cls == "":
+				continue
+			var id := mat.get_instance_id()
+			if seen.has(id):
+				continue
+			seen[id] = true
+			_apply_surface_noise(mat, cls)
+	for c in node.get_children():
+		_apply_surface_noise_walk(c, seen)
+
+
+static func _apply_surface_noise(mat: StandardMaterial3D, cls: String) -> void:
+	var cfg: Dictionary = SURFACE_NOISE[cls]
+	if not _surface_tex.has(cls):
+		var seed_value := int(cfg.seed)
+		_surface_tex[cls] = {
+			"rough": _ramp_noise_tex(seed_value, float(cfg.freq), 256, 3,
+				float(cfg.rough[0]), float(cfg.rough[1])),
+			"normal": _noise_tex(seed_value + 100, float(cfg.freq), 256, true, 2.0, 3),
+		}
+	var tex: Dictionary = _surface_tex[cls]
+	mat.roughness_texture = tex.rough
+	mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GRAYSCALE
+	mat.normal_enabled = true
+	mat.normal_texture = tex.normal
+	mat.normal_scale = float(cfg.normal)
+	mat.uv1_triplanar = true
+	mat.uv1_world_triplanar = false
+	mat.uv1_scale = Vector3.ONE / float(cfg.tile)
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
 
