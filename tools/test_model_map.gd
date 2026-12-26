@@ -334,8 +334,35 @@ func _run() -> void:
 				for wk in (ww[om] as Dictionary):
 					if not MapMaterials.WATER_DEFAULTS.has(wk):
 						w_bad.append("%s.water.%s.%s (unknown key)" % [wid, om, wk])
+	# 地图级按天气覆盖（TRACKS[<id>]["weather_over"]）：档名必须是这张图可选的天气，
+	# 键名同样只认 WEATHER_ENV_KEYS —— 写错就是静默不生效
+	var w_over: Variant = CarSpecs.TRACKS.get(map_id, {}).get("weather_over", {})
+	if w_over is Dictionary:
+		for oid in (w_over as Dictionary):
+			if not wl.has(oid):
+				w_bad.append("weather_over.%s (not a selectable weather)" % str(oid))
+			var ov: Variant = (w_over as Dictionary)[oid]
+			if not (ov is Dictionary):
+				w_bad.append("weather_over.%s (not a Dictionary)" % str(oid))
+				continue
+			for key in (ov as Dictionary):
+				if not CarSpecs.WEATHER_ENV_KEYS.has(key):
+					w_bad.append("weather_over.%s.%s (unknown env key)" % [str(oid), str(key)])
 	_check(w_bad.is_empty(),
 		"%s: every weather preset uses valid env / water keys (%s)" % [map_id, str(w_bad)])
+	# 窗户发光系数：天气表里写了的必须在 0..1（0 = 白天不发光，1 = 夜），
+	# 且合并后默认天气确实落到 0..1 的 window_glow 上
+	var wg_bad: Array = []
+	for wid in CarSpecs.WEATHERS:
+		var wg_v = (CarSpecs.WEATHERS[wid] as Dictionary).get("window_glow", null)
+		if wg_v != null and (float(wg_v) < 0.0 or float(wg_v) > 1.0):
+			wg_bad.append("%s.window_glow (out of 0..1: %s)" % [wid, str(wg_v)])
+	var wg_def = CarSpecs.weather_env(map_id, CarSpecs.default_weather(map_id)).get("window_glow", null)
+	if wg_def == null or float(wg_def) < 0.0 or float(wg_def) > 1.0:
+		wg_bad.append("default weather window_glow=%s" % str(wg_def))
+	_check(wg_bad.is_empty(),
+		"%s: every weather has a window_glow in 0..1 (default %s) (%s)" % [
+			map_id, str(wg_def), str(wg_bad)])
 	# 每档天气都要配下雨概率（旧行为「只有阴天会下雨、其余天气写死 0」在这里被挡掉）
 	var rc_bad: Array = []
 	for wid in CarSpecs.WEATHERS:
@@ -492,6 +519,46 @@ func _run() -> void:
 	_check(coral_bad.is_empty(),
 		"%s: every coral / nacre material runs the coral pattern shader (%s)" % [
 			map_id, str(coral_bad)])
+	# 建筑窗户程序化材质（building_window.gdshader）：材质得挂 shader + 色 / 能量 / 天气发光，
+	# `glow` 要等于默认天气的 window_glow（漏传就是夜景 / 白天一个样，静默失效）；
+	# 用窗户材质的网格必须带 COLOR（seed / style / v01）和 UV（u、窗高），
+	# 缺一个 shader 就退回无数据分支（虚拟窗格），画面对着但数据链条已断
+	var win_bad: Array = []
+	var has_win := false
+	for mat_name in MapMaterials.WINDOW:
+		if not mats.has(mat_name):
+			continue
+		has_win = true
+		var wm := mats.get(mat_name) as ShaderMaterial
+		if wm == null or wm.shader == null \
+				or wm.get_shader_parameter("glass_color") == null \
+				or wm.get_shader_parameter("lit_color") == null \
+				or wm.get_shader_parameter("energy") == null \
+				or wm.get_shader_parameter("glow") == null:
+			win_bad.append(mat_name)
+			continue
+		if absf(float(wm.get_shader_parameter("glow")) - float(wg_def)) > 0.001:
+			win_bad.append("%s:glow=%s (want %s)" % [
+				mat_name, str(wm.get_shader_parameter("glow")), str(wg_def)])
+	_check(win_bad.is_empty(),
+		"%s: every window material runs the window shader with the weather glow (%s)" % [
+			map_id, str(win_bad)])
+	var win_no_data: Array = []
+	for n in meshes:
+		var wmi := n as MeshInstance3D
+		if wmi.mesh == null or String(wmi.name).begins_with("COL_"):
+			continue
+		for s in wmi.mesh.get_surface_count():
+			var wmat := wmi.mesh.surface_get_material(s)
+			if wmat == null or not MapMaterials.WINDOW.has(String(wmat.resource_name)):
+				continue
+			var wfmt: int = wmi.mesh.surface_get_format(s)
+			if (wfmt & Mesh.ARRAY_FORMAT_COLOR) == 0 or (wfmt & Mesh.ARRAY_FORMAT_TEX_UV) == 0:
+				win_no_data.append(String(wmi.name) + ":" + String(wmat.resource_name))
+	if has_win:
+		_check(win_no_data.is_empty(),
+			"%s: every window mesh carries the window data channels (COLOR + UV) (%s)" % [
+				map_id, str(win_no_data)])
 	# 鱼群游动（reef_swim.gdshader）：材质得是泳动 shader，网格得带 COLOR（侧向轴编码）
 	# 和 UV（尾重 / 相位）—— 缺任何一个，鱼会冻成标本且没有任何报错
 	var swim_bad: Array = []

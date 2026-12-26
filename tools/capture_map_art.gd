@@ -6,6 +6,10 @@ extends SceneTree
 ##   godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_map_art.gd
 ##   godot --path . --resolution 1280x720 --fixed-fps 60 --script res://tools/capture_map_art.gd -- atoll
 ##
+## 可选参数：`-- <map> [<weather> [<tag>]]` —— 第二个参数指定天气档（不给 = 地图默认档，
+## 用来拍 tokyo 的 `day` 白天照），第三个参数是文件名后缀（如 `_day` → `tokyo_shot_day_1.png`，
+## 不给时仍是选图页用的 `tokyo_shot_1..3.png`）。
+##
 ## 3 个机位都是「风景照」机位：不追车、不露车，相机按 route.json 中心线自动算出来
 ## （换地图不用改脚本）：
 ##   1) 起终点直道：终点前的一段，抬高的侧后方视角 —— 起终点门架 + 维修区大楼 + 沙滩
@@ -275,6 +279,8 @@ func _run() -> void:
 	await process_frame
 	var args := OS.get_cmdline_user_args()
 	var map_id := str(args[0]) if args.size() > 0 else "atoll"
+	var weather_id := str(args[1]) if args.size() > 1 else ""
+	var tag := str(args[2]) if args.size() > 2 else ""
 	var scene: PackedScene = load("res://scenes/main.tscn")
 	if scene == null:
 		print("[MAPART] FAILED: cannot load main scene")
@@ -284,11 +290,19 @@ func _run() -> void:
 	get_root().add_child(main)
 	await _frames(40)
 
-	main._on_start_requested(map_id, CAR)
+	main._on_start_requested(map_id, CAR, weather_id)
 	if not await _wait_driving():
 		print("[MAPART] FAILED: session did not start")
 		quit(1)
 		return
+	# 天气档的下雨是每局掷骰的（night / sunset 等有 30–35% 概率下）：选图页的景色照要
+	# 可重现，掷中雨就重开一局（最多 4 次），拍到干天那一版。
+	for _try in 4:
+		if main.session.rain <= 0.0:
+			break
+		await main._start_session(map_id, CAR, weather_id)
+		if not await _wait_driving():
+			break
 	main.hud.visible = false
 	# 跳过起步倒计时并把灯全灭：实景照里不要留下倒计时灯的亮灭状态（截图时机不同颜色会不一样）
 	main.session.skip_countdown()
@@ -320,5 +334,6 @@ func _run() -> void:
 		await _frames(8)
 		print("[MAPART] view %d/%d %s eye_s=%.1f m" % [
 			i + 1, views.size(), str(v["name"]), float(v["eye_s"])])
-		await _shot("res://assets/maps/%s/%s_shot_%d.png" % [map_id, map_id, i + 1])
+		print("[MAPART] %s eye=%s target=%s fov=%.0f" % [str(v["name"]), str(v["eye"]), str(v["target"]), float(v["fov"])])
+		await _shot("res://assets/maps/%s/%s_shot%s_%d.png" % [map_id, map_id, tag, i + 1])
 	quit(0)

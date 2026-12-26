@@ -287,16 +287,20 @@ const TRACKS := {
 	# （TokyoTower / Skytree / City_Station）、街景（934 路灯 / 138 信号灯 / 90 售货机 /
 	# 647 行道树 / 523 电线杆 + 495 跨电线 / 934 停放车 / 136 公交站 / 1256 街道小品）与
 	# 4 个街块公园。
-	# 夜景：不挂 HDRI（`sky_hdri` 空 → 程序化夜空），默认档位是通用的 `night`（冷蓝夜空 +
+	# 夜景：不挂 HDRI（`sky_hdri` 空 → 程序化天空），默认档位是通用的 `night`（冷蓝夜空 +
 	# 冷蓝环境光补光 + 车灯倍率；路面可见性由 night 档的曝光 / 补光 + `Terrain_City_Road`
-	# 的亮乘色一起撑住），可选 sunset / dawn / overcast（都是弱光基调，不含白天档）。
+	# 的亮乘色一起撑住），可选 sunset / dawn / overcast（弱光基调）+ `day`（白天：楼体和
+	# 窗户程序化材质也要好看，见下面的 `weather_over`）。
+	# `window_glow` 是窗户 shader 的室内灯系数（夜 1.0 / 日落 0.5 / 清晨 0.35 / 阴天 0.2 /
+	# 白天 0），由 session 传给 `MapMaterials.apply(..., window_glow)`；它是**环境键**，
+	# 所以跟着天气档走（WEATHERS 里各档有值），地图里给的是默认（= night 档）。
 	# `glow` 比默认 1.5 高 —— 这是整张图灯光最多的一张，霓虹 / 窗带 / 路灯的辉光靠它撑起来。
 	# `art_spot2 = "high"` 是给 tools/capture_map_art.gd 的提示：第 2 张景色照拍高架段。
 	"tokyo": {
 		"id": "tokyo",
 		"display": "tokyo",
 		"surface": "沥青路面",
-		"weathers": ["night", "sunset", "dawn", "overcast"],
+		"weathers": ["night", "sunset", "dawn", "overcast", "day"],
 		"weather": "night",
 		"shots": [
 			"res://assets/maps/tokyo/tokyo_shot_1.png",
@@ -320,7 +324,48 @@ const TRACKS := {
 		"fog_density": 0.00022,
 		"exposure": 1.25,
 		"glow": 2.4,
+		"window_glow": 1.0,
 		"water": {},
+		# 地图级「按天气覆盖」：叠在 WEATHERS[<档>] 之后（键仍受 WEATHER_ENV_KEYS 过滤）。
+		# 通用的 `day` 档不写天空 / 太阳（沿用地图自己的），而 tokyo 自己的默认 env 是夜色，
+		# 所以这里给白天写一套城市晴天的天空 / 太阳 / 雾 / 曝光（强光下窗户不发光、霓虹压一点）。
+		"weather_over": {
+			"day": {
+				"sky_hdri": "",
+				"sky_top": Color(0.20, 0.42, 0.78),
+				"sky_horizon": Color(0.74, 0.84, 0.92),
+				"ground_horizon": Color(0.62, 0.66, 0.68),
+				"ground_bottom": Color(0.26, 0.28, 0.30),
+				"sun_rot": Vector3(-52.0, -128.0, 0.0),
+				"sun_color": Color(1.0, 0.94, 0.84),
+				"sun_energy": 1.55,
+				"ambient": 0.55,
+				"fog_color": Color(0.70, 0.77, 0.85),
+				"fog_density": 0.00020,
+				"exposure": 0.95,
+				"glow": 1.1,
+				"headlight": 0.7,
+				"rain_chance": 0.0,
+				"rain": 0.0,
+				"window_glow": 0.0,
+				"vfog_density": 0.004,
+				"vfog_albedo": Color(0.86, 0.90, 0.96),
+				"vfog_anisotropy": 0.60,
+				"vfog_length": 110.0,
+				"vfog_ambient": 0.35,
+			},
+			# 通用档的体积雾密度（0.012–0.016）是给海面 / 山地的，城市图 100–300 m 内全是
+			# 实心楼体，这个密度会把整片楼群糊成蓝雾（实测 200 m 外透过率 < 10%）。tokyo 各档
+			# 一并压到很薄的一层，只留车灯 / 霓虹的光柱与空气感。
+			"night": {
+				"fog_density": 0.00018,
+				"vfog_density": 0.0016,
+				"vfog_ambient": 0.12,
+			},
+			"sunset": {"vfog_density": 0.0022},
+			"dawn": {"vfog_density": 0.0022},
+			"overcast": {"vfog_density": 0.0020},
+		},
 		"art_spot2": "high",
 		# 景色照机位微调（tools/capture_map_art.gd 读）：城市图楼房离中心线只有 9.5 m，
 		# 默认 13 / 26..30 / 23 m 的侧向机位会钻进楼里，三个机位都收回到路面走廊内
@@ -328,7 +373,9 @@ const TRACKS := {
 		"art_views": {
 			"start_finish": {"side": 3.0, "height": 5.5},
 			"causeway": {"side": 12.0, "height": 7.0},
-			"corner": {"side": 20.0, "height": 8.5},
+			# 街面建筑净空 9.5 m：侧向机位必须收进走廊，不然镜头钻进楼里（白天楼体
+			# 是实心墙，会整张拍成黑墙）
+			"corner": {"side": 7.0, "height": 8.5},
 		},
 	},
 }
@@ -347,7 +394,9 @@ const TRACKS := {
 ##     路面 + 水面 `rain_ripple` + 轮后水雾；没掷中就是干爽的这一档；
 ##   - 水面沿用 `TRACKS[<id>]["water"]` 的格式，按「地图 water ← 天气 water」逐材质、
 ##     逐键叠上去 —— 天气没写的键沿用地图 / MapMaterials.WATER 默认值。
-##   - `day` 不写任何覆盖字段：沿用地图自己的天空（atoll 是晴天 HDRI）。
+##   - `day` 不写任何覆盖字段：沿用地图自己的天空（atoll 是晴天 HDRI）。地图自己的默认
+##     env 不是白天的（tokyo 默认夜色）就在 `TRACKS[<id>]["weather_over"][<档>]` 里写
+##     地图级覆盖（叠在天气档之后，键同样只认 WEATHER_ENV_KEYS）。
 ##
 ## 没有 HDRI 的天气（`"sky_hdri": ""`）走 `ProceduralSkyMaterial` 渐变（session.gd）：
 ## 太阳圆盘 / 地平线光晕由太阳方向自动生成，不用额外贴图。
@@ -365,6 +414,8 @@ const WEATHERS := {
 		"vfog_anisotropy": 0.60,
 		"vfog_length": 96.0,
 		"vfog_ambient": 0.30,
+		# 白天：楼下窗户不发光（只剩玻璃反光 + 百叶 / 窗帘）
+		"window_glow": 0.0,
 	},
 	# 清晨：低角度的暖白太阳 + 偏粉的地平线，海面有一层薄雾
 	"dawn": {
@@ -393,6 +444,8 @@ const WEATHERS := {
 		"vfog_anisotropy": 0.68,
 		"vfog_length": 140.0,
 		"vfog_ambient": 0.40,
+		# 清晨：室内还亮着灯，但比夜里收掉一多半
+		"window_glow": 0.35,
 		"water": {
 			"Water_Lagoon": {
 				"shallow": Color(0.22, 0.44, 0.52), "deep": Color(0.03, 0.12, 0.26),
@@ -433,6 +486,8 @@ const WEATHERS := {
 		"vfog_anisotropy": 0.72,
 		"vfog_length": 130.0,
 		"vfog_ambient": 0.35,
+		# 日落：天开始暗，窗灯亮起一半
+		"window_glow": 0.5,
 		"water": {
 			"Water_Lagoon": {
 				"shallow": Color(0.34, 0.42, 0.40), "deep": Color(0.05, 0.13, 0.24),
@@ -472,6 +527,8 @@ const WEATHERS := {
 		"vfog_anisotropy": 0.45,
 		"vfog_length": 120.0,
 		"vfog_ambient": 0.45,
+		# 阴天：室内灯只在暗处微微透出来
+		"window_glow": 0.2,
 		"water": {
 			"Water_Lagoon": {
 				"shallow": Color(0.24, 0.42, 0.46), "deep": Color(0.05, 0.12, 0.18),
@@ -521,6 +578,8 @@ const WEATHERS := {
 		"vfog_anisotropy": 0.55,
 		"vfog_length": 120.0,
 		"vfog_ambient": 0.25,
+		# 夜晚：窗灯全开（tokyo 城市夜景的主光源）
+		"window_glow": 1.0,
 		"water": {
 			"Water_Lagoon": {
 				"shallow": Color(0.03, 0.06, 0.10), "deep": Color(0.006, 0.018, 0.045),
@@ -549,12 +608,15 @@ const WEATHER_ORDER := ["day", "dawn", "sunset", "overcast", "night"]
 ## （颜色 × `ambient`）—— 夜空在线性空间几乎为零，靠 SKY 环境光照不亮背光 / 楼影；
 ## `"headlight"`（倍率，缺省 1.0）：前照灯 SpotLight 能量倍率（CarLights.SPOT_ENERGY ×
 ## 该值），暗天 / 夜景把车灯能量放大到能照出深色沥青。
+## `"window_glow"`（0..1，缺省 1.0）：楼下窗户材质的发光系数（MapMaterials.WINDOW /
+## building_window.gdshader 的 `glow` uniform）—— 夜 1.0 是室内灯，白天 0 只剩玻璃 +
+## 百叶 / 窗帘 / 反光。只对有窗户 shader 材质的地图（tokyo）有意义。
 const WEATHER_ENV_KEYS := [
 	"sky_hdri", "sky_rotation", "sky_energy",
 	"sky_top", "sky_horizon", "ground_horizon", "ground_bottom",
 	"sun_rot", "sun_color", "sun_energy",
 	"ambient", "ambient_color", "fog_color", "fog_density", "exposure", "glow",
-	"headlight", "rain", "rain_chance",
+	"headlight", "rain", "rain_chance", "window_glow",
 	# 体积雾（session._apply_quality 读；设置里关掉时整组不生效）
 	"vfog_density", "vfog_albedo", "vfog_anisotropy", "vfog_length", "vfog_ambient",
 ]
@@ -996,14 +1058,23 @@ static func roll_rain(weather_id: String, roll: float) -> float:
 	return 0.0
 
 
-## 合并后的环境参数：地图自己的字段 ← 天气预设覆盖（只覆盖 WEATHER_ENV_KEYS 里的键）。
+## 合并后的环境参数：地图自己的字段 ← 天气预设覆盖 ← 地图级按天气覆盖
+## （`TRACKS[<id>]["weather_over"][<档>]`，只覆盖 WEATHER_ENV_KEYS 里的键）。
 ## session.gd::_build_environment() 就按这份读天空 / 太阳 / 雾 / 曝光 / 环境光。
 static func weather_env(track_id: String, weather_id: String) -> Dictionary:
 	var out: Dictionary = TRACKS.get(track_id, {}).duplicate()
-	var w := weather_def(resolve_weather(track_id, weather_id))
+	var wid := resolve_weather(track_id, weather_id)
+	var w := weather_def(wid)
 	for key in w:
 		if WEATHER_ENV_KEYS.has(key):
 			out[key] = w[key]
+	var over: Variant = TRACKS.get(track_id, {}).get("weather_over", {})
+	if over is Dictionary:
+		var ov: Variant = (over as Dictionary).get(wid, {})
+		if ov is Dictionary:
+			for key in (ov as Dictionary):
+				if WEATHER_ENV_KEYS.has(key):
+					out[key] = (ov as Dictionary)[key]
 	return out
 
 
