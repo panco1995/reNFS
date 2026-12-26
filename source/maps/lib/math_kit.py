@@ -156,6 +156,40 @@ def grid_axis(bands, lo, hi, fine=2.5, growth=1.06):
     return np.array(left[::-1][:-1] + xs)
 
 
+def min_dist(X, Y, px, py):
+    """Planar distance from every (X, Y) point to the nearest (px, py) sample.
+
+    Chunked brute force (1024 query points per block) so a few thousand candidate points
+    against a few thousand route samples stay cheap in numpy.  Returns a flat array."""
+    X = np.asarray(X, dtype=np.float64).ravel()
+    Y = np.asarray(Y, dtype=np.float64).ravel()
+    out = np.full(len(X), 1e9)
+    px = np.asarray(px, dtype=np.float64)
+    py = np.asarray(py, dtype=np.float64)
+    for a in range(0, len(X), 1024):
+        b = min(a + 1024, len(X))
+        d2 = (X[a:b, None] - px[None, :]) ** 2 + (Y[a:b, None] - py[None, :]) ** 2
+        out[a:b] = np.sqrt(d2.min(axis=1))
+    return out
+
+
+def thin_axis(axis, step):
+    """Indices of `axis` spaced roughly `step` apart (first and last always kept).
+
+    Used to pick the collision-sheet grid out of a non-uniform terrain axis."""
+    out = [0]
+    for i in range(1, len(axis) - 1):
+        if abs(axis[i] - axis[out[-1]]) >= step:
+            out.append(i)
+    out.append(len(axis) - 1)
+    return np.array(out, dtype=np.int32)
+
+
+def face_mean(a):
+    """Mean of the four node values around every quad of a tensor grid (one cell smaller)."""
+    return 0.25 * (a[:-1, :-1] + a[1:, :-1] + a[:-1, 1:] + a[1:, 1:])
+
+
 class Spacing:
     def __init__(self, cell=5.0):
         self.cell = cell

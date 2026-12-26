@@ -125,6 +125,53 @@ def grid_mesh(name, X, Y, Z, coll_name, mats=None, attrs=None):
     return make_mesh(name, V, F, coll_name, mats=mats, attrs=attrs)
 
 
+def grid_faces_mesh(X, Y, Z, keep, mat_per_face, attrs, mats, name, coll_name, smooth=True):
+    """Quad mesh of a tensor grid keeping only the cells where `keep` is True.
+
+    `mat_per_face` is one material slot per kept cell (in row-major order, already
+    filtered by `keep`); `attrs` maps an attribute name to a (rows, cols, k) array on the
+    grid nodes (re-indexed to the kept vertices).  Unused vertices are dropped so a hole
+    (e.g. a tunnel slot) is a real hole and the mesh stays compact.  Returns
+    `(object, used_vertex_indices)`.
+    """
+    ny, nx = Z.shape
+    jj, ii = np.nonzero(keep)
+    a = (jj * nx + ii).astype(np.int64)
+    faces = np.stack([a, a + 1, a + nx + 1, a + nx], axis=1)
+    used = np.unique(faces.ravel())
+    remap = np.full(nx * ny, -1, dtype=np.int64)
+    remap[used] = np.arange(len(used), dtype=np.int64)
+    V = np.stack([X.ravel()[used], Y.ravel()[used], Z.ravel()[used]], axis=1)
+    F = remap[faces]
+    at = None
+    if attrs is not None:
+        at = {k: v.reshape(-1, v.shape[-1])[used] for k, v in attrs.items()}
+    return make_mesh(name, V, F, coll_name, mats=mats, face_mat=mat_per_face,
+                     attrs=at, smooth=smooth), used
+
+
+def grid_collision_sheet(name, CX, CY, CZ, keep=None, coll_name="Props"):
+    """Hidden collision sheet from the coarse grid `CX, CY, CZ` (the `COL_Terrain` pattern):
+    one quad per cell (optionally filtered by `keep`), unused vertices dropped,
+    `hide_render` + wire display + the `collision` custom property the Godot importer
+    reads.  Returns `(object, quad_count)`."""
+    cny, cnx = CZ.shape
+    jj, ii = np.meshgrid(np.arange(cny - 1), np.arange(cnx - 1), indexing="ij")
+    a0 = (jj * cnx + ii).ravel()
+    if keep is not None:
+        a0 = a0[np.asarray(keep, dtype=bool).ravel()]
+    faces = np.stack([a0, a0 + 1, a0 + cnx + 1, a0 + cnx], axis=1)
+    cv = np.stack([CX.ravel(), CY.ravel(), CZ.ravel()], axis=1)
+    cused = np.unique(faces.ravel())
+    cremap = np.full(len(cv), -1, dtype=np.int64)
+    cremap[cused] = np.arange(len(cused), dtype=np.int64)
+    col = make_mesh(name, cv[cused], cremap[faces], coll_name, smooth=False)
+    col.hide_render = True
+    col.display_type = "WIRE"
+    col["collision"] = True
+    return col, int(len(a0))
+
+
 class MB:
     """Tiny accumulating mesh builder (boxes, cylinders, raw geometry)."""
 

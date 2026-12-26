@@ -8,22 +8,13 @@ through the asphalt.
 import numpy as np
 
 import common as C
+from math_kit import face_mean, thin_axis
 import layout as L
 import palette as P
 
 ## Spacing (m) of the collision grid.  The visual mesh is 2.8 m near the track; the collision
 ## sheet only has to carry the car on smooth sand, so 14 m (≈23k quads) is plenty.
 COL_STEP = 14.0
-
-
-def _pick(axis, step):
-    """Indices of `axis` spaced roughly `step` apart (first and last always kept)."""
-    out = [0]
-    for i in range(1, len(axis) - 1):
-        if abs(axis[i] - axis[out[-1]]) >= step:
-            out.append(i)
-    out.append(len(axis) - 1)
-    return np.array(out, dtype=np.int32)
 
 
 def build_terrain():
@@ -44,9 +35,6 @@ def build_terrain():
     masks[..., 1] = veg
     masks[..., 3] = 1.0
 
-    def face_mean(a):
-        return 0.25 * (a[:-1, :-1] + a[1:, :-1] + a[:-1, 1:] + a[1:, 1:])
-
     f_reef = face_mean(info["reef"])
     f_veg = face_mean(veg)
     mi = np.where(f_reef > 0.45, 2, np.where(f_veg > 0.5, 1, 0)).astype(np.int32)
@@ -56,8 +44,8 @@ def build_terrain():
     ob.data.update()
 
     # --- the collision sheet
-    ix = _pick(xs, COL_STEP)
-    iy = _pick(ys, COL_STEP)
+    ix = thin_axis(xs, COL_STEP)
+    iy = thin_axis(ys, COL_STEP)
     CX, CY, CZ = X[np.ix_(iy, ix)], Y[np.ix_(iy, ix)], Z[np.ix_(iy, ix)]
     cny, cnx = CZ.shape
     jj, ii = np.meshgrid(np.arange(cny - 1), np.arange(cnx - 1), indexing="ij")
