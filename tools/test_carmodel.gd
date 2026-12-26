@@ -216,25 +216,46 @@ func _test_car(cid: String) -> void:
 	_collect_materials(merged["body"] as Node, mats)
 	for w in merged["wheels"]:
 		_collect_materials((w as Dictionary)["node"] as Node, mats)
-	var glass_count := 0     # 车窗 ShaderMaterial 数
-	var lens_count := 0      # 灯罩透明材质数（仍是 StandardMaterial3D，CarLights 要改 emission）
+	var glass_count := 0     # 车窗 ShaderMaterial 数（car_glass.gdshader）
+	var lens_count := 0      # 灯罩 ShaderMaterial 数（car_lens.gdshader）
 	var carbon_count := 0
 	var noise_names := {}    # 带表面噪声的非车漆材质名
 	for id in mats:
 		var m := mats[id] as Material
 		if m is ShaderMaterial:
 			var sm := m as ShaderMaterial
-			if sm.shader == null or not sm.shader.resource_path.ends_with("car_glass.gdshader"):
-				_fail("%s: unexpected ShaderMaterial '%s' (%s)" % [cid, sm.resource_name, str(sm.shader)])
+			if sm.shader == null:
+				_fail("%s: ShaderMaterial '%s' has no shader" % [cid, sm.resource_name])
 				continue
-			if sm.resource_name != "Glass_Windscreen" and sm.resource_name != "Glass_Tinted_Auto":
-				_fail("%s: glass shader applied to '%s'" % [cid, sm.resource_name])
-			var op = sm.get_shader_parameter("opacity")
-			if op == null or float(op) <= 0.0 or float(op) >= 1.0:
-				_fail("%s: glass shader '%s' opacity param = %s (want 0..1)" % [cid, sm.resource_name, str(op)])
-			if sm.get_shader_parameter("tint") == null:
-				_fail("%s: glass shader '%s' missing tint param" % [cid, sm.resource_name])
-			glass_count += 1
+			var spath := sm.shader.resource_path
+			if spath.ends_with("car_glass.gdshader"):
+				if sm.resource_name != "Glass_Windscreen" and sm.resource_name != "Glass_Tinted_Auto":
+					_fail("%s: glass shader applied to '%s'" % [cid, sm.resource_name])
+				var op = sm.get_shader_parameter("opacity")
+				if op == null or float(op) <= 0.0 or float(op) >= 1.0:
+					_fail("%s: glass shader '%s' opacity param = %s (want 0..1)" % [cid, sm.resource_name, str(op)])
+				if sm.get_shader_parameter("tint") == null:
+					_fail("%s: glass shader '%s' missing tint param" % [cid, sm.resource_name])
+				glass_count += 1
+				continue
+			if spath.ends_with("car_lens.gdshader"):
+				if not CarModel.LENS_MATERIALS.has(sm.resource_name):
+					_fail("%s: lens shader applied to '%s'" % [cid, sm.resource_name])
+				var lop = sm.get_shader_parameter("opacity")
+				if lop == null or float(lop) <= 0.0 or float(lop) >= 1.0:
+					_fail("%s: lens shader '%s' opacity param = %s (want 0..1)" % [cid, sm.resource_name, str(lop)])
+				if sm.get_shader_parameter("tint") == null:
+					_fail("%s: lens shader '%s' missing tint param" % [cid, sm.resource_name])
+				if sm.get_shader_parameter("albedo_scale") == null:
+					_fail("%s: lens shader '%s' missing albedo_scale param" % [cid, sm.resource_name])
+				var ee = sm.get_shader_parameter("emission_energy")
+				if ee == null:
+					_fail("%s: lens shader '%s' missing emission_energy param (CarLights cannot toggle it)" % [cid, sm.resource_name])
+				elif float(ee) > 0.0001:
+					_fail("%s: lens shader '%s' emission_energy = %.2f at build (want 0, CarLights turns it on)" % [cid, sm.resource_name, float(ee)])
+				lens_count += 1
+				continue
+			_fail("%s: unexpected ShaderMaterial '%s' (%s)" % [cid, sm.resource_name, spath])
 			continue
 		var mat := m as BaseMaterial3D
 		if mat == null:

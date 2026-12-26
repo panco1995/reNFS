@@ -24,7 +24,7 @@ extends RefCounted
 ##    （generated/car_solid_materials.json，make solids）才关背面剔除；薄片 /
 ##    透明件保持双面。见 _apply_cull。
 ## 6. 材质细节（_apply_material_look）：Blender 侧的程序化噪声在导出时被压平，
-##    这里按材质名在运行时补——碳纤维织纹、车窗折射 shader、非车漆材质的
+##    这里按材质名在运行时补——碳纤维织纹、车窗 / 灯罩折射 shader、非车漆材质的
 ##    表面噪声（SURFACE_NOISE：轮胎 / 刹车盘 / 塑料 / 皮革 / 绒面 / 拉丝金属）。
 ## 7. 合并：按材质把零件并成少量 MeshInstance3D（灯组按灯光通道 × 左右、
 ##    轮组每轮一份、内饰单独一份），上屏节点 286 → ~89、draw call 降 5 倍多。
@@ -684,6 +684,7 @@ static var _surface_tex := {}
 ## 要连轮组子树一起走）。在合并之前改（合并后的网格引用同一批材质 / 覆盖材质）。
 static func _apply_material_look(root: Node, car_id: String = "") -> void:
 	_apply_glass_shader(root)
+	_apply_lens_shader(root)
 	_apply_glass_specular(root)
 	_apply_carbon_weave_walk(root, {})
 	_apply_plate_texture(root, car_id)
@@ -725,8 +726,8 @@ static func _apply_plate_texture_walk(node: Node, plate_mat: StandardMaterial3D)
 # 车窗（Glass_Windscreen / Glass_Tinted_Auto）换成 scripts/game/car_glass.gdshader：
 # GLB 的 KHR_materials_transmission / ior 在 StandardMaterial3D 上没有对应项，原来
 # 只能 alpha BLEND —— 没有折射，反射还被 alpha 削掉。灯罩（Headlight_ClearLens /
-# Indicator_Amber）**不换**：CarLights 要按通道改它们的 emission，必须保持
-# StandardMaterial3D。
+# Indicator_Amber）走下面的 car_lens.gdshader：CarLights 对 ShaderMaterial 读 /
+# 写 emission_color / emission_energy 两个 uniform（不再硬性要求 StandardMaterial3D）。
 
 const GLASS_SHADER_FILE := "res://scripts/game/car_glass.gdshader"
 const GLASS_MATERIALS := ["Glass_Windscreen", "Glass_Tinted_Auto"]
@@ -773,6 +774,72 @@ static func _make_glass_material(src: StandardMaterial3D) -> ShaderMaterial:
 	return sm
 
 
+# ---------------------------------------------------------------- 灯罩透光
+#
+# 灯罩（Headlight_ClearLens / Indicator_Amber）在 GLB 里是 alpha BLEND 的乳白罩
+# + KHR_materials_transmission —— Godot 只剩半透明罩，后面的镀铬反光碗 / 投影灯芯
+# 被糊成白雾（GT1 前灯在选车页就是两个蓝白气球）。换成 car_lens.gdshader：屏幕
+# 纹理折射看穿罩子 + 菲涅尔反光，emission 由 CarLights 通过 uniform 控制。
+
+const LENS_SHADER_FILE := "res://scripts/game/car_lens.gdshader"
+## 走灯罩 shader 的材质名。车窗不在此列（走 car_glass.gdshader）。
+const LENS_MATERIALS := ["Headlight_ClearLens", "Indicator_Amber"]
+## 罩子「不透明度」：透明灯罩 0.15（背后反光碗 / 灯芯要看得清），
+## 琥珀罩 0.45（染色更重，灯泡只有一点透出来）。
+const LENS_OPACITY := {"Headlight_ClearLens": 0.15, "Indicator_Amber": 0.45}
+## 透镜折射偏移（屏幕 UV）：罩子比车玻璃厚、鼓得多，比车窗的 0.008 给大一倍多。
+const LENS_REFRACT := 0.020
+## 罩子本体漫反射权重：透明罩几乎为 0（透过去看反光碗）；琥珀罩留 0.35，熄灯时
+## 仍然是一块琥珀色灯罩而不是黑块。
+const LENS_ALBEDO := {"Headlight_ClearLens": 0.03, "Indicator_Amber": 0.35}
+static var _lens_shader: Shader
+static var _lens_mats := {}   # 源材质 instance_id → ShaderMaterial（五车共用同一份 shader）
+
+
+static func _apply_lens_shader(root: Node) -> void:
+	if _lens_shader == null:
+		_lens_shader = load(LENS_SHADER_FILE) as Shader
+		if _lens_shader == null:
+			push_warning("CarModel: %s missing, lamp lenses stay alpha-blended" % LENS_SHADER_FILE)
+			return
+	_apply_lens_shader_walk(root)
+
+
+static func _apply_lens_shader_walk(node: Node) -> void:
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		var mi := node as MeshInstance3D
+		for s in mi.mesh.get_surface_count():
+			var mat := mi.mesh.surface_get_material(s) as StandardMaterial3D
+			if mat == null or not LENS_MATERIALS.has(mat.resource_name):
+				continue
+			var id := mat.get_instance_id()
+			var sm: ShaderMaterial = _lens_mats.get(id)
+			if sm == null:
+				sm = _make_lens_material(mat)
+				_lens_mats[id] = sm
+			mi.set_surface_override_material(s, sm)
+	for c in node.get_children():
+		_apply_lens_shader_walk(c)
+
+
+## 从 GLB 灯罩原材质造 ShaderMaterial：本色 / 粗糙度照搬 GLB，不透明度按材质名给
+## （LENS_OPACITY），emission 初始 0（灭）—— 等 CarLights 按灯组状态点亮。
+static func _make_lens_material(src: StandardMaterial3D) -> ShaderMaterial:
+	var sm := ShaderMaterial.new()
+	sm.shader = _lens_shader
+	sm.resource_name = src.resource_name
+	sm.set_shader_parameter("tint", src.albedo_color)
+	sm.set_shader_parameter("opacity", float(LENS_OPACITY.get(src.resource_name, 0.15)))
+	sm.set_shader_parameter("roughness", maxf(src.roughness, 0.01))
+	sm.set_shader_parameter("specular", 1.0)
+	sm.set_shader_parameter("refract", LENS_REFRACT)
+	sm.set_shader_parameter("albedo_scale", float(LENS_ALBEDO.get(src.resource_name, 0.03)))
+	sm.set_shader_parameter("emission_color", Vector3(1.0, 1.0, 1.0))
+	sm.set_shader_parameter("emission_energy", 0.0)
+	sm.set_shader_parameter("emission_scale", src.albedo_color.a)
+	return sm
+
+
 static func _apply_carbon_weave_walk(node: Node, seen: Dictionary) -> void:
 	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
 		var mi := node as MeshInstance3D
@@ -791,9 +858,10 @@ static func _apply_carbon_weave_walk(node: Node, seen: Dictionary) -> void:
 		_apply_carbon_weave_walk(c, seen)
 
 
-## 透明材质的镜面近似（灯罩：Headlight_ClearLens / Indicator_Amber；车窗已经换成
-## 上面的折射 shader 了）：GLB 的 specularColorFactor 1.6~1.7 在 Godot 里没有 ior
-## 可设，能调的是 metallic_specular（0..1，默认 0.5）—— 拉到 1 让天空反射更亮一点。
+## 透明材质的镜面近似（兜底：车窗与灯罩都已换成上面的两个折射 shader，五车
+## GLB 里剩下的透明 StandardMaterial3D 已经没有；将来若加新的透明件还会走这里）：
+## GLB 的 specularColorFactor 1.6~1.7 在 Godot 里没有 ior 可设，能调的是
+## metallic_specular（0..1，默认 0.5）—— 拉到 1 让天空反射更亮一点。
 static func _apply_glass_specular(root: Node) -> void:
 	var seen := {}
 	_apply_glass_specular_walk(root, seen)

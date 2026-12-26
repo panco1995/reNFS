@@ -20,9 +20,11 @@ extends RefCounted
 ## （车头 -Z 时司机左侧是 -X），标签改了也不会串。
 ##
 ## 材质：灯组材质在 GLB 实例间共享（同一份 Indicator_Amber 左右灯罩都用），
-## 直接改会把左右 / 其它车一起改掉。这里对每个受控 surface 复制一份
-## StandardMaterial3D，用 set_surface_override_material 挂上去，和 CarModel
-## 换车漆是同一套做法。
+## 直接改会把左右 / 其它车一起改掉。这里对每个受控 surface 复制一份材质
+## （StandardMaterial3D，或 CarModel 已换上的灯罩 ShaderMaterial —— 走 override
+## 读，不然会把 shader 覆盖掉），用 set_surface_override_material 挂上去，
+## 和 CarModel 换车漆是同一套做法。ShaderMaterial 的 emission 通过
+## emission_color / emission_energy 两个 uniform 控制。
 ##
 ## 状态优先级（高 → 低）：刹车 > 转向灯（亮相位） > 倒车灯 > 前照灯 > 日行灯 > 示宽灯。
 ## 没任何状态命中时 emission_energy_multiplier 置 0 —— GLB 里灯组自带
@@ -163,14 +165,20 @@ func _setup(car_id: String, body: Node3D, vehicle: Node3D) -> void:
 
 		var mats: Array = []
 		for s in mi.mesh.get_surface_count():
-			var mat := mi.mesh.surface_get_material(s)
-			if not (mat is StandardMaterial3D):
-				continue
-			var dup := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+			# 灯罩可能已经被 CarModel 换成折射 shader（Override），不能读网格原始材质
+			# 再覆盖回去 —— 那会把 shader 冲掉。有 override 就复制 override。
+			var mat: Material = mi.get_surface_override_material(s)
+			if mat == null:
+				mat = mi.mesh.surface_get_material(s)
+			var dup: Material = null
+			if mat is ShaderMaterial:
+				dup = (mat as ShaderMaterial).duplicate() as ShaderMaterial
+			elif mat is StandardMaterial3D:
+				dup = (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
 			if dup == null:
 				continue
 			# 初始状态是「关」：先把 GLB 自带的 emission 压到 0，等 update 点亮
-			dup.emission_energy_multiplier = 0.0
+			_zero_emission(dup)
 			mi.set_surface_override_material(s, dup)
 			mats.append(dup)
 		if mats.is_empty():
@@ -372,6 +380,15 @@ func _apply_state(mats: Array, state: String) -> void:
 		_:
 			energy = 0.0
 	for m in mats:
+		if m is ShaderMaterial:
+			# 灯罩（CarModel 的 car_lens.gdshader）：emission 是 uniform
+			var sm := m as ShaderMaterial
+			if energy <= 0.0:
+				sm.set_shader_parameter("emission_energy", 0.0)
+			else:
+				sm.set_shader_parameter("emission_color", Vector3(col.r, col.g, col.b))
+				sm.set_shader_parameter("emission_energy", energy)
+			continue
 		var mat := m as StandardMaterial3D
 		if mat == null:
 			continue
@@ -381,6 +398,15 @@ func _apply_state(mats: Array, state: String) -> void:
 			mat.emission_enabled = true
 			mat.emission = col
 			mat.emission_energy_multiplier = energy
+
+
+## 把一份灯组材质的 emission 归零（初始「关」状态）。
+## ShaderMaterial（灯罩 shader）归零 emission_energy uniform，PBR 材质清 multiplier。
+func _zero_emission(m: Material) -> void:
+	if m is ShaderMaterial:
+		(m as ShaderMaterial).set_shader_parameter("emission_energy", 0.0)
+	elif m is StandardMaterial3D:
+		(m as StandardMaterial3D).emission_energy_multiplier = 0.0
 
 
 # ---------------------------------------------------------------- 调试 / 测试用
