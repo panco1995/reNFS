@@ -74,6 +74,10 @@ const REEF_SWIM_SHADER := "res://scripts/game/reef_swim.gdshader"
 ## 鹿角节瘤 / 珠光虹彩（0 几何，花纹由局部坐标推出来）
 const CORAL_SHADER := "res://scripts/game/coral.gdshader"
 
+## 建筑窗户程序化 shader（见 building_window.gdshader）：室内灯光 / 百叶 / 窗帘 / 窗框 /
+## 污渍 / 玻璃反光全由窗格 quad 的 UV + 顶点色推出来，并随天气 window_glow 收放
+const WINDOW_SHADER := "res://scripts/game/building_window.gdshader"
+
 ## glb 材质名 → 贴图覆盖配置。
 ##
 ## - `tex`：贴图集目录名（assets/textures/pbr/<tex>/）
@@ -770,7 +774,7 @@ const LAMPS := {
 		"albedo": Color(1.0, 0.95, 0.80), "emission": Color(1.0, 0.86, 0.58),
 		"energy": 6.0, "rough": 0.30,
 	},
-	# --- 东京城市夜景（tokyo）：21 个自发光件，albedo / emission 色沿用
+	# --- 东京城市夜景（tokyo）：25 个自发光件，albedo / emission 色沿用
 	#     source/maps/lib/palette.py 的 emission(r, g, b)，**能量在 Godot 侧压低**（窗带
 	#     1.0..1.2、霓虹 ~2.2、路灯 ~3.6、信号 ~2.5、障碍灯 4.2）：night 档曝光 1.32 下
 	#     ACES 会把 >1.5 的发光冲成纯白，压到这个量级窗带还看得出暖 / 冷 / 白的区别。
@@ -787,6 +791,23 @@ const LAMPS := {
 	"City_Window_White": {
 		"albedo": Color(1.0, 0.96, 0.90), "emission": Color(1.0, 0.92, 0.78),
 		"energy": 1.00, "rough": 0.30,
+	},
+	#     窗户暗档（窗帘 / 百叶 / 远处房间）+ 电视蓝光：跟亮档拉开层次，避免每扇窗一个亮度
+	"City_Window_Warm_Dim": {
+		"albedo": Color(0.55, 0.44, 0.30), "emission": Color(1.0, 0.68, 0.32),
+		"energy": 0.42, "rough": 0.30,
+	},
+	"City_Window_Cool_Dim": {
+		"albedo": Color(0.40, 0.46, 0.56), "emission": Color(0.62, 0.74, 0.95),
+		"energy": 0.38, "rough": 0.30,
+	},
+	"City_Window_White_Dim": {
+		"albedo": Color(0.50, 0.48, 0.44), "emission": Color(1.0, 0.88, 0.70),
+		"energy": 0.34, "rough": 0.30,
+	},
+	"City_Window_TV": {
+		"albedo": Color(0.26, 0.32, 0.48), "emission": Color(0.42, 0.58, 1.0),
+		"energy": 0.60, "rough": 0.30,
 	},
 	#     霓虹招牌（侧招 / 店招）
 	"City_Neon_Pink": {
@@ -870,13 +891,48 @@ const LAMPS := {
 }
 
 
+## 建筑窗户程序化材质（按 glb 材质名，见 building_window.gdshader）。
+## 0 贴图：室内灯光 / 百叶 / 窗帘 / 窗框 / 污渍 / 玻璃反光全由窗格 quad 的 UV + 顶点色推出来。
+## - 7 个自发光窗材质沿用 LAMPS 的 emission / energy（`_build_window_material` 取 LAMPS 值）；
+## - `City_Window_Dark` 是关灯的暗玻璃（未亮的窗格 / 白天幕墙），`energy` 固定 0；
+## - `glass`：白天玻璃底色（sRGB，转线性后传 `glass_color`）；
+## - `style`：强制室内样式（0 百叶 / 1 窗帘 / 2 天花灯 / 3 店面）；没写 = 跟窗格顶点色；
+## - `tv`：电视亮带混合（只给 TV 材质）。
+## 发光强度随天气 `window_glow`（`apply()` 的第 4 参，来自 CarSpecs 的 window_glow 环境键）
+## 线性收放：夜 1.0 / 日落 0.5 / 阴天 0.2 / 白天 0。
+const WINDOW := {
+	"City_Window_Warm": {"glass": Color(0.10, 0.11, 0.13)},
+	"City_Window_Cool": {"glass": Color(0.09, 0.11, 0.15)},
+	"City_Window_White": {"glass": Color(0.11, 0.11, 0.12)},
+	"City_Window_Warm_Dim": {"glass": Color(0.09, 0.10, 0.12)},
+	"City_Window_Cool_Dim": {"glass": Color(0.08, 0.10, 0.14)},
+	"City_Window_White_Dim": {"glass": Color(0.10, 0.10, 0.11)},
+	"City_Window_TV": {"glass": Color(0.07, 0.09, 0.14), "style": 2.0, "tv": 1.0},
+	"City_Window_Dark": {"glass": Color(0.08, 0.10, 0.13), "energy": 0.0},
+}
+
+
+## 夜间外墙压暗（按材质名 → window_glow = 1 时的 albedo 倍率）。
+## tokyo 的 night 档用冷蓝环境光撑路面可见性（ambient 1.05），而混凝土反照率是沥青的
+## 4 倍多 —— 楼体墙面会整片被染成浅蓝，比亮着的窗户还抢眼。窗灯全开时按这张表把
+## **建筑外墙**乘暗（warm 的窗灯 / 霓虹才显出来），白天 window_glow = 0 完全不压。
+## 路面 / 人行道 / 护栏 / 街具不在此列（它们的亮度由 night 档的环境光与车灯一起撑）。
+const NIGHT_DIM := {
+	"City_Concrete": 0.34, "City_Concrete_Dark": 0.34, "City_Concrete_Light": 0.38,
+	"City_Glass": 0.55, "City_Glass_Blue": 0.55, "City_Roof": 0.40,
+}
+
+
 ## 把整张地图模型的材质换成写实版（原地改 `model` 下各 MeshInstance3D 的网格材质）。
 ## `overrides`：可选的地图级材质参数覆盖（`CarSpecs.TRACKS[<id>]["water"]`）：
 ##   材质名 → WATER 表的键 → 新值（如 `{"Water_Ocean": {"sky_horizon": Color(...)}}`）。
 ## `rain`：本局实际雨强（session.rain，0..1）；> 0 时把 WET 表里的路面 / 路缘 / 混凝土湿化
 ##   （roughness 降低 + albedo 压暗 + 清漆层水膜高光）+ 水面 `rain_ripple` 设成 rain，0 完全不动。
+## `window_glow`：天气的窗户发光系数（CarSpecs 环境键 `window_glow`，0 = 白天 / 1 = 夜）：
+##   写进 WINDOW 表每个窗户材质的 `glow` uniform（缺省 1.0，旧调用不变）。
 ## 返回命中 MATERIALS 表的材质个数（给加载日志 / 门禁看）。
-static func apply(model: Node, overrides: Dictionary = {}, rain: float = 0.0) -> int:
+static func apply(model: Node, overrides: Dictionary = {}, rain: float = 0.0,
+		window_glow: float = 1.0) -> int:
 	for om in overrides:
 		if not WATER.has(om):
 			push_warning("MapMaterials: water override names unknown material '%s'" % om)
@@ -938,6 +994,9 @@ static func apply(model: Node, overrides: Dictionary = {}, rain: float = 0.0) ->
 		elif CORAL.has(mat_name):
 			built[mat_name] = _build_coral_material(mat_name, sources[mat_name])
 			textured += 1
+		elif WINDOW.has(mat_name):
+			built[mat_name] = _build_window_material(mat_name, sources[mat_name], window_glow)
+			textured += 1
 		elif LAMPS.has(mat_name):
 			built[mat_name] = _build_lamp_material(mat_name, sources[mat_name])
 			textured += 1
@@ -951,6 +1010,17 @@ static func apply(model: Node, overrides: Dictionary = {}, rain: float = 0.0) ->
 			textured += 1
 		else:
 			built[mat_name] = sources[mat_name]
+
+	# --- 夜间外墙压暗（只动建筑外墙：见 NIGHT_DIM）—— 跟窗灯同一个 window_glow 拉
+	if window_glow > 0.001:
+		var g := clampf(window_glow, 0.0, 1.0)
+		for mat_name in NIGHT_DIM:
+			var dm := built.get(mat_name) as StandardMaterial3D
+			if dm == null:
+				continue
+			var mult := lerpf(1.0, float(NIGHT_DIM[mat_name]), g)
+			var ac := dm.albedo_color
+			dm.albedo_color = Color(ac.r * mult, ac.g * mult, ac.b * mult, ac.a)
 
 	# --- 第三遍：写回网格（glb 里多个节点共享同一份 Mesh，改一次就够）
 	for mesh in meshes:
@@ -975,6 +1045,11 @@ static func apply(model: Node, overrides: Dictionary = {}, rain: float = 0.0) ->
 	if rain > 0.0:
 		apply_wet(built, rain)
 		apply_rain_ripples(built, overrides, rain)
+		# 窗户 shader 的雨天档（玻璃更亮更冷）
+		for wname in WINDOW:
+			var wmat := built.get(wname) as ShaderMaterial
+			if wmat != null:
+				wmat.set_shader_parameter("wet", clampf(rain, 0.0, 1.0))
 	# 门架横幅：风吹摆动（只改实例的 surface override，共享材质不动）
 	_apply_banner_sway(model)
 	return textured
@@ -1466,6 +1541,29 @@ static func _build_coral_material(mat_name: String, src: StandardMaterial3D) -> 
 	sm.set_shader_parameter("accent_color", Vector3(accent.r, accent.g, accent.b))
 	sm.set_shader_parameter("iridescence", float(spec.get("irid", 0.0)))
 	sm.set_shader_parameter("iridescence_power", float(spec.get("irid_power", 2.2)))
+	return sm
+
+
+## 按 WINDOW 表的一项造一份窗户程序化 ShaderMaterial（见 building_window.gdshader）：
+## 发光色 / 强度取 LAMPS（`City_Window_*` 都在 LAMPS 里；`City_Window_Dark` 没有 → 纯玻璃），
+## `glow` 是天气的 window_glow（0 白天 / 1 夜）。
+static func _build_window_material(mat_name: String, src: StandardMaterial3D,
+		glow: float) -> ShaderMaterial:
+	var spec: Dictionary = WINDOW[mat_name]
+	var lamp: Dictionary = LAMPS.get(mat_name, {})
+	var sm := ShaderMaterial.new()
+	sm.resource_name = mat_name
+	sm.shader = load(WINDOW_SHADER) as Shader
+	var glass: Color = (spec.get("glass", Color(0.09, 0.11, 0.14)) as Color).srgb_to_linear()
+	sm.set_shader_parameter("glass_color", Vector3(glass.r, glass.g, glass.b))
+	var lit: Color = (lamp.get("emission", Color(1.0, 0.8, 0.5)) as Color).srgb_to_linear()
+	sm.set_shader_parameter("lit_color", Vector3(lit.r, lit.g, lit.b))
+	sm.set_shader_parameter("energy", float(spec.get("energy", lamp.get("energy", 1.0))))
+	sm.set_shader_parameter("glow", clampf(glow, 0.0, 1.0))
+	sm.set_shader_parameter("style_lock", float(spec.get("style", -1.0)))
+	sm.set_shader_parameter("tv_mix", float(spec.get("tv", 0.0)))
+	sm.set_shader_parameter("base_roughness", float(spec.get("rough", 0.12)))
+	sm.set_shader_parameter("wet", 0.0)
 	return sm
 
 

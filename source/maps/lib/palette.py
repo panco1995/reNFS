@@ -177,6 +177,19 @@ SPECS = {
                              emission=(0.72, 0.84, 1.0, 1.4)),
     "City_Window_White": dict(color=(1.0, 0.96, 0.90), rough=0.30,
                               emission=(1.0, 0.92, 0.78, 1.3)),
+    # dimmer window tiers (curtains / blinds / farther rooms) + the bluish TV / monitor glow
+    "City_Window_Warm_Dim": dict(color=(0.55, 0.44, 0.30), rough=0.30,
+                                 emission=(0.62, 0.42, 0.20, 1.0)),
+    "City_Window_Cool_Dim": dict(color=(0.40, 0.46, 0.56), rough=0.30,
+                                 emission=(0.40, 0.50, 0.68, 1.0)),
+    "City_Window_White_Dim": dict(color=(0.50, 0.48, 0.44), rough=0.30,
+                                  emission=(0.55, 0.48, 0.36, 1.0)),
+    "City_Window_TV": dict(color=(0.26, 0.32, 0.48), rough=0.30,
+                           emission=(0.30, 0.44, 0.85, 1.0)),
+    # unlit window pane: dark reflective glass for rooms with the lights off and for the
+    # daytime curtain wall (no emission; Godot side runs the same window shader with
+    # window_glow / energy 0 so the glass still shows blinds / curtains / frame)
+    "City_Window_Dark": dict(color=(0.035, 0.045, 0.062), rough=0.12, metallic=0.25, srgb=True),
     "City_Neon_Pink": dict(color=(1.0, 0.30, 0.68), rough=0.35,
                            emission=(1.0, 0.20, 0.62, 3.2)),
     "City_Neon_Cyan": dict(color=(0.25, 0.92, 1.0), rough=0.35,

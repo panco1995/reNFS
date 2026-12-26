@@ -52,6 +52,24 @@ SKYLINE_LIMIT = 1900.0
 WIN_MATS = ["City_Window_Warm", "City_Window_Warm", "City_Window_Warm",
             "City_Window_Cool", "City_Window_Cool", "City_Window_White",
             "City_Glass", "City_Glass"]
+# window colour temperatures: (bright, dim) — the bluish `City_Window_TV` is the
+# monitor glow on a few rooms; `City_Window_Dark` is the unlit pane (dark glass)
+WIN_TONES = (
+    ("City_Window_Warm", "City_Window_Warm_Dim"),
+    ("City_Window_Cool", "City_Window_Cool_Dim"),
+    ("City_Window_White", "City_Window_White_Dim"),
+)
+WIN_TV = "City_Window_TV"
+WIN_DARK = "City_Window_Dark"
+# Interior styles carried in the quad's COLOR.g (decoded by building_window.gdshader):
+# (style + 0.5) / 4 -> 0.125 / 0.375 / 0.625 / 0.875
+WIN_STYLE_BLINDS = 0        # office blinds part-drawn over the top
+WIN_STYLE_CURTAIN = 1       # apartment curtains with a parted gap
+WIN_STYLE_ROOM = 2          # ceiling lamp + dark furniture band
+WIN_STYLE_SHOP = 3          # storefront: shelves / ceiling spots
+WIN_STYLES_OFFICE = (WIN_STYLE_BLINDS, WIN_STYLE_BLINDS, WIN_STYLE_ROOM, WIN_STYLE_BLINDS)
+WIN_STYLES_HOME = (WIN_STYLE_CURTAIN, WIN_STYLE_CURTAIN, WIN_STYLE_ROOM,
+                   WIN_STYLE_CURTAIN, WIN_STYLE_BLINDS)
 NEON_MATS = ["City_Neon_Pink", "City_Neon_Cyan", "City_Neon_Yellow", "City_Neon_Red",
              "City_Neon_Green", "City_Neon_Purple", "City_Neon_Blue", "City_Neon_White"]
 SCREEN_MATS = ["City_Screen_Cyan", "City_Screen_Pink", "City_Screen_Amber"]
@@ -101,8 +119,39 @@ class _Geo:
     def add(self, verts, faces, mat):
         self.mb.add(verts, faces, mat=self._mat(mat))
 
+    def quad(self, verts, mat, uvs, colors):
+        self.mb.add(verts, [(0, 1, 2, 3)], mat=self._mat(mat), uvs=[uvs], colors=colors)
+
+    def window(self, cx, cy, zc, w, h, along_x, sgn, mat, seed, style):
+        """One window pane as a UV + vertex-colour quad flush with the wall
+        (replaces the old solid emissive box; `building_window.gdshader` draws the
+        interior, frame, reflections and dirt from these channels).
+
+        - winding: outward CCW for the face normal `n` (u_dir = n x UP)
+        - UV = (u 0..1 across the pane, h / 2) — the shader reads UV.y > 0.5 as
+          "window quad" and recovers the pane height in metres
+        - COLOR = (seed, (style + 0.5) / 4, v01 [0 bottom / 1 top], 1)
+        """
+        n = np.array([0.0, sgn, 0.0]) if along_x else np.array([sgn, 0.0, 0.0])
+        udir = np.array([n[1], -n[0], 0.0])            # n x UP
+        up = np.array([0.0, 0.0, 1.0])
+        c = np.array([cx, cy, zc], dtype=np.float64)
+        p0 = c - udir * (w * 0.5) - up * (h * 0.5)
+        p1 = p0 + up * h
+        p2 = p1 + udir * w
+        p3 = p0 + udir * w
+        uv_v = h * 0.5
+        st = (style + 0.5) * 0.25
+        uvs = [(0.0, uv_v), (0.0, uv_v), (1.0, uv_v), (1.0, uv_v)]
+        cols = [(seed, st, 0.0, 1.0), (seed, st, 1.0, 1.0),
+                (seed, st, 1.0, 1.0), (seed, st, 0.0, 1.0)]
+        self.quad([tuple(p0), tuple(p1), tuple(p2), tuple(p3)], mat, uvs, cols)
+
     def mesh(self, name, sharp=35.0):
-        return self.mb.to_mesh(name, mats=[P.material(m) for m in self.mats], sharp_angle=sharp)
+        # force the UVMap / "Col" layers on every city mesh: the window shader reads them
+        # as data channels and a missing layer would silently fall back to a flat colour
+        return self.mb.to_mesh(name, mats=[P.material(m) for m in self.mats], sharp_angle=sharp,
+                               force_uv=True, force_color=True)
 
 
 # --------------------------------------------------------------------------
@@ -268,10 +317,49 @@ def build_ground(tr):
 # --------------------------------------------------------------------------
 # Building archetypes
 # --------------------------------------------------------------------------
+def _cell_window(rng, occ, prev_lit, tone, bright_p=0.42):
+    """One window cell of a face row: dark, dim, bright or TV glow.
+
+    `occ` is the floor's occupancy (0 = empty floor); the lit probability is scaled by
+    whether the previous cell on the row was lit (Markov chain), so lit rooms come in
+    runs with dark gaps between them instead of an even checkerboard.  ``tone`` is the
+    floor's dominant colour temperature.  Returns (material | None, kind) with kind in
+    ("off", "dim", "bright", "tv"); an off cell gets the dark-glass pane.
+    """
+    p = occ * (1.45 if prev_lit else 0.55)
+    if rng.random() >= p:
+        return None, "off"
+    r = rng.random()
+    if r < 0.07:
+        return WIN_TV, "tv"                         # TV / monitor glow, bluish and soft
+    if r < 0.86:
+        base, dim = WIN_TONES[tone]
+    else:
+        base, dim = WIN_TONES[int(rng.integers(0, len(WIN_TONES)))]
+    if rng.random() < bright_p:
+        return base, "bright"
+    return dim, "dim"
+
+
+def _win_style(rng, kind, styles):
+    """Interior style for a cell: a TV cell is always a lamp-lit room, otherwise one of
+    the caller's style set (office floors lean blinds, apartments lean curtains)."""
+    if kind == "tv":
+        return WIN_STYLE_ROOM
+    return styles[int(rng.integers(0, len(styles)))]
+
+
 def _banded_body(g, sx, sy, base_z, top_z, floor_h, rng, body_mat, segs=2, lit=0.82,
-                 margin=1.8, glow_top=None, fins=0, belt_every=4):
-    """Body box with corner piers, one window band per floor on all four faces,
-    optional vertical mullion fins and belt courses every few floors."""
+                 margin=1.8, glow_top=None, fins=0, belt_every=4, gap=0.62):
+    """Body box with corner piers, a full curtain-wall grid of window quads on every floor
+    of all four faces, a dark spandrel line at every floor, optional vertical mullion fins
+    and belt courses every few floors.
+
+    Every cell is a UV + vertex-colour quad (`_Geo.window`): lit cells pick dim / bright /
+    TV glow on a per-face Markov chain, unlit cells get the dark-glass pane so the daytime
+    facade reads as a glass curtain wall instead of bare wall.  Blind / curtain / ceiling
+    lamp / frame detail is drawn in `building_window.gdshader` (no overlay geometry).
+    `segs` sets the density (2 -> 12 cells per face, 3 -> 18)."""
     h = top_z - base_z
     g.box((0.0, 0.0, base_z + h * 0.5), (sx, sy, h), body_mat)
     for ax in (-1.0, 1.0):
@@ -287,34 +375,44 @@ def _banded_body(g, sx, sy, base_z, top_z, floor_h, rng, body_mat, segs=2, lit=0
                         g.box((c, sgn * (off + 0.12), base_z + h * 0.5), (0.34, 0.48, h), fin_mat)
                     else:
                         g.box((sgn * (off + 0.12), c, base_z + h * 0.5), (0.48, 0.34, h), fin_mat)
+    ncell = max(6, int(segs * 6))
+    faces = (
+        (sx, True, -1.0, sy * 0.5),
+        (sx, True, 1.0, sy * 0.5),
+        (sy, False, -1.0, sx * 0.5),
+        (sy, False, 1.0, sx * 0.5),
+    )
     z = base_z + 0.9
     while z + floor_h * 0.85 <= top_z:
-        zc = z + floor_h * 0.5
-        bh = floor_h * 0.52
+        zc = z + floor_h * 0.46
+        bh = floor_h * 0.46
         dark_floor = rng.random() > lit
-        fam = WIN_MATS[int(rng.integers(0, len(WIN_MATS)))]
-        faces = (
-            (sx, True, -1.0, sy * 0.5),
-            (sx, True, 1.0, sy * 0.5),
-            (sy, False, -1.0, sx * 0.5),
-            (sy, False, 1.0, sx * 0.5),
-        )
+        occ = 0.0 if dark_floor else float(rng.uniform(0.55, 1.0)) * lit * 0.78
+        tone = int(rng.integers(0, len(WIN_TONES)))
         for span, along_x, sgn, off in faces:
             usable = span - 2.0 * margin
-            sw = (usable - (segs - 1) * 0.35) / segs
-            for k in range(segs):
-                c = -usable * 0.5 + k * (sw + 0.35) + sw * 0.5
-                r = rng.random()
-                if dark_floor or r > 0.94:
-                    mat = "City_Glass"
-                elif r < 0.80:
-                    mat = fam
-                else:
-                    mat = WIN_MATS[int(rng.integers(0, len(WIN_MATS)))]
+            # dark spandrel shadow line at the floor boundary
+            if along_x:
+                g.box((0.0, sgn * (off + 0.04), z - floor_h * 0.05), (usable + 1.2, 0.10, 0.18),
+                      "City_Concrete_Dark")
+            else:
+                g.box((sgn * (off + 0.04), 0.0, z - floor_h * 0.05), (0.10, usable + 1.2, 0.18),
+                      "City_Concrete_Dark")
+            cw = usable / ncell
+            ww = max(0.7, cw - gap)
+            prev = False
+            for k in range(ncell):
+                c = -usable * 0.5 + (k + 0.5) * cw
+                mat, kind = _cell_window(rng, occ, prev, tone)
+                prev = kind != "off"
+                style = _win_style(rng, kind, WIN_STYLES_OFFICE)
+                seed = float(rng.random())
                 if along_x:
-                    g.box((c, sgn * (off + 0.02), zc), (sw, 0.16, bh), mat)
+                    g.window(c, sgn * (off + 0.07), zc, ww, bh, True, sgn,
+                             mat or WIN_DARK, seed, style)
                 else:
-                    g.box((sgn * (off + 0.02), c, zc), (0.16, sw, bh), mat)
+                    g.window(sgn * (off + 0.07), c, zc, ww, bh, False, sgn,
+                             mat or WIN_DARK, seed, style)
         z += floor_h
     if belt_every:
         zb = base_z + floor_h * belt_every
@@ -325,15 +423,26 @@ def _banded_body(g, sx, sy, base_z, top_z, floor_h, rng, body_mat, segs=2, lit=0
         g.box((0.0, 0.0, top_z - 0.5), (sx + 0.34, sy + 0.34, 0.9), glow_top)
 
 
-def _punched_windows(g, sx, sy, base_z, top_z, floor_h, rng, pitch=3.5, win_w=1.9,
-                     win_h=1.7, lit=0.82, margin=2.4):
-    """Individual punched windows in a grid on all four faces (concrete blocks)."""
-    z = base_z + 1.2
+def _punched_windows(g, sx, sy, base_z, top_z, floor_h, rng, body_mat="City_Concrete",
+                     pitch=3.5, win_w=1.6, win_h=1.45, lit=0.82, margin=2.4):
+    """Punched concrete block: the body box + corner piers, then individual windows in a
+    grid on all four faces — a dark reveal plate, the pane as a UV + vertex-colour quad
+    (lit dim / bright / TV glow, or the dark-glass pane when the room is off) and a
+    projecting sill under every row.  Interior detail (blinds / curtains / frame) comes
+    from building_window.gdshader."""
+    h = top_z - base_z
+    g.box((0.0, 0.0, base_z + h * 0.5), (sx, sy, h), body_mat)
+    for ax in (-1.0, 1.0):
+        for ay in (-1.0, 1.0):
+            g.box((ax * sx * 0.5, ay * sy * 0.5, base_z + h * 0.5), (1.5, 1.5, h),
+                  "City_Concrete_Dark")
+    z = base_z + 1.15
     faces = ((sx, True, -1.0, sy * 0.5), (sx, True, 1.0, sy * 0.5),
              (sy, False, -1.0, sx * 0.5), (sy, False, 1.0, sx * 0.5))
     while z + win_h <= top_z - 1.0:
         dark_floor = rng.random() > lit
-        fam = WIN_MATS[int(rng.integers(0, len(WIN_MATS)))]
+        occ = 0.0 if dark_floor else float(rng.uniform(0.55, 1.0)) * lit * 0.80
+        tone = int(rng.integers(0, len(WIN_TONES)))
         zc = z + win_h * 0.5
         for span, along_x, sgn, off in faces:
             usable = span - 2.0 * margin
@@ -342,20 +451,44 @@ def _punched_windows(g, sx, sy, base_z, top_z, floor_h, rng, pitch=3.5, win_w=1.
                 continue
             total_w = n * win_w + (n - 1) * (pitch - win_w)
             c0 = -total_w * 0.5 + win_w * 0.5
+            # projecting sill ledge under the window row (catches the sun in daylight)
+            if along_x:
+                g.box((0.0, sgn * (off + 0.09), z - 0.09), (total_w + 0.9, 0.18, 0.19),
+                      "City_Concrete_Dark")
+            else:
+                g.box((sgn * (off + 0.09), 0.0, z - 0.09), (0.18, total_w + 0.9, 0.19),
+                      "City_Concrete_Dark")
+            prev = False
             for k in range(n):
                 c = c0 + k * pitch
-                r = rng.random()
-                if dark_floor or r > 0.88:
-                    mat = "City_Glass"
-                elif r < 0.78:
-                    mat = fam
-                else:
-                    mat = WIN_MATS[int(rng.integers(0, len(WIN_MATS)))]
+                mat, kind = _cell_window(rng, occ, prev, tone)
+                prev = kind != "off"
+                style = _win_style(rng, kind, WIN_STYLES_HOME)
+                seed = float(rng.random())
                 if along_x:
-                    g.box((c, sgn * (off + 0.03), zc), (win_w, 0.18, win_h), mat)
+                    g.box((c, sgn * (off + 0.01), zc), (win_w + 0.30, 0.08, win_h + 0.30),
+                          "City_Sign_Dark")
+                    g.window(c, sgn * (off + 0.11), zc, win_w, win_h, True, sgn,
+                             mat or WIN_DARK, seed, style)
                 else:
-                    g.box((sgn * (off + 0.03), c, zc), (0.18, win_w, win_h), mat)
+                    g.box((sgn * (off + 0.01), c, zc), (0.08, win_w + 0.30, win_h + 0.30),
+                          "City_Sign_Dark")
+                    g.window(sgn * (off + 0.11), c, zc, win_w, win_h, False, sgn,
+                             mat or WIN_DARK, seed, style)
         z += floor_h
+
+
+def _balcony_window(rng):
+    """Balcony door glazing: dark glass, dim / bright window tone or rare TV glow.
+    Returns (material, style)."""
+    r = rng.random()
+    if r < 0.34:
+        return WIN_DARK, WIN_STYLE_CURTAIN
+    if r < 0.43:
+        return WIN_TV, WIN_STYLE_ROOM
+    base, dim = WIN_TONES[int(rng.choice([0, 0, 0, 1, 1, 2]))]
+    style = WIN_STYLES_HOME[int(rng.integers(0, len(WIN_STYLES_HOME)))]
+    return (base if rng.random() < 0.40 else dim), style
 
 
 def _balconies(g, sx, sy, base_z, top_z, floor_h, rng, face=None):
@@ -372,20 +505,20 @@ def _balconies(g, sx, sy, base_z, top_z, floor_h, rng, face=None):
                 g.box((sgn * (sx * 0.5 + depth * 0.5), 0.0, z + 0.07), (depth, span, 0.14), "City_Concrete_Light")
                 g.box((sgn * (sx * 0.5 + depth - 0.05), 0.0, z + 0.58), (0.08, span, 0.88), "City_Concrete_Dark")
                 dw = min(span - 1.2, 2.4)
-                mat = "City_Window_Warm" if rng.random() < 0.5 else (
-                    "City_Window_Cool" if rng.random() < 0.5 else "City_Glass")
-                g.box((sgn * (sx * 0.5 + 0.05), float(rng.uniform(-0.2, 0.2)) * max(0.0, span - dw - 1.0),
-                       z + 1.05), (0.12, dw, 1.55), mat)
+                mat, style = _balcony_window(rng)
+                dc = float(rng.uniform(-0.2, 0.2)) * max(0.0, span - dw - 1.0)
+                g.window(sgn * (sx * 0.5 + 0.07), dc, z + 1.05, dw, 1.50, False, sgn,
+                         mat, float(rng.random()), style)
             else:
                 sgn = 1.0 if face == 2 else -1.0
                 span = sx - 4.0
                 g.box((0.0, sgn * (sy * 0.5 + depth * 0.5), z + 0.07), (span, depth, 0.14), "City_Concrete_Light")
                 g.box((0.0, sgn * (sy * 0.5 + depth - 0.05), z + 0.58), (span, 0.08, 0.88), "City_Concrete_Dark")
                 dw = min(span - 1.2, 2.4)
-                mat = "City_Window_Warm" if rng.random() < 0.5 else (
-                    "City_Window_Cool" if rng.random() < 0.5 else "City_Glass")
-                g.box((float(rng.uniform(-0.2, 0.2)) * max(0.0, span - dw - 1.0),
-                       sgn * (sy * 0.5 + 0.05), z + 1.05), (dw, 0.12, 1.55), mat)
+                mat, style = _balcony_window(rng)
+                dc = float(rng.uniform(-0.2, 0.2)) * max(0.0, span - dw - 1.0)
+                g.window(dc, sgn * (sy * 0.5 + 0.07), z + 1.05, dw, 1.50, True, sgn,
+                         mat, float(rng.random()), style)
         z += floor_h
 
 
@@ -458,16 +591,6 @@ def _blade(g, sx, sy, rng, z_lo=4.5):
         g.box((x, y + sgn * 0.05, zc), (0.44, 0.86, hgt - 0.2), neon)
 
 
-def _shopfront(g, sx, sy, rng):
-    """Glowing ground-floor shop band round the base of a low block."""
-    for sgn in (-1.0, 1.0):
-        m0 = "City_Window_Warm" if rng.random() < 0.7 else "City_Window_Cool"
-        g.box((0.0, sgn * (sy * 0.5 + 0.04), 2.1), (sx - 3.0, 0.16, 2.4), m0)
-        g.box((sgn * (sx * 0.5 + 0.04), 0.0, 2.1), (0.16, sy - 3.0, 2.4), m0)
-    # shop canopy slab
-    g.box((0.0, 0.0, 3.5), (sx + 0.8, sy + 0.8, 0.25), "City_Sign_Dark")
-
-
 def _billboard(g, sx, sy, top_z, rng):
     """Roof billboard facing +-X (one lit screen panel in a dark frame)."""
     w, h = 12.0, 5.2
@@ -479,17 +602,53 @@ def _billboard(g, sx, sy, top_z, rng):
     g.box((sgn * 0.55, 0.0, zc), (0.20, w, h), SCREEN_MATS[int(rng.integers(0, len(SCREEN_MATS)))])
 
 
+def _shop_bays(g, span, along_x, sgn, off, rng, z0=1.0, bay_h=2.35, margin=1.5,
+               pitch=5.2, gap=1.1, sign_p=0.30, sign_z=None):
+    """Row of separate shopfront bays replacing the old single glowing band: each bay is
+    its own storefront glazing quad (dark glass / dim / bright, warm / cool / white) with a
+    dark pier gap between neighbours, and a few small neon sign boards over the bays.
+    The storefront interior (shelves, ceiling spots, door frame) is drawn by
+    building_window.gdshader (style 3)."""
+    usable = span - 2.0 * margin
+    n = max(1, int(round((usable + gap) / pitch)))
+    p = (usable + gap) / n
+    bw = p - gap
+    total = n * p - gap
+    c0 = -total * 0.5 + bw * 0.5
+    zc = z0 + bay_h * 0.5
+    for k in range(n):
+        c = c0 + k * p
+        if rng.random() < 0.24:
+            mat = WIN_DARK                        # closed / dark shop
+        else:
+            base, dim = WIN_TONES[int(rng.choice([0, 0, 0, 1, 1, 2]))]
+            mat = base if rng.random() < 0.46 else dim
+        sign = (sign_z is not None and rng.random() < sign_p)
+        sw = min(bw * 0.78, 3.4)
+        seed = float(rng.random())
+        if along_x:
+            g.window(c, sgn * (off + 0.08), zc, bw, bay_h, True, sgn, mat, seed, WIN_STYLE_SHOP)
+            if sign:
+                g.box((c, sgn * (off + 0.10), sign_z), (sw, 0.12, 0.42),
+                      NEON_MATS[int(rng.integers(0, len(NEON_MATS)))])
+        else:
+            g.window(sgn * (off + 0.08), c, zc, bw, bay_h, False, sgn, mat, seed, WIN_STYLE_SHOP)
+            if sign:
+                g.box((sgn * (off + 0.10), c, sign_z), (0.12, sw, 0.42),
+                      NEON_MATS[int(rng.integers(0, len(NEON_MATS)))])
+
+
 def _podium(g, sx, sy, h0, rng, shopfront=True):
-    """Two-storey retail podium: wider than the shaft, lit shop glazing all round,
-    projecting cornice and an entrance canopy with a neon edge."""
+    """Two-storey retail podium: wider than the shaft, a row of separate shop bays on all
+    four faces (with a few neon boards), projecting cornice and an entrance canopy with a
+    neon edge."""
     w, d = sx + 3.2, sy + 3.2
     g.box((0.0, 0.0, h0 * 0.5), (w, d, h0), "City_Concrete_Dark")
     g.box((0.0, 0.0, h0 + 0.22), (w + 1.0, d + 1.0, 0.44), "City_Concrete_Light")
     if shopfront:
         for sgn in (-1.0, 1.0):
-            m0 = "City_Window_Warm" if rng.random() < 0.7 else "City_Window_Cool"
-            g.box((0.0, sgn * (d * 0.5 + 0.05), 2.3), (w - 2.4, 0.18, 2.7), m0)
-            g.box((sgn * (w * 0.5 + 0.05), 0.0, 2.3), (0.18, d - 2.4, 2.7), m0)
+            _shop_bays(g, w, True, sgn, d * 0.5, rng, z0=1.0, bay_h=2.35, sign_z=3.56)
+            _shop_bays(g, d, False, sgn, w * 0.5, rng, z0=1.0, bay_h=2.35, sign_z=3.56)
         g.box((w * 0.5 + 1.1, 0.0, h0 - 0.9), (2.2, d * 0.42, 0.26), "City_Steel")
         g.box((w * 0.5 + 2.15, 0.0, h0 - 0.9), (0.12, d * 0.44, 0.34), "City_Neon_Cyan")
         # awning strips over the shop band
@@ -527,7 +686,7 @@ def _archetypes():
     def add(kind, name, sx, sy, h, body, floor_h, segs=2, antenna=False, setback=False,
             blades=0, sign_stack=0, billboard=False, shopfront=True, podium=True,
             glow_top=None, lit=0.82, fins=0, punched=False, balconies=False,
-            pitch=3.5, win_w=1.9, win_h=1.7, tank=True, bleed=None):
+            pitch=3.5, win_w=1.6, win_h=1.45, tank=True, bleed=None):
         g = _Geo()
         base = 4.6
         if podium:
@@ -537,7 +696,8 @@ def _archetypes():
 
         def shaft(ax, ay, z0, z1, top_glow=None):
             if punched:
-                _punched_windows(g, ax, ay, z0, z1, floor_h, rng, pitch, win_w, win_h, lit=lit)
+                _punched_windows(g, ax, ay, z0, z1, floor_h, rng, body, pitch, win_w, win_h,
+                                 lit=lit)
             else:
                 _banded_body(g, ax, ay, z0, z1, floor_h, rng, body, segs, lit=lit,
                              glow_top=top_glow, fins=fins)
@@ -572,11 +732,11 @@ def _archetypes():
     add("tower", "City_Bldg_Tower_1", 34.0, 34.0, 118.0, "City_Glass_Blue", 3.7, 2,
         antenna=True, fins=3, blades=2, lit=0.80)
     add("tower", "City_Bldg_Tower_2", 38.0, 30.0, 92.0, "City_Concrete", 3.6, 3,
-        punched=True, billboard=True, blades=1, pitch=3.8, win_w=2.1, win_h=1.8, lit=0.78)
+        punched=True, billboard=True, blades=1, pitch=3.8, win_w=1.75, win_h=1.50, lit=0.78)
     add("tower", "City_Bldg_Tower_3", 30.0, 30.0, 142.0, "City_Glass", 3.8, 2,
         antenna=True, fins=4, glow_top="City_Tower_Cyan", lit=0.76)
     add("tower", "City_Bldg_Tower_4", 36.0, 32.0, 80.0, "City_Concrete_Light", 3.6, 3,
-        punched=True, billboard=True, blades=2, pitch=3.9, win_w=2.2, win_h=1.8, lit=0.80)
+        punched=True, billboard=True, blades=2, pitch=3.9, win_w=1.80, win_h=1.50, lit=0.80)
     add("tower", "City_Bldg_Tower_5", 30.0, 28.0, 104.0, "City_Glass_Blue", 3.7, 2,
         antenna=True, setback=True, fins=2, blades=1, lit=0.78)
     # mid-rises (8..14 floors): punched concrete / finned glass / balconied apartments
@@ -592,17 +752,17 @@ def _archetypes():
         fins=3, billboard=True, sign_stack=2, glow_top="City_Tower_Orange", lit=0.82)
     # low blocks (3..5 floors, glowing shop pods, dense signage)
     add("low", "City_Bldg_Low_1", 32.0, 26.0, 17.0, "City_Concrete", 4.0, 2,
-        punched=True, blades=2, pitch=3.6, win_w=2.0, win_h=1.9, lit=0.86)
+        punched=True, blades=2, pitch=3.6, win_w=1.70, win_h=1.55, lit=0.86)
     add("low", "City_Bldg_Low_2", 28.0, 24.0, 14.0, "City_Concrete_Light", 4.0, 2,
-        punched=True, blades=1, sign_stack=2, pitch=3.4, win_w=1.8, win_h=1.8, lit=0.86)
+        punched=True, blades=1, sign_stack=2, pitch=3.4, win_w=1.55, win_h=1.50, lit=0.86)
     add("low", "City_Bldg_Low_3", 34.0, 28.0, 20.0, "City_Concrete_Dark", 4.0, 3,
-        punched=True, blades=3, sign_stack=2, pitch=3.8, win_w=2.0, win_h=1.9, lit=0.84)
+        punched=True, blades=3, sign_stack=2, pitch=3.8, win_w=1.70, win_h=1.55, lit=0.84)
     add("low", "City_Bldg_Low_4", 24.0, 24.0, 12.0, "City_Concrete", 3.8, 2,
-        punched=True, sign_stack=2, pitch=3.2, win_w=1.7, win_h=1.8, lit=0.86)
+        punched=True, sign_stack=2, pitch=3.2, win_w=1.50, win_h=1.50, lit=0.86)
     add("low", "City_Bldg_Low_5", 36.0, 26.0, 18.0, "City_Concrete_Light", 4.0, 2,
-        punched=True, billboard=True, blades=2, pitch=3.8, win_w=2.0, win_h=1.9, lit=0.85)
+        punched=True, billboard=True, blades=2, pitch=3.8, win_w=1.70, win_h=1.55, lit=0.85)
     add("low", "City_Bldg_Low_6", 30.0, 22.0, 15.0, "City_Concrete_Dark", 4.0, 2,
-        punched=True, sign_stack=3, blades=1, pitch=3.4, win_w=1.8, win_h=1.8, lit=0.86)
+        punched=True, sign_stack=3, blades=1, pitch=3.4, win_w=1.55, win_h=1.50, lit=0.86)
     return arch
 
 

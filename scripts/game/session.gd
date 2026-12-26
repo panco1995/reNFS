@@ -416,8 +416,10 @@ func _build_map_from_model(map_id: String) -> bool:
 	# water_cfg 是合并后的水面参数覆盖（地图 water ← 天气 water，材质名 → WATER 表的键 → 新值）；
 	# 第三个参数是本局实际雨强 `rain`（0..1）：> 0 时湿化路面 / 路缘 / 混凝土（MapMaterials.WET）
 	# 并把水面 rain_ripple 设成这个强度。
+	# 第四个参数是窗户材质的天气发光系数（env_cfg 的 `window_glow`：夜 1.0 / 白天 0），
+	# 决定程序化窗户是室内灯还是只剩玻璃反光。
 	# 换天空 / 换天气只改 car_specs.gd 的 TRACKS / WEATHERS 条目，不动 MapMaterials 默认表。
-	MapMaterials.apply(model, water_cfg, rain)
+	MapMaterials.apply(model, water_cfg, rain, float(env_cfg.get("window_glow", 1.0)))
 	# 水面平面反射：镜像相机渲染到 SubViewport，water.gdshader 采它当反射色
 	var wmats := MapMaterials.water_materials(model)
 	if not wmats.is_empty():

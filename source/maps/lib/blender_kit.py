@@ -134,20 +134,31 @@ class MB:
         self.m = []
         self.s = []
         self.uv = []
+        self.c = []          # per-vertex RGBA (None = (1, 1, 1, 1) default fill)
         self.n = 0
 
-    def add(self, verts, faces, mat=0, matrix=None, smooth=False, uvs=None):
+    def add(self, verts, faces, mat=0, matrix=None, smooth=False, uvs=None, colors=None):
         base = self.n
         if matrix is not None:
             M = np.array(matrix)
             verts = np.asarray(verts, dtype=np.float64) @ M[:3, :3].T + M[:3, 3]
+        nv = len(verts)
         self.v.extend([tuple(map(float, p)) for p in verts])
+        if colors is None:
+            self.c.extend([None] * nv)
+        else:
+            cols = [tuple(map(float, cl)) for cl in colors]
+            if len(cols) == 1:
+                cols = cols * nv
+            if len(cols) != nv:
+                raise ValueError("MB.add: %d verts got %d colors" % (nv, len(cols)))
+            self.c.extend(cols)
         for fi, f in enumerate(faces):
             self.f.append([base + int(i) for i in f])
             self.m.append(mat)
             self.s.append(smooth)
             self.uv.append(None if uvs is None else [tuple(map(float, q)) for q in uvs[fi]])
-        self.n += len(verts)
+        self.n += nv
 
     def box(self, center, size, rot_z=0.0, mat=0, matrix=None):
         sx, sy, sz = size[0] / 2, size[1] / 2, size[2] / 2
@@ -181,10 +192,20 @@ class MB:
             f.append(tuple(range(sides, 2 * sides)))
         self.add(v, f, mat, matrix, smooth=True)
 
-    def to_mesh(self, name, mats=None, sharp_angle=40.0):
+    def to_mesh(self, name, mats=None, sharp_angle=40.0, force_uv=False, force_color=False):
+        """`force_uv` / `force_color`: write the UVMap / "Col" colour layers even when no
+        geometry filled them (zeros / white).  The Godot side reads them as data channels
+        (window UV + per-window RGBA: seed / style / v01 / 1); a mesh that omits the layer
+        makes the consumer silently fall back."""
+        cols = None
+        if self.c and (force_color or any(c is not None for c in self.c)):
+            cols = np.array([(1.0, 1.0, 1.0, 1.0) if c is None else c for c in self.c],
+                            dtype=np.float32)
+            if len(cols) != len(self.v):
+                raise ValueError("%s: %d verts got %d colours" % (name, len(self.v), len(cols)))
         me = mesh_data(name, self.v, self.f, mats=mats, face_mat=self.m, face_smooth=self.s,
-                       sharp_angle=sharp_angle)
-        if any(u is not None for u in self.uv):
+                       sharp_angle=sharp_angle, attrs=None if cols is None else {"Col": cols})
+        if force_uv or any(u is not None for u in self.uv):
             layer = me.uv_layers.new(name="UVMap")
             flat = []
             for f, u in zip(self.f, self.uv):
@@ -195,6 +216,8 @@ class MB:
                     flat.extend(u)
                 else:
                     raise ValueError("%s: face with %d loops got %d uvs" % (name, n, len(u)))
+            if not flat:
+                flat = [(0.0, 0.0)] * len(me.loops)
             layer.data.foreach_set("uv", np.asarray(flat, dtype=np.float32).ravel())
         return me
 
