@@ -74,7 +74,15 @@ func _run() -> void:
 	_check(not route.is_empty(), "%s: route.json parses" % map_id)
 	var length := float(route.get("length_m", 0.0))
 	_check(length > 100.0, "%s: route is %.0f m long" % [map_id, length])
-	_check(bool(route.get("closed", false)), "%s: route is a closed circuit" % map_id)
+	# 两种路线拓扑：闭环赛道（closed=true）或点到点开放赛道（closed=false + finish）
+	var closed := bool(route.get("closed", false))
+	if closed:
+		_check(true, "%s: route is a closed circuit" % map_id)
+	else:
+		var fin_ref: Dictionary = route.get("finish", {})
+		_check(fin_ref.has("x") and fin_ref.has("z") and float(fin_ref.get("s", 0.0)) > length - 5.0,
+			"%s: route is an open stage with a finish line at s=%.1f" % [
+				map_id, float(fin_ref.get("s", 0.0))])
 	var cps: Array = route.get("checkpoints", [])
 	var cp_specs: Array = MapAsset.checkpoint_specs(map_id)
 	_check(cps.size() > 0 and cp_specs.size() == cps.size(),
@@ -86,8 +94,13 @@ func _run() -> void:
 		return
 	var first := _pt(_center[0])
 	var last := _pt(_center[_center.size() - 1])
-	_check(first.distance_to(last) < 4.0, "%s: the centreline closes on itself (%.2f m gap)" % [
-		map_id, first.distance_to(last)])
+	if closed:
+		_check(first.distance_to(last) < 4.0, "%s: the centreline closes on itself (%.2f m gap)" % [
+			map_id, first.distance_to(last)])
+	else:
+		_check(first.distance_to(last) > 100.0,
+			"%s: the centreline is an open stage (start to finish %.0f m apart)" % [
+				map_id, first.distance_to(last)])
 
 	var st: Dictionary = route.get("start", {})
 	var sp := Vector3(float(st.get("x", 0.0)), float(st.get("y", 0.0)), float(st.get("z", 0.0)))
@@ -114,8 +127,9 @@ func _run() -> void:
 			Vector3(float(spw.get("tx", 0.0)), 0.0, float(spw.get("tz", 1.0))).normalized()) > 0.99,
 		"%s: MapAsset.spawn_spec gives the grid slot (behind the line)" % map_id)
 	if route.has("spawn"):
-		var spawn_back := fposmod(float(start_spec.get("s", 0.0)) - float(spw.get("s", 0.0)),
-			float(route.get("length_m", 1.0)))
+		var spawn_back := float(start_spec.get("s", 0.0)) - float(spw.get("s", 0.0))
+		if closed:
+			spawn_back = fposmod(spawn_back, float(route.get("length_m", 1.0)))
 		_check(spawn_back > 1.0 and spawn_back < 60.0,
 			"%s: the spawn slot is %.1f m behind the start line" % [map_id, spawn_back])
 	var bad_cp := 0
@@ -193,6 +207,8 @@ func _run() -> void:
 	var terrain_families := [
 		{"mat": "Terrain_Blend", "prefixes": ["sand", "soil", "reef"], "extra": ["caustic_noise"]},
 		{"mat": "Terrain_Alpine", "prefixes": ["grass", "rock", "snow"], "extra": []},
+		# 悬崖海岸图（cliff）：第三层干草接在 terrain_alpine 的 snow_* 槽上
+		{"mat": "Terrain_Cliff", "prefixes": ["grass", "rock", "snow"], "extra": []},
 	]
 	var terrain_ok := false
 	var terrain_bad: Array = []

@@ -239,6 +239,47 @@ const TRACKS := {
 		"exposure": 0.75,
 		"water": {},
 	},
+	# 悬崖海岸地图 cliff：开放路线（非环形，起点到终点 ~4.83 km）的盘山崖道 —— 起点在
+	# 西端崖台（z ~ 45 m），两段长上坡爬到垭口（z ~ 147 m），再两段下坡落到东端终点；
+	# 7 个 15 m 发卡弯，外侧是海（全图仅 Water_Ocean 海面）、内侧是崖壁。
+	# 海侧是石砌护墙（Parapet_Sea）+ 轮廓桩，山侧是波纹护栏 + 挡土墙；垭口有观景台，
+	# 海岬近水处有灯塔，崖台上有 3 栋海岸石屋，海里有海蚀柱。海鸥按 atoll 的写法放在
+	# 崖外海面上空（lateral 负值 = 行进方向左侧沿海侧 … 这里给左右两列）。
+	# 天空沿用晴天 HDRI，雾比 alpine 淡一点（海面开阔，能见度高）。
+	"cliff": {
+		"id": "cliff",
+		"display": "cliff",
+		"surface": "沥青路面",
+		"weathers": ["day", "dawn", "sunset", "overcast", "night"],
+		"weather": "day",
+		"shots": [
+			"res://assets/maps/cliff/cliff_shot_1.png",
+			"res://assets/maps/cliff/cliff_shot_2.png",
+			"res://assets/maps/cliff/cliff_shot_3.png",
+		],
+		"game_spawn": Vector3(-498.86, 45.33, 477.46),
+		"game_yaw": -1.85145,
+		"sky_hdri": "res://assets/textures/sky/kloofendal_48d_partly_cloudy_puresky/kloofendal_48d_partly_cloudy_puresky_4k.hdr",
+		"sky_rotation": Vector3(0.0, 2.1, 0.0),
+		"sky_energy": 0.7,
+		"sky_top": Color(0.10, 0.35, 0.71),
+		"sky_horizon": Color(0.64, 0.81, 0.93),
+		"ground_horizon": Color(0.52, 0.78, 0.86),
+		"ground_bottom": Color(0.04, 0.20, 0.32),
+		"sun_rot": Vector3(-48.0, -32.0, 0.0),
+		"sun_color": Color(1.0, 0.97, 0.90),
+		"sun_energy": 1.20,
+		"ambient": 0.45,
+		"fog_color": Color(0.74, 0.86, 0.94),
+		"fog_density": 0.00009,
+		"exposure": 0.75,
+		"water": {},
+		"birds": {
+			"groups": 5,
+			"lateral": [-64.0, -82.0, -70.0, -58.0, -76.0],
+			"altitude": [24.0, 30.0, 22.0, 28.0, 26.0],
+		},
+	},
 }
 
 ## 天气预设表：选图页可选（图标 + 名字），session.gd 按「地图基础环境 ← 天气覆盖」建场景。
@@ -812,6 +853,7 @@ const CARS := {
 const TRACK_ORDER := [
 	"atoll",
 	"alpine",
+	"cliff",
 ]
 
 const STAT_NAMES := ["动力", "操控", "极速"]

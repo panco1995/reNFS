@@ -152,8 +152,14 @@ func _test_route_features() -> void:
 		var p0: Vector3 = start.get("position", Vector3.ZERO)
 		var s0 := map.progress_at(p0.x, p0.z)
 		var total := MapAsset.length(tid)
-		_ok(s0 < 15.0 or absf(s0 - total) < 15.0,
-			"%s 起跑点里程在起点 / 终点线附近" % tid, "s=%.1f / %.1f m" % [s0, total])
+		# 起点线的里程以 route.json 为准（闭环图恒为 0；开放路线可以留一段发车引道，
+		# 例如 cliff 的 start.s=30，所以不能再硬编码「必须 <15 m」）。闭环图另外允许
+		# 投影落在接缝另一侧（≈ total）。
+		var s_ref := float(start.get("s", 0.0))
+		var on_line := absf(s0 - s_ref) < 15.0 \
+			or (MapAsset.is_closed(tid) and absf(s0 - total) < 15.0)
+		_ok(on_line, "%s 起跑点里程在起点 / 终点线附近" % tid,
+			"s=%.1f / start.s=%.1f / %.1f m" % [s0, s_ref, total])
 
 		var cps: Array = MapAsset.checkpoint_specs(tid)
 		var cp1: Dictionary = cps[0]

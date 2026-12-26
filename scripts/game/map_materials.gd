@@ -42,6 +42,13 @@ const TERRAIN_ALPINE_UNIFORMS := {
 	"Terrain_Grass": "grass", "Terrain_Rock": "rock", "Terrain_Snow": "snow",
 }
 
+## 悬崖海岸地形三层（cliff）：草甸 / 裸岩 / 干草 —— 共用同一套 terrain_alpine.gdshader，
+## 第三层（干草）接在 shader 的 `snow_*` 槽上（mask 的 B 通道 → 干草）
+const TERRAIN_CLIFF_LAYERS := ["Terrain_Grass", "Terrain_Rock", "Terrain_DryGrass"]
+const TERRAIN_CLIFF_UNIFORMS := {
+	"Terrain_Grass": "grass", "Terrain_Rock": "rock", "Terrain_DryGrass": "snow",
+}
+
 ## 水面 shader（见 water.gdshader）：glb 里的水面是一张 y=0 的平面网格 + 纯色材质
 const WATER_SHADER := "res://scripts/game/water.gdshader"
 
@@ -110,6 +117,47 @@ const MATERIALS := {
 	"Rock_Granite": {
 		"tex": "rock_08", "map": "triplanar", "tile": 2.6,
 		"tint": Color(0.80, 0.92, 1.06), "rough": 1.0, "normal": 1.0,
+	},
+	# --- 悬崖海岸（cliff）：干草第三层 + 海岸岩石 + 石质护墙 / 灯塔 / 石屋 / 观景台
+	"Terrain_DryGrass": {
+		"tex": "aerial_grass_rock", "map": "triplanar", "tile": 13.0,
+		"tint": Color(1.12, 0.94, 0.52), "rough": 1.0, "normal": 0.50,
+	},
+	"Rock_Coast": {
+		"tex": "rock_08", "map": "triplanar", "tile": 3.0,
+		"tint": Color(0.78, 0.72, 0.64), "rough": 1.0, "normal": 1.0,
+	},
+	"Prop_Stone_Parapet": {
+		"tex": "concrete_wall_009", "map": "triplanar", "tile": 1.8,
+		"tint": Color(0.88, 0.85, 0.79), "rough": 1.0, "normal": 1.10,
+	},
+	"Prop_Stone_Wall": {
+		"tex": "concrete_wall_009", "map": "triplanar", "tile": 1.4,
+		"tint": Color(0.70, 0.66, 0.60), "rough": 1.0, "normal": 1.15,
+	},
+	"Prop_CoastHouse_Wall": {
+		"tex": "concrete_wall_009", "map": "triplanar", "tile": 2.2,
+		"tint": Color(1.02, 0.99, 0.93), "rough": 1.0, "normal": 0.80,
+	},
+	"Prop_CoastHouse_Roof": {
+		"tex": "concrete_wall_009", "map": "triplanar", "tile": 1.5,
+		"tint": Color(0.80, 0.38, 0.21), "rough": 1.0, "normal": 0.90,
+	},
+	"Prop_Lookout_Deck": {
+		"tex": "weathered_brown_planks", "map": "triplanar", "tile": 1.3,
+		"tint": Color(0.82, 0.72, 0.58), "rough": 1.0, "normal": 0.90,
+	},
+	"Prop_Lighthouse_White": {
+		"tex": "concrete_wall_009", "map": "triplanar", "tile": 2.4,
+		"tint": Color(1.05, 1.04, 1.00), "rough": 1.0, "normal": 0.60,
+	},
+	"Prop_Lighthouse_Red": {
+		"tex": "concrete_wall_009", "map": "triplanar", "tile": 2.4,
+		"tint": Color(0.88, 0.17, 0.13), "rough": 1.0, "normal": 0.60,
+	},
+	"Prop_Lighthouse_Stone": {
+		"tex": "rock_08", "map": "triplanar", "tile": 2.2,
+		"tint": Color(0.72, 0.69, 0.64), "rough": 1.0, "normal": 1.00,
 	},
 	# --- 山地隧道（alpine）：混凝土内衬 / 洞门：同一张混凝土贴图三平面，深色带做洞口修饰
 	"Tunnel_Concrete": {
@@ -581,6 +629,11 @@ const LAMPS := {
 		"albedo": Color(1.0, 0.93, 0.74), "emission": Color(1.0, 0.84, 0.52),
 		"energy": 4.0, "rough": 0.35,
 	},
+	# 灯塔灯室（悬崖海岸图）：暖白自发光玻璃
+	"Prop_Lighthouse_Lantern": {
+		"albedo": Color(1.0, 0.95, 0.80), "emission": Color(1.0, 0.86, 0.58),
+		"energy": 6.0, "rough": 0.30,
+	},
 }
 
 
@@ -617,6 +670,10 @@ static func apply(model: Node, overrides: Dictionary = {}, rain: float = 0.0) ->
 	elif _has_all(sources, TERRAIN_ALPINE_LAYERS):
 		terrain = _build_terrain_alpine_material(sources)
 		terrain_layers = TERRAIN_ALPINE_LAYERS
+	elif _has_all(sources, TERRAIN_CLIFF_LAYERS):
+		terrain = _build_terrain_alpine_material(sources, TERRAIN_CLIFF_LAYERS,
+			TERRAIN_CLIFF_UNIFORMS, "Terrain_Cliff")
+		terrain_layers = TERRAIN_CLIFF_LAYERS
 	# 水面：波浪法线 / 泡沫噪声是运行时生成的（NoiseTexture2D），两张水面材质共用
 	var water_noise := {}  ## 懒加载：只有模型里真的有水面材质才生成
 	# 植被：叶片用的世界空间斑驳噪声，也是运行时生成
@@ -839,12 +896,15 @@ static func _build_terrain_material(sources: Dictionary) -> ShaderMaterial:
 
 ## 山地地形三层（草甸 / 裸岩 / 积雪）合成一套 ShaderMaterial：按顶点色 masks
 ## 归一化加权、贴图三平面投影。每层的贴图 / 平铺米数 / 色调 / 法线强度取自 MATERIALS 表。
-static func _build_terrain_alpine_material(sources: Dictionary) -> ShaderMaterial:
+static func _build_terrain_alpine_material(sources: Dictionary,
+		layers: Array = TERRAIN_ALPINE_LAYERS,
+		uniforms: Dictionary = TERRAIN_ALPINE_UNIFORMS,
+		res_name: String = "Terrain_Alpine") -> ShaderMaterial:
 	var sm := ShaderMaterial.new()
-	sm.resource_name = "Terrain_Alpine"
+	sm.resource_name = res_name
 	sm.shader = load(TERRAIN_ALPINE_SHADER) as Shader
-	for layer_name in TERRAIN_ALPINE_LAYERS:
-		var prefix: String = TERRAIN_ALPINE_UNIFORMS[layer_name]
+	for layer_name in layers:
+		var prefix: String = uniforms[layer_name]
 		var spec: Dictionary = MATERIALS[layer_name]
 		var tex_id := String(spec.tex)
 		sm.set_shader_parameter(prefix + "_albedo", _tex(tex_id, "diff"))

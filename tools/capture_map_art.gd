@@ -150,18 +150,28 @@ func _scenic_views(map_id: String) -> Array:
 	# 1) 起终点：终点线前的直道
 	var s_start := _wrap_s(data, total - 45.0)
 
-	# 2) 低段：路面最低的一带的中点（没有明显低段就用 40% 处）
+	# 2) 低段：路面最低的一带的中点（没有明显低段就用 40% 处）。
+	#    开放赛道（悬崖图）没有「跨海低段」，第二个机位改拍最高的那段垭口 —— 崖顶俯瞰海面
 	var min_y := INF
+	var max_y := -INF
 	for p in pts:
 		min_y = minf(min_y, (p as Vector3).y)
+		max_y = maxf(max_y, (p as Vector3).y)
 	var low: Array = []
+	var high: Array = []
 	for i in n:
 		if (pts[i] as Vector3).y <= min_y + LOW_BAND:
 			low.append(i)
+		if (pts[i] as Vector3).y >= max_y - LOW_BAND:
+			high.append(i)
 	var low_i := int(n * 0.4)
 	if low.size() > 4:
 		low_i = int(low[int(low.size() / 2.0)])
 	var s_low := float(cum[low_i])
+	var high_i := int(n * 0.55)
+	if high.size() > 4:
+		high_i = int(high[int(high.size() / 2.0)])
+	var s_high := float(cum[high_i])
 
 	# 3) 最急弯：跨 ±2 点的转角最大处，并记下转向（决定机位放弯外侧）
 	var max_angle := -1.0
@@ -194,17 +204,25 @@ func _scenic_views(map_id: String) -> Array:
 	var outside := -1.0 if corner_cross > 0.0 else 1.0
 
 	# 视角参数（s 都是相对机位 / 观看点；数值按上面 3 个路段的风景调）
+	var second := {
+		"name": SPOT_NAMES[1],
+		"eye_s": s_low - 92.0, "side": 26.0, "height": 13.0,
+		"look_s": s_low + 52.0, "look_height": 1.6, "fov": 46.0,
+	}
+	if not closed:
+		# 开放赛道：第二个机位是最高那段（垭口），机位在弯道外侧/海侧抬高
+		second = {
+			"name": SPOT_NAMES[1],
+			"eye_s": s_high - 84.0, "side": 30.0, "height": 15.0,
+			"look_s": s_high + 44.0, "look_height": 2.0, "fov": 46.0,
+		}
 	var specs := [
 		{
 			"name": SPOT_NAMES[0],
 			"eye_s": s_start - 58.0, "side": 13.0, "height": 7.2,
 			"look_s": s_start + 34.0, "look_height": 2.6, "fov": 48.0,
 		},
-		{
-			"name": SPOT_NAMES[1],
-			"eye_s": s_low - 92.0, "side": 26.0, "height": 13.0,
-			"look_s": s_low + 52.0, "look_height": 1.6, "fov": 46.0,
-		},
+		second,
 		{
 			"name": SPOT_NAMES[2],
 			"eye_s": s_corner - 18.0, "side": outside * 23.0, "height": 9.0,

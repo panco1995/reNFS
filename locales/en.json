@@ -31,6 +31,7 @@
   "map.route": "ROUTE",
   "map.atoll.name": "atoll",
   "map.alpine.name": "alpine",
+  "map.cliff.name": "cliff",
 
   "car.title": "CAR SELECT",
   "car.speed": "Top Speed",
