@@ -751,7 +751,7 @@ def build_collision(tr):
         lat = np.stack([bo, bo], axis=1)
         dz = np.stack([np.full(n, -0.3), np.full(n, 1.2)], axis=1)
         lat2, dz2 = mirror(lat, dz, side)
-        rib.add(ribbon(tr, f, lat2, dz2, closed=True), 0)
+        rib.add(ribbon(tr, f, lat2, dz2, closed=not is_open(tr)), 0)
     objs.append(rib.build("COL_Barrier", "Barriers", None, smooth=False))
     for ob in objs:
         ob.hide_render = True

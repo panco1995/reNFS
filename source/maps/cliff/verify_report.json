@@ -182,7 +182,7 @@
      "collision_prop": true
     },
     "COL_Barrier": {
-     "tris": 9672,
+     "tris": 9668,
      "hide_render": true,
      "collision_prop": true
     },
@@ -723,7 +723,7 @@
     "unique_meshes": 132,
     "unique_tris": 618174,
     "instanced_tris": 1768392,
-    "collision_tris": 165810
+    "collision_tris": 165806
    }
   }
  }

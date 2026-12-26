@@ -86,7 +86,7 @@ def terrain(x, y)         # 高度场（已按路面整平），真实米
 | `track_kit.build_guardrails(tr, mats, side_masks=...)` | 可选逐侧逐采样掩码 `{+1: mask, -1: mask}`（数组长度 n 的布尔值），用于「海侧只铺石护墙、山侧只铺钢护栏」 |
 | `track_kit.build_markings` | 只返回 `[Track_StartLine, Track_FinishLine]`（没有 `Track_Markings` / `Track_SlotNum_*` 发车格）；终点横带占 `[n−1−band/ds, n−1]`，末端落在最后采样点 |
 | `track_kit.build_signage` | 跳过 `f < 0.5` 的距离牌（起点前没有可测距离），额外加 `Sign_Gantry_FINISH`（在 `n−1 − 8/ds` 处） |
-| `track_kit.build_collision` / `build_centerline` | 不闭合（碰撞条带末段封口、`Track_Centerline` 曲线 `cyclic = False`） |
+| `track_kit.build_collision` / `build_centerline` | 不闭合：三条碰撞条带（`COL_Road` / `COL_Shoulder` / `COL_Barrier`）都传 `closed=not is_open(tr)`，`Track_Centerline` 曲线 `cyclic = False`。漏一处就会把末段连回起点，生成横跨地图内部的隐形墙（cliff 首次实车跑在 s≈43 m 撞上 `COL_Barrier` 封口三角形） |
 | `route_export.write_centerline_json` | 多写 `closed: false`、`direction: "open"` |
 | `route_export.write_route_json` | 写 `closed` 与 `finish`（末采样点的通用标记门）；首 / 末采样点用单边差分切线（不取模）；`start.s` 允许非 0（cliff 用 `i_start = 15` → s = 30 m 留发车引道），`spawn` 在 s = 22 m |
 | `water_kit.build_water(..., materials=["Water_Ocean"])` | 单材质海面（只有海、没有泻湖） |

@@ -21,7 +21,7 @@
 | 对象总数 | **8484** = 网格 8476（可见 8472 + 碰撞 `COL_*` 4）+ 曲线 1（`Track_Centerline`）+ 灯 1（`Sun`）+ 相机 6（`Cam_*`） |
 | 共享 mesh 数 / 唯一三角 | **132** 个非碰撞 mesh / **618,174** tri |
 | 实例化三角（含重复摆放） | **1,768,392** tri（验收预算上限 5,000,000） |
-| 碰撞三角（`COL_*`） | **165,810** tri |
+| 碰撞三角（`COL_*`） | **165,806** tri |
 | 材质（物体上真正用到的） | **45** 个，全部来自 `source/maps/lib/palette.py` |
 | 家族（`objects.json` 的 `families`） | 40 |
 | 顶层集合 | `Track` 5 · `Kerbs` 2 · `Barriers` 5 · `Signage` 95 · `Props` 475 · `Vegetation` 7894 · `Water` 1 · `Sky` 7 |
@@ -55,7 +55,7 @@
 | `Barrier_Guardrail_Posts` | 1 | 14,544 | Barriers | `Barrier_Steel` | `track_kit.build_guardrails` | 同上（**1212** 根立柱，`runs(..., closed=False)`） |
 | `COL_Road` | 1 | 4,834 | Track | — | `track_kit.build_collision` | 复用（open 不闭合）；碰撞组 `Road` |
 | `COL_Shoulder` | 1 | 9,668 | Kerbs | — | `track_kit.build_collision` | 复用（装饰路肩到护栏 / 护墙之间） |
-| `COL_Barrier` | 1 | 9,672 | Barriers | — | `track_kit.build_collision` | 复用（护栏 / 石墙竖直面） |
+| `COL_Barrier` | 1 | 9,668 | Barriers | — | `track_kit.build_collision` | 复用（护栏 / 石墙竖直面）；开放路线不封口（`closed=not is_open(tr)`） |
 | `COL_Terrain` | 1 | 141,636 | Props | — | `cliff/terrain.py`（6 m 步长，70,818 quads） | 全网格碰撞（悬崖坡太陡，不能用 atoll 的 14 m 沙地片）；无隧道走廊裁剪 |
 
 > `COL_*` 都是 `hide_render=True` + 自定义属性 `collision=true`。
