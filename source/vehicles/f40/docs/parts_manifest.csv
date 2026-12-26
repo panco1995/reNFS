@@ -1,5 +1,5 @@
 ﻿group,collection,object,type,parent,materials,polygons,triangles,length_m,width_m,height_m
-01_Body_Shell,01_Body_Shell,Body_Shell,MESH,,Paint_RossoCorsa,8461,17974,1.9720,4.3580,0.7770
+01_Body_Shell,01_Body_Shell,Body_Shell,MESH,,Paint_RossoCorsa,8634,18382,1.9720,4.3580,0.7770
 01_Body_Shell,01_Body_Shell,Canopy_RoofAndPillars,MESH,,Paint_RossoCorsa,1508,3016,1.4280,1.7500,0.4490
 02_Glazing,02_Glazing,RearWindow_Glass,MESH,,Glass_Tinted_Auto,572,1144,1.1635,0.4064,0.2445
 02_Glazing,02_Glazing,SideWindow_L_Glass,MESH,,Glass_Tinted_Auto,312,624,0.2257,1.0827,0.3481
@@ -196,7 +196,7 @@
 08_Interior,08_Interior,Interior_DoorCard_R,MESH,,Interior_Plastic_Dark,54,108,0.0280,0.9000,0.5310
 08_Interior,08_Interior,Interior_DoorPull_L,MESH,,Interior_Trim_Silver,26,44,0.0200,0.1100,0.0220
 08_Interior,08_Interior,Interior_DoorPull_R,MESH,,Interior_Trim_Silver,26,44,0.0200,0.1100,0.0220
-08_Interior,08_Interior,Interior_Floor_Carpet,MESH,,Interior_Carpet,26,44,1.2400,1.4000,0.0250
+08_Interior,08_Interior,Interior_Floor_Carpet,MESH,,Interior_Carpet,26,44,1.2400,1.5650,0.0250
 08_Interior,08_Interior,Interior_Footwell_Panel,MESH,,Interior_Plastic_Dark,26,44,1.2600,0.0300,0.4600
 08_Interior,08_Interior,Interior_Gauge_Speedo_Bezel,CURVE,,Chrome_Polished,0,0,,,
 08_Interior,08_Interior,Interior_Gauge_Speedo_Face,MESH,,Interior_GaugeFace,202,476,0.1000,0.1000,0.0080

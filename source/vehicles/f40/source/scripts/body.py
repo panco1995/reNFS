@@ -133,6 +133,15 @@ def build_body_shell(M):
                               col, None, bevel=0.0)
     apply_boolean_diff(body, cockpit_cutter)
 
+    # pedal-box recess ahead of the cockpit tub: the reference driver's legs are
+    # almost straight in this low seat and need 0.14 m more footwell than the
+    # original panel position allowed.  The recess keeps the full tub width and
+    # stops at the top of the footwell panel, so the cowl and the hood stay
+    # untouched (see interior.py FOOTWELL_DY).
+    footwell_cutter = make_box("_cutter_footwell", (1.28, 0.14, 0.445), (0.0, -0.845, 0.3925),
+                               col, None, bevel=0.0)
+    apply_boolean_diff(body, footwell_cutter)
+
     # wheel arches
     for axle, col_name in ((FRONT_AXLE, "front"), (REAR_AXLE, "rear")):
         for sx in (-1, 1):

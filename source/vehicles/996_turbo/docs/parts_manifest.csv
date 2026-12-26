@@ -171,7 +171,7 @@
 08_Interior,08_Interior,Interior_DoorCard_R,MESH,,Interior_Plastic_Dark,54,108,0.0300,0.8600,0.5000
 08_Interior,08_Interior,Interior_DoorPull_L,MESH,,Interior_Trim_Silver,26,44,0.0200,0.1200,0.0220
 08_Interior,08_Interior,Interior_DoorPull_R,MESH,,Interior_Trim_Silver,26,44,0.0200,0.1200,0.0220
-08_Interior,08_Interior,Interior_Floor_Carpet,MESH,,Interior_Carpet,26,44,1.3800,1.6200,0.0250
+08_Interior,08_Interior,Interior_Floor_Carpet,MESH,,Interior_Carpet,26,44,1.3800,1.7500,0.0250
 08_Interior,08_Interior,Interior_Footwell_Panel,MESH,,Interior_Plastic_Dark,26,44,1.4000,0.0300,0.4800
 08_Interior,08_Interior,Interior_Gauge_Fuel_Bezel,CURVE,,Chrome_Polished,0,0,,,
 08_Interior,08_Interior,Interior_Gauge_Fuel_Face,MESH,,Interior_GaugeFace,202,476,0.0660,0.0660,0.0080

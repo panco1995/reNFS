@@ -37,6 +37,28 @@ SEAT_BACK_CZ = 0.682       # backrest centre, build frame
 SEAT_BACK_H = 0.741        # backrest box height (tilt included)
 SEAT_HEAD_OFFSET = 0.506   # headrest offset along the tilted backrest axis
 
+# Seat depth (2026-12-26): with the solved seat position the H point used to sit
+# *inside* the backrest volume (backrest front face 0.06-0.11 m in front of the
+# reference driver's spine axis).  The backrest group is pushed rearwards until
+# its front face is 0.085 m behind that axis (driver asset: back surface 0.075 m
+# + 0.010 m clearance); the backrest bolsters move outboard so the shoulders
+# clear them.  Cushion and H point are untouched, so the solved reach and
+# headroom stay valid.
+SEAT_BACK_DY = 0.181
+SEAT_BOLSTER_DX = 0.030
+
+# Footwell (2026-12-26): in this low seat the reference driver's legs are almost
+# straight, and the toes reached 0.13 m past the footwell panel.  The panel
+# moves 0.14 m forward into a recess cut into the body ahead of the cowl (see
+# body.py _cutter_footwell) and the carpet is extended to it.
+FOOTWELL_DY = -0.140
+
+# The body shell's cockpit pocket floor sits at z = 0.170 (body.py
+# _cutter_cockpit), i.e. 55 mm above the solved carpet level, so the carpet was
+# buried inside the shell and the driver's heels actually rested on the shell
+# floor.  The carpet is placed on that floor instead, 2 mm proud of it.
+CARPET_TOP = 0.172
+
 
 def make_torus(name, R, r, matrix, col, mat, seg_major=56, seg_minor=14):
     verts, faces = [], []
@@ -155,7 +177,8 @@ def build_dashboard_and_cluster(M):
                  col, M["Alcantara_Charcoal"], bevel=0.050, segs=3))
     asm(make_box("Interior_Dashboard_Fascia", (1.240, 0.060, 0.120), (0.0, -0.555, 0.560),
                  col, M["Interior_Plastic"], bevel=0.020, segs=2))
-    asm(make_box("Interior_Footwell_Panel", (1.260, 0.030, 0.460), (0.0, -0.760, 0.385),
+    asm(make_box("Interior_Footwell_Panel", (1.260, 0.030, 0.460),
+                 (0.0, -0.760 + FOOTWELL_DY, 0.385),
                  col, M["Interior_Plastic"], bevel=0.010, segs=1))
     asm(make_uv_sphere("Interior_Dash_Cowl", (0.600, 0.100, 0.050),
                        Matrix.Translation((0.0, -0.665, 0.752)), col,
@@ -257,8 +280,10 @@ def build_console_and_floor(M):
         o["assembly"] = "interior"
         return o
 
-    # carpet, tunnel, centre console
-    asm(make_box("Interior_Floor_Carpet", (1.240, 1.400, 0.025), (0.0, -0.050, 0.186),
+    # carpet, tunnel, centre console.  The carpet sits on the shell's pocket
+    # floor (CARPET_TOP) and reaches forward into the pedal-box recess.
+    asm(make_box("Interior_Floor_Carpet", (1.240, 1.565, 0.025),
+                 (0.0, -0.1325, CARPET_TOP - FLOOR_DZ - 0.0125),
                  col, M["Interior_Carpet"], bevel=0.010, segs=1))
     asm(make_box("Interior_Transmission_Tunnel", (0.220, 1.300, 0.150), (0.0, -0.080, 0.255),
                  col, M["Interior_Carpet"], bevel=0.030, segs=2))
@@ -323,13 +348,29 @@ def build_door_cards(M):
 
 
 def build_shifted_seat(M, x, tag):
-    """Build a front seat and move it to the ergonomically solved position."""
+    """Build a front seat and move it to the ergonomically solved position.
+
+    The backrest group (backrest, insert / accent, bolsters, headrest, shoulder
+    harness) is pushed rearwards by SEAT_BACK_DY and the bolsters outboard by
+    SEAT_BOLSTER_DX, see the constants above.
+    """
     before = set(bpy.data.objects)
     build_seat(M, x, tag)
+    new = [o for o in bpy.data.objects if o not in before]
+    for o in new:
+        nm = o.name
+        dy, dx = 0.0, 0.0
+        if any(k in nm for k in ("_Backrest", "_Insert_Back", "_Accent_Back",
+                                 "_Harness_Shoulder", "_Headrest")):
+            dy = SEAT_BACK_DY
+        elif "_Bolster_Back" in nm:
+            dy = SEAT_BACK_DY
+            dx = SEAT_BOLSTER_DX if nm.endswith("_L") else -SEAT_BOLSTER_DX
+        if dy or dx:
+            o.matrix_world = Matrix.Translation((dx, dy, 0.0)) @ o.matrix_world
     T = Matrix.Translation((0.0, SEAT_DY, SEAT_DZ))
-    for o in bpy.data.objects:
-        if o not in before:
-            o.matrix_world = T @ o.matrix_world
+    for o in new:
+        o.matrix_world = T @ o.matrix_world
 
 
 def build_lowered_floor(M):

@@ -138,6 +138,15 @@ def build_body_shell(M):
                               col, None, bevel=0.0)
     apply_boolean_diff(body, cockpit_cutter)
 
+    # pedal-box recess ahead of the cockpit tub: the reference driver needs
+    # 0.90 m between the H point and the pedal box and the original firewall
+    # only gave 0.63 m, so the legs could not fold.  The recess keeps the full
+    # tub width and stops at the lower fascia, so the cowl and the hood stay
+    # untouched (see interior.py FOOTWELL_DY / FOOTWELL_TOP).
+    footwell_cutter = make_box("_cutter_footwell", (1.44, 0.36, 0.34), (0.0, -0.80, 0.43),
+                               col, None, bevel=0.0)
+    apply_boolean_diff(body, footwell_cutter)
+
     # wheel arches (cutters trimmed to the fender depth so the hood/deck is untouched)
     for axle, col_name in ((FRONT_AXLE, "front"), (REAR_AXLE, "rear")):
         for sx in (-1, 1):

@@ -7,13 +7,13 @@ Built from scratch in Blender from procedural meshes and procedural PBR material
 - Overall bounding box (model only, including mirrors and wing): **1.978 m (W) × 4.440 m (L) × 1.227 m (H)** (published F40 1.972 × 4.358 × 1.124 m)
 - X range: -0.9892 … 0.9892 m; Y range: -2.2200 … 2.2200 m (front = −Y); Z range: 0.0000 … 1.2270 m (tyres on Z = 0)
 - Wheelbase: 2.450 m (front axle Y = −1.230 m, rear axle Y = +1.220 m); tyre R = 0.322 m front / 0.333 m rear; front 235 mm / rear 335 mm wide; wheel centres X = ±0.7955 m (front, track 1.591 m) and ±0.8030 m (rear, track 1.606 m).
-- Object totals in `Ferrari_F40`: **299 parts** (29 CURVE, 4 EMPTY, 270 MESH), **145,882 triangles** after modifiers.
+- Object totals in `Ferrari_F40`: **299 parts** (29 CURVE, 4 EMPTY, 270 MESH), **146,290 triangles** after modifiers.
 
 ## Collections
 
 | Collection | Objects (incl. empties) | Mesh | Curve | Font | Empty | Triangles |
 |---|---:|---:|---:|---:|---:|---:|
-| 01_Body_Shell | 2 | 2 | 0 | 0 | 0 | 20,990 |
+| 01_Body_Shell | 2 | 2 | 0 | 0 | 0 | 21,398 |
 | 02_Glazing | 4 | 4 | 0 | 0 | 0 | 4,056 |
 | 03_Trim_And_Seals | 23 | 7 | 16 | 0 | 0 | 920 |
 | 04_Aero_And_Vents | 23 | 23 | 0 | 0 | 0 | 4,828 |
@@ -26,7 +26,7 @@ Built from scratch in Blender from procedural meshes and procedural PBR material
 | 11_Rear_Wing | 7 | 7 | 0 | 0 | 0 | 900 |
 | 12_Front_Bumper_And_Lip | 13 | 13 | 0 | 0 | 0 | 2,708 |
 | 13_Rear_Diffuser | 7 | 7 | 0 | 0 | 0 | 744 |
-| **Total** | **303** | **270** | **29** | **0** | **4** | **145,882** |
+| **Total** | **303** | **270** | **29** | **0** | **4** | **146,290** |
 
 ### Wheel assemblies (independent, parented to `Wheel_xx_Root` empties)
 
@@ -38,7 +38,7 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 
 | Object | Type | Parent | Material(s) | Polys | Size X×Y×Z (m) |
 |---|---|---|---|---:|---|
-| `Body_Shell` | Mesh | — | Paint_RossoCorsa | 8461 | 1.972×4.358×0.777 |
+| `Body_Shell` | Mesh | — | Paint_RossoCorsa | 8634 | 1.972×4.358×0.777 |
 | `Canopy_RoofAndPillars` | Mesh | — | Paint_RossoCorsa | 1508 | 1.428×1.750×0.449 |
 
 ### 02_Glazing
@@ -270,7 +270,7 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 | `Interior_DoorCard_R` | Mesh | — | Interior_Plastic_Dark | 54 | 0.028×0.900×0.531 |
 | `Interior_DoorPull_L` | Mesh | — | Interior_Trim_Silver | 26 | 0.020×0.110×0.022 |
 | `Interior_DoorPull_R` | Mesh | — | Interior_Trim_Silver | 26 | 0.020×0.110×0.022 |
-| `Interior_Floor_Carpet` | Mesh | — | Interior_Carpet | 26 | 1.240×1.400×0.025 |
+| `Interior_Floor_Carpet` | Mesh | — | Interior_Carpet | 26 | 1.240×1.565×0.025 |
 | `Interior_Footwell_Panel` | Mesh | — | Interior_Plastic_Dark | 26 | 1.260×0.030×0.460 |
 | `Interior_Gauge_Speedo_Bezel` | Curve | — | Chrome_Polished | — | — |
 | `Interior_Gauge_Speedo_Face` | Mesh | — | Interior_GaugeFace | 202 | 0.100×0.100×0.008 |

@@ -245,7 +245,7 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 | `Interior_DoorCard_R` | Mesh | — | Interior_Plastic_Dark | 54 | 0.030×0.860×0.500 |
 | `Interior_DoorPull_L` | Mesh | — | Interior_Trim_Silver | 26 | 0.020×0.120×0.022 |
 | `Interior_DoorPull_R` | Mesh | — | Interior_Trim_Silver | 26 | 0.020×0.120×0.022 |
-| `Interior_Floor_Carpet` | Mesh | — | Interior_Carpet | 26 | 1.380×1.620×0.025 |
+| `Interior_Floor_Carpet` | Mesh | — | Interior_Carpet | 26 | 1.380×1.750×0.025 |
 | `Interior_Footwell_Panel` | Mesh | — | Interior_Plastic_Dark | 26 | 1.400×0.030×0.480 |
 | `Interior_Gauge_Fuel_Bezel` | Curve | — | Chrome_Polished | — | — |
 | `Interior_Gauge_Fuel_Face` | Mesh | — | Interior_GaugeFace | 202 | 0.066×0.066×0.008 |

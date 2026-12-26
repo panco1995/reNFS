@@ -28,6 +28,16 @@ SEAT_BACK_CZ = 0.873       # backrest centre, build frame
 SEAT_BACK_H = 0.737        # backrest box height (tilt included)
 SEAT_HEAD_OFFSET = 0.508   # headrest offset along the tilted backrest axis
 
+# Seat depth (2026-12-26): with the solved seat position the H point used to sit
+# *inside* the backrest volume (backrest front face 0.06-0.11 m in front of the
+# reference driver's spine axis).  The backrest group is pushed rearwards until
+# its front face is 0.085 m behind that axis (driver asset: back surface 0.075 m
+# + 0.010 m clearance); the backrest bolsters move outboard so the shoulders
+# clear them.  Cushion and H point are untouched, so the solved reach and
+# headroom stay valid.
+SEAT_BACK_DY = 0.191
+SEAT_BOLSTER_DX = 0.030
+
 
 def make_torus(name, R, r, matrix, col, mat, seg_major=56, seg_minor=14):
     verts, faces = [], []
@@ -262,13 +272,29 @@ def build_door_cards(M):
 
 
 def build_shifted_seat(M, x, tag):
-    """Build a front seat and move it to the ergonomically solved position."""
+    """Build a front seat and move it to the ergonomically solved position.
+
+    The backrest group (backrest, insert / accent, bolsters, headrest, shoulder
+    harness) is pushed rearwards by SEAT_BACK_DY and the bolsters outboard by
+    SEAT_BOLSTER_DX, see the constants above.
+    """
     before = set(bpy.data.objects)
     build_seat(M, x, tag)
+    new = [o for o in bpy.data.objects if o not in before]
+    for o in new:
+        nm = o.name
+        dy, dx = 0.0, 0.0
+        if any(k in nm for k in ("_Backrest", "_Insert_Back", "_Accent_Back",
+                                 "_Harness_Shoulder", "_Headrest")):
+            dy = SEAT_BACK_DY
+        elif "_Bolster_Back" in nm:
+            dy = SEAT_BACK_DY
+            dx = SEAT_BOLSTER_DX if nm.endswith("_L") else -SEAT_BOLSTER_DX
+        if dy or dx:
+            o.matrix_world = Matrix.Translation((dx, dy, 0.0)) @ o.matrix_world
     T = Matrix.Translation((0.0, SEAT_DY, SEAT_DZ))
-    for o in bpy.data.objects:
-        if o not in before:
-            o.matrix_world = T @ o.matrix_world
+    for o in new:
+        o.matrix_world = T @ o.matrix_world
 
 
 def build_all(M):

@@ -7,13 +7,13 @@ Built from scratch in Blender from procedural meshes and procedural PBR material
 - Overall bounding box (model only, including door mirrors, black bumper bands, bumper intake/valance and roof aerial): **2.014 m (W) × 4.581 m (L) × 1.792 m (H)** (published Santana 2003 1.710 × 4.546 × 1.427 m; painted body shell is 1.710 × 4.400 m and the roof peaks at 1.427 m before the aerial)
 - X range: -1.0070 … 1.0070 m; Y range: -2.2940 … 2.2865 m (front = −Y); Z range: 0.0000 … 1.7919 m (tyres on Z = 0)
 - Wheelbase: 2.548 m (front axle Y = −1.393 m, rear axle Y = +1.155 m); tyre R = 0.295 m front and rear; 195 mm wide all round (195/60 R14); wheel centres X = ±0.7070 m (front, track 1.414 m) and ±0.7110 m (rear, track 1.422 m); steel wheel rim R = 0.178 m (14 in), 5-spoke silver wheel covers.
-- Object totals in `Santana_2003`: **261 parts** (22 CURVE, 4 EMPTY, 239 MESH), **128,098 triangles** after modifiers.
+- Object totals in `Santana_2003`: **261 parts** (22 CURVE, 4 EMPTY, 239 MESH), **128,226 triangles** after modifiers.
 
 ## Collections
 
 | Collection | Objects (incl. empties) | Mesh | Curve | Font | Empty | Triangles |
 |---|---:|---:|---:|---:|---:|---:|
-| 01_Body_Shell | 2 | 2 | 0 | 0 | 0 | 23,238 |
+| 01_Body_Shell | 2 | 2 | 0 | 0 | 0 | 23,366 |
 | 02_Glazing | 6 | 6 | 0 | 0 | 0 | 5,984 |
 | 03_Trim_And_Seals | 34 | 12 | 22 | 0 | 0 | 1,184 |
 | 04_Exterior_Trim | 10 | 10 | 0 | 0 | 0 | 1,216 |
@@ -24,7 +24,7 @@ Built from scratch in Blender from procedural meshes and procedural PBR material
 | 09_Chassis_And_Undertray | 11 | 11 | 0 | 0 | 0 | 1,924 |
 | 10_Rear_Bumper_And_Diffuser | 6 | 6 | 0 | 0 | 0 | 1,008 |
 | 11_Front_Bumper_And_Lip | 8 | 8 | 0 | 0 | 0 | 2,052 |
-| **Total** | **265** | **239** | **22** | **0** | **4** | **128,098** |
+| **Total** | **265** | **239** | **22** | **0** | **4** | **128,226** |
 
 ### Wheel assemblies (independent, parented to `Wheel_xx_Root` empties)
 
@@ -36,7 +36,7 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 
 | Object | Type | Parent | Material(s) | Polys | Size X×Y×Z (m) |
 |---|---|---|---|---:|---|
-| `Body_Shell` | Mesh | — | Paint_MagicBlack_Metallic | 8335 | 1.710×4.400×0.775 |
+| `Body_Shell` | Mesh | — | Paint_MagicBlack_Metallic | 8396 | 1.710×4.400×0.775 |
 | `Canopy_RoofAndPillars` | Mesh | — | Paint_MagicBlack_Metallic | 2780 | 1.626×2.400×0.527 |
 
 ### 02_Glazing
@@ -229,16 +229,16 @@ Each of the four wheel collections contains 14 mesh parts: `Tire`, two `Sidewall
 | `Interior_Column_Stalk_L` | Mesh | — | Trim_Black_Plastic | 26 | 0.016×0.130×0.016 |
 | `Interior_Column_Stalk_R` | Mesh | — | Trim_Black_Plastic | 26 | 0.016×0.130×0.016 |
 | `Interior_Dash_CenterStack` | Mesh | — | Interior_Plastic_Dark | 54 | 0.340×0.020×0.230 |
-| `Interior_Dash_Lower` | Mesh | — | Interior_Plastic_Dark | 54 | 1.380×0.070×0.300 |
-| `Interior_Dashboard` | Mesh | — | Interior_Vinyl_Dark | 98 | 1.420×0.260×0.160 |
+| `Interior_Dash_Lower` | Mesh | — | Interior_Plastic_Dark | 54 | 1.380×0.070×0.230 |
+| `Interior_Dashboard` | Mesh | — | Interior_Vinyl_Dark | 98 | 1.420×0.160×0.160 |
 | `Interior_DoorArmrest_L` | Mesh | — | Interior_Vinyl_Dark | 54 | 0.062×0.560×0.050 |
 | `Interior_DoorArmrest_R` | Mesh | — | Interior_Vinyl_Dark | 54 | 0.062×0.560×0.050 |
 | `Interior_DoorCard_L` | Mesh | — | Interior_Plastic_Dark | 54 | 0.026×1.560×0.440 |
 | `Interior_DoorCard_R` | Mesh | — | Interior_Plastic_Dark | 54 | 0.026×1.560×0.440 |
 | `Interior_DoorCard_Upper_L` | Mesh | — | Interior_Fabric_Grey | 54 | 0.028×1.560×0.150 |
 | `Interior_DoorCard_Upper_R` | Mesh | — | Interior_Fabric_Grey | 54 | 0.028×1.560×0.150 |
-| `Interior_Firewall_Panel` | Mesh | — | Interior_Plastic_Dark | 26 | 1.340×0.024×0.520 |
-| `Interior_Floor_Carpet` | Mesh | — | Interior_Carpet | 26 | 1.360×1.660×0.030 |
+| `Interior_Firewall_Panel` | Mesh | — | Interior_Plastic_Dark | 26 | 1.400×0.024×0.340 |
+| `Interior_Floor_Carpet` | Mesh | — | Interior_Carpet | 26 | 1.360×2.060×0.030 |
 | `Interior_Gauge_Small_1` | Mesh | — | Interior_GaugeNeedle | 26 | 0.012×0.008×0.012 |
 | `Interior_Gauge_Small_2` | Mesh | — | Interior_GaugeNeedle | 26 | 0.012×0.008×0.012 |
 | `Interior_Gauge_Small_3` | Mesh | — | Interior_GaugeNeedle | 26 | 0.012×0.008×0.012 |

@@ -1,5 +1,5 @@
 ﻿group,collection,object,type,parent,materials,polygons,triangles,length_m,width_m,height_m
-01_Body_Shell,01_Body_Shell,Body_Shell,MESH,,Paint_MagicBlack_Metallic,8335,17678,1.7100,4.4000,0.7751
+01_Body_Shell,01_Body_Shell,Body_Shell,MESH,,Paint_MagicBlack_Metallic,8396,17806,1.7100,4.4000,0.7751
 01_Body_Shell,01_Body_Shell,Canopy_RoofAndPillars,MESH,,Paint_MagicBlack_Metallic,2780,5560,1.6260,2.4000,0.5270
 02_Glazing,02_Glazing,RearWindow_Glass,MESH,,Glass_Tinted_Auto,720,1440,1.2445,0.3867,0.3303
 02_Glazing,02_Glazing,SideWindow_Front_L_Glass,MESH,,Glass_Tinted_Auto,364,728,0.1843,0.6659,0.4314
@@ -157,16 +157,16 @@
 08_Interior,08_Interior,Interior_Column_Stalk_L,MESH,,Trim_Black_Plastic,26,44,0.0160,0.1300,0.0160
 08_Interior,08_Interior,Interior_Column_Stalk_R,MESH,,Trim_Black_Plastic,26,44,0.0160,0.1300,0.0160
 08_Interior,08_Interior,Interior_Dash_CenterStack,MESH,,Interior_Plastic_Dark,54,108,0.3400,0.0200,0.2300
-08_Interior,08_Interior,Interior_Dash_Lower,MESH,,Interior_Plastic_Dark,54,108,1.3800,0.0700,0.3000
-08_Interior,08_Interior,Interior_Dashboard,MESH,,Interior_Vinyl_Dark,98,188,1.4200,0.2600,0.1600
+08_Interior,08_Interior,Interior_Dash_Lower,MESH,,Interior_Plastic_Dark,54,108,1.3800,0.0700,0.2300
+08_Interior,08_Interior,Interior_Dashboard,MESH,,Interior_Vinyl_Dark,98,188,1.4200,0.1600,0.1600
 08_Interior,08_Interior,Interior_DoorArmrest_L,MESH,,Interior_Vinyl_Dark,54,108,0.0620,0.5600,0.0500
 08_Interior,08_Interior,Interior_DoorArmrest_R,MESH,,Interior_Vinyl_Dark,54,108,0.0620,0.5600,0.0500
 08_Interior,08_Interior,Interior_DoorCard_L,MESH,,Interior_Plastic_Dark,54,108,0.0260,1.5600,0.4400
 08_Interior,08_Interior,Interior_DoorCard_R,MESH,,Interior_Plastic_Dark,54,108,0.0260,1.5600,0.4400
 08_Interior,08_Interior,Interior_DoorCard_Upper_L,MESH,,Interior_Fabric_Grey,54,108,0.0280,1.5600,0.1500
 08_Interior,08_Interior,Interior_DoorCard_Upper_R,MESH,,Interior_Fabric_Grey,54,108,0.0280,1.5600,0.1500
-08_Interior,08_Interior,Interior_Firewall_Panel,MESH,,Interior_Plastic_Dark,26,44,1.3400,0.0240,0.5200
-08_Interior,08_Interior,Interior_Floor_Carpet,MESH,,Interior_Carpet,26,44,1.3600,1.6600,0.0300
+08_Interior,08_Interior,Interior_Firewall_Panel,MESH,,Interior_Plastic_Dark,26,44,1.4000,0.0240,0.3400
+08_Interior,08_Interior,Interior_Floor_Carpet,MESH,,Interior_Carpet,26,44,1.3600,2.0600,0.0300
 08_Interior,08_Interior,Interior_Gauge_Small_1,MESH,,Interior_GaugeNeedle,26,44,0.0120,0.0080,0.0120
 08_Interior,08_Interior,Interior_Gauge_Small_2,MESH,,Interior_GaugeNeedle,26,44,0.0120,0.0080,0.0120
 08_Interior,08_Interior,Interior_Gauge_Small_3,MESH,,Interior_GaugeNeedle,26,44,0.0120,0.0080,0.0120

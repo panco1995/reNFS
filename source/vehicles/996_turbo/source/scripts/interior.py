@@ -24,6 +24,23 @@ SEAT_BACK_CZ = 0.675       # backrest centre, build frame
 SEAT_BACK_H = 0.741        # backrest box height (tilt included)
 SEAT_HEAD_OFFSET = 0.506   # headrest offset along the tilted backrest axis
 
+# Seat depth (2026-12-26): with the solved seat position the H point used to sit
+# *inside* the backrest volume (backrest front face 0.06-0.11 m in front of the
+# reference driver's spine axis).  The backrest group is pushed rearwards until
+# its front face is 0.085 m behind that axis (driver asset: back surface 0.075 m
+# + 0.010 m clearance); the backrest bolsters move outboard so the shoulders
+# clear them.  Cushion and H point are untouched, so the solved reach and
+# headroom stay valid.
+SEAT_BACK_DY = 0.186
+SEAT_BOLSTER_DX = 0.030
+
+# Footwell (2026-12-26): the reference driver's toes reached 0.07 m past the
+# footwell panel with the foot at a natural pedal angle.  The panel moves
+# 0.08 m forward and the carpet is extended to it.  No body change is needed:
+# the front wheel-arch cutter already removes the shell in that region, so the
+# recess is open (the wheel-well back wall at x = 0.498 is the outer limit).
+FOOTWELL_DY = -0.080
+
 
 def make_torus(name, R, r, matrix, col, mat, seg_major=56, seg_minor=14):
     verts, faces = [], []
@@ -110,7 +127,8 @@ def build_dashboard_and_cluster(M):
                  col, M["Alcantara_Charcoal"], bevel=0.050, segs=3))
     asm(make_box("Interior_Dashboard_Fascia", (1.36, 0.07, 0.130), (0.0, -0.545, 0.545),
                  col, M["Interior_Plastic"], bevel=0.020, segs=2))
-    asm(make_box("Interior_Footwell_Panel", (1.40, 0.030, 0.480), (0.0, -0.905, 0.380),
+    asm(make_box("Interior_Footwell_Panel", (1.40, 0.030, 0.480),
+                 (0.0, -0.905 + FOOTWELL_DY, 0.380),
                  col, M["Interior_Plastic"], bevel=0.010, segs=1))
     cowl = asm(make_uv_sphere("Interior_Dash_Cowl", (0.66, 0.21, 0.058),
                               Matrix.Translation((0.0, -0.735, 0.772)), col,
@@ -228,8 +246,9 @@ def build_console_and_floor(M):
         o["assembly"] = "interior"
         return o
 
-    # carpet, tunnel, centre console, armrest
-    asm(make_box("Interior_Floor_Carpet", (1.38, 1.62, 0.025), (0.0, -0.06, 0.165),
+    # carpet, tunnel, centre console, armrest.  The carpet reaches forward into
+    # the pedal-box recess (FOOTWELL_DY).
+    asm(make_box("Interior_Floor_Carpet", (1.38, 1.75, 0.025), (0.0, -0.125, 0.165),
                  col, M["Interior_Carpet"], bevel=0.010, segs=1))
     asm(make_box("Interior_Transmission_Tunnel", (0.240, 1.46, 0.160), (0.0, -0.14, 0.240),
                  col, M["Interior_Carpet"], bevel=0.030, segs=2))
@@ -300,13 +319,29 @@ def build_door_cards(M):
 
 
 def build_shifted_seat(M, x, tag):
-    """Build a front seat and move it to the ergonomically solved position."""
+    """Build a front seat and move it to the ergonomically solved position.
+
+    The backrest group (backrest, insert / accent, bolsters, headrest, shoulder
+    harness) is pushed rearwards by SEAT_BACK_DY and the bolsters outboard by
+    SEAT_BOLSTER_DX, see the constants above.
+    """
     before = set(bpy.data.objects)
     build_seat(M, x, tag)
+    new = [o for o in bpy.data.objects if o not in before]
+    for o in new:
+        nm = o.name
+        dy, dx = 0.0, 0.0
+        if any(k in nm for k in ("_Backrest", "_Insert_Back", "_Accent_Back",
+                                 "_Harness_Shoulder", "_Headrest")):
+            dy = SEAT_BACK_DY
+        elif "_Bolster_Back" in nm:
+            dy = SEAT_BACK_DY
+            dx = SEAT_BOLSTER_DX if nm.endswith("_L") else -SEAT_BOLSTER_DX
+        if dy or dx:
+            o.matrix_world = Matrix.Translation((dx, dy, 0.0)) @ o.matrix_world
     T = Matrix.Translation((0.0, SEAT_DY, SEAT_DZ))
-    for o in bpy.data.objects:
-        if o not in before:
-            o.matrix_world = T @ o.matrix_world
+    for o in new:
+        o.matrix_world = T @ o.matrix_world
 
 
 def build_all(M):
