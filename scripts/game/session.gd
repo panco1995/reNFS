@@ -31,6 +31,17 @@ const COUNTDOWN_HOLD := 0.8
 const COUNTDOWN_GO := 1.2
 ## HDRI 天空的漂移 shader（见 sky_drift.gdshader）：全景图 + 云层缓慢位移。
 const SKY_DRIFT_SHADER := "res://scripts/game/sky_drift.gdshader"
+## 跟随车的反射探针（见 _build_car_probe）：车漆清漆 / 镀铬 / 玻璃反射的不只是
+## 天空，还有车周围的路面、护栏、建筑 —— 没有它的时候纯色漆只有天光渐变 + 一个
+## 太阳硬高光，像塑料。盒子罩住车周围（米）；更新走 UPDATE_ONCE，每走
+## PROBE_REFRESH_DIST 米或开动后每隔 PROBE_REFRESH_INTERVAL 秒挪到车上重拍一次，
+## 不每帧拍（6 面立方体图）。
+const PROBE_SIZE := Vector3(16.0, 10.0, 18.0)
+const PROBE_HEIGHT := 0.9
+const PROBE_ORIGIN_OFFSET := Vector3(0.0, 0.4, 0.0)
+const PROBE_BLEND := 3.0
+const PROBE_REFRESH_DIST := 24.0
+const PROBE_REFRESH_INTERVAL := 1.2
 
 var map_id := ""
 var car_id := ""
@@ -121,6 +132,10 @@ var _engine_vol := 0.0
 ## 赛道的太阳（方向光）。留着引用：玩家在设置里改「柔和阴影」时，
 ## 要能改它的半影半径。
 var _sun: DirectionalLight3D = null
+## 跟随车的反射探针（见 _build_car_probe）与上次拍照时的车位置 / 计时。
+var car_probe: ReflectionProbe
+var _probe_anchor := Vector3.INF
+var _probe_timer := 0.0
 var _skid_level := 0.0
 ## 撞车音效的冷却（跟镜头抖动分开：轻蹭不抖镜头，但也要有声音）
 var _crash_cd := 0.0
@@ -811,11 +826,76 @@ func _build_vehicle() -> bool:
 	driver = CarDriver.build(str(spec.get("driver", "")))
 	if driver != null:
 		body_mi.add_child(driver)
+		## 角色跟车模同一个渲染层：反射探针按层把车（含驾驶员）从立方体图里排掉
+		## （见 _build_car_probe / CarModel.CAR_RENDER_LAYER）。
+		CarModel.set_render_layer(driver)
 		## 手跟方向盘：基准是「转角 0 的轮圈姿态」。interior 是在 _process 里才第一次
 		## 转方向盘的，这里建表拿到的就是原始姿态。
 		if interior != null:
 			driver_hands = CarDriverHands.build(driver, interior.steering_rim())
+
+	## 反射探针最后建：车已挂进场景、位置是出生点，_place_car_probe 按车摆。
+	_build_car_probe()
 	return true
+
+
+# ---------------------------------------------------------------- 车模反射探针
+
+## 跟随车的反射探针：车漆清漆 / 镀铬 / 玻璃映出车周围的路面、护栏、建筑
+## （见顶部 PROBE_* 常量）。挂在 session 下（不挂车：盒子的坐标轴保持世界对齐，
+## 车侧倾 / 俯仰不带着反射一起晃）。
+func _build_car_probe() -> void:
+	car_probe = ReflectionProbe.new()
+	car_probe.name = "CarReflectionProbe"
+	car_probe.size = PROBE_SIZE
+	car_probe.origin_offset = PROBE_ORIGIN_OFFSET
+	car_probe.box_projection = true
+	car_probe.interior = false
+	car_probe.enable_shadows = false
+	car_probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	# 环境光仍由 Environment 给（按天气的 SKY / 纯色补光）：探针只管反射。
+	car_probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+	car_probe.blend_distance = PROBE_BLEND
+	car_probe.intensity = 1.0
+	# 探针拍 6 面立方体图：cull_mask 排掉车模独占的渲染层，不然会把车自己
+	# （车身内壳）拍进反射里，车漆反过来映出自己。
+	car_probe.cull_mask = 0xFFFFF & ~(1 << (CarModel.CAR_RENDER_LAYER - 1))
+	add_child(car_probe)
+	_place_car_probe()
+
+
+## 把探针挪到车上并请求下一帧重拍一次（UPDATE_ONCE）。
+## 不用 UPDATE_ALWAYS：那会每帧重画 6 面立方体图。走一段再拍 —— 周围景物
+## 变了晚一两秒才进反射，看不出来。
+func _place_car_probe() -> void:
+	if car_probe == null or vehicle == null:
+		return
+	var pos := vehicle.global_position
+	car_probe.global_position = pos + Vector3(0.0, PROBE_HEIGHT, 0.0)
+	_probe_anchor = pos
+	_probe_timer = 0.0
+	## 重设一次 UPDATE_ONCE（同一个值）：ReflectionProbe.set_update_mode 会把
+	## update mode 重新推给 RenderingServer，下一帧重拍 6 面立方体图。
+	## （这个 Godot 版本的 ReflectionProbe 没暴露 RID，不能直接调 RenderingServer；
+	## 实测：UPDATE_ONCE 探针不会因为场景变了 / 挪了位置自动重拍，但重新赋值一次
+	## update_mode 就会重拍。）
+	car_probe.update_mode = ReflectionProbe.UPDATE_ONCE
+
+
+## 每帧检查：离上次拍照点超过 PROBE_REFRESH_DIST 米，或已经开动（离锚点
+## >= 2 m）且过了 PROBE_REFRESH_INTERVAL 秒 → 挪到车上重拍一次。车停着不动
+## 就不重拍。
+func _update_car_probe(delta: float) -> void:
+	if car_probe == null or vehicle == null:
+		return
+	if _probe_anchor == Vector3.INF:
+		_place_car_probe()
+		return
+	_probe_timer += delta
+	var pos := vehicle.global_position
+	var dist := Vector2(pos.x - _probe_anchor.x, pos.z - _probe_anchor.z).length()
+	if dist >= PROBE_REFRESH_DIST or (dist >= 2.0 and _probe_timer >= PROBE_REFRESH_INTERVAL):
+		_place_car_probe()
 
 # ---------------------------------------------------------------- camera
 
@@ -1152,6 +1232,7 @@ func _process(delta: float) -> void:
 		_shake_cd = maxf(0.0, _shake_cd - delta)
 	if _crash_cd > 0.0:
 		_crash_cd = maxf(0.0, _crash_cd - delta)
+	_update_car_probe(delta)
 	_update_vehicle_audio(delta)
 	if interior != null and vehicle != null:
 		## 方向盘转角取前轮**实际**转角（含阿克曼修正），指针按车速 / 转速摆。
@@ -1314,6 +1395,8 @@ func place_car(xf: Transform3D) -> void:
 		wheel_fx.reset_state()
 	if exhaust_fx != null:
 		exhaust_fx.reset_state()
+	# 反射探针跟着传送到新位置并重拍（R 重开 / 复位）
+	_place_car_probe()
 
 
 func reset_car() -> void:
