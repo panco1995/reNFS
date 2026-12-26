@@ -146,6 +146,10 @@
   "quads": 41448,
   "lagoon_faces": 23436,
   "ocean_faces": 18012,
+  "materials": [
+   "Water_Lagoon",
+   "Water_Ocean"
+  ],
   "detail_rects": 1,
   "detail_tris": 30464
  },

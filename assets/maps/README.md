@@ -102,7 +102,7 @@ make map-shot MAP=alpine
 
 ```
 source/maps/
-├─ lib/                 公共库（blender_kit / math_kit / palette / track_kit / reef_kit / beach_kit / flora_kit / villa_kit / scene_kit / route_export / verify_kit）+ README.md
+├─ lib/                 公共库（blender_kit / math_kit / palette / track_kit / reef_kit / beach_kit / flora_kit / villa_kit / city_kit / street_kit / expressway_kit / inventory_kit / scene_kit / route_export / verify_kit）+ README.md
 ├─ atoll/               模板 + 海岛图（track / common / water 是 lib 的薄 shim）
 ├─ alpine/              山地图（track.py 直接调 track_kit 子函数跳过维修区 / 桥段）
 ├─ cliff/               悬崖海岸图（开放式盘山：`tr.closed = False`，无维修区 / 桥段 / 发车格）
@@ -142,7 +142,7 @@ source/maps/
 
 ## 做一张新地图
 
-0. 先看 [`source/maps/lib/README.md`](../../source/maps/lib/README.md)（可复用模块 + 地图私有 `layout` 协议 + 最低契约）和 [`source/maps/atoll/OBJECTS.md`](../../source/maps/atoll/OBJECTS.md)（素材清单 + 复用速查）。`track_kit` / `reef_kit` / `beach_kit` / `flora_kit` / `villa_kit` / `palette` / `route_export` / `verify_kit` 直接可用，`layout`（路线 / 地形 / 海陆形状）和摆放逻辑要按新图写。
+0. 先看 [`source/maps/lib/README.md`](../../source/maps/lib/README.md)（可复用模块 + 地图私有 `layout` 协议 + 最低契约）和 [`source/maps/atoll/OBJECTS.md`](../../source/maps/atoll/OBJECTS.md)（素材清单 + 复用速查）。`track_kit` / `reef_kit` / `beach_kit` / `flora_kit` / `villa_kit` / `city_kit` / `street_kit` / `expressway_kit` / `inventory_kit` / `palette` / `route_export` / `verify_kit` 直接可用，`layout`（路线 / 地形 / 海陆形状）和摆放逻辑要按新图写。
 1. 在 `source/maps/<id>/` 建 Blender 工作区：照 `source/maps/atoll/scripts/` 的薄适配层改 `build.py` 的 `MAP_ID` 和输出路径（顶部把 `../../lib` 加进 `sys.path`，照 atoll 的 `common.py` / `track.py` 的 shim 写法）；含 `.gdignore` 由 `source/maps/.gdignore` 覆盖。
 2. `make maps`（实际是 `Blender -b --factory-startup --python source/maps/atoll/scripts/build.py -- --save`；新地图换成自己的 build.py）→ `<id>.glb` + `<id>.route.json` 写进 `assets/maps/<id>/`；`route.json` 必须含 `start`（起终点通用标记门）与 `checkpoints`。
 3. 实机景色照：`make map-shot MAP=<id>`（隐藏车辆、自由风景机位，自动截 3 个路段：终点线前直道 / 路面最低的一段 / 最急弯外侧）→ `<id>_shot_1..3.png`。
