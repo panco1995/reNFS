@@ -46,13 +46,13 @@ help: ## 显示这份帮助
 	@echo reNFS 常用命令：
 	@echo   make vehicles        由 source/vehicles 重新导出五辆车 GLB（需 Blender）
 	@echo   make art             重新渲染车辆缩略图
-	@echo   make map-shot        重新抓选图页的 3 张实机景色照（'assets/maps/<id>/<id>_shot_1..3.png'，要开窗口）
+	@echo   make map-shot        重新抓选图页的 3 张实机景色照（'assets/maps/<id>/<id>_shot_1..3.png'，要开窗口；MAP=atoll|alpine|cliff）
 	@echo   make menu-bars       重新生成主菜单的菜单条底图
 	@echo   make gaps            重新实测各车轮拱余量（写回 generated/arch_gaps.json）
 	@echo   make solids          重新实测各车封闭材质（Blender，写回 generated/car_solid_materials.json）
-	@echo   make maps            构建模型地图（Blender 侧，需 Blender）→ assets/maps/atoll/（glb + route.json）
+	@echo   make maps            构建模型地图（Blender 侧，需 Blender；MAP=atoll|alpine|cliff）→ assets/maps/<id>/（glb + route.json）
 	@echo   make map-check       模型地图验收（Blender 侧，只读交付文件）
-	@echo   make map-inventory   重新导出地图物体清单 → 'source/maps/<id>/objects.json'（只读 .blend；MAP=atoll|alpine）
+	@echo   make map-inventory   重新导出地图物体清单 → 'source/maps/<id>/objects.json'（只读 .blend；MAP=atoll|alpine|cliff）
 	@echo   make import          导入资源（首次拉仓库后跑一次）
 	@echo   make run             启动游戏
 	@echo   make test            跑全部门禁（无截图快速模式）
@@ -63,7 +63,7 @@ help: ## 显示这份帮助
 	@echo   make test-minimap   只跑小地图投影门禁
 	@echo   make test-dial       只跑速度表盘门禁
 	@echo   make test-audio      只跑音频门禁
-	@echo   make test-map        只跑模型地图门禁（模型加载 / COL_* 碰撞 / 出生点 / 检查点，无头可跑；MAP=atoll|alpine）
+	@echo   make test-map        只跑模型地图门禁（模型加载 / COL_* 碰撞 / 出生点 / 检查点，无头可跑；MAP=atoll|alpine|cliff）
 	@echo   make test-tracks     全赛道批量验证（无头）
 	@echo   make test-auto       端到端测试（开窗口，要截图；NO_SHOTS=1 跳过截图、关渲染、快很多）
 	@echo   make smoke           只跑实时冒烟测试（统计 FPS）
@@ -82,7 +82,7 @@ BLENDER ?= /Applications/Blender.app/Contents/MacOS/Blender
 art: ## 重新渲染车辆缩略图（generated/ui/car_*.png）
 	$(GODOT) --path . --script res://tools/render_art.gd
 
-map-shot: ## 重新抓选图页的 3 张实机景色照：MAP=atoll（输出 assets/maps/<id>/<id>_shot_1..3.png，要开窗口）
+map-shot: ## 重新抓选图页的 3 张实机景色照：MAP=atoll|alpine|cliff（输出 assets/maps/<id>/<id>_shot_1..3.png，要开窗口）
 	$(GODOT) --path . --resolution 1280x720 --position $(GUI_POS) --fixed-fps 60 --script res://tools/capture_map_art.gd -- $(or $(MAP),atoll)
 	$(GODOT) --headless --path . --import
 
@@ -131,7 +131,7 @@ test-dial: ## 速度表盘门禁（无头可跑）
 test-audio: ## 音频门禁（无头可跑）
 	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/test_audio.gd
 
-test-map: ## 模型地图门禁（模型加载 / COL_* 碰撞 / 出生点 / 检查点 / 小地图，无头可跑；MAP=atoll|alpine）
+test-map: ## 模型地图门禁（模型加载 / COL_* 碰撞 / 出生点 / 检查点 / 小地图，无头可跑；MAP=atoll|alpine|cliff）
 	$(GODOT) --headless --fixed-fps 60 --path . -s res://tools/test_model_map.gd -- $(or $(MAP),atoll)
 
 test-map-all: ## 对 assets/maps/ 里的每张模型地图各跑一遍 test-map 门禁

@@ -10,7 +10,7 @@ assets/maps/<id>/
 │                      几何 + 纯色材质 + 顶点色 + COL_* 碰撞网格；不含相机 / 灯光 / 动画
 ├─ <id>.route.json     路线数据（Godot 轴向）：起终点与朝向（通用标记门）、可选发车位 spawn、检查点、中心线
 ├─ <id>_shot_1.png     选图页四宫格里的实机景色照 1（960×540，`make map-shot`，终点线前直道）
-├─ <id>_shot_2.png     实机景色照 2（路面最低的一段；atoll = 跨海木栈桥，alpine = 低段山谷草甸）
+├─ <id>_shot_2.png     实机景色照 2（路面最低的一段；atoll = 跨海木栈桥，alpine = 低段山谷草甸，cliff = 最高垭口）
 └─ <id>_shot_3.png     实机景色照 3（曲率最大的弯前）
 ```
 
@@ -24,7 +24,7 @@ assets/maps/<id>/
 | `RaceSession._build_map_from_model()` | 用 `CACHE_MODE_IGNORE` 载入 `.glb`（每局独立 Mesh / 材质）→ 实例化 → `MapMaterials.apply(model, water_cfg, rain)` 换写实材质（雨天叠 `WET` 湿化）→ 把 `COL_*` 变成碰撞体 → 按 `route.json` 建通用标记门（`Gates` 节点：起终点 `StartFinish` + 检查点 `CheckpointNN`）；`_build_environment()` 在天气 `rain > 0` 时挂 `RainOverlay` 雨丝遮罩（`scripts/game/rain_overlay.gd` + `rain_screen.gdshader`） |
 | `scripts/game/map_materials.gd`（`MapMaterials`） | 材质写实化：按 glb 材质名换贴图 PBR 材质（`MATERIALS` 表），关掉「顶点色当 albedo」；地形三层交给 `terrain_blend.gdshader`（atoll）或 `terrain_alpine.gdshader`（alpine）；水面交给 `water.gdshader`（`WATER` 表）；植被交给 `foliage.gdshader`（`FOLIAGE` 表）；鱼群交给 `reef_swim.gdshader`（`SWIM` 表，按顶点色 / UV 摆尾 + 群游）；珊瑚 + 珠光贝壳交给 `coral.gdshader`（`CORAL` 表，脑纹 Voronoi / 扇面放射肋 / 鹿角环纹 / 珠光虹彩）；天气 `rain > 0` 时按 `WET` 表湿化路面 / 路缘 / 混凝土（roughness 降 + albedo 压暗 + 清漆水膜），水面另由 `water.gdshader` 的 `rain_ripple` 叠雨点圆环涟漪 |
 | `CarSpecs.TRACKS["<id>"]` | 显示名 `display` / 3 张实机景色照 `shots` / 天空·太阳·雾·曝光（环境参数只在这里给）；选图页只显示地图名，走 `locales` 的 `map.<id>.name` |
-| `CarSpecs.TRACK_ORDER` | 选图页列出来的地图（目前有 `atoll` / `alpine`；顺序即选图页左列顺序） |
+| `CarSpecs.TRACK_ORDER` | 选图页列出来的地图（目前有 `atoll` / `alpine` / `cliff`；顺序即选图页左列顺序） |
 
 ## `atoll`
 
@@ -49,10 +49,27 @@ assets/maps/<id>/
 - 发车位：同样在起点线后方 8 m（`spawn` 字段）；起跑线是纯白横带（`Track_StartLine`），没有发车格框 / 格号（`build_markings(grid=False)`）。
 - 物体与生成代码：见 [`source/maps/alpine/OBJECTS.md`](../../source/maps/alpine/OBJECTS.md)（数据版 `objects.json`）。
 
+## `cliff`
+
+- **开放式（非闭环）盘山悬崖赛道**，悬崖外侧是海：4.83 km / 2418 采样 / ds 2 m，路宽 12 m，内倾 ≤ 4°，最小弯半径 **15.0 m**（7 个 15 m 级发卡弯，12 个 R < 25 m 的弯）；路线全新构造（`layout.py`，纯 numpy 世界米坐标），拓扑是**两列蛇形绕岬角**：西列东行爬升 → 顶连接（最高点 z ≈ 146.6 m，垭口 s ≈ 2262 m）→ 东列东行下降 → 终点直道 360 m 折返。路线不自交（非局部最近中心线间距 42.1 m）。
+- **开放路线约定**（本轮给共享库新增的通用能力，atoll / alpine 回归不变）：
+  - `route.json` 写 `closed: false`，并多一个 `finish`（末采样点的门）；`start` 在 s = 30 m（`i_start = 15`，留 30 m 引道），`spawn` 在 s = 22 m（起点线后方 8 m），`checkpoints` 12 个（s 372..4464），`finish.s = 4834.31`。
+  - 中心线是**非 cyclic** 曲线（`Track_Centerline`）；`Track_FinishLine` 是终点横带（原有 `Track_StartLine` 在起点线）；门架 = `START_FINISH` + `CHECKPOINT_01..12` + **`FINISH`**（14 座）；无发车格 / 无维修区。
+  - Godot 侧 `MapAsset.is_closed(id)` 读 `closed`；`minimap.gd` 已按它处理（不闭合链、不补缝）；`test_model_map.gd` 按 `closed` 分支（open 检 `finish` 字段 + 首尾距离 > 100 m）。
+  - 游戏本身没有圈数 / 过线判定逻辑（`gate_specs` 只用于 Area3D、小地图、选图页），所以开放路线不需要改比赛流程。
+- 高程剖面：z **43.5 – 146.6 m**（relief 103.1 m），纵向坡度 **−9.35 % – +8.23 %**（|g| > 5 % 占 50 %，> 10 % 为 0）；2 段上坡（+51.6 / +52.0 m）+ 4 段下坡。
+- 护栏 / 石墙：**海侧**连续石砌护墙 `Parapet_Sea`（`Prop_Stone_Parapet`，0.92 m 墙身 + 压顶，全路线，`Barriers`）+ 每 24 m 一根轮廓桩 `Delineator`（194 个）；**山侧**只有 W 型钢护栏 `Barrier_Guardrail` + 低石挡土墙 `RetainingWall`（`Prop_Stone_Wall`）。护栏单侧由 `track_kit.build_guardrails(side_masks=...)` 逐采样按 `layout.sea_sign(tr)` 判边。
+- 布景（`cliff/scenery.py` / `cliff/props.py`，材质见 `palette.py`）：灯塔 1 座（(0, −623.8) 基座 z = 22.3，高 30.2 m，红白条带 + 灯室 emission 8.0）、沿海石屋 3 栋（`CoastHouse_0..2`）、观景台 1 座（最高垭口，木甲板 + 栏杆 + 投币望远镜）、凸面后视镜 14 面（每个 15 m 发卡弯一面）、海蚀柱 / 礁石 / 路侧与坡面巨石 260 块（`Rock_Coast`，其中 48 块泡在海里）。
+- 地形：`Terrain_Coast_Range`（3 m 细格 ±640 m × −800..−120，外圈几何增长到 ±2.8 km，z −29.7..543 m）；顶点色 `masks` R 裸岩 / G 草甸 / B 干草，材质 `Terrain_Grass` / `Terrain_Rock` / `Terrain_DryGrass`；Godot 侧复用 `terrain_alpine.gdshader`，第三层 `Terrain_DryGrass` 接 shader 的 `snow_*` 槽（`MapMaterials.TERRAIN_CLIFF_LAYERS` / `TERRAIN_CLIFF_UNIFORMS`，材质族名 `Terrain_Cliff`）。`COL_Terrain` 是 6 m 步长的全网格碰撞（崖坡太陡，不用 atoll 的 14 m 片）。
+- 水面：单一 `Water_Surface`，**只有 `Water_Ocean`**（`water_kit.build_water(materials=["Water_Ocean"])`，无泻湖 / 珊瑚 / 鱼群）；z = 0 平面 ±3.2 km，加密带 7 m 格，顶点色 `Wave` = `smoothstep(0, 18, −terrain_base)`。
+- 植被：针叶树 1500（`flora_kit.conifer_mesh`，树线 285 m、海拔下限 z > 12 m 不长）、阔叶树 60、灌木 800、草 5534（路侧带 2600 + 草甸 2934）；全部带 `Wind` 顶点色与叶卡 UV，Godot 走 foliage shader。
+- 环境参数（`CarSpecs.TRACKS["cliff"]`）：沿用 `kloofendal_48d_partly_cloudy_puresky` HDRI 与 `sun_rot (-48, -32, 0)`（与 atoll / alpine 同一套天空 / 太阳方向），`fog_density` 0.00009，海鸥 5 群（`birds`，横向全在海侧 −58..−82 m，高度 22..30 m）；天气 5 档同 atoll。
+- 物体与生成代码：见 [`source/maps/cliff/OBJECTS.md`](../../source/maps/cliff/OBJECTS.md)（数据版 `objects.json`）。
+
 ### Blender 侧（源在 `source/maps/<id>/`，`.gdignore` 不让 Godot 扫）
 
 可复用的地图素材与工具在 `source/maps/lib/`（公共库，新地图直接复用；模块表 / `layout` 协议 / 最低契约见 [`source/maps/lib/README.md`](../../source/maps/lib/README.md)）。
-两张地图的物体清单：[`source/maps/atoll/OBJECTS.md`](../../source/maps/atoll/OBJECTS.md)、[`source/maps/alpine/OBJECTS.md`](../../source/maps/alpine/OBJECTS.md)（人读：分类表 + 生成代码 + 复用速查）和同目录 `objects.json`（机器可读，`make map-inventory` 生成）。
+三张地图的物体清单：[`source/maps/atoll/OBJECTS.md`](../../source/maps/atoll/OBJECTS.md)、[`source/maps/alpine/OBJECTS.md`](../../source/maps/alpine/OBJECTS.md)、[`source/maps/cliff/OBJECTS.md`](../../source/maps/cliff/OBJECTS.md)（人读：分类表 + 生成代码 + 复用速查）和同目录 `objects.json`（机器可读，`make map-inventory` 生成）。
 
 ```bash
 # 重新构建：写 <id>.blend / track_centerline.json / <id>.glb / <id>.route.json（MAP 默认 atoll）
@@ -71,10 +88,11 @@ make map-shot MAP=alpine
 source/maps/
 ├─ lib/                 公共库（blender_kit / math_kit / palette / track_kit / reef_kit / beach_kit / flora_kit / villa_kit / scene_kit / route_export / verify_kit）+ README.md
 ├─ atoll/               模板 + 海岛图（track / common / water 是 lib 的薄 shim）
-└─ alpine/              山地图（track.py 直接调 track_kit 子函数跳过维修区 / 桥段）
+├─ alpine/              山地图（track.py 直接调 track_kit 子函数跳过维修区 / 桥段）
+└─ cliff/               悬崖海岸图（开放式盘山：`tr.closed = False`，无维修区 / 桥段 / 发车格）
 ```
 
-两张图同构的目录内容（以 `<id>` 表示）：
+三张图同构的目录内容（以 `<id>` 表示）：
 
 ```
 <id>/
@@ -102,6 +120,7 @@ source/maps/
 - 轮胎按碰撞体的**第一个 group** 查抓地力（`addons/gevp/scripts/wheel.gd` 的 `get_groups()[0]`）——`RoadBody` 的第一组必须是 `Road`。
 - 轴向：Blender `(x, y, z)`（Z 上）→ glTF / Godot `(x, z, -y)`（Y 上）。`route.json` 已经换算好并在 `verify.py` 里逐点核对过。
 - 检查点 / 起跑点由 `route.json` 给，不是从门架网格反推的 —— 门架是装饰，`route.json` 才是判定源。起终点（`start`）与检查点（`checkpoints`）是同一形状的通用标记门（`kind` / `index` / `s` / `position` / `forward` / `yaw`），换地图（模型可以不一样）也复用同一套游戏逻辑。车实际出生在 `spawn`（可选：起点线后的发车位，缺省 `start`），`MapAsset.start()` 读它。
+- `route.json` 的 `closed`：缺省 / `true` = 闭环赛道（atoll / alpine）；`false` = 开放路线（cliff，起点终点分开），此时另有一个 `finish` 字段（末采样点的通用标记门，形状同 `start`），`start.s` 可以非 0（cliff 是 30 m 引道）。游戏 / 小地图 / 门禁都按 `MapAsset.is_closed(id)` 分支。
 - 起点门架必须带 5 盏倒计时灯：`Sign_StartLight_01..05`（`Signage` 集合，各是独立 mesh 对象，材质 `Sign_StartLight`）+ 外壳 `Sign_StartLight_Housing`（`Sign_Board_Black`）。`make map-check` 的 `start_gantry_countdown_lights` 和 `make test-map` 都会验；模型缺灯时倒计时照常按时解锁，只是灯不亮（不报错）。
 
 ## 做一张新地图
