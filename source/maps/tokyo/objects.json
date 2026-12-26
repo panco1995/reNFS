@@ -3,11 +3,11 @@
  "generated_by": "source/maps/tokyo/scripts/inventory.py",
  "blend": "source/maps/tokyo/tokyo.blend",
  "totals": {
-  "objects": 6747,
-  "mesh_objects": 6735,
+  "objects": 6746,
+  "mesh_objects": 6734,
   "unique_meshes": 138,
-  "unique_tris": 729740,
-  "instanced_tris": 4324948,
+  "unique_tris": 730172,
+  "instanced_tris": 4346800,
   "collision_tris": 143626,
   "materials": 80,
   "families": 56
@@ -17,7 +17,7 @@
   "Kerbs": 2,
   "Barriers": 2,
   "Signage": 59,
-  "Props": 5156,
+  "Props": 5155,
   "Vegetation": 1511,
   "Water": 0,
   "Sky": 7
@@ -827,7 +827,7 @@
    ]
   },
   "City_Skyline": {
-   "count": 157,
+   "count": 156,
    "types": [
     "MESH"
    ],
@@ -840,7 +840,7 @@
     "City_Skyline_Mesh_2",
     "City_Skyline_Mesh_3"
    ],
-   "tris_total": 25412,
+   "tris_total": 47264,
    "materials": [
     "City_Beacon_Red",
     "City_Concrete_Dark",

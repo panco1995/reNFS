@@ -133,7 +133,7 @@
    }
   },
   "skyline": {
-   "skyline": 157,
+   "skyline": 156,
    "archetypes": 3
   }
  },
@@ -164,18 +164,18 @@
  },
  "drivers": 0,
  "bad_drivers": [],
- "objects": 6747,
- "mesh_objects": 6735,
+ "objects": 6746,
+ "mesh_objects": 6734,
  "unique_meshes": 138,
- "unique_tris": 729740,
- "instanced_tris": 4324948,
+ "unique_tris": 730172,
+ "instanced_tris": 4346800,
  "col_tris": 143626,
  "collections": {
   "Track": 10,
   "Kerbs": 2,
   "Barriers": 2,
   "Signage": 59,
-  "Props": 5156,
+  "Props": 5155,
   "Vegetation": 1511,
   "Water": 0,
   "Sky": 7

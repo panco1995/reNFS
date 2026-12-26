@@ -51,7 +51,7 @@
      "Kerbs": 2,
      "Barriers": 2,
      "Signage": 59,
-     "Props": 5156,
+     "Props": 5155,
      "Vegetation": 1511,
      "Water": 0,
      "Sky": 7
@@ -750,10 +750,10 @@
   "city_skyline_outside_grid": {
    "ok": true,
    "detail": {
-    "skyline": 157,
+    "skyline": 156,
     "unique_meshes": 3,
     "inside_grid": 0,
-    "max_radius": 1886.0
+    "max_radius": 1908.0
    }
   },
   "city_park_flora": {
@@ -839,7 +839,7 @@
    "ok": true,
    "detail": {
     "path": "/Users/tm00013/reNFS/assets/maps/tokyo/tokyo.glb",
-    "size_mb": 38.31
+    "size_mb": 38.34
    }
   },
   "centerline_json_exported": {
@@ -869,10 +869,10 @@
   "instancing_and_budget": {
    "ok": true,
    "detail": {
-    "mesh_objects": 6735,
+    "mesh_objects": 6734,
     "unique_meshes": 138,
-    "unique_tris": 729740,
-    "instanced_tris": 4324948,
+    "unique_tris": 730172,
+    "instanced_tris": 4346800,
     "collision_tris": 143626
    }
   }

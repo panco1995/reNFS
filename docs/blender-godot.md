@@ -252,7 +252,7 @@ source/vehicles/<id>/source/*.blend                  assets/vehicles/<id>/export
 | `scene_kit.py` | 预览用世界 / 太阳 / Cycles 渲染设置 |
 | `water_kit.py` | 静态海面 `build_water(fine_x, fine_y, extent, split, detail=None, weight=None)` → `Water_Surface`（z=0 平面，按 `split<0` 分 `Water_Lagoon` / `Water_Ocean`）；`detail` 矩形列表加密成细格 + 顶点色 `Wave`（`weight` 回调 × 边缘渐隐） |
 | `route_export.py` | `write_centerline_json` / `write_route_json`（Godot 轴换算）/ `export_glb` |
-| `city_kit.py` | 城市楼房套件：`Geo`（含窗格 `window` UV + `Col` 契约）、窗格亮暗 / 室内样式、`banded_body` / `punched_windows`（`fins` 壁柱 + `belt` 腰线 + 窗楣几何分层） / `balconies` / `roof` / `shop_bays`（门框 / 竖梃 / 卷帘盒 / 台阶） / `podium`（檐口 + 深色压顶线 + 雨棚斜撑） / `low_extras`（低层空调 / 落水管 / 屋顶招牌架） / `sign_stack`、19 套 `archetypes()`、街块 `pad_with_cuts` / `grid_street_markings` / `skyline_meshes` |
+| `city_kit.py` | 城市楼房套件：`Geo`（含窗格 `window` UV + `Col` 契约）、窗格亮暗 / 室内样式、`banded_body` / `punched_windows`（`fins` 壁柱 + `belt` 腰线 + 窗楣几何分层） / `balconies` / `roof` / `shop_bays`（门框 / 竖梃 / 卷帘盒 / 台阶） / `podium`（檐口 + 深色压顶线 + 雨棚斜撑） / `low_extras`（低层空调 / 落水管 / 屋顶招牌架） / `sign_stack`、19 套 `archetypes()`、街块 `pad_with_cuts` / `grid_street_markings` / `skyline_meshes`（剪影屋顶：女儿墙 / 设备间 / 水塔 / `taper_block` · `gable_block` 斜顶冠） |
 | `street_kit.py` | 城市街具 10 套网格：`lamp_mesh` / `signal_mesh` / `vending_mesh` / `pole_mesh` / `car_mesh` / `bus_stop_mesh` / `bench_mesh` / `bin_mesh` / `utility_box_mesh` / `road_sign_mesh`（原点底面中心、局部 -Y 为正面） |
 | `expressway_kit.py` | 高架快速路：`build_expressway(tr, scale, terrain, ...)`（桥面 / 防撞墙 / 桥墩 / 桥面标线 / 门架基柱） |
 | `inventory_kit.py` | 物体清单 `objects.json`（`main(map_dir, generated_by)`，四图 `scripts/inventory.py` 的 shim） |
