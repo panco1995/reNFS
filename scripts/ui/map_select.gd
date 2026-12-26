@@ -21,13 +21,13 @@ const LIST_TOP := 150.0
 const LIST_W := 212.0
 const LIST_H := 470.0
 ## 天气图标网格在右列，右边缘跟底部 NEXT 按钮对齐（988 + 240 = 1228）：
-## 2 列 × 3 行（每张卡 102×84，图标 44 + 名字），5 档一屏放得下。
+## 2 列 × 3 行（每张卡 102×98，图标 40 + 名字 + 降雨概率角标），5 档一屏放得下。
 const WEATHER_X := 1016.0
 ## 天气标题跟卡片内文字对齐（左缩进 14）
 const WEATHER_LABEL_POS := Vector2(1030, 142)
 const WEATHER_TOP := 170.0
 const WEATHER_TILE_W := 102.0
-const WEATHER_TILE_H := 88.0
+const WEATHER_TILE_H := 98.0
 const WEATHER_GAP := 8.0
 const WEATHER_COLS := 2
 const ART_POS := Vector2(330, 150)
@@ -137,10 +137,16 @@ func _rebuild_weather_tiles() -> void:
 		var label := _weather_text(wid)
 		var def: Dictionary = CarSpecs.weather_def(wid)
 		var tile := WeatherTile.new()
-		tile.setup(label, _load_tex(str(def.get("icon", ""))), WEATHER_TILE_W, WEATHER_TILE_H)
-		# 悬停提示带上这一档的下雨概率（每局开赛按它掷骰，见 CarSpecs.roll_rain）
-		tile.tooltip_text = "%s · %d%% %s" % [
-			label, roundi(CarSpecs.rain_chance_of(wid) * 100.0), I18n.t("map.rain_chance")]
+		# 每局开赛掷骰的下雨概率（见 CarSpecs.roll_rain）：直接画在卡片底部当角标
+		# （只放悬停提示里没人会看到），0% 的档不画。
+		var chance_pct := roundi(CarSpecs.rain_chance_of(wid) * 100.0)
+		var chance_text := ""
+		if chance_pct > 0:
+			chance_text = I18n.t("map.rain_chance_badge", {"n": chance_pct})
+		tile.setup(label, _load_tex(str(def.get("icon", ""))), WEATHER_TILE_W, WEATHER_TILE_H,
+			chance_text)
+		# 悬停提示保留完整说法（含「降雨概率」字样）
+		tile.tooltip_text = "%s · %d%% %s" % [label, chance_pct, I18n.t("map.rain_chance")]
 		var col := i % WEATHER_COLS
 		var row := int(i / float(WEATHER_COLS))
 		var offset_x := 0.0
@@ -318,8 +324,9 @@ func _weather_text(weather_id: String) -> String:
 
 # ---------------------------------------------------------------- 内部控件
 
-## 天气图标卡：深底 + 顶部彩色图标（Meteocons）+ 下方天气名；选中态蓝框发光
-## （跟左侧 TextList 的选中视觉同一套）。键盘焦点走上来也直接选中这一档。
+## 天气图标卡：深底 + 顶部彩色图标（Meteocons）+ 天气名 + 底部降雨概率角标
+## （例如「雨 8%」，每局开赛按它掷骰）；选中态蓝框发光（跟左侧 TextList 的选中视觉
+## 同一套）。键盘焦点走上来也直接选中这一档。
 class WeatherTile extends Button:
 	const BG_IDLE := Color(0.03, 0.055, 0.095, 0.72)
 	const BG_SELECTED := Color(0.055, 0.12, 0.235, 0.94)
@@ -330,20 +337,26 @@ class WeatherTile extends Button:
 	const TEXT_IDLE := Color("dbe5f0")
 	const TEXT_SELECTED := Color("ffffff")
 	const TEXT_OUTLINE := Color(0.02, 0.04, 0.08, 0.92)
+	const CHANCE_IDLE := Color(0.56, 0.74, 0.92, 0.92)
+	const CHANCE_SELECTED := Color("a8ceff")
 	const ICON_SIZE := 40.0
-	const ICON_TOP := 9.0
+	const ICON_TOP := 6.0
 	const CAPTION_SIZE := 15
-	const CAPTION_BASELINE := 76.0
+	const CAPTION_BASELINE := 68.0
 	const CAPTION_OUTLINE := 4
+	const CHANCE_SIZE := 12
+	const CHANCE_BASELINE := 89.0
 
 	var _text := ""
+	var _chance_text := ""
 	var _icon: Texture2D
 	var _selected := false
 	var _hovered := false
 	var _font: Font
 
-	func setup(text: String, icon: Texture2D, w: float, h: float) -> void:
+	func setup(text: String, icon: Texture2D, w: float, h: float, chance_text: String = "") -> void:
 		_text = text
+		_chance_text = chance_text
 		_icon = icon
 		custom_minimum_size = Vector2(w, h)
 		size = custom_minimum_size
@@ -389,6 +402,13 @@ class WeatherTile extends Button:
 			CAPTION_OUTLINE, TEXT_OUTLINE)
 		draw_string(_font, Vector2(0.0, CAPTION_BASELINE), _text,
 			HORIZONTAL_ALIGNMENT_CENTER, size.x, CAPTION_SIZE, cap_col)
+		if not _chance_text.is_empty():
+			var ch_col := CHANCE_SELECTED if _selected else CHANCE_IDLE
+			draw_string_outline(_font, Vector2(0.0, CHANCE_BASELINE), _chance_text,
+				HORIZONTAL_ALIGNMENT_CENTER, size.x, CHANCE_SIZE,
+				CAPTION_OUTLINE, TEXT_OUTLINE)
+			draw_string(_font, Vector2(0.0, CHANCE_BASELINE), _chance_text,
+				HORIZONTAL_ALIGNMENT_CENTER, size.x, CHANCE_SIZE, ch_col)
 
 	func _frame(r: Rect2) -> PackedVector2Array:
 		return PackedVector2Array([

@@ -353,8 +353,8 @@ const WEATHERS := {
 	"day": {
 		"display": "Day",
 		"icon": "res://assets/icons/weather/day.svg",
-		# 晴天也有小概率飘一场弱太阳雨（8% 概率，雨强 0.35）
-		"rain_chance": 0.08,
+		# 晴天也有小概率飘一场弱太阳雨（25% 概率，雨强 0.35）
+		"rain_chance": 0.25,
 		"rain": 0.35,
 		# 体积雾：正午只留一层极薄的水汽（几乎看不见，给海面一点空气感）
 		"vfog_density": 0.0035,
@@ -381,8 +381,8 @@ const WEATHERS := {
 		"exposure": 0.82,
 		# 前照灯倍率（弱光档：车灯要能照出路面）
 		"headlight": 2.2,
-		# 清晨阵雨概率 15%，雨强 0.45
-		"rain_chance": 0.15,
+		# 清晨阵雨概率 30%，雨强 0.45
+		"rain_chance": 0.30,
 		"rain": 0.45,
 		# 体积雾：清晨低太阳 + 暖色散射，海面一层金粉色薄雾
 		"vfog_density": 0.016,
@@ -421,8 +421,8 @@ const WEATHERS := {
 		"exposure": 0.85,
 		# 前照灯倍率（弱光档：车灯要能照出路面）
 		"headlight": 2.2,
-		# 日落阵雨概率 12%，雨强 0.45
-		"rain_chance": 0.12,
+		# 日落阵雨概率 30%，雨强 0.45
+		"rain_chance": 0.30,
 		"rain": 0.45,
 		# 体积雾：日落橙色低角度光 + 高各向异性，逆光路段有光晕
 		"vfog_density": 0.014,
@@ -442,7 +442,7 @@ const WEATHERS := {
 		},
 	},
 	# 阴天：灰白低对比天空，偏弱的漫射光 + 更浓的雾，水面反光压低；
-	# 下雨概率 75%（最高的一档）：掷中就按雨强 0.85 下大雨（雨丝 + 湿路面 + 水面雨点涟漪），
+	# 下雨概率 80%（最高的一档）：掷中就按雨强 0.85 下大雨（雨丝 + 湿路面 + 水面雨点涟漪），
 	# 没掷中就是干阴天（水面涟漪由 MapMaterials.apply 按本局实际雨强写，不在 water 里写死）
 	"overcast": {
 		"display": "Overcast",
@@ -461,7 +461,7 @@ const WEATHERS := {
 		"exposure": 0.72,
 		# 前照灯倍率（阴雨天车灯要能照出路面）
 		"headlight": 2.0,
-		"rain_chance": 0.75,
+		"rain_chance": 0.80,
 		"rain": 0.85,
 		# 体积雾：阴雨灰冷、散射均匀（各向异性压低，别出现明显光柱）
 		"vfog_density": 0.012,
@@ -509,8 +509,8 @@ const WEATHERS := {
 		"fog_density": 0.00030,
 		"exposure": 1.32,
 		"headlight": 6.0,
-		# 夜雨概率 15%，雨强 0.45
-		"rain_chance": 0.15,
+		# 夜雨概率 35%，雨强 0.45
+		"rain_chance": 0.35,
 		"rain": 0.45,
 		# 体积雾：夜里偏冷蓝的薄雾，车灯 / 尾灯的光柱在雾里打出来
 		"vfog_density": 0.012,

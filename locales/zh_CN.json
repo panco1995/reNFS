@@ -27,6 +27,7 @@
   "weather.overcast.name": "阴天",
   "weather.night.name": "夜晚",
   "map.rain_chance": "降雨概率",
+  "map.rain_chance_badge": "雨 {n}%",
 
   "map.route": "路线",
   "map.atoll.name": "atoll",
@@ -56,6 +57,8 @@
   "toast.reset": "已重置到出发点",
   "toast.photo_on": "拍照模式 —— 相机已脱离车身",
   "toast.photo_off": "回到车上视角",
+  "toast.rain_light": "小雨 —— 路面湿滑",
+  "toast.rain_heavy": "大雨 —— 路面很滑，注意打滑",
 
   "camera.close": "近身追尾",
   "camera.far": "远景追尾",

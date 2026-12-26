@@ -1218,6 +1218,7 @@ func _finish_countdown() -> void:
 	_countdown_lit = start_lights.lamp_count() if start_lights != null else 0
 	if start_lights != null:
 		start_lights.flash_green()
+	_announce_rain()
 	race_started.emit()
 
 
@@ -1231,7 +1232,17 @@ func skip_countdown() -> void:
 	if start_lights != null:
 		start_lights.all_off()
 	if not was_done:
+		_announce_rain()
 		race_started.emit()
+
+
+## 开赛时如果本局掷中了雨（session.build() 里按天气档 rain_chance 掷骰），顶部
+## toast 提示一句 —— 雨丝遮罩 / 湿路面容易忽略，而且白天 0.35 的细雨本来就很淡。
+## 雨强 >= 0.6 当大雨（overcast 0.85），否则当小雨（day 0.35 / 其余 0.45）。
+func _announce_rain() -> void:
+	if rain <= 0.0:
+		return
+	toast.emit(I18n.t("toast.rain_heavy" if rain >= 0.6 else "toast.rain_light"))
 
 
 ## Puts the car at a transform through the physics server and re-seeds the

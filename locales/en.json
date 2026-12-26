@@ -27,6 +27,7 @@
   "weather.overcast.name": "Overcast",
   "weather.night.name": "Night",
   "map.rain_chance": "rain chance",
+  "map.rain_chance_badge": "{n}% rain",
 
   "map.route": "ROUTE",
   "map.atoll.name": "atoll",
@@ -56,6 +57,8 @@
   "toast.reset": "Reset to the start line",
   "toast.photo_on": "Photo mode - the camera left the car",
   "toast.photo_off": "Back on the car",
+  "toast.rain_light": "Light rain — wet road",
+  "toast.rain_heavy": "Heavy rain — very slippery road",
 
   "camera.close": "Close Chase",
   "camera.far": "Far Chase",

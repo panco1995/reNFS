@@ -27,6 +27,7 @@
   "weather.overcast.name": "曇り",
   "weather.night.name": "夜",
   "map.rain_chance": "降水確率",
+  "map.rain_chance_badge": "雨 {n}%",
 
   "map.route": "コース",
   "map.atoll.name": "atoll",
@@ -56,6 +57,8 @@
   "toast.reset": "スタート位置にリセット",
   "toast.photo_on": "フォトモード —— カメラが車体から離れた",
   "toast.photo_off": "車視点に戻る",
+  "toast.rain_light": "小雨 —— 路面が濡れています",
+  "toast.rain_heavy": "大雨 —— 路面が滑りやすい",
 
   "camera.close": "近距離追従",
   "camera.far": "遠距離追従",
