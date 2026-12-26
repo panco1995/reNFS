@@ -34,7 +34,9 @@ make vehicles          # Blender 跑 tools/export_vehicles.py（约 10 s）
 - **朝向**：glTF +Z 车头、+Y 向上；`CarModel.build()` 套一层 Y 轴 180° 的 wrapper，让车头朝 Godot 前进方向 −Z，零件名与层级不变。
 - **轮组**：4 个 `Wheel_xx_Root` 子树拆出来挂在物理轮下（轮心归零，随 GEVP 滚动 / 转向）；`Wheel_xx_BrakeCaliper` 留在车身。轮组 L/R 按变换后的实际 x 坐标重排（车头 −Z 时司机左侧为 −X），不吃资产里的 `FL / FR` 标签。
 - **驾驶位**：车内视角的驾驶位从**方向盘位置**反推（`scripts/game/car_interior.gd`），不吃 `Interior_Seat_L/R` 标签。眼点 = 座椅靠背推算基准（横向跟着方向盘侧）+ `CarSpecs.CARS[car].cockpit_eye` 前后 / 上下微调；改完用 `tools/preview_cockpit.gd` 目视。
-- **车漆**：名字以 `Paint_` 开头的材质每个实例复制一份，换色只改副本 `albedo_color`；复制时补 `clearcoat`，并用 GLB JSON 里的原值还原 `KHR_materials_clearcoat`（glTF 导入器不带）。
+- **车漆**：名字以 `Paint_` 开头的材质每个实例复制一份，换色只改副本 `albedo_color`；复制时补 `clearcoat`，并用 GLB JSON 里的原值还原 `KHR_materials_clearcoat`（glTF 导入器不带），再叠程序化清漆层（橙皮纹 + flake 颗粒法线 / roughness，纯色漆 metallic 抬到 0.20）；`albedo_color` 不受影响。
+- **其它材质细节**：轮胎 / 刹车盘 / 塑料饰件 / 内饰皮革绒面 / 拉丝金属与轮辋按材质名补程序化 surface noise（`CarModel.SURFACE_NOISE_MATERIALS`），碳纤织纹、玻璃 shader、车牌贴图同样在 Godot 侧运行时生成 —— 这些都不需要改 GLB；给 GLB 加新材质名后按需往那张表里补。
+- **渲染层与反射**：车模（车身 + 4 轮组）与司机放独占的 `CarModel.CAR_RENDER_LAYER`（2），游戏内跟随车的 `ReflectionProbe` 用 `cull_mask` 排除它；选车页 3D 预览与 `generated/ui/car_*.png` 缩略图共用 `scripts/core/car_studio.gd`（`CarStudio`）的程序化影棚天空作反射源。
 - **轮拱余量**：`tools/measure_arch_gaps.mjs` 直接读 GLB 量出，写 `generated/arch_gaps.json`（改模型后重跑 `make gaps`）。
 
 五车建模统一规范、零件清单与审计数据见 [`source/vehicles/README.md`](../../source/vehicles/README.md)。
