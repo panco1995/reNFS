@@ -1,0 +1,235 @@
+{
+ "scale_m_per_design_unit": 1.0,
+ "terrain": {
+  "nx": 397,
+  "ny": 465,
+  "quads": 183744,
+  "road": 88592,
+  "pave": 91308,
+  "park": 3844,
+  "z_min": -0.25,
+  "z_max": -0.0,
+  "collision_quads": 59998
+ },
+ "track": {
+  "length": 4726.162912294577,
+  "width": 12.0,
+  "samples": 2363,
+  "min_radius": 22.045669490199888,
+  "bank_max_deg": 2.6446959169202295,
+  "kerb_len": 196.00675641340186,
+  "z_min": 0.0,
+  "z_max": 11.0,
+  "grade_min": -0.05499810413305646,
+  "grade_max": 0.04999827648456546,
+  "elevated_samples": 1076,
+  "signage": {
+   "gantries": [
+    "START_FINISH",
+    "CHECKPOINT_01",
+    "CHECKPOINT_02",
+    "CHECKPOINT_03",
+    "CHECKPOINT_04",
+    "CHECKPOINT_05",
+    "CHECKPOINT_06",
+    "CHECKPOINT_07",
+    "CHECKPOINT_08",
+    "CHECKPOINT_09",
+    "CHECKPOINT_10",
+    "CHECKPOINT_11",
+    "CHECKPOINT_12"
+   ],
+   "distance_boards": 12,
+   "arrow_boards": 12,
+   "corners": [
+    {
+     "entry": 812.0279908555219,
+     "exit": 856.0295076013876,
+     "direction": "R",
+     "min_radius": 22.056739553621536
+    },
+    {
+     "entry": 1222.0421241692707,
+     "exit": 1266.0436409151364,
+     "direction": "L",
+     "min_radius": 22.045669490199888
+    },
+    {
+     "entry": 1352.0466054638741,
+     "exit": 1396.0481222097396,
+     "direction": "R",
+     "min_radius": 22.045680640514917
+    },
+    {
+     "entry": 4286.14774483592,
+     "exit": 4330.149261581786,
+     "direction": "R",
+     "min_radius": 22.056354687710034
+    }
+   ],
+   "start_lights": 5
+  }
+ },
+ "expressway": {
+  "elevated_m": 2152.0741826614326,
+  "deck_half": 6.95,
+  "deck_depth": 1.8,
+  "parapet_height": 0.85,
+  "parapet_lat": [
+   6.35,
+   6.85
+  ],
+  "piers": 58,
+  "gantry_piers": 6,
+  "deck_z_max": 11.0
+ },
+ "city": {
+  "ground": {
+   "pads": 76,
+   "park_pads": 4,
+   "cut_blocks": 4,
+   "cut_corners": 4,
+   "markings": {
+    "dashes": 1918,
+    "crosswalk_quads": 3036,
+    "quads": 4954
+   }
+  },
+  "buildings": {
+   "buildings": 264,
+   "plots": 292,
+   "skipped_route": 8,
+   "skipped_empty": 20,
+   "by_kind": {
+    "low": 70,
+    "mid": 117,
+    "tower": 77
+   },
+   "landmarks": [
+    "TokyoTower",
+    "Skytree",
+    "Station"
+   ],
+   "clear_zones": 3
+  },
+  "skyline": {
+   "skyline": 157,
+   "archetypes": 3
+  }
+ },
+ "props": {
+  "lamps": 712,
+  "lamps_warm": 465,
+  "lamps_cool": 247,
+  "signals": 138,
+  "vending": 58,
+  "lamp_height": 8.2,
+  "sidewalk_lat": 8.2
+ },
+ "flora": {
+  "trees": 128,
+  "pines": 53,
+  "shrubs": 330,
+  "grass": 1000,
+  "parks": 4
+ },
+ "drivers": 0,
+ "bad_drivers": [],
+ "objects": 2926,
+ "mesh_objects": 2914,
+ "unique_meshes": 110,
+ "unique_tris": 547002,
+ "instanced_tris": 1300866,
+ "col_tris": 143626,
+ "collections": {
+  "Track": 10,
+  "Kerbs": 2,
+  "Barriers": 1,
+  "Signage": 59,
+  "Props": 1336,
+  "Vegetation": 1511,
+  "Water": 0,
+  "Sky": 7
+ },
+ "materials": [
+  "Barrier_Concrete",
+  "Barrier_Steel",
+  "Barrier_TireWall",
+  "Barrier_TireWall_Band",
+  "City_Beacon_Red",
+  "City_Bridge",
+  "City_Concrete",
+  "City_Concrete_Dark",
+  "City_Concrete_Light",
+  "City_Glass",
+  "City_Glass_Blue",
+  "City_Lamp_Cool",
+  "City_Lamp_Warm",
+  "City_Neon_Blue",
+  "City_Neon_Cyan",
+  "City_Neon_Green",
+  "City_Neon_Pink",
+  "City_Neon_Purple",
+  "City_Neon_White",
+  "City_Neon_Yellow",
+  "City_Parapet",
+  "City_Park_Ground",
+  "City_Pave",
+  "City_Pier",
+  "City_Roof",
+  "City_Screen_Amber",
+  "City_Screen_Cyan",
+  "City_Screen_Dark",
+  "City_Screen_Pink",
+  "City_Sign_Dark",
+  "City_Signal_Green",
+  "City_Signal_Red",
+  "City_Steel",
+  "City_Tower_Cyan",
+  "City_Tower_Orange",
+  "City_Tower_Red",
+  "City_Tower_Steel",
+  "City_Tower_White",
+  "City_Window_Cool",
+  "City_Window_Warm",
+  "City_Window_White",
+  "Grass_Blade",
+  "Kerb_Red",
+  "Kerb_White",
+  "Palm_Trunk",
+  "Pine_Needle",
+  "Pine_Trunk",
+  "Pit_GarageDoor",
+  "Pit_Glass",
+  "Pit_Roof",
+  "Pit_Trim",
+  "Pit_Wall",
+  "Shrub_Leaf",
+  "Shrub_Stem",
+  "Sign_Arrow_Yellow",
+  "Sign_Banner_Back",
+  "Sign_Banner_Blue",
+  "Sign_Banner_White",
+  "Sign_Board_Black",
+  "Sign_StartLight",
+  "Sign_Text_Black",
+  "Sign_Text_White",
+  "Terrain_City_Park",
+  "Terrain_City_Pave",
+  "Terrain_City_Road",
+  "Timber",
+  "Timber_Dark",
+  "Track_Asphalt",
+  "Track_Deck_Planks",
+  "Track_Paint",
+  "Tree_Leaf"
+ ],
+ "cameras": [
+  "Cam_Aerial",
+  "Cam_Express",
+  "Cam_Start",
+  "Cam_Street",
+  "Cam_Top",
+  "Cam_Tower"
+ ]
+}

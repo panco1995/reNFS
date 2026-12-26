@@ -1,0 +1,748 @@
+{
+ "passed": 41,
+ "failed": [],
+ "checks": {
+  "centerline_is_curve_object": {
+   "ok": true,
+   "detail": {
+    "type": "CURVE",
+    "cyclic": true
+   }
+  },
+  "track_length_about_4_7km": {
+   "ok": true,
+   "detail": {
+    "length_m": 4726.64,
+    "samples": 2363,
+    "target_m": 4726.0
+   }
+  },
+  "road_width_12m": {
+   "ok": true,
+   "detail": {
+    "road_width_m": 12.0
+   }
+  },
+  "driving_direction_clockwise": {
+   "ok": true,
+   "detail": {
+    "signed_area_m2": -1334208.6
+   }
+  },
+  "elevation_city_streets_plus_expressway": {
+   "ok": true,
+   "detail": {
+    "z_min": 0.0,
+    "z_max": 11.0,
+    "deck_fraction": 0.37,
+    "grade_max_pct": 4.99,
+    "grade_min_pct": -5.49,
+    "climbs": 1,
+    "descents": 1,
+    "climb_rise_m": 10.82,
+    "descent_drop_m": 10.85
+   }
+  },
+  "eight_top_level_collections": {
+   "ok": true,
+   "detail": {
+    "present": {
+     "Track": 10,
+     "Kerbs": 2,
+     "Barriers": 1,
+     "Signage": 59,
+     "Props": 1336,
+     "Vegetation": 1511,
+     "Water": 0,
+     "Sky": 7
+    },
+    "extra": []
+   }
+  },
+  "no_drivers_no_animation": {
+   "ok": true,
+   "detail": {
+    "drivers": [],
+    "animated": [],
+    "actions": 0
+   }
+  },
+  "no_modifiers": {
+   "ok": true,
+   "detail": {
+    "modifiers": [],
+    "objects_with_modifiers": 0
+   }
+  },
+  "no_textures_or_node_groups": {
+   "ok": true,
+   "detail": {
+    "textures": 0,
+    "node_groups": 0,
+    "images": 0
+   }
+  },
+  "flat_principled_materials": {
+   "ok": true,
+   "detail": {
+    "materials": 61,
+    "with_extra_nodes": {}
+   }
+  },
+  "material_names_prefixed": {
+   "ok": true,
+   "detail": {
+    "materials": [
+     "Barrier_Steel",
+     "City_Beacon_Red",
+     "City_Bridge",
+     "City_Concrete",
+     "City_Concrete_Dark",
+     "City_Concrete_Light",
+     "City_Glass",
+     "City_Glass_Blue",
+     "City_Lamp_Cool",
+     "City_Lamp_Warm",
+     "City_Neon_Blue",
+     "City_Neon_Cyan",
+     "City_Neon_Green",
+     "City_Neon_Pink",
+     "City_Neon_Purple",
+     "City_Neon_White",
+     "City_Neon_Yellow",
+     "City_Parapet",
+     "City_Park_Ground",
+     "City_Pave",
+     "City_Pier",
+     "City_Roof",
+     "City_Screen_Amber",
+     "City_Screen_Cyan",
+     "City_Screen_Dark",
+     "City_Screen_Pink",
+     "City_Sign_Dark",
+     "City_Signal_Green",
+     "City_Signal_Red",
+     "City_Steel",
+     "City_Tower_Cyan",
+     "City_Tower_Orange",
+     "City_Tower_Red",
+     "City_Tower_Steel",
+     "City_Tower_White",
+     "City_Window_Cool",
+     "City_Window_Warm",
+     "City_Window_White",
+     "Grass_Blade",
+     "Kerb_Red",
+     "Kerb_White",
+     "Palm_Trunk",
+     "Pine_Needle",
+     "Pine_Trunk",
+     "Shrub_Leaf",
+     "Shrub_Stem",
+     "Sign_Arrow_Yellow",
+     "Sign_Banner_Back",
+     "Sign_Banner_Blue",
+     "Sign_Banner_White",
+     "Sign_Board_Black",
+     "Sign_StartLight",
+     "Sign_Text_Black",
+     "Terrain_City_Park",
+     "Terrain_City_Pave",
+     "Terrain_City_Road",
+     "Timber_Dark",
+     "Track_Asphalt",
+     "Track_Deck_Planks",
+     "Track_Paint",
+     "Tree_Leaf"
+    ]
+   }
+  },
+  "city_night_lights_emissive": {
+   "ok": true,
+   "detail": {
+    "emissive": {
+     "City_Beacon_Red": 5.0,
+     "City_Lamp_Cool": 4.0,
+     "City_Lamp_Warm": 4.5,
+     "City_Neon_Blue": 3.2,
+     "City_Neon_Cyan": 3.2,
+     "City_Neon_Green": 2.8,
+     "City_Neon_Pink": 3.2,
+     "City_Neon_Purple": 3.0,
+     "City_Neon_White": 2.6,
+     "City_Neon_Yellow": 3.0,
+     "City_Screen_Amber": 2.4,
+     "City_Screen_Cyan": 2.4,
+     "City_Screen_Pink": 2.4,
+     "City_Signal_Green": 3.0,
+     "City_Signal_Red": 3.5,
+     "City_Tower_Cyan": 2.6,
+     "City_Tower_Orange": 3.0,
+     "City_Window_Cool": 1.4,
+     "City_Window_Warm": 1.5,
+     "City_Window_White": 1.3
+    },
+    "missing": []
+   }
+  },
+  "collision_meshes": {
+   "ok": true,
+   "detail": {
+    "COL_Road": {
+     "tris": 4726,
+     "hide_render": true,
+     "collision_prop": true
+    },
+    "COL_Shoulder": {
+     "tris": 9452,
+     "hide_render": true,
+     "collision_prop": true
+    },
+    "COL_Barrier": {
+     "tris": 9452,
+     "hide_render": true,
+     "collision_prop": true
+    },
+    "COL_Terrain": {
+     "tris": 119996,
+     "hide_render": true,
+     "collision_prop": true
+    }
+   }
+  },
+  "road_cross_section_planar": {
+   "ok": true,
+   "detail": {
+    "max_residual_m": 0.0,
+    "rows": 2363
+   }
+  },
+  "road_follows_elevation_profile": {
+   "ok": true,
+   "detail": {
+    "max_row_z_deviation_m": 0.0,
+    "max_row_grade_pct": 5.49,
+    "rows_checked": 2363
+   }
+  },
+  "corner_banking_2_to_4_deg": {
+   "ok": true,
+   "detail": {
+    "max_bank_deg": 2.642,
+    "rows_bank_ge_2deg": 56,
+    "rows_total": 2363
+   }
+  },
+  "kerbs_red_and_white": {
+   "ok": true,
+   "detail": {
+    "tris": 1128,
+    "materials": [
+     "Kerb_Red",
+     "Kerb_White"
+    ]
+   }
+  },
+  "open_city_no_guardrails": {
+   "ok": true,
+   "detail": {
+    "barriers": [
+     "COL_Barrier"
+    ],
+    "guardrail_like": []
+   }
+  },
+  "loop_meshes_join_at_seam": {
+   "ok": true,
+   "detail": {
+    "road": true
+   }
+  },
+  "gantries_start_plus_12_checkpoints": {
+   "ok": true,
+   "detail": {
+    "gantries": [
+     "Sign_Gantry_CHECKPOINT_01",
+     "Sign_Gantry_CHECKPOINT_02",
+     "Sign_Gantry_CHECKPOINT_03",
+     "Sign_Gantry_CHECKPOINT_04",
+     "Sign_Gantry_CHECKPOINT_05",
+     "Sign_Gantry_CHECKPOINT_06",
+     "Sign_Gantry_CHECKPOINT_07",
+     "Sign_Gantry_CHECKPOINT_08",
+     "Sign_Gantry_CHECKPOINT_09",
+     "Sign_Gantry_CHECKPOINT_10",
+     "Sign_Gantry_CHECKPOINT_11",
+     "Sign_Gantry_CHECKPOINT_12",
+     "Sign_Gantry_START_FINISH"
+    ],
+    "checkpoints": 12,
+    "expected": 12
+   }
+  },
+  "gantry_banners_no_text_full_bleed": {
+   "ok": true,
+   "detail": {
+    "gantry_texts": [],
+    "start_materials": [
+     "Sign_Banner_White",
+     "Sign_Banner_Blue",
+     "Sign_Banner_Back"
+    ],
+    "checkpoint_materials": [
+     "Sign_Banner_White",
+     "Sign_Banner_Blue",
+     "Sign_Banner_Back"
+    ],
+    "start_cover": {
+     "width": 11.0,
+     "height": 1.1,
+     "cover": 1.0,
+     "colors": [
+      "Sign_Banner_Blue",
+      "Sign_Banner_White"
+     ],
+     "front_faces": 640,
+     "back_faces": 640
+    },
+    "checkpoint_cover": {
+     "width": 11.0,
+     "height": 1.1,
+     "cover": 1.0,
+     "colors": [
+      "Sign_Banner_Blue",
+      "Sign_Banner_White"
+     ],
+     "front_faces": 640,
+     "back_faces": 640
+    }
+   }
+  },
+  "start_line_painted_at_route_start": {
+   "ok": true,
+   "detail": {
+    "materials": [
+     "Track_Paint"
+    ],
+    "tris": 2,
+    "sample_index": 35,
+    "s_m": 70.0,
+    "centroid_error_m": 0.0,
+    "width_m": 12.0,
+    "band_m": 0.45,
+    "z_offset_m": 0.012
+   }
+  },
+  "start_gantry_countdown_lights": {
+   "ok": true,
+   "detail": {
+    "lamps": [
+     "Sign_StartLight_01",
+     "Sign_StartLight_02",
+     "Sign_StartLight_03",
+     "Sign_StartLight_04",
+     "Sign_StartLight_05"
+    ],
+    "expected": 5,
+    "materials": [
+     "Sign_StartLight"
+    ],
+    "housing": [
+     "Sign_StartLight_Housing"
+    ],
+    "housing_materials": [
+     "Sign_Board_Black"
+    ],
+    "bad_materials": [],
+    "bad_collections": [],
+    "start_offset_m": 0.36,
+    "tol_m": 20.0
+   }
+  },
+  "no_grid_slots_on_city_circuit": {
+   "ok": true,
+   "detail": {
+    "grid_objects": []
+   }
+  },
+  "sign_text_is_mesh": {
+   "ok": true,
+   "detail": {
+    "text_objects": 12,
+    "curves": []
+   }
+  },
+  "distance_and_arrow_boards": {
+   "ok": true,
+   "detail": {
+    "distance_texts": 12,
+    "arrow_board_tris": 120,
+    "arrow_materials": [
+     "Sign_Board_Black",
+     "Sign_Arrow_Yellow"
+    ]
+   }
+  },
+  "city_terrain_three_layers": {
+   "ok": true,
+   "detail": {
+    "present": true,
+    "materials": [
+     "Terrain_City_Road",
+     "Terrain_City_Pave",
+     "Terrain_City_Park"
+    ],
+    "tris": 367488,
+    "mask_attr": true,
+    "road_max": 1.0,
+    "pave_max": 1.0,
+    "park_max": 1.0,
+    "alpha_min": 1.0,
+    "mask_means": [
+     0.518,
+     0.46,
+     0.022
+    ],
+    "face_counts": [
+     88592,
+     91308,
+     3844
+    ],
+    "z_min": -0.25,
+    "z_max": -0.0,
+    "extent_x": [
+     -2242.0,
+     2242.0
+    ],
+    "extent_y": [
+     -2232.0,
+     2232.0
+    ]
+   }
+  },
+  "expressway_structures": {
+   "ok": true,
+   "detail": {
+    "materials": {
+     "City_Expressway_Deck": [
+      "City_Bridge"
+     ],
+     "City_Expressway_Parapet": [
+      "City_Parapet"
+     ],
+     "City_Expressway_Piers": [
+      "City_Pier"
+     ],
+     "City_Expressway_Markings": [
+      "Track_Paint"
+     ],
+     "City_Gantry_Piers": [
+      "City_Pier"
+     ]
+    },
+    "collections": {
+     "City_Expressway_Deck": [
+      "Track"
+     ],
+     "City_Expressway_Parapet": [
+      "Track"
+     ],
+     "City_Expressway_Piers": [
+      "Track"
+     ],
+     "City_Expressway_Markings": [
+      "Track"
+     ],
+     "City_Gantry_Piers": [
+      "Track"
+     ]
+    }
+   }
+  },
+  "expressway_deck_parapets_piers": {
+   "ok": true,
+   "detail": {
+    "present": true,
+    "deck_samples_covered": 1.0,
+    "deck_lat": [
+     6.95
+    ],
+    "deck_z_rel": [
+     -1.95,
+     0.13
+    ],
+    "deck_level_cov": 0.0161,
+    "parapet_lat": [
+     6.34,
+     6.85
+    ],
+    "parapet_z_rel": [
+     -0.54,
+     0.99
+    ],
+    "parapet_cover": [
+     1.0,
+     1.0
+    ],
+    "parapet_cover_ground": 0.0161,
+    "piers_tris": 2088,
+    "piers_z": [
+     -0.6,
+     9.2
+    ],
+    "gantry_piers_tris": 288,
+    "gantry_piers_z": [
+     -0.58,
+     10.4
+    ]
+   }
+  },
+  "city_blocks_parks_and_corner_cuts": {
+   "ok": true,
+   "detail": {
+    "pads_present": true,
+    "park_present": true,
+    "pads_materials": [
+     "City_Pave"
+    ],
+    "park_materials": [
+     "City_Park_Ground"
+    ],
+    "pads_tris": 1392,
+    "park_tris": 48,
+    "z_range": [
+     -0.8,
+     0.22
+    ],
+    "min_dist_street_route_m": 5.867,
+    "corner_disc_radii": [
+     13.6,
+     13.6,
+     13.6,
+     13.6
+    ]
+   }
+  },
+  "city_markings_off_the_route": {
+   "ok": true,
+   "detail": {
+    "present": true,
+    "materials": [
+     "Track_Paint"
+    ],
+    "collections": [
+     "Track"
+    ],
+    "tris": 9908,
+    "z_range": [
+     0.012,
+     0.012
+    ],
+    "min_dist_street_route_m": 12.0,
+    "min_dist_elev_route_m": 9.43
+   }
+  },
+  "city_buildings_instanced_clear": {
+   "ok": true,
+   "detail": {
+    "buildings": 264,
+    "unique_meshes": 13,
+    "mesh_names": [
+     "City_Bldg_Low_1",
+     "City_Bldg_Low_2",
+     "City_Bldg_Low_3",
+     "City_Bldg_Low_4",
+     "City_Bldg_Mid_1",
+     "City_Bldg_Mid_2",
+     "City_Bldg_Mid_3",
+     "City_Bldg_Mid_4",
+     "City_Bldg_Tower_1",
+     "City_Bldg_Tower_2",
+     "City_Bldg_Tower_3",
+     "City_Bldg_Tower_4",
+     "City_Bldg_Tower_5"
+    ],
+    "tris_instanced": 403616,
+    "min_dist_street_route_m": 12.62,
+    "min_dist_elev_route_m": 13.65,
+    "x_extent": [
+     -547.0,
+     542.0
+    ],
+    "y_extent": [
+     -685.0,
+     687.0
+    ],
+    "in_grid": true,
+    "has_window_mats": true
+   }
+  },
+  "city_landmarks": {
+   "ok": true,
+   "detail": {
+    "TokyoTower": {
+     "present": true,
+     "z_max": 134.08,
+     "materials": [
+      "City_Concrete_Dark",
+      "City_Tower_Red",
+      "City_Tower_White",
+      "City_Tower_Orange",
+      "City_Window_Warm",
+      "City_Tower_Steel",
+      "City_Beacon_Red"
+     ],
+     "location": [
+      -210.0,
+      -70.0
+     ],
+     "tris": 1968,
+     "block_centre_error_m": 0.0
+    },
+    "Skytree": {
+     "present": true,
+     "z_max": 173.28,
+     "materials": [
+      "City_Tower_Steel",
+      "City_Concrete_Dark",
+      "City_Tower_Cyan",
+      "City_Window_Cool",
+      "City_Beacon_Red"
+     ],
+     "location": [
+      350.0,
+      210.0
+     ],
+     "tris": 716,
+     "block_centre_error_m": 0.0
+    },
+    "City_Station": {
+     "present": true,
+     "z_max": 18.58,
+     "materials": [
+      "City_Concrete_Dark",
+      "City_Concrete",
+      "City_Roof",
+      "City_Concrete_Light",
+      "City_Window_Warm",
+      "City_Window_Cool",
+      "City_Glass_Blue",
+      "City_Steel",
+      "City_Neon_Cyan",
+      "City_Screen_Dark",
+      "City_Screen_Cyan",
+      "City_Sign_Dark",
+      "City_Neon_White",
+      "City_Neon_Pink",
+      "City_Neon_Yellow",
+      "City_Neon_Green"
+     ],
+     "location": [
+      -490.0,
+      -210.0
+     ],
+     "tris": 724,
+     "block_centre_error_m": 0.0
+    }
+   }
+  },
+  "city_skyline_outside_grid": {
+   "ok": true,
+   "detail": {
+    "skyline": 157,
+    "unique_meshes": 3,
+    "inside_grid": 0,
+    "max_radius": 1886.0
+   }
+  },
+  "city_park_flora": {
+   "ok": true,
+   "detail": {
+    "total": 1511,
+    "parks": 4,
+    "counts": {
+     "Tree_": 128,
+     "Pine_": 53,
+     "Shrub_": 330,
+     "Grass_": 1000
+    },
+    "in_park_fraction": 1.0,
+    "min_dist_route_m": 149.85
+   }
+  },
+  "city_street_props": {
+   "ok": true,
+   "detail": {
+    "lamps": 712,
+    "signals": 138,
+    "vending": 58,
+    "z_range": [
+     0.22,
+     0.22
+    ],
+    "min_dist_route_m": 8.2,
+    "street_clear_m": 7.6,
+    "lamp_mats": [
+     "City_Lamp_Cool",
+     "City_Lamp_Warm",
+     "City_Steel"
+    ],
+    "signal_mats": [
+     "City_Sign_Dark",
+     "City_Signal_Green",
+     "City_Signal_Red",
+     "City_Steel"
+    ]
+   }
+  },
+  "no_sea_beach_or_alpine_props": {
+   "ok": true,
+   "detail": {
+    "atoll_objects": [],
+    "water_objects": [],
+    "water_materials": []
+   }
+  },
+  "glb_exported": {
+   "ok": true,
+   "detail": {
+    "path": "/Users/tm00013/reNFS/assets/maps/tokyo/tokyo.glb",
+    "size_mb": 23.71
+   }
+  },
+  "centerline_json_exported": {
+   "ok": true,
+   "detail": {
+    "path": "/Users/tm00013/reNFS/source/maps/tokyo/track_centerline.json",
+    "size_kb": 86.6
+   }
+  },
+  "route_json_in_godot_axes": {
+   "ok": true,
+   "detail": {
+    "points": 2363,
+    "axis_error_m": 0.005,
+    "start_error_m": 0.0004,
+    "checkpoint_error_m": 0.0005,
+    "checkpoints": 12,
+    "centerline_checkpoints": 12,
+    "length_m": 4726.16,
+    "has_spawn": true,
+    "spawn_error_m": 0.0,
+    "spawn_back_m": 8.0,
+    "spawn_yaw_ok": true,
+    "has_finish": false
+   }
+  },
+  "instancing_and_budget": {
+   "ok": true,
+   "detail": {
+    "mesh_objects": 2914,
+    "unique_meshes": 110,
+    "unique_tris": 547002,
+    "instanced_tris": 1300866,
+    "collision_tris": 143626
+   }
+  }
+ }
+}
