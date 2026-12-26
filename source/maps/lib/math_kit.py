@@ -41,6 +41,20 @@ def smooth_periodic(a, radius, passes=2):
     return out
 
 
+def smooth_open(a, radius, passes=2):
+    """Box filter (applied `passes` times) on a non-periodic 1-D array
+    (edge-clamped, so an open route does not blend its end into its start)."""
+    a = np.asarray(a, dtype=np.float64)
+    n = len(a)
+    r = int(max(1, min(radius, n // 2)))
+    out = a.copy()
+    for _ in range(passes):
+        ext = np.concatenate([np.full(r, out[0]), out, np.full(r, out[-1])])
+        c = np.concatenate([[0.0], np.cumsum(ext)])
+        out = (c[2 * r + 1: 2 * r + 1 + n] - c[1: n + 1]) / (2 * r)
+    return out
+
+
 def runs(mask, closed=True):
     """Contiguous runs of True (index arrays, consecutive modulo n when closed)."""
     n = len(mask)

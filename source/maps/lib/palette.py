@@ -78,6 +78,8 @@ SPECS = {
     "Terrain_Grass": dict(color=(0.22, 0.30, 0.13), rough=0.95),
     "Terrain_Rock": dict(color=(0.33, 0.32, 0.30), rough=0.92),
     "Terrain_Snow": dict(color=(0.86, 0.89, 0.93), rough=0.78),
+    # ---- cliff terrain (coastal map: grass / rock / dry golden grass) -----------
+    "Terrain_DryGrass": dict(color=(0.48, 0.42, 0.20), rough=0.95),
     # ---- water -------------------------------------------------------------
     "Water_Lagoon": dict(color=(0.10, 0.60, 0.66), rough=0.08, alpha=0.55, blend=True),
     "Water_Ocean": dict(color=(0.02, 0.13, 0.30), rough=0.16),
@@ -85,6 +87,8 @@ SPECS = {
     "Reef_Rock": dict(color=(0.075, 0.065, 0.055), rough=0.85),
     # ---- alpine rocks (granite boulders / cliffs, granite grey) ----------------
     "Rock_Granite": dict(color=(0.30, 0.30, 0.29), rough=0.86),
+    # ---- cliff coast rock (sea cliffs, sea stacks, shore boulders) --------------
+    "Rock_Coast": dict(color=(0.24, 0.22, 0.20), rough=0.86),
     # ---- alpine tunnels (liner / portal concrete, emissive ceiling lamps) -------
     "Tunnel_Concrete": dict(color=(0.44, 0.45, 0.46), rough=0.86),
     "Tunnel_Concrete_Dark": dict(color=(0.25, 0.26, 0.27), rough=0.82),
@@ -105,6 +109,27 @@ SPECS = {
     "Prop_SignPost": dict(color=(0.38, 0.29, 0.19), rough=0.80, srgb=True),
     "Prop_Sign_Yellow": dict(color=(0.93, 0.76, 0.12), rough=0.45, srgb=True),
     "Prop_Sign_White": dict(color=(0.90, 0.89, 0.85), rough=0.45, srgb=True),
+    # ---- cliff coastal scenery (Prop_*: parapet / retaining wall / mirrors / lighthouse /
+    # delineators / coast houses / lookout) ---------------------------------------------
+    "Prop_Stone_Parapet": dict(color=(0.62, 0.59, 0.53), rough=0.88, srgb=True),
+    "Prop_Stone_Wall": dict(color=(0.50, 0.47, 0.42), rough=0.90, srgb=True),
+    "Prop_Mirror_Post": dict(color=(0.55, 0.57, 0.58), rough=0.45, metallic=0.5, srgb=True),
+    "Prop_Mirror_Frame": dict(color=(0.84, 0.35, 0.06), rough=0.50, srgb=True),
+    "Prop_Mirror_Glass": dict(color=(0.72, 0.78, 0.82), rough=0.08, metallic=0.9, srgb=True),
+    "Prop_Lighthouse_White": dict(color=(0.92, 0.92, 0.90), rough=0.70, srgb=True),
+    "Prop_Lighthouse_Red": dict(color=(0.70, 0.11, 0.09), rough=0.65, srgb=True),
+    "Prop_Lighthouse_Stone": dict(color=(0.45, 0.43, 0.40), rough=0.90, srgb=True),
+    "Prop_Lighthouse_Lantern": dict(color=(1.0, 0.93, 0.72), rough=0.35,
+                                    emission=(1.0, 0.86, 0.56, 8.0)),
+    "Prop_Delineator_White": dict(color=(0.90, 0.90, 0.88), rough=0.50, srgb=True),
+    "Prop_Delineator_Red": dict(color=(0.78, 0.12, 0.10), rough=0.50, srgb=True),
+    "Prop_CoastHouse_Wall": dict(color=(0.86, 0.84, 0.78), rough=0.85, srgb=True),
+    "Prop_CoastHouse_Roof": dict(color=(0.62, 0.30, 0.18), rough=0.85, srgb=True),
+    "Prop_CoastHouse_Door": dict(color=(0.22, 0.28, 0.42), rough=0.65, srgb=True),
+    "Prop_CoastHouse_Glass": dict(color=(0.07, 0.10, 0.13), rough=0.12, srgb=True),
+    "Prop_Lookout_Deck": dict(color=(0.45, 0.34, 0.22), rough=0.85, srgb=True),
+    "Prop_Lookout_Rail": dict(color=(0.55, 0.57, 0.58), rough=0.42, metallic=0.6, srgb=True),
+    "Prop_Lookout_Scope": dict(color=(0.30, 0.36, 0.40), rough=0.35, metallic=0.5, srgb=True),
     "Coral_Brain": dict(color=(0.30, 0.25, 0.11), rough=0.7),
     "Coral_Staghorn_Orange": dict(color=(0.85, 0.50, 0.24), rough=0.6),
     "Coral_Staghorn_Purple": dict(color=(0.48, 0.30, 0.70), rough=0.6),

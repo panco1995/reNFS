@@ -20,6 +20,10 @@ Vertex-wave detail patch (optional, for the Godot vertex displacement in water.g
     it in shallow water); stored in the R channel of a point colour attribute `attr`
     (default `Wave`).  The coarse plane keeps weight 0, and every dense patch fades its
     weight to 0 along its border so the two grids meet without cracks once displaced.
+
+`materials`: override the two-material look ([lagoon, ocean] by default).  A single-entry
+list means the whole plane is one material (the cliff map uses only `Water_Ocean`), and the
+`split` callback is then ignored.
 """
 import numpy as np
 
@@ -38,15 +42,18 @@ def _axis_dense(a, b, cell):
 
 
 def build_water(fine_x, fine_y, extent, split, fine=14.0, growth=1.15,
-                detail=None, weight=None, attr="Wave"):
+                detail=None, weight=None, attr="Wave", materials=None):
     """Build `Water_Surface` and return (object, stats)."""
+    mats = list(materials) if materials is not None else [P.material("Water_Lagoon"), P.material("Water_Ocean")]
+    single = len(mats) == 1
     xs = math_kit.grid_axis([tuple(fine_x)], lo=-extent, hi=extent, fine=fine, growth=growth)
     ys = math_kit.grid_axis([tuple(fine_y)], lo=-extent, hi=extent, fine=fine, growth=growth)
     X, Y = np.meshgrid(xs, ys)
     Z = np.zeros_like(X)
     r = split(X, Y)
     f = 0.25 * (r[:-1, :-1] + r[1:, :-1] + r[:-1, 1:] + r[1:, 1:])
-    mi = np.where(f < 0.0, 0, 1).astype(np.int32)
+    mi = (np.zeros_like(f, dtype=np.int32) if single
+          else np.where(f < 0.0, 0, 1).astype(np.int32))
     ny, nx = Z.shape
 
     j, i = np.meshgrid(np.arange(ny - 1), np.arange(nx - 1), indexing="ij")
@@ -80,7 +87,8 @@ def build_water(fine_x, fine_y, extent, split, fine=14.0, growth=1.15,
         Zd = np.zeros_like(Xd)
         rd = split(Xd, Yd)
         fd = 0.25 * (rd[:-1, :-1] + rd[1:, :-1] + rd[:-1, 1:] + rd[1:, 1:])
-        mid = np.where(fd < 0.0, 0, 1).astype(np.int32).ravel()
+        mid = (np.zeros(fd.size, dtype=np.int32) if single
+               else np.where(fd < 0.0, 0, 1).astype(np.int32).ravel())
         ndy, ndx = Zd.shape
         jd, id_ = np.meshgrid(np.arange(ndy - 1), np.arange(ndx - 1), indexing="ij")
         ad = (jd * ndx + id_).ravel()
@@ -107,9 +115,10 @@ def build_water(fine_x, fine_y, extent, split, fine=14.0, growth=1.15,
     col = np.zeros((V.shape[0], 4), dtype=np.float64)
     col[:, 0] = W
     col[:, 3] = 1.0
-    mats = [P.material("Water_Lagoon"), P.material("Water_Ocean")]
     ob = C.make_mesh("Water_Surface", V, F, "Water", mats=mats, face_mat=FM.astype(np.int32),
                      attrs={attr: col})
     return ob, dict(nx=len(xs), ny=len(ys), quads=int(F.shape[0]),
-                    lagoon_faces=int((FM == 0).sum()), ocean_faces=int((FM == 1).sum()),
+                    lagoon_faces=0 if single else int((FM == 0).sum()),
+                    ocean_faces=int(F.shape[0]) if single else int((FM != 0).sum()),
+                    materials=[m.name for m in mats],
                     detail_rects=len(detail or []), detail_tris=detail_tris)

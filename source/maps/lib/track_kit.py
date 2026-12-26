@@ -33,13 +33,34 @@ CHECKPOINT_COUNT = 12
 # --------------------------------------------------------------------------
 # Frames / sweeps
 # --------------------------------------------------------------------------
+def is_open(tr):
+    """True for a point-to-point route (`tr.closed == False`); loops default to closed."""
+    return not bool(getattr(tr, "closed", True))
+
+
+def idx(tr, f):
+    """Sample index for a fractional sample position: wrapped on a loop, clamped when open."""
+    i = int(f) if is_open(tr) else int(f) % tr.n
+    if is_open(tr):
+        i = min(max(i, 0), tr.n - 1)
+    return i
+
+
 def frame(tr, f):
     """Interpolated centreline frame at fractional sample index f (real units)."""
     f = np.asarray(f, dtype=np.float64)
     n = tr.n
-    i0 = np.floor(f).astype(int) % n
-    i1 = (i0 + 1) % n
-    t = f - np.floor(f)
+    if is_open(tr):
+        # clamp to the route, then measure t from the *clamped* i0 so f == n - 1
+        # resolves to the last sample (t = 1) instead of wrapping back to n - 2
+        f = np.clip(f, 0.0, float(n - 1))
+        i0 = np.clip(np.floor(f).astype(int), 0, n - 2)
+        i1 = i0 + 1
+        t = f - i0
+    else:
+        i0 = np.floor(f).astype(int) % n
+        i1 = (i0 + 1) % n
+        t = f - np.floor(f)
 
     def lerp(a):
         return a[i0] * (1 - t) + a[i1] * t
@@ -188,7 +209,7 @@ def build_road(tr, mats):
     deck = tr.deck
     # land runs (open section with skirts) and deck runs (closed section)
     for is_deck in (False, True):
-        for run in runs(deck == is_deck):
+        for run in runs(deck == is_deck, closed=not is_open(tr)):
             if len(run) < 2:
                 continue
             d = 0.5 if is_deck else 0.8
@@ -211,7 +232,7 @@ def build_kerbs(tr, mats):
     """Red / white kerbs: one colour per row of faces (row length = one centreline sample)."""
     rib = Rib()
     for side in (1, -1):
-        for run in runs(tr.kerb):
+        for run in runs(tr.kerb, closed=not is_open(tr)):
             if len(run) < 3:
                 continue
             n = len(run)
@@ -223,7 +244,10 @@ def build_kerbs(tr, mats):
     return rib.build("Track_Kerbs", "Kerbs", [mats["kerb_red"], mats["kerb_white"]], sharp_angle=50)
 
 
-def build_guardrails(tr, mats):
+def build_guardrails(tr, mats, side_masks=None):
+    """W-beam guardrails.  `side_masks`: optional {+1: bool[n], -1: bool[n]} restricting
+    each side to the samples that carry a rail (the cliff map runs the rail on the
+    mountain side only and puts a stone parapet on the sea side); default both sides."""
     mb = C.MB()
     rib = Rib()
     prof_lat = np.array([0.0, -0.08, 0.0, -0.08, 0.0, 0.04, 0.04, 0.0])
@@ -231,7 +255,9 @@ def build_guardrails(tr, mats):
     count = 0
     for side in (1, -1):
         mask = (~tr.deck) & ((tr.pit < 0.002) if side > 0 else np.ones(tr.n, dtype=bool))
-        for run in runs(mask):
+        if side_masks is not None and side in side_masks:
+            mask = mask & side_masks[side]
+        for run in runs(mask, closed=not is_open(tr)):
             if len(run) < 2:
                 continue
             base = tr.bar_off[run]
@@ -260,13 +286,14 @@ def build_tire_walls(tr, mats):
     for sign in (1, -1):
         side = -sign                                   # outside of the turn
         mask = tight & (np.sign(tr.kappa) == sign) & ~tr.deck
-        for run in runs(mask):
+        for run in runs(mask, closed=not is_open(tr)):
             if len(run) < 4:
                 continue
             sub = (run[:, None] + np.array([0.0, 0.5])[None, :]).ravel()
             sub = np.append(sub, run[-1] + 1.0)
             bulge = np.append(np.tile(np.array([0.27, 0.34]), len(run)), 0.27)
-            base = np.interp(sub, np.arange(tr.n + 1), np.append(tr.bar_off, tr.bar_off[0]))
+            bo_ext = np.append(tr.bar_off, tr.bar_off[0] if not is_open(tr) else tr.bar_off[-1])
+            base = np.interp(sub, np.arange(tr.n + 1), bo_ext)
             n = len(sub)
             lat = (base - 0.74)[:, None] + bulge[:, None] * bf[None, :]
             dz = np.broadcast_to(hs, lat.shape)
@@ -282,7 +309,7 @@ def build_tire_walls(tr, mats):
 def build_pit_wall(tr, mats):
     rib = Rib()
     mask = (tr.pit > 0.999) & (np.abs(tr.s_rel) < 400.0)
-    for run in runs(mask):
+    for run in runs(mask, closed=not is_open(tr)):
         lat = 7.6 + np.array([0.0, 0.0, 0.35, 0.35, 0.0])
         dz = np.array([-0.4, 1.0, 1.0, -0.4, -0.4])
         rib.add(ribbon(tr, run, lat, dz), 0)
@@ -301,7 +328,7 @@ def build_deck_structure(tr, mats):
     rib = Rib()
     mb = C.MB()
     for side in (1, -1):
-        for run in runs(tr.deck):
+        for run in runs(tr.deck, closed=not is_open(tr)):
             if len(run) < 2:
                 continue
             for (lat, dz) in [(np.array([6.02, 6.02, 6.27, 6.27, 6.02]), np.array([0.0, 0.2, 0.2, 0.0, 0.0])),
@@ -312,7 +339,7 @@ def build_deck_structure(tr, mats):
             for f in run[::2]:
                 M = matrix_at(tr, f, side * 6.27, 0.52)
                 mb.box((0, 0, 0), (0.14, 0.14, 1.06), mat=0, matrix=M)
-    for run in runs(tr.deck):
+    for run in runs(tr.deck, closed=not is_open(tr)):
         if len(run) < 2:
             continue
         for sgn in (1, -1):
@@ -341,7 +368,7 @@ def build_deck_structure(tr, mats):
 
 def build_pit_lane(tr, mats):
     rib = Rib()
-    for run in runs(tr.pit > 0.002):
+    for run in runs(tr.pit > 0.002, closed=not is_open(tr)):
         if len(run) < 2:
             continue
         w = 6.0 + 10.0 * tr.pit[run]
@@ -378,6 +405,16 @@ def build_markings(tr, mats, grid=True):
             np.array([[-ROAD_HALF, ROAD_HALF]]), 0.012)
     uql.quad(p[0, 0], p[1, 0], p[1, 1], p[0, 1], mat=0)
     line = uql.build("Track_StartLine", "Track", [paint])
+    if is_open(tr):
+        # point-to-point route: a matching white band marks the finish sample (last one);
+        # there are no grid slots on a stage route (the car starts from the start line)
+        uqf = UVQ()
+        # the band ends exactly on the last sample (the route cannot continue past it)
+        pf = pts(tr, np.array([tr.n - 1 - band / dsf, tr.n - 1]),
+                 np.array([[-ROAD_HALF, ROAD_HALF]]), 0.012)
+        uqf.quad(pf[0, 0], pf[1, 0], pf[1, 1], pf[0, 1], mat=0)
+        finish_line = uqf.build("Track_FinishLine", "Track", [paint])
+        return [line, finish_line]
     if not grid:
         # 山路 / 无发车格的地图：只画起跑横带，不发 Track_Markings / 格号
         return [line]
@@ -389,6 +426,8 @@ def build_markings(tr, mats, grid=True):
     uq = UVQ()
     for k in range(12):
         fs = f0 - (slot0 + 8.0 * k) / dsf
+        if is_open(tr) and fs < 0.6:
+            continue
         lat = 2.6 if k % 2 == 0 else -2.6
         d = 0.15
         for (a0, a1, b0, b1) in [(lat - 1.2, lat + 1.2, 0.0, d), (lat - 1.2, lat - 1.2 + d, -1.6, 0.0), (lat + 1.2 - d, lat + 1.2, -1.6, 0.0)]:
@@ -471,7 +510,7 @@ def _facing_matrix(tr, f, lat, dz):
 
 def build_gantry(tr, f, label, mats, start=False):
     mb = C.MB()
-    fi = int(f) % tr.n
+    fi = idx(tr, f)
     deck = bool(tr.deck[fi])
     # On the deck the truss legs stand on the timber deck itself, inside the edge fence:
     # the 0.5 m leg cluster spans half +- 0.295, so half = 5.70 puts the outer tube at
@@ -589,7 +628,7 @@ def corner_list(tr, thr=None):
     thr = 1.0 / (100.0 / L.SCALE) if thr is None else thr
     tight = np.abs(tr.kappa) > thr
     out = []
-    for run in runs(tight):
+    for run in runs(tight, closed=not is_open(tr)):
         if len(run) < 6:
             continue
         mid = run[len(run) // 2]
@@ -604,9 +643,14 @@ def checkpoint_positions(tr, count=None):
     kmax = 1.0 / (250.0 / L.SCALE)
     for k in range(1, count + 1):
         target = k * tr.n / (count + 1.0)
-        cand = np.arange(int(target) - 30, int(target) + 31) % tr.n
+        if is_open(tr):
+            cand = np.clip(np.arange(int(target) - 30, int(target) + 31), 0, tr.n - 1)
+            fallback = int(min(max(round(target), 0), tr.n - 1))
+        else:
+            cand = np.arange(int(target) - 30, int(target) + 31) % tr.n
+            fallback = int(round(target)) % tr.n
         ok = (np.abs(tr.kappa[cand]) < kmax) & (tr.pit[cand] < 0.3)
-        j = int(cand[ok][np.argmin(np.abs(cand[ok] - target))]) if ok.any() else int(round(target)) % tr.n
+        j = int(cand[ok][np.argmin(np.abs(cand[ok] - target))]) if ok.any() else fallback
         out.append(float(j))
     return out
 
@@ -629,6 +673,9 @@ def build_signage(tr, mats):
     cps = [("START_FINISH", float(tr.i_start), True)]
     for k, f in enumerate(checkpoint_positions(tr)):
         cps.append(("CHECKPOINT_%02d" % (k + 1), f, False))
+    if is_open(tr):
+        # point-to-point route: the FINISH banner stands just before the last sample
+        cps.append(("FINISH", float(tr.n - 1) - 8.0 / (tr.ds * L.SCALE), False))
     for label, f, start in cps:
         build_gantry(tr, f, label, mats, start=start)
         info["gantries"].append(label)
@@ -644,9 +691,12 @@ def build_signage(tr, mats):
         deck = bool(tr.deck[a])
         for dist in (150, 100, 50):
             f = a - dist / dsf
-            if tr.deck[int(f) % tr.n] or tr.pit[int(f) % tr.n] > 0.3:
+            if is_open(tr) and f < 0.5:
                 continue
-            lat = side * (float(tr.bar_off[int(f) % tr.n]) + 1.3)
+            fi = idx(tr, f)
+            if tr.deck[fi] or tr.pit[fi] > 0.3:
+                continue
+            lat = side * (float(tr.bar_off[fi]) + 1.3)
             M = _facing_matrix(tr, f, lat, 0.0)
             # _facing_matrix 的局部系是 Y 朝上（不是 Blender 的 Z 朝上）：白板挂在立柱之间
             # 1.35 m 高处、z 与立柱齐平（-0.025..+0.025），文字在 z=+0.03 贴着板面
@@ -658,7 +708,7 @@ def build_signage(tr, mats):
             info["distance_boards"] += 1
         f = a + 3.0
         while f < b - 2:
-            fi = int(f) % tr.n
+            fi = idx(tr, f)
             if not tr.deck[fi]:
                 # 牌宽 1.9 m / 立柱在 ±0.8 m：中心要退到 bar_off + 1.25，内侧立柱（+0.45）
                 # 与牌面内缘（+0.30）才都在护栏带（bar_off -0.08..+0.15）外
@@ -684,7 +734,7 @@ def build_collision(tr):
     objs = []
     n = tr.n
     f = np.arange(n, dtype=float)
-    P, F, _ = ribbon(tr, f, np.array([-ROAD_HALF, ROAD_HALF]), 0.0, closed=True)
+    P, F, _ = ribbon(tr, f, np.array([-ROAD_HALF, ROAD_HALF]), 0.0, closed=not is_open(tr))
     objs.append(C.make_mesh("COL_Road", P, F, "Track", smooth=False))
     rib = Rib()
     for side in (1, -1):
@@ -693,7 +743,7 @@ def build_collision(tr):
         # dz is relative to the banked road plane, so this matches the graded sand on both sides
         dz = np.stack([np.full(n, -0.05), np.full(n, -0.10)], axis=1)
         lat2, dz2 = mirror(lat, dz, side)
-        rib.add(ribbon(tr, f, lat2, dz2, closed=True), 0)
+        rib.add(ribbon(tr, f, lat2, dz2, closed=not is_open(tr)), 0)
     objs.append(rib.build("COL_Shoulder", "Kerbs", None, smooth=False))
     rib = Rib()
     for side in (1, -1):
@@ -717,7 +767,7 @@ def build_centerline(tr):
     sp.points.add(tr.n - 1)
     co = np.stack([tr.x * L.SCALE, tr.y * L.SCALE, tr.z, np.ones(tr.n)], axis=1)
     sp.points.foreach_set("co", co.ravel())
-    sp.use_cyclic_u = True
+    sp.use_cyclic_u = not is_open(tr)
     ob = bpy.data.objects.new("Track_Centerline", cu)
     ob["length_m"] = tr.L_design * L.SCALE
     ob["road_width_m"] = 2 * ROAD_HALF
