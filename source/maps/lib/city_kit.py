@@ -757,17 +757,42 @@ def grid_street_markings(tr, xs, ys, arm=12.0, dash_len=3.0, gap=6.0, half_w=0.0
     return ob, dict(dashes=int(keep.sum()), crosswalk_quads=int(n_cw), quads=int(len(rects)))
 
 
+def taper_block(g, cx, cy, w, d, tw, td, z0, z1, mat):
+    """Tapered roof block (a frustum with four sloped sides): w x d at z0 shrinking to
+    tw x td at z1.  Bottom is left open — it sits on the roof."""
+    b = ((cx - w * 0.5, cy - d * 0.5, z0), (cx + w * 0.5, cy - d * 0.5, z0),
+         (cx + w * 0.5, cy + d * 0.5, z0), (cx - w * 0.5, cy + d * 0.5, z0))
+    t = ((cx - tw * 0.5, cy - td * 0.5, z1), (cx + tw * 0.5, cy - td * 0.5, z1),
+         (cx + tw * 0.5, cy + td * 0.5, z1), (cx - tw * 0.5, cy + td * 0.5, z1))
+    g.add(list(b) + list(t),
+          [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)], mat)
+
+
+def gable_block(g, cx, cy, w, d, z0, zr, mat):
+    """Gable (pitched) roof block: w x d base at z0 with a ridge along X at zr — two sloped
+    roof planes and two triangular gable ends.  Bottom is left open."""
+    x0, x1 = cx - w * 0.5, cx + w * 0.5
+    y0, y1 = cy - d * 0.5, cy + d * 0.5
+    g.add([(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
+           (x0, cy, zr), (x1, cy, zr)],
+          [(0, 1, 5, 4), (2, 3, 4, 5), (3, 0, 4), (1, 2, 5)], mat)
+
+
 def skyline_meshes(rng, count=3, sx0=30.0, sx_step=6.0, sy0=30.0, sy_step=4.0,
                    h0=72.0, h_step=24.0, floor_start=14.0, band_h=1.5, top_margin=6.0,
                    band_w=0.35, step_range=(7.0, 11.0), mast_h=14.0,
                    body_mats=("City_Concrete_Dark", "City_Roof", "City_Glass_Blue"),
                    name_fmt="City_Skyline_Mesh_%d", sharp=35.0):
-    """Distant skyline silhouettes: `count` plain tower blocks with horizontal window bands
-    (one `WIN_MATS` band every 7..11 m, seeded by `rng`), roof cap, mast and beacon.
+    """Distant skyline silhouettes: `count` tower blocks with horizontal window bands (one
+    `WIN_MATS` band every 7..11 m, seeded by `rng`), and a real roof line instead of a flat
+    box: parapet rim, an off-centre service room with a water tank, a crown that alternates
+    per block (tapered frustum / gabled ridge / stepped two-stage cap), roof cap, mast and
+    beacon.
 
-    `rng` call order is part of the output: one `rng.integers(0, len(WIN_MATS))` + one
-    `rng.uniform(*step_range)` per band, block by block.  Returns a list of
-    dict(mesh, sx, sy, h) the caller instances around its map."""
+    `rng` call order is part of the output: per block first one `rng.integers(0, len(WIN_MATS))`
+    + one `rng.uniform(*step_range)` per band, then the service-room draws (`uniform` x3 for
+    position and height).  Returns a list of dict(mesh, sx, sy, h) the caller instances
+    around its map."""
     arch = []
     for k in range(count):
         g = Geo()
@@ -780,9 +805,45 @@ def skyline_meshes(rng, count=3, sx0=30.0, sx_step=6.0, sy0=30.0, sy_step=4.0,
             mat = WIN_MATS[int(rng.integers(0, len(WIN_MATS)))]
             g.box((0.0, 0.0, z), (sx + band_w, sy + band_w, band_h), mat)
             z += float(rng.uniform(step_range[0], step_range[1]))
-        g.box((0.0, 0.0, h + 0.3), (sx * 0.6, sy * 0.6, 0.7), "City_Roof")
-        g.cyl((0.0, 0.0, h), (0.0, 0.0, h + mast_h), 0.34, 0.12, mat="City_Steel", sides=6)
-        g.box((0.0, 0.0, h + mast_h + 0.5), (0.9, 0.9, 0.9), "City_Beacon_Red")
+        # parapet rim round the roof edge (占掉原来的平顶盒盖)
+        pc, ph = 0.9, 1.7
+        for sgn in (-1.0, 1.0):
+            g.box((0.0, sgn * (sy * 0.5 - pc * 0.5), h + ph * 0.5), (sx, pc, ph),
+                  "City_Concrete_Dark")
+            g.box((sgn * (sx * 0.5 - pc * 0.5), 0.0, h + ph * 0.5), (pc, sy, ph),
+                  "City_Concrete_Dark")
+        # off-centre service room + water tank in the roof corner outside the crown footprint
+        qx = 1.0 if rng.random() < 0.5 else -1.0
+        qy = 1.0 if rng.random() < 0.5 else -1.0
+        pw, pd = sx * 0.20, sy * 0.20
+        px, py = qx * (sx * 0.5 - 0.92 - pw * 0.5), qy * (sy * 0.5 - 0.92 - pd * 0.5)
+        phh = float(rng.uniform(4.5, 6.5))
+        g.box((px, py, h + phh * 0.5), (pw, pd, phh), "City_Roof")
+        g.box((px, py, h + phh + 0.16), (pw + 0.3, pd + 0.3, 0.32), "City_Concrete_Dark")
+        tr = min(2.4, max(1.4, min(sx, sy) * 0.06))
+        tx, ty = -qx * sx * 0.32, qy * sy * 0.34
+        g.cyl((tx, ty, h), (tx, ty, h + 4.2), tr, tr, sides=8, mat="City_Roof")
+        g.cyl((tx, ty, h + 4.2), (tx, ty, h + 4.6), tr, tr * 0.25, sides=8, mat="City_Steel")
+        # crown: tapered / gabled / stepped, alternating so the three horizon silhouettes differ
+        style = k % 3
+        if style == 0:
+            cz1 = h + 13.0
+            taper_block(g, 0.0, 0.0, sx * 0.50, sy * 0.46, sx * 0.22, sy * 0.18, h, cz1, "City_Roof")
+            top = cz1 + 0.2
+        elif style == 1:
+            cz1 = h + 11.0
+            gable_block(g, 0.0, 0.0, sx * 0.50, sy * 0.78, h, cz1, "City_Roof")
+            top = cz1
+        else:
+            cz1 = h + 5.0
+            cz2 = h + 14.0
+            taper_block(g, 0.0, 0.0, sx * 0.48, sy * 0.44, sx * 0.34, sy * 0.30, h, cz1, "City_Roof")
+            taper_block(g, 0.0, 0.0, sx * 0.34, sy * 0.30, sx * 0.12, sy * 0.10, cz1, cz2, "City_Roof")
+            top = cz2 + 0.1
+        g.box((0.0, 0.0, top + 0.15), (sx * 0.16, sy * 0.16, 0.6), "City_Roof")
+        g.cyl((0.0, 0.0, top + 0.3), (0.0, 0.0, top + 0.3 + mast_h), 0.34, 0.12,
+              mat="City_Steel", sides=6)
+        g.box((0.0, 0.0, top + 0.3 + mast_h + 0.5), (0.9, 0.9, 0.9), "City_Beacon_Red")
         arch.append(dict(mesh=g.mesh(name_fmt % (k + 1), sharp=sharp), sx=sx, sy=sy, h=h))
     return arch
 
