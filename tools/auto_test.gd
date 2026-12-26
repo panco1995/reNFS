@@ -89,13 +89,17 @@ func _wait_go(session: RaceSession, max_frames: int = 900) -> bool:
 	return session != null and session.racing
 
 ## 选车页 3D 预览是异步加载的（线程读 GLB + 加载动画）：等到车模建好再断言 / 截图。
-func _wait_preview_ready(preview: Car3DPreview, max_frames: int = 600) -> void:
+##
+## 上限按**墙钟**算，不能按帧数：NO_SHOTS 快速模式（--disable-render-loop）下
+## 600 帧只要 ~25 ms，而线程加载 GLB 要 300~500 ms —— 按帧数等会一帧帧瞬间烧完
+## 提前退出，车模还没建好，换漆断言就拿到空材质（实测偶发红 3 条）。
+func _wait_preview_ready(preview: Car3DPreview, max_ms: int = 15000) -> void:
 	if preview == null:
 		return
-	var waited := 0
-	while waited < max_frames and (preview.is_loading() or not preview.has_model()):
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < max_ms \
+			and (preview.is_loading() or not preview.has_model()):
 		await process_frame
-		waited += 1
 	await process_frame
 
 func _run() -> void:
